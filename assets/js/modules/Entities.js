@@ -1,4 +1,5 @@
 import { Globals } from './Globals.js';
+import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText, triggerSpeech } from './Utils.js';
 import { SFX, fadeIn } from './Audio.js';
 import { generateLore } from './Utils.js'; // Assuming generateLore is in Utils (or I need to extract it)
@@ -2467,6 +2468,7 @@ export function handleLevelComplete() {
     if (Globals.portal && !Globals.portal.active) return;
     if (Globals.portal) Globals.portal.active = false;
     Globals.handleLevelComplete = handleLevelComplete; // Expose for UI.js
+    emit(EVENTS.LEVEL_COMPLETE, { level: Globals.gameData.name || null });
 
     // 0. Handle Unlocks (First priority as requested)
     const roomUnlocks = Globals.roomData.unlocks || [];
@@ -2619,6 +2621,7 @@ export function updateGhost() {
 
         log("THE GHOST APPEARS!");
         Globals.ghostSpawned = true;
+        emit(EVENTS.GHOST_APPEARED, { x: Globals.player.roomX, y: Globals.player.roomY });
 
         // Mark room as Haunted (Persistent)
         const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`;
@@ -2786,6 +2789,7 @@ export function takeDamage(amount) {
     // 2. Health Damage
     Globals.player.hp -= amount;
     Globals.player.tookDamageInRoom = true;
+    emit(EVENTS.PLAYER_HURT, { amount, hp: Globals.player.hp });
     Globals.perfectStreak = 0; // Failed Streak (Hit)
     Globals.noDamageStreak = 0; // No Damage Reset
     SFX.playerHit();
@@ -3921,6 +3925,7 @@ export async function pickupItem(item, index) {
     const removeItem = () => {
         const idx = Globals.groundItems.indexOf(item);
         if (idx !== -1) Globals.groundItems.splice(idx, 1);
+        emit(EVENTS.ITEM_PICKED_UP, { item: data });
     };
 
     // DEBUG TRACE

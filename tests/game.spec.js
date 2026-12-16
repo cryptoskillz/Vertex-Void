@@ -182,3 +182,31 @@ test('New Game wipes progress and upgrades but keeps settings', async ({ page })
     });
     expect(left).toEqual({ wiped: [], muted: 'true' });
 });
+
+test('game moments are announced on the event bus', async ({ page }) => {
+    await openGame(page);
+    await page.evaluate(async () => {
+        const Ev = await import('/assets/js/modules/Events.js');
+        window.__events = [];
+        Object.values(Ev.EVENTS).forEach(name => Ev.on(name, (data) => window.__events.push(name)));
+    });
+    await playLevel(page, 4);
+    await pickUp(page, 'rewards/items/guns/player/shotgun.json');
+    const seen = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const G = await import('/assets/js/modules/Game.js');
+        const E = await import('/assets/js/modules/Entities.js');
+        // Walk into a neighbouring room
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        const [dx, dy] = dirs.find(([dx, dy]) => Globals.levelMap[`${dx},${dy}`]);
+        G.changeRoom(dx, dy);
+        Globals.player.invulnUntil = 0;
+        E.takeDamage(1);
+        Globals.player.hp = 0;
+        G.gameOver();
+        return window.__events;
+    });
+    for (const name of ['runStarted', 'itemPickedUp', 'roomEntered', 'playerHurt', 'gameOver']) {
+        expect(seen).toContain(name);
+    }
+});

@@ -1,4 +1,5 @@
 import { Globals } from './Globals.js';
+import { emit, EVENTS } from './Events.js';
 import { STATES, BOUNDARY, DOOR_SIZE, DOOR_THICKNESS, CONFIG, DEBUG_FLAGS, JSON_PATHS } from './Constants.js';
 import { log, deepMerge, triggerSpeech, generateLore, spawnFloatingText } from './Utils.js';
 import { SFX, introMusic, unlockAudio, fadeIn, fadeOut } from './Audio.js';
@@ -1258,6 +1259,7 @@ export async function startGame(keepState = false) {
             // Start Game
             log("TRACER: startGame Async End -> PLAY");
             Globals.gameState = STATES.PLAY;
+            emit(EVENTS.RUN_STARTED, { level: Globals.gameData.name || null });
             Globals.elements.welcome.style.display = 'none';
             /*
             replaced by upadate UI
@@ -1667,8 +1669,9 @@ export function changeRoom(dx, dy) {
             }
 
         }
+        const firstVisit = !Globals.visitedRooms[nextCoord];
         //only show intro if it is the first time 
-        if (!Globals.visitedRooms[nextCoord]) {
+        if (firstVisit) {
             Globals.roomIntroEndTime = Globals.roomData.showIntro ? (Date.now() + 2000) : 0;
         }
         Globals.visitedRooms[nextCoord] = nextEntry; // Add to visited for minimap
@@ -1728,6 +1731,8 @@ export function changeRoom(dx, dy) {
         } else {
             Globals.ghostEntry = null;
         }
+
+        emit(EVENTS.ROOM_ENTERED, { x: Globals.player.roomX, y: Globals.player.roomY, room: Globals.roomData, firstVisit });
 
         const keyUsedForRoom = keyWasUsedForThisRoom; // Apply key usage penalty to next room
 
@@ -2738,6 +2743,7 @@ export function updateRoomLock() {
         if (Globals.roomFreezeUntil && Date.now() < Globals.roomFreezeUntil) return;
 
         Globals.roomData.cleared = true;
+        emit(EVENTS.ROOM_CLEARED, { x: Globals.player.roomX, y: Globals.player.roomY, room: Globals.roomData });
         const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`; // Fixed space typo
         if (Globals.visitedRooms[currentCoord]) Globals.visitedRooms[currentCoord].cleared = true;
 
@@ -2931,7 +2937,10 @@ export function gameOver() {
     Globals.gameOver = gameOver; // Re-assign if needed, or ensure it's set
 
     // Determine state if not already set (default to GAMEOVER if just called independently)
-    if (Globals.gameState !== STATES.WIN) Globals.gameState = STATES.GAMEOVER;
+    if (Globals.gameState !== STATES.WIN) {
+        if (Globals.gameState !== STATES.GAMEOVER) emit(EVENTS.GAME_OVER);
+        Globals.gameState = STATES.GAMEOVER;
+    }
 
     // Save Persistent Stats (Lifetime)
     // Note: session stats are reset on next run, so current values are added to lifetime logic in saveGameStats.
@@ -2986,6 +2995,7 @@ export function gameOver() {
 
 export function gameWon() {
     Globals.gameState = STATES.WIN;
+    emit(EVENTS.GAME_WON);
 
     // Play End Game Music if configured and allowed
     // Play End Game Music if configured and allowed

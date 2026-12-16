@@ -1,4 +1,5 @@
 import { Globals } from './Globals.js';
+import { emit, EVENTS } from './Events.js';
 import { STATES, CONFIG } from './Constants.js';
 import { drawPortal, drawInactivePortal, drawSwitch } from './Game.js';
 import { introMusic } from './Audio.js';
@@ -828,15 +829,18 @@ export function updateGameStats(statType, data) {
         Globals.killEnemyCount++;
         Globals.killEnemySessionCount++;
         trackEnemyKill(data);
+        emit(EVENTS.ENEMY_KILLED, { enemy: data });
     }
     if (statType === 'bossKill') {
         Globals.killBossCount++;
         Globals.killBossSessionCount++;
         trackEnemyKill(data);
+        emit(EVENTS.BOSS_KILLED, { enemy: data });
     }
     if (statType === 'death') {
         Globals.playerDeathCount++;
         Globals.playerDeathSessionCount++;
+        emit(EVENTS.PLAYER_DIED);
     }
     saveGameStats();
 }
