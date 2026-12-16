@@ -1,0 +1,852 @@
+// Rooms.js - Rooms: moving between rooms, spawning the player at a door, room locking/clearing and room bonuses.
+// Moved out of Game.js unchanged (Dec 2026).
+import { Globals } from './Globals.js';
+import { emit, EVENTS } from './Events.js';
+import { BOUNDARY } from './Constants.js';
+import { log, generateLore, spawnFloatingText } from './Utils.js';
+import { introMusic } from './Audio.js';
+import { updateUI } from './UI.js';
+import { renderDebugForm } from './Debug.js';
+import { spawnEnemies, spawnRoomRewards } from './Entities.js';
+import { spawnChests } from './Chests.js';
+import { spawnSwitches } from './Switches.js';
+
+// Position player on opposite side of door (exactly on the boundary and centered on the DOOR)
+export function spawnPlayer(dx, dy, data) {
+    let requiredDoor = null;
+    if (dx === 1) requiredDoor = "left";
+    if (dx === -1) requiredDoor = "right";
+    if (dy === 1) requiredDoor = "top";
+    if (dy === -1) requiredDoor = "bottom";
+
+    const door = (data.doors && data.doors[requiredDoor]) || { x: (data.width || 800) / 2, y: (data.height || 600) / 2 };
+
+    // Use a safe offset > the door trigger threshold (t=50)
+    const SAFE_OFFSET = 70; // Must be > 50
+
+    if (dx === 1) {
+        Globals.player.x = BOUNDARY + SAFE_OFFSET;
+        Globals.player.y = door.y !== undefined ? door.y : (data.height || 600) / 2;
+    }
+    if (dx === -1) {
+        Globals.player.x = (data.width || 800) - BOUNDARY - SAFE_OFFSET;
+        Globals.player.y = door.y !== undefined ? door.y : (data.height || 600) / 2;
+    }
+    if (dy === 1) {
+        Globals.player.y = BOUNDARY + SAFE_OFFSET;
+        Globals.player.x = door.x !== undefined ? door.x : (data.width || 800) / 2;
+    }
+    if (dy === -1) {
+        Globals.player.y = (data.height || 600) - BOUNDARY - SAFE_OFFSET;
+        Globals.player.x = door.x !== undefined ? door.x : (data.width || 800) / 2;
+    }
+    // --- LATE BINDING: LORE & SPEECH & ANGRY MODE ---
+    Globals.enemies.forEach(en => {
+        // 1. Generate Lore if missing
+        if (!en.lore && Globals.loreData) {
+            en.lore = generateLore(en);
+        }
+
+        // 2. Global Angry Mode (Boss Killed)w
+        if (Globals.bossKilled) {
+            // Ghosts do NOT get angry
+            if (en.type === 'ghost') return;
+
+            en.mode = 'angry';
+            en.alwaysAngry = true;
+            en.angryUntil = Infinity;
+
+            // Apply Angry Stats immediately
+            const angryStats = Globals.gameData.enemyConfig?.modeStats?.angry;
+            if (angryStats) {
+                if (angryStats.damage) en.damage = (en.baseStats?.damage || en.damage || 1) * angryStats.damage;
+                if (angryStats.speed) en.speed = (en.baseStats?.speed || en.speed || 1) * angryStats.speed;
+                if (angryStats.color) en.color = angryStats.color;
+            }
+        }
+    });
+}
+
+export function changeRoom(dx, dy) {
+    // Save cleared status of current room before leaving
+    const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`;
+    if (Globals.levelMap[currentCoord]) {
+        // FILTER: Save only valid, living enemies (skip ghosts, dead, friendly)
+        const survivors = Globals.enemies.filter(en => !en.isDead && en.type !== 'ghost' && en.ownerType !== 'player');
+
+        // If enemies remain, save their state
+        if (survivors.length > 0) {
+            Globals.levelMap[currentCoord].savedEnemies = survivors.map(en => ({
+                templateId: en.templateId, // Save the Lookup Key
+                type: en.type,
+                x: en.x,
+                y: en.y,
+                hp: en.hp,
+                maxHp: en.maxHp, // If applicable
+                moveType: en.moveType,
+                solid: en.solid,
+                indestructible: en.indestructible,
+                // Add other necessary props if dynamic (e.g. specialized gun config? usually static)
+            }));
+            Globals.levelMap[currentCoord].cleared = false;
+        } else {
+            // No survivors? Room is cleared.
+            Globals.levelMap[currentCoord].savedEnemies = null;
+            Globals.levelMap[currentCoord].cleared = true;
+        }
+
+        // SAVE BOMBS
+        // Only save unexploded bombs. We save absolute 'explodeAt' so time passes while away.
+        const activeBombs = Globals.bombs.filter(b => !b.exploded && b.explodeAt > Date.now());
+        if (activeBombs.length > 0) {
+            Globals.levelMap[currentCoord].savedBombs = activeBombs.map(b => ({
+                x: b.x, y: b.y,
+                explodeAt: b.explodeAt, // Save Absolute Time
+                maxTimer: b.maxTimer,
+                damage: b.damage, radius: b.radius,
+                color: b.color,
+                ownerType: b.ownerType,
+                vx: b.vx || 0, vy: b.vy || 0,
+                // Visual Properties
+                type: b.type,
+                timerShow: b.timerShow,
+                image: b.image, // If it has an image
+                canInteract: b.canInteract,
+                openLockedDoors: b.openLockedDoors,
+                openRedDoors: b.openRedDoors,
+                openSecretRooms: b.openSecretRooms,
+                baseR: b.baseR, maxR: b.maxR,
+                explosionDuration: b.explosionDuration
+            }));
+            log(`Saved ${activeBombs.length} bombs in ${currentCoord}`);
+        } else {
+            Globals.levelMap[currentCoord].savedBombs = null;
+        }
+
+        // SAVE ITEMS (Ground Items)
+        if (Globals.groundItems && Globals.groundItems.length > 0) {
+            Globals.levelMap[currentCoord].savedItems = Globals.groundItems.map(i => ({
+                x: i.x, y: i.y,
+                type: i.type,
+                name: i.name,
+                data: i.data,
+                vx: i.vx, vy: i.vy,
+                color: i.color,
+                pickupCooldown: i.pickupCooldown
+            }));
+            log(`Saved ${Globals.groundItems.length} items in ${currentCoord}`);
+        } else {
+            Globals.levelMap[currentCoord].savedItems = null;
+        }
+
+        // SAVE CHESTS
+        if (Globals.chests && Globals.chests.length > 0) {
+            Globals.levelMap[currentCoord].savedChests = Globals.chests.map(c => ({
+                id: c.id,
+                x: c.x, y: c.y,
+                width: c.width, height: c.height,
+                config: c.config,
+                state: c.state,
+                locked: c.locked,
+                hp: c.hp,
+                manifest: c.manifest
+            }));
+        } else {
+            Globals.levelMap[currentCoord].savedChests = null;
+        }
+    }
+
+    // Reset Room Specific Flags
+    Globals.player.tookDamageInRoom = false;
+
+    // Check if door was locked or recently unlocked by a key
+    let doorUsed = null;
+    if (dx === 1) doorUsed = "right";
+    if (dx === -1) doorUsed = "left";
+    if (dy === 1) doorUsed = "bottom";
+    if (dy === -1) doorUsed = "top";
+
+    let keyWasUsedForThisRoom = false;
+    if (doorUsed && Globals.roomData.doors && Globals.roomData.doors[doorUsed]) {
+        if (Globals.roomData.doors[doorUsed].unlockedByKey) {
+            keyWasUsedForThisRoom = true;
+        }
+    }
+
+    Globals.player.roomX += dx;
+    Globals.player.roomY += dy;
+    const nextCoord = `${Globals.player.roomX},${Globals.player.roomY}`;
+
+    // --- GOLDEN PATH LOGIC ---
+    if (nextCoord === "0,0") {
+        // Reset if back at start
+        Globals.goldenPathIndex = 0;
+        Globals.goldenPathFailed = false;
+        log("Returned to Start.  Golden Path Reset.");
+    } else if (!Globals.goldenPathFailed) {
+        // Check if this is the next step in the path
+        // path[0] is "0,0". path[1] is the first real step.
+        // We want to be at path[goldenPathIndex + 1]
+        const expectedCoord = Globals.goldenPath[Globals.goldenPathIndex + 1];
+
+        if (nextCoord === expectedCoord) {
+            Globals.goldenPathIndex++;
+            log("Golden Path Progress:", Globals.goldenPathIndex);
+        } else if (Globals.goldenPath.includes(nextCoord) && Globals.goldenPath.indexOf(nextCoord) <= Globals.goldenPathIndex) {
+            // Just backtracking along the known path, do nothing
+        } else {
+            // Deviated!
+            Globals.goldenPathFailed = true;
+            log("Golden Path FAILED. Return to start to reset.");
+        }
+    }
+
+    Globals.bullets = []; // Clear bullets on room entry
+    Globals.bombs = []; // Clear bombs on room entry
+    Globals.groundItems = []; // Clear items on room entry (Fix persistence bug)
+
+    // RESTORE BOMBS
+    if (Globals.levelMap[nextCoord] && Globals.levelMap[nextCoord].savedBombs) {
+        const now = Date.now();
+        Globals.levelMap[nextCoord].savedBombs.forEach(sb => {
+            // "Keep Ticking" Logic:
+            // If the bomb exploded while we were away (now > explodeAt), do NOT restore it.
+            // (Or restore it as exploding? Usually better to just assume it's gone)
+            if (now > sb.explodeAt) {
+                // SIMULATED EXPLOSION
+                // The bomb exploded while we were away. Check if it should have hit any doors.
+                // We need to access the doors of the room we are ABOUT to enter.
+                // Fortunately, we can access levelMap[nextCoord].roomData
+                const targetRoom = Globals.levelMap[nextCoord].roomData;
+                if (targetRoom && targetRoom.doors) {
+                    // Check Logic similar to drawBombs collision
+                    Object.entries(targetRoom.doors).forEach(([dir, door]) => {
+                        let dX = door.x ?? (targetRoom.width || 800) / 2;
+                        let dY = door.y ?? (targetRoom.height || 600) / 2;
+                        if (dir === 'top') dY = 0; if (dir === 'bottom') dY = (targetRoom.height || 600);
+                        if (dir === 'left') dX = 0; if (dir === 'right') dX = (targetRoom.width || 800);
+
+                        // Max Radius (approximate if stored, else default)
+                        const maxR = sb.maxR || 100;
+                        if (Math.hypot(sb.x - dX, sb.y - dY) < maxR + 30) {
+                            if (sb.openLockedDoors && (door.locked === 1 || door.locked === true)) {
+                                door.locked = 0;
+                                log(`Simulated Explosion: Unlocked ${dir} door`);
+                            }
+                            if (sb.openRedDoors) {
+                                door.forcedOpen = true;
+                                log(`Simulated Explosion: Blew open ${dir} red door`);
+                            }
+                            if (sb.openSecretRooms && door.hidden) {
+                                door.hidden = false;
+                                door.active = true;
+                                log(`Simulated Explosion: Revealed ${dir} secret door`);
+                            }
+                        }
+                    });
+                }
+                return;
+            }
+
+            Globals.bombs.push({
+                x: sb.x, y: sb.y,
+                explodeAt: sb.explodeAt, // Restore absolute
+                maxTimer: sb.maxTimer,
+                damage: sb.damage, radius: sb.radius,
+                color: sb.color,
+                ownerType: sb.ownerType,
+                vx: sb.vx, vy: sb.vy,
+                exploded: false,
+                // Restore Visuals & Props
+                type: sb.type,
+                timerShow: sb.timerShow,
+                image: sb.image,
+                canInteract: sb.canInteract,
+                openLockedDoors: sb.openLockedDoors,
+                openRedDoors: sb.openRedDoors,
+                openSecretRooms: sb.openSecretRooms,
+                baseR: sb.baseR || 15, maxR: sb.maxR || 100,
+                explosionDuration: sb.explosionDuration || 300
+            });
+        });
+        log(`Restored ${Globals.bombs.length} bombs in ${nextCoord}`);
+    }
+
+    // RESTORE ITEMS
+    if (Globals.levelMap[nextCoord] && Globals.levelMap[nextCoord].savedItems) {
+        Globals.levelMap[nextCoord].savedItems.forEach(si => {
+            Globals.groundItems.push(si);
+        });
+        log(`Restored ${Globals.levelMap[nextCoord].savedItems.length} items for ${nextCoord}`);
+    }
+
+    // RESTORE CHESTS
+    Globals.chests = [];
+    if (Globals.levelMap[nextCoord] && Globals.levelMap[nextCoord].savedChests) {
+        Globals.levelMap[nextCoord].savedChests.forEach(sc => {
+            Globals.chests.push(sc);
+        });
+    } else if (Globals.levelMap[nextCoord]) {
+        // If entering a room for first time OR no chests saved (but maybe existed?)
+        // If visited but savedChests is null, implies no chests.
+        // Wait. spawnChests should be called only if !visited?
+        // But generateLevel creates "visitedRooms" entry? No.
+        // Globals.visitedRooms only stores rooms we stepped in.
+        // Globals.levelMap stores ALL generated rooms.
+        // If we visited (has entry in visitedRooms?), then we use saved state.
+        // If savedChests is null and visited, means 0 chests.
+        // If NOT visited, spawn from template.
+
+        if (!Globals.visitedRooms[nextCoord]) {
+            spawnChests(Globals.levelMap[nextCoord].roomData);
+        }
+    }
+
+    // Spawn Switches (Always reload from template for now)
+    if (Globals.levelMap[nextCoord]) {
+        spawnSwitches(Globals.levelMap[nextCoord].roomData);
+    }
+
+    // Check if Ghost should follow
+    const ghostConfig = Globals.gameData.ghost || { spawn: true, roomGhostTimer: 10000, roomFollow: false };
+    const activeGhost = Globals.enemies.find(e => e.type === 'ghost' && !e.isDead);
+    const shouldFollow = Globals.ghostSpawned && ghostConfig.roomFollow && activeGhost;
+
+    // Calculate Travel Time relative to the door we are exiting
+    let travelTime = 0;
+    if (shouldFollow) {
+        // Determine exit door coordinates (where player is going)
+        let doorX = Globals.player.x, doorY = Globals.player.y;
+        if (dx === 1) { doorX = Globals.canvas.width; doorY = Globals.canvas.height / 2; } // Right
+        else if (dx === -1) { doorX = 0; doorY = Globals.canvas.height / 2; } // Left
+        else if (dy === 1) { doorX = Globals.canvas.width / 2; doorY = Globals.canvas.height; } // Bottom
+        else if (dy === -1) { doorX = Globals.canvas.width / 2; doorY = 0; } // Top
+
+        const dist = Math.hypot(activeGhost.x - doorX, activeGhost.y - doorY);
+        // Speed ~1.2px/frame @ 60fps ~ 0.072px/ms -> ms = dist / 0.072 = dist * 13.8
+        travelTime = dist * 14;
+        log(`Ghost chasing! Distance: ${Math.round(dist)}, Travel Delay: ${Math.round(travelTime)}ms`);
+    }
+
+    Globals.ghostSpawned = false; // Reset Ghost flag (will respawn via timer hack if following)
+    Globals.bulletsInRoom = 0;
+    Globals.hitsInRoom = 0;
+    // Transition to the pre-generated room
+    const nextEntry = Globals.levelMap[nextCoord];
+    if (nextEntry) {
+        // RESET PORTAL STATE ON ROOM CHANGE
+        // This ensures portals from other rooms (like Start/Matrix) don't bleed over.
+        if (Globals.portal) {
+            Globals.portal.active = false;
+            Globals.portal.finished = false;
+            Globals.portal.scrapping = false;
+            Globals.portal.transitioning = false;
+            Globals.portal.color = null; // Reset color override
+            Globals.portal.x = 0;
+            Globals.portal.y = 0;
+        }
+
+        Globals.roomData = nextEntry.roomData;
+
+        // MUSIC SWITCH LOGIC (Trophy Room)
+        if (Globals.introMusic) {
+            let desiredTrack = Globals.levelMusic || Globals.gameData.introMusic;
+
+            if (Globals.roomData.type === 'trophy' || Globals.roomData._type === 'trophy') {
+                desiredTrack = Globals.gameData.trophyMusic || 'assets/music/trophyroom.mp3';
+            }
+
+            // Check if we need to switch
+            // Use loose check for filename match to avoid full URL issues
+            const currentFilename = Globals.introMusic.src ? Globals.introMusic.src.split('/').pop() : "";
+            const targetFilename = desiredTrack ? desiredTrack.split('/').pop() : "";
+
+            if (targetFilename && currentFilename !== targetFilename) {
+                log("Switching Room Music:", currentFilename, "->", targetFilename);
+                Globals.introMusic.src = desiredTrack;
+                if (!Globals.musicMuted && Globals.gameData.music) {
+                    Globals.introMusic.play().catch(e => console.warn("Music Switch Play Blocked", e));
+                }
+            }
+
+        }
+        const firstVisit = !Globals.visitedRooms[nextCoord];
+        //only show intro if it is the first time 
+        if (firstVisit) {
+            Globals.roomIntroEndTime = Globals.roomData.showIntro ? (Date.now() + 2000) : 0;
+        }
+        Globals.visitedRooms[nextCoord] = nextEntry; // Add to visited for minimap
+        if (document.getElementById('roomName')) document.getElementById("roomName").innerText = Globals.roomData.name || "Unknown Room";
+        Globals.canvas.width = Globals.roomData.width || 800;
+        Globals.canvas.height = Globals.roomData.height || 600;
+
+        spawnPlayer(dx, dy, Globals.roomData);
+
+        // REMOVE OLD FREEZE LOGIC
+        // let freezeDelay = (player.roomX === 0 && player.roomY === 0) ? 0 : 1000;
+        // if (roomData.isBoss) freezeDelay = 2000;
+
+        // NEW ROOM FREEZE MECHANIC
+        // "freezeTimer" config (default 2000ms), applies to Player Invuln AND Enemy Freeze
+        const freezeDuration = (Globals.gameData.room && Globals.gameData.room.freezeTimer) ? Globals.gameData.room.freezeTimer : 2000;
+
+        // Skip freeze only for very first start room if desired (optional, maybe keep it consistent)
+        // const actualDuration = (player.roomX === 0 && player.roomY === 0) ? 0 : freezeDuration;
+        const actualDuration = freezeDuration; // Use config consistently
+
+        const now = Date.now();
+        Globals.roomFreezeUntil = now + actualDuration;
+        Globals.player.invulnUntil = Globals.roomFreezeUntil;
+        Globals.roomStartTime = Globals.roomFreezeUntil; // Ghost timer starts AFTER freeze ends
+        Globals.roomNativeStart = now; // ABSOLUTE START TIME (For Speedy Bonus Calculation)
+        log("Globals.roomStartTime set to FreezeUntil: " + Globals.roomStartTime);
+
+        log(`Room Freeze Active: ${actualDuration}ms (Enemies Frozen, Player Invulnerable)`);
+
+        // GHOST FOLLOW LOGIC
+        // If ghost was chasing and follow is on, fast-forward the timer so he appears immediately
+        // EXCLUDE: Start, Boss, Shop, Home, Matrix
+        const isExcluded = Globals.player.roomX === 0 && Globals.player.roomY === 0 ||
+            Globals.roomData.isBoss ||
+            Globals.roomData.type === 'shop' ||
+            Globals.roomData._type === 'home' ||
+            Globals.roomData._type === 'matrix';
+
+        if (shouldFollow && !isExcluded) {
+            log("The Ghost follows you...");
+            const timeAlreadyElapsed = ghostConfig.roomGhostTimer - travelTime;
+            // Clamp so we don't wait forever if travel is huge (max delay 3x timer?) or negative?
+            // If travelTime > ghostTimer, timeAlreadyElapsed is negative, so we wait longer than usual. Correct.
+
+            Globals.roomStartTime = Date.now() - timeAlreadyElapsed;
+            log("Globals.roomStartTime overridden by Ghost Logic: " + Globals.roomStartTime);
+
+            // Set Ghost Entry Point (The door we just came through)
+            // Player is currently AT the door (spawnPlayer just ran)
+            Globals.ghostEntry = {
+                x: Globals.player.x,
+                y: Globals.player.y,
+                vx: dx * 2, // Move in the same direction player entered
+                vy: dy * 2
+            };
+        } else {
+            Globals.ghostEntry = null;
+        }
+
+        emit(EVENTS.ROOM_ENTERED, { x: Globals.player.roomX, y: Globals.player.roomY, room: Globals.roomData, firstVisit });
+
+        const keyUsedForRoom = keyWasUsedForThisRoom; // Apply key usage penalty to next room
+
+        // Immediate Room Bonus if key used (First visit only)
+        if (keyUsedForRoom && !Globals.levelMap[nextCoord].bonusAwarded) {
+            // Use game.json bonuses.key config
+            if (Globals.gameData.bonuses && Globals.gameData.bonuses.key) {
+                const dropped = spawnRoomRewards(Globals.gameData.bonuses.key); // Try to spawn rewards
+
+                if (dropped) {
+                    Globals.levelMap[nextCoord].bonusAwarded = true; // Mark bonus as awarded
+                    Globals.elements.perfect.innerText = "KEY BONUS!"; // Renamed from Room Bonus
+                    Globals.elements.perfect.style.display = 'block';
+                    Globals.elements.perfect.style.animation = 'none';
+                    Globals.elements.perfect.offsetHeight; /* trigger reflow */
+                    Globals.elements.perfect.style.animation = null;
+                    setTimeout(() => Globals.elements.perfect.style.display = 'none', 2000);
+                }
+            }
+        }
+
+        // If you enter a room through a door, it must be open (unlocked)
+        if (Globals.roomData.doors) {
+            const entryDoor = dx === 1 ? "left" : (dx === -1 ? "right" : (dy === 1 ? "top" : "bottom"));
+            if (Globals.roomData.doors[entryDoor]) {
+                Globals.roomData.doors[entryDoor].locked = 0;
+                // Force active so the door exists (fixes Boss Room issue where defaults are 0)
+                Globals.roomData.doors[entryDoor].active = 1;
+                Globals.roomData.doors[entryDoor].hidden = false;
+            }
+        }
+        if (Globals.roomData.isBoss && !nextEntry.cleared) {
+            Globals.bossIntroEndTime = Date.now() + 2000;
+        }
+
+        // --- GOLDEN PATH BONUS ---
+        // Verify player actually completed the golden path, not just entered a boss room without failing
+        if (Globals.roomData.isBoss && !Globals.goldenPathFailed && !nextEntry.goldenBonusAwarded && Globals.goldenPathIndex >= Globals.goldenPath.length - 1) {
+            nextEntry.goldenBonusAwarded = true;
+            log("GOLDEN PATH BONUS AWARDED!");
+            let perfectEl = document.getElementById('perfect');
+
+            perfectEl.innerText = "GOLDEN PATH BONUS!";
+            perfectEl.style.color = "gold";
+            perfectEl.style.display = 'block';
+            perfectEl.style.animation = 'none';
+            perfectEl.offsetHeight; /* trigger reflow */
+            perfectEl.style.animation = null;
+
+            // Reward
+            Globals.player.inventory.bombs += Globals.gameData.rewards.goldenpath.bombs;
+            Globals.player.inventory.keys += Globals.gameData.rewards.goldenpath.keys;
+            Globals.player.hp = Math.min(Globals.player.hp + Globals.gameData.rewards.goldenpath.health, 10); // Heal
+
+            setTimeout(() => {
+                perfectEl.style.display = 'none';
+                perfectEl.style.color = '#e74c3c'; // Reset
+            }, 4000);
+        }
+
+        if (!nextEntry.cleared) {
+            spawnEnemies();
+        } else {
+            Globals.enemies = [];
+        }
+        updateUI();
+        renderDebugForm(); // Refresh form for new room
+    } else {
+        console.error("Critical: Room not found in levelMap at", nextCoord);
+        // Fallback: stay in current room but reset coords
+        Globals.player.roomX -= dx;
+        Globals.player.roomY -= dy;
+    }
+}
+
+export function updateRoomTransitions(doors, roomLocked) {
+    // --- 8. ROOM TRANSITIONS ---
+    const t = 50;
+    // Check if we are in a Trophy Room or Secret Room (Force Unlock logic for exiting)
+    const isSecretExit = (Globals.roomData.type === 'trophy' || Globals.roomData._type === 'trophy' || Globals.roomData.isSecret);
+    const triggerDist = t;
+
+    // PREVENT INSTANT BACK-TRANSITION
+    // Wait for 500ms after room start before allowing another transition
+    // EXCEPTION: Secret Exits can be exited immediately
+    if (!isSecretExit && Date.now() - Globals.roomStartTime < 500) return;
+
+    // Constraint for center alignment
+    const doorW = 50;
+    const shrink = Globals.roomShrinkSize || 0;
+
+    // Unified Door Handler
+    const attemptDoor = (door, dx, dy) => {
+        // 1. Basic Validity & Visibility Check
+        if (!door || !door.active || door.hidden) return;
+
+        // 2. Position Check
+        let inRange = false;
+        if (dx === -1) { // Left
+            const doorY = door.y !== undefined ? door.y : Globals.canvas.height / 2;
+            inRange = (Globals.player.x < triggerDist + shrink) && (Math.abs(Globals.player.y - doorY) < doorW);
+        } else if (dx === 1) { // Right
+            const doorY = door.y !== undefined ? door.y : Globals.canvas.height / 2;
+            inRange = (Globals.player.x > Globals.canvas.width - triggerDist - shrink) && (Math.abs(Globals.player.y - doorY) < doorW);
+        } else if (dy === -1) { // Top
+            const doorX = door.x !== undefined ? door.x : Globals.canvas.width / 2;
+            inRange = (Globals.player.y < triggerDist + shrink) && (Math.abs(Globals.player.x - doorX) < doorW);
+        } else if (dy === 1) { // Bottom
+            const doorX = door.x !== undefined ? door.x : Globals.canvas.width / 2;
+            inRange = (Globals.player.y > Globals.canvas.height - triggerDist - shrink) && (Math.abs(Globals.player.x - doorX) < doorW);
+        }
+
+        if (!inRange) return;
+
+        // 3. Input Check (Directional)
+        let hasKeyInput = false;
+        if (dx === -1) hasKeyInput = (Globals.keys['KeyA'] || Globals.keys['ArrowLeft']);
+        if (dx === 1) hasKeyInput = (Globals.keys['KeyD'] || Globals.keys['ArrowRight']);
+        if (dy === -1) hasKeyInput = (Globals.keys['KeyW'] || Globals.keys['ArrowUp']);
+        if (dy === 1) hasKeyInput = (Globals.keys['KeyS'] || Globals.keys['ArrowDown']);
+
+        if (!hasKeyInput) return;
+
+        // 4. Lock & Access Logic
+        // Force conversion to number, default to 0
+        let lockVal = parseInt(door.locked, 10);
+        if (isNaN(lockVal)) lockVal = 0;
+
+        //console.log(`Door Check: ${dx},${dy} | Locked: ${door.locked} | Parsed: ${lockVal}`);
+
+        let allowed = false;
+        let promptY = Globals.player.y - 60;
+        let promptX = Globals.player.x;
+
+        // Adjust for edges so text doesn't overlap boundary
+        if (dy === -1) promptY = Globals.player.y + 60; // Top door -> shift text below
+        if (dx === -1) promptX = Globals.player.x + 120; // Left door -> shift text right
+        if (dx === 1) promptX = Globals.player.x - 120; // Right door -> shift text left
+
+        // STRICT HIERARCHY: Specific Locks override generic "Unlocked" status
+        if (lockVal === 2) { // Home Key
+            if (Globals.player.inventory.houseKey) {
+                // Interaction Required
+                spawnFloatingText(promptX, promptY, "Press SPACE to open Home Room", "#fff", 2);
+
+            } else {
+                spawnFloatingText(promptX, promptY, "Need House Key!", "#ff0000", 2);
+            }
+        } else if (lockVal === 3) { // Matrix Key
+            if (Globals.player.inventory.matrixKey) {
+                spawnFloatingText(promptX, promptY, "Press SPACE to open Matrix Room", "#fff", 2);
+
+
+            } else {
+                spawnFloatingText(promptX, promptY, "Need Matrix Key!", "#ff0000", 2);
+            }
+        } else if (lockVal === 1) { // Standard Key
+            // Interaction Required (Unified Logic)
+            if (Globals.player.inventory.keys > 0) {
+                log("Press SPACE to open door");
+                spawnFloatingText(promptX, promptY, "Press SPACE", "#fff", 2);
+
+
+            } else if (door.forcedOpen || isSecretExit) {
+                // Allow passing through standard locked door if it's forced open or we are exiting secret room
+                allowed = true;
+            } else {
+                spawnFloatingText(promptX, promptY, "Key Required!", "#ff0000", 2);
+            }
+        } else {
+
+            allowed = true;
+
+        }
+
+        // 5. Execution
+        if (!allowed) {
+            return;
+        }
+
+        // Room Locked Check (Combat Lock)
+        // If the door is ALLOWED (unlocked/key used), we still check if the ROOM itself prevents exit.
+        // Exception: Secret Exits and Forced Open doors bypass Combat Lock.
+        if (roomLocked && !door.forcedOpen && !isSecretExit) {
+            // implicit block by enemies
+            return;
+        }
+
+        changeRoom(dx, dy);
+    };
+
+    attemptDoor(doors.left, -1, 0);
+    attemptDoor(doors.right, 1, 0);
+    attemptDoor(doors.top, 0, -1);
+    attemptDoor(doors.bottom, 0, 1);
+}
+
+export function isRoomLocked() {
+    // Trophy Rooms are NEVER locked, regardless of enemies (trophies) inside
+    // Add logging to verify this is called
+    if (Globals.roomData.type === 'trophy' || Globals.roomData._type === 'trophy' || Globals.roomData.isSecret) {
+        return false;
+    }
+
+    const aliveEnemies = Globals.enemies.filter(en => !en.isDead && !en.indestructible);
+
+    // 1. Any normal enemy -> LOCK
+    const nonGhostEnemies = aliveEnemies.filter(en => en.type !== 'ghost' && en.type !== 'ghost_trophy');
+    if (nonGhostEnemies.length > 0) return true;
+
+    // 2. Ghost enemy -> LOCK only if it has triggered the lock
+    const ghost = aliveEnemies.find(en => en.type === 'ghost');
+    if (ghost && ghost.locksRoom) return true;
+
+    return false;
+}
+
+Globals.isRoomLocked = isRoomLocked;
+
+export function updateRoomLock() {
+    // --- 2. ROOM & LOCK STATUS ---
+    const roomLocked = isRoomLocked();
+
+    // --- GHOST MUSIC LOGIC ---
+    // If not already detected, check if ghost is trapping player
+    const activeGhost = Globals.enemies.find(en => en.type === 'ghost');
+    const isGhostTrap = activeGhost && activeGhost.locksRoom;
+
+    if (isGhostTrap && !Globals.ghostTrapActive) {
+        // Trap Started - FORCE PLAY GHOST MUSIC (Override mute/lock)
+        if (introMusic) {
+            // Store previous state (was it playing Tron?)
+            if (Globals.wasMusicPlayingBeforeGhost === undefined) Globals.wasMusicPlayingBeforeGhost = !introMusic.paused;
+
+            log("GHOST TRAP: Switching to Ghost Music and FORCING Play. Previous:", Globals.wasMusicPlayingBeforeGhost);
+            introMusic.src = Globals.gameData.ghostMusic || 'assets/music/ghost.mp3';
+            introMusic.volume = 0.4; // Force Volume Up (Override mute)
+            // Force Play
+            introMusic.play().then(() => log("Ghost Music Started")).catch((e) => { console.error("Ghost Music Force Play Failed:", e); });
+            Globals.ghostTrapActive = true;
+        }
+    } else if (!isGhostTrap && Globals.ghostTrapActive) {
+        // Trap Ended - Revert to Tron and Previous State
+        if (introMusic) {
+            let revertSrc = Globals.gameData.introMusic;
+            // Check for level override (merged into gameData.music as string?)
+            if (typeof Globals.gameData.music === 'string') {
+                revertSrc = Globals.gameData.music;
+            }
+            introMusic.src = revertSrc;
+            if (Globals.wasMusicPlayingBeforeGhost) {
+                introMusic.play().catch(() => { });
+            } else {
+                introMusic.pause(); // Return to silence if it was silenced
+            }
+            Globals.ghostTrapActive = false;
+            Globals.wasMusicPlayingBeforeGhost = undefined;
+        }
+    }
+    const doors = Globals.roomData.doors || {};
+
+    // Check if we expect enemies but none are present (meaning spawn failed or hasn't happened yet)
+    // This handles the instant-clear racing condition on room entry
+    const expectsEnemies = Globals.roomData.enemies && Globals.roomData.enemies.length > 0;
+    const hasEnemiesList = Globals.enemies && Globals.enemies.length > 0;
+
+    // Auto-fix Dead-on-Arrival Bug (Speedy Bonus Exploit Fix)
+    // If room just started (< 1000ms after freeze ends) and all enemies are dead but shouldn't be
+    const timeSinceFreeze = Date.now() - (Globals.roomFreezeUntil || 0);
+    // Use a negative buffer because freezeUntil might be in future slightly or just passed
+    // We care if we are within the first second of gameplay.
+    const isEarlyGame = timeSinceFreeze > -1500 && timeSinceFreeze < 1000;
+
+    if (!roomLocked && expectsEnemies && hasEnemiesList && !Globals.roomData.cleared && isEarlyGame) {
+        // Check if all spawned enemies are dead (which is impossible for player to do instantly)
+        const allDead = Globals.enemies.every(en => en.isDead || en.hp <= 0);
+
+        if (allDead) {
+            Globals.enemies.forEach(en => {
+                if (en.isDead || en.hp <= 0) {
+                    en.isDead = false;
+                    en.hp = Math.max(en.maxHp || 1, 1);
+                    if (en.baseStats) {
+                        if (!en.baseStats.hp || en.baseStats.hp <= 0) en.baseStats.hp = en.hp;
+                    } else {
+                        en.baseStats = { hp: en.hp, speed: en.speed || 1, damage: en.damage || 1 };
+                    }
+                    en.deathTimer = undefined; // Reset despawn timer
+                }
+            });
+            // Force roomLocked to true for this frame so we don't clear
+            // But relies on isRoomLocked() next frame which will be true (since we revived them)
+            return;
+        }
+    }
+
+    if (expectsEnemies && !hasEnemiesList && !Globals.roomData.cleared) {
+        // Room expects enemies, but none found in list. 
+        // Do not clear. Wait for spawnEnemies() to populate list.
+        return;
+    }
+
+    if (!roomLocked && !Globals.roomData.cleared) {
+        // Prevent clearing room instantly during freeze/spawn time
+        // This stops "Speedy Bonus" from triggering before enemies even spawn
+        if (Globals.roomFreezeUntil && Date.now() < Globals.roomFreezeUntil) return;
+
+        Globals.roomData.cleared = true;
+        emit(EVENTS.ROOM_CLEARED, { x: Globals.player.roomX, y: Globals.player.roomY, room: Globals.roomData });
+        const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`; // Fixed space typo
+        if (Globals.visitedRooms[currentCoord]) Globals.visitedRooms[currentCoord].cleared = true;
+
+        // Trigger Room Rewards
+        if (Globals.roomData.item) {
+            spawnRoomRewards(Globals.roomData.item);
+        }
+
+        // --- SPEEDY BONUS ---
+        // Calculate Time Taken using STABLE timer (Globals.roomNativeStart)
+        // Subtract freeze duration to be fair (only gameplay time counts)
+        const freezeEnd = Globals.roomFreezeUntil || Globals.roomNativeStart || 0;
+        const timeTakenMs = Date.now() - freezeEnd; // Time since freeze ended
+
+        // Require minimum time to disqualify glitches (e.g. 100ms)
+        const isGlitch = timeTakenMs < 100;
+        const speedyLimitMs = (Globals.roomData.speedGoal !== undefined) ? Globals.roomData.speedGoal : 0;
+        log(`Room Cleared! TimeTaken: ${timeTakenMs}ms, Limit: ${speedyLimitMs}ms (Start: ${freezeEnd}, Now: ${Date.now()})`);
+
+        // Fix: check timeTakenMs > 100 to avoid glitch "instant clears"
+        if (speedyLimitMs > 0 && timeTakenMs > 100 && timeTakenMs <= speedyLimitMs) {
+            log("SPEEDY BONUS AWARDED!");
+            Globals.speedyBonusCount++;
+            Globals.speedyBonusSessionCount++;
+            if (Globals.gameData.rewards && Globals.gameData.rewards.speedy) {
+                const dropped = spawnRoomRewards(Globals.gameData.rewards.speedy);
+                if (dropped) {
+                    spawnFloatingText(Globals.player.x, Globals.player.y - 40, "SPEEDY BONUS!", "#3498db");
+                    // Do not reset streak? Speedy is timer based. No streak.
+                }
+            }
+        } else {
+            log("Speedy Bonus Missed (or disabled).");
+        }
+
+        // --- PERFECT BONUS (STREAK) ---
+        // Check if no damage taken in this room AND room had enemies
+        const hasCombat = Globals.roomData.enemies && Globals.roomData.enemies.some(e => (e.count || 0) > 0);
+
+        // Accuracy Check: No Missed Shots (hits >= bullets)
+        // Note: Using >= to allow for piercing/explosions counting > 100% which is fine.
+        const perfectAccuracy = (Globals.hitsInRoom >= Globals.bulletsInRoom);
+
+        // --- PERFECT STREAK ---
+        if (!Globals.player.tookDamageInRoom && hasCombat && perfectAccuracy) {
+            Globals.perfectRoomCount++;
+            Globals.perfectRoomSessionCount++;
+            Globals.perfectStreak++;
+            const goal = Globals.gameData.perfectGoal || 3;
+
+            if (Globals.perfectStreak >= goal) {
+                if (Globals.gameData.rewards && Globals.gameData.rewards.perfect) {
+                    const dropped = spawnRoomRewards(Globals.gameData.rewards.perfect);
+                    if (dropped) {
+                        spawnFloatingText(Globals.player.x, Globals.player.y - 80, "PERFECT BONUS!", "#9b59b6");
+                        Globals.perfectStreak = 0;
+                    }
+                }
+            }
+        } else if (Globals.player.tookDamageInRoom || (hasCombat && !perfectAccuracy)) {
+            Globals.perfectStreak = 0; // Reset streak if hit OR missed a shot
+        }
+
+        // --- NO DAMAGE STREAK ---
+        if (!Globals.player.tookDamageInRoom && hasCombat) {
+            Globals.noDamageStreak++;
+            const goal = Globals.gameData.noDamageGoal || 3;
+            if (Globals.noDamageStreak >= goal) {
+                if (Globals.gameData.rewards && Globals.gameData.rewards.noDamage) {
+                    const dropped = spawnRoomRewards(Globals.gameData.rewards.noDamage);
+                    if (dropped) {
+                        spawnFloatingText(Globals.player.x, Globals.player.y - 40, "NO DAMAGE BONUS!", "#e74c3c");
+                        Globals.noDamageStreak = 0;
+                    }
+                }
+            }
+        } else if (Globals.player.tookDamageInRoom) {
+            Globals.noDamageStreak = 0;
+        }
+
+        // --- SHOOTER STREAK ---
+        if (perfectAccuracy && hasCombat) {
+            Globals.shooterStreak++;
+            const goal = Globals.gameData.shooterGoal || 3;
+            if (Globals.shooterStreak >= goal) {
+                if (Globals.gameData.rewards && Globals.gameData.rewards.shooter) {
+                    const dropped = spawnRoomRewards(Globals.gameData.rewards.shooter);
+                    if (dropped) {
+                        spawnFloatingText(Globals.player.x, Globals.player.y - 60, "SHARP SHOOTER!", "#f39c12");
+                        Globals.shooterStreak = 0;
+                    }
+                }
+            }
+        } else if (hasCombat && !perfectAccuracy) {
+            Globals.shooterStreak = 0;
+        }
+    }
+}
+
+// Helper to show/hide the big text
+export function triggerPerfectText() {
+    Globals.elements.perfect.style.display = 'block';
+    Globals.elements.perfect.style.animation = 'none';
+    Globals.elements.perfect.offsetHeight;
+    Globals.elements.perfect.style.animation = null;
+    setTimeout(() => Globals.elements.perfect.style.display = 'none', 2000);
+}
