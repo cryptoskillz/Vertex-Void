@@ -1,23 +1,23 @@
 {
-    "name": "Key +1",
-    "description": "Adds a key to your inventory",
+    "name": "Matrix Key",
+    "description": "Opens the door to the matrix room",
     "purchasable": {
         "active": true,
-        "purchaseType": "greenshards",
-        "cost": 50
+        "purchaseType": "redshards",
+        "cost": 1000000
     },
-    "location": "rewards/items/inventory/addkey.json",
+    "location": "rewards/items/inventory/addmatrixkey.json",
     "type": "modifier",
     "modify": "player",
     "modifiers": {
-        "inventory.keys": "+1"
+        "inventory.matrixKey": "true"
     },
     "starter": false,
-    "special": false,
+    "special": true,
     "consumed": true,
     "unlocked": {
         "active": true,
-        "modifyType": "session"
+        "modifyType": "perm"
     },
-    "rarity": "common"
+    "rarity": "legendary"
 }

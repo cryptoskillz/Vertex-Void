@@ -1,0 +1,1895 @@
+// Enemies.js - Enemies: spawning, enemy config, the enemy update/draw loop and the ghost.
+// Moved out of Entities.js unchanged (Dec 2026).
+import { Globals } from './Globals.js';
+import { emit, EVENTS } from './Events.js';
+import { log, spawnFloatingText, triggerSpeech } from './Utils.js';
+import { SFX } from './Audio.js';
+import { generateLore } from './Utils.js';
+import { STATES, BOUNDARY } from './Constants.js';
+import { getUnlockedIds } from './Persistence.js';
+import { updateGameStats } from './UI.js';
+import { playerHit } from './Entities.js';
+import { spawnUnlockItem, spawnRoomRewards, spawnCurrencyShard, calculateShardDrop } from './Pickups.js';
+import { spawnBullet, spawnBulletShards } from './Weapons.js';
+
+// Functions will be appended below
+
+// Debug Spawn Helper
+export function spawnEnemyAt(type, x, y, overrides = {}) {
+    if (!Globals.gameData.enemyConfig) return;
+
+    const group = {
+        type: "enemy",
+        variant: type,
+        x: x,
+        y: y
+    };
+
+    // Apply Config & Defaults
+    const inst = {
+        type: 'enemy',
+        x: x, y: y,
+        roomX: Globals.player.roomX,
+        roomY: Globals.player.roomY
+    };
+
+    applyEnemyConfig(inst, group);
+
+    // Ensure Critical Stats
+    inst.hp = overrides.hp || inst.hp || 10;
+    inst.maxHp = inst.hp;
+    inst.size = overrides.size || inst.size || 25;
+    inst.color = overrides.color || inst.color || '#e74c3c';
+    inst.speed = overrides.speed || inst.speed || 1;
+    inst.damage = inst.damage || 1;
+    inst.vx = (Math.random() - 0.5) * inst.speed;
+    inst.vy = (Math.random() - 0.5) * inst.speed;
+    inst.pushback = { x: 0, y: 0 };
+    inst.isDead = false;
+    inst.flashTime = 0;
+
+    // Shape Override
+    if (overrides.shape) inst.shape = overrides.shape;
+
+    // MoveType Override (Static)
+    if (overrides.moveType) {
+        inst.moveType = overrides.moveType;
+        if (inst.moveType === 'static') {
+            inst.speed = 0;
+            inst.vx = 0;
+            inst.vy = 0;
+        }
+    }
+
+    // Assign ID
+    inst.id = Math.random().toString(36).substr(2, 9);
+
+    Globals.enemies.push(inst);
+    log("Debug Spawned Enemy:", type, "at", Math.round(x), Math.round(y));
+}
+
+export function applyEnemyConfig(inst, group) {
+    const config = Globals.gameData.enemyConfig || {
+        variants: ['speedy', 'small', 'large', 'massive', 'gunner', 'turret', 'medium'],
+        shapes: ['circle', 'square', 'triangle', 'hexagon', 'diamond', 'star'],
+        colors: ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#34495e'],
+        variantStats: {},
+        modeStats: {}
+    };
+
+    // 1. Randomise Variant
+    if (group.randomise || group.randomiseVariant) {
+        group.variant = config.variants[Math.floor(Math.random() * config.variants.length)];
+    }
+
+    // 1b. Randomise Shape
+    if (group.randomiseShape) {
+        inst.shape = config.shapes[Math.floor(Math.random() * config.shapes.length)];
+    }
+
+    // 1c. Randomise Colour
+    if (group.randomiseColour) {
+        inst.color = config.colors[Math.floor(Math.random() * config.colors.length)];
+    }
+
+    // 2. Apply Variant Stats
+    inst.variant = group.variant;
+    const stats = config.variantStats[group.variant];
+    if (stats) {
+        if (stats.size) inst.size = (inst.size || 25) * stats.size;
+        if (stats.speed) inst.speed = (inst.speed || 1) * stats.speed;
+        if (stats.hp) inst.hp = Math.max(1, (inst.hp || 10) * stats.hp);
+        if (stats.damage) inst.damage = (inst.damage || 1) * stats.damage;
+        if (stats.gun) inst.gun = stats.gun;
+
+        // Special case for turret moveType
+        if (group.variant === 'turret' && stats.moveType === 'static') {
+            if (!group.moveType) group.moveType = {};
+            if (!group.moveType.type) group.moveType.type = 'static';
+
+            // Fix: Apply to instance immediately
+            inst.moveType = 'static';
+        }
+    }
+
+    // Apply moveType if present in group (explicit logic)
+    if (group.moveType) {
+        inst.moveType = group.moveType;
+        if (group.moveType.type) inst.moveType = group.moveType.type;
+    }
+
+    // 2b. Special Case for Turret Object Schema (New)
+    if (group.turret && group.turret.active) {
+        if (!inst.moveType) inst.moveType = {};
+        // Ensure it's an object if it was a string
+        if (typeof inst.moveType !== 'object') inst.moveType = { type: inst.moveType || 'static' };
+
+        inst.moveType.type = 'static';
+        inst.moveType.x = group.turret.x;
+        inst.moveType.y = group.turret.y;
+
+        // Force static properties
+        inst.speed = 0;
+
+        // Ensure it has a gun if not already assigned (by variant)
+        if (!inst.gun) {
+            const defaults = Globals.gameData.enemyConfig?.turretDefaults;
+            inst.gun = defaults?.gun || "json/rewards/items/guns/enemy/peashooter.json";
+        }
+    }
+
+    // 3. Apply Shape (Only if NOT randomised)
+    if (group.shape && !group.randomiseShape) {
+        inst.shape = group.shape;
+    }
+
+    // Capture Base Stats (After Variant, Before Mode)
+    if (!inst.baseStats) {
+        inst.baseStats = {
+            speed: inst.speed,
+            hp: inst.hp,
+            damage: inst.damage,
+            color: inst.color,
+            size: inst.size
+        };
+    }
+
+    // 4. Apply Mode (Angry)
+    // ALWAYS ANGRY OVERRIDE
+    if (group.alwaysAngry || inst.alwaysAngry) {
+        group.mode = 'angry';
+        inst.alwaysAngry = true;
+    }
+
+    inst.mode = group.mode || 'normal'; // Store mode for rendering
+    if (group.mode === 'angry') {
+        const angryStats = config.modeStats.angry;
+        if (angryStats) {
+            if (angryStats.hp) inst.hp = (inst.hp || 10) * angryStats.hp;
+            if (angryStats.damage) inst.damage = (inst.damage || 1) * angryStats.damage;
+
+            // Special handling for speedy variant speed in angry mode
+            if (group.variant === 'speedy' && angryStats.speedySpeed) {
+                inst.speed = (inst.speed || 1) * angryStats.speedySpeed;
+            } else if (angryStats.speed) {
+                inst.speed = (inst.speed || 1) * angryStats.speed;
+            }
+
+            if (angryStats.color) inst.color = angryStats.color;
+
+            // Angry Timer
+            if (inst.alwaysAngry) {
+                inst.angryUntil = Infinity;
+            } else {
+                const duration = inst.angryTime || angryStats.angryTime;
+                if (duration) {
+                    inst.angryUntil = Date.now() + duration;
+                }
+            }
+        }
+    }
+
+    // 5. Apply Modifiers (Overrides)
+    if (group.modifiers) {
+        Object.assign(inst, group.modifiers);
+    }
+}
+
+export function spawnEnemies() {
+    Globals.enemies = [];
+
+    // TROPHY ROOM LOGIC
+    const rData = Globals.roomData || {};
+
+    if (rData.type === 'trophy' || rData._type === 'trophy') {
+        const stats = (Globals.killStatsTotal && Globals.killStatsTotal.types) ? Globals.killStatsTotal.types : {};
+        if (!stats) console.warn("TROPHY ROOM: No killStatsTotal types found!");
+
+        const sizes = Globals.killStatsTotal.sizes;
+        const types = Object.keys(stats);
+        log("TROPHY LOG: Stats", stats, "Types", types, "sizes", sizes);
+
+        const startX = 100;
+        const startY = 100;
+        const gap = 120;
+        const cols = 7;
+        const templates = Globals.enemyTemplates || {};
+
+        // Calculate Collection Stats (Combinations)
+        const config = Globals.gameData.enemyConfig || {};
+        const variantsList = config.variants || [];
+        const shapesList = config.shapes || [];
+
+        const totalTypes = Object.keys(templates).length;
+        const totalCount = totalTypes * (variantsList.length + shapesList.length);
+
+        const combos = (Globals.killStatsTotal && Globals.killStatsTotal.combos) ? Globals.killStatsTotal.combos : {};
+        const killedCount = Object.keys(combos).length;
+
+        Globals.trophyCounts = { killed: killedCount, total: totalCount };
+
+        // Spawn Ghosts for each Unique Combo
+        const keys = Object.keys(combos);
+        log("TROPHY DEBUG: Keys:", keys, "Templates:", Object.keys(Globals.enemyTemplates || {}).length);
+
+        keys.forEach((key, i) => {
+
+            const parts = key.split('_');
+            let type = parts[0];
+            const suffix = parts.slice(1).join('_');
+
+            let tmpl = templates[type];
+            // Fix: If type is a variant name (turret/gunner), create a base template from it
+            if (!tmpl && (type === 'turret' || type === 'gunner')) {
+                tmpl = { type: type, name: type, size: 25, color: '#95a5a6', speed: 1, hp: 1 };
+            }
+
+            if (!tmpl) tmpl = { type: type, name: type, size: 25, color: '#95a5a6', speed: 1, hp: 1 };
+
+            const en = JSON.parse(JSON.stringify(tmpl));
+            en.id = `trophy_${i}`;
+
+            // Apply Configuration using Game Data
+            const config = Globals.gameData.enemyConfig || {};
+            const variants = config.variants || [];
+            const colors = config.colors || [];
+
+            const shapes = config.shapes || [];
+            let labelParts = [];
+            let variantApplied = false;
+
+            // Fix: Apply variant config if the "type" itself is a variant
+            if (variants.includes(type)) {
+                applyEnemyConfig(en, { variant: type });
+                variantApplied = true;
+            }
+
+            for (let j = 1; j < parts.length; j++) {
+                const p = parts[j];
+                if (variants.includes(p)) {
+                    applyEnemyConfig(en, { variant: p });
+                    variantApplied = true;
+                    labelParts.push(p);
+                    const idx = variants.indexOf(p);
+                    if (colors[idx]) en.color = colors[idx];
+                } else if (shapes.includes(p)) {
+                    en.shape = p;
+                    labelParts.push(p);
+                } else if (p !== 'normal' && p !== 'circle') {
+                    labelParts.push(p);
+                }
+            }
+            if (!variantApplied) applyEnemyConfig(en, { variant: 'medium' });
+
+            const variantsStr = labelParts.length > 0 ? labelParts.join(' ') : "";
+            if (en.name) {
+                en.displayInfo = en.name + (variantsStr ? " " + variantsStr : "");
+            } else {
+                en.displayInfo = variantsStr || "Normal";
+            }
+
+
+            en.killCount = combos[key] || 0;
+
+            // Random Position
+            const w = (Globals.canvas && Globals.canvas.width) || 800;
+            const h = (Globals.canvas && Globals.canvas.height) || 600;
+            en.x = 100 + Math.random() * (w - 200);
+            en.y = 100 + Math.random() * (h - 200);
+
+            en.moveType = (en.type === 'turret' || en.moveType === 'static') ? 'static' : 'wander';
+            en.hostile = false;
+            en.gun = null;
+            en.gunConfig = null;
+            en.indestructible = true;
+            en.hp = 9999;
+            en.isStatDisplay = true;
+            en.solid = false;
+
+            // Safety check for size
+            if (!en.size) en.size = 25;
+
+            // Always assign ghost_trophy type for maximum chattiness
+            en.type = 'ghost_trophy';
+
+            Globals.enemies.push(en);
+            log("Spawned Trophy:", en.type, en.x, en.y, en.color, en.shape, "Stat:", en.isStatDisplay);
+        });
+        return; // Skip normal spawn
+    }
+    //add the invul timer to the freeze until so they invulnerable for the time in player json
+    const freezeUntil = Date.now() + (Globals.gameData.enterRoomFreezeTime || Globals.player.invulTimer || 1000);
+
+    // Only apply invulnerability if NOT in start room
+    if (Globals.player.roomX !== 0 || Globals.player.roomY !== 0) {
+        Globals.player.invulnUntil = freezeUntil;
+    }
+
+    // CHECK SAVED STATE (Persistence)
+    const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`;
+    // If we have specific saved enemies, restore them (PRECISE STATE)
+    if (Globals.levelMap[currentCoord] && Globals.levelMap[currentCoord].savedEnemies) {
+        log("Restoring saved enemies for this room...");
+        Globals.levelMap[currentCoord].savedEnemies.forEach(saved => {
+            const typeKey = saved.templateId || saved.type;
+            const template = Globals.enemyTemplates[typeKey] || { hp: 1, speed: 1, size: 25 }; // fallback
+            const inst = JSON.parse(JSON.stringify(template));
+
+            // Re-attach templateId for next save
+            inst.templateId = typeKey;
+
+            // Overwrite with saved state
+            inst.x = saved.x;
+            inst.y = saved.y;
+            inst.hp = saved.hp;
+            inst.maxHp = saved.maxHp || inst.hp; // Restore Max HP
+            if (saved.moveType) inst.moveType = saved.moveType;
+            if (saved.solid !== undefined) inst.solid = saved.solid;
+            if (saved.indestructible !== undefined) inst.indestructible = saved.indestructible;
+
+            // Standard init
+            inst.frozen = true;
+            inst.freezeEnd = freezeUntil;
+            // Restore invulnerability based on type/indestructible logic
+            inst.invulnerable = inst.indestructible || false;
+
+            // Force Min HP if restored dead or corrupted
+            if (!inst.hp || inst.hp <= 0) {
+                log("Restored enemy HP was 0/Null. Forcing to 1.");
+                inst.hp = 1;
+                inst.maxHp = Math.max(inst.maxHp || 0, 1);
+                // Check and fix baseStats if they carried the corruption
+                if (inst.baseStats && (inst.baseStats.hp <= 0)) inst.baseStats.hp = 1;
+                else if (!inst.baseStats) inst.baseStats = { hp: 1, speed: inst.speed, damage: inst.damage };
+            }
+
+            Globals.enemies.push(inst);
+            log(`Restored Enemy: ${inst.type}, HP: ${inst.hp}`);
+        });
+
+    }
+
+    // START STANDARD SPAWN (Skip if we restored)
+    if (Globals.enemies.length > 0 && !(Globals.levelMap[currentCoord] && Globals.levelMap[currentCoord].haunted)) return;
+
+    // CHECK HAUNTED STATUS
+    // If room is haunted, skip normal enemies and spawn Ghost immediately
+    // const currentCoord = `${player.roomX},${player.roomY}`; // Already defined above
+    if (Globals.levelMap[currentCoord] && Globals.levelMap[currentCoord].haunted) {
+        log("The room is Haunted! The Ghost returns...");
+
+        // Ensure ghostSpawned is true so we don't spawn another one later via timer
+        Globals.ghostSpawned = true;
+
+        const template = Globals.enemyTemplates["ghost"] || { hp: 2000, speed: 1.2, size: 50, type: "ghost" };
+        const inst = JSON.parse(JSON.stringify(template));
+        inst.maxHp = inst.hp; // Ensure Max HP for health bar
+        // Inst config
+        if (Globals.loreData) {
+            // inst.lore = generateLore(inst);
+            inst.lore = {
+                displayName: "Player Snr",
+                fullName: "Player Snr",
+                nickname: "The Departed",
+                title: "Player Snr"
+            };
+        }
+
+        if (Globals.ghostHP !== undefined && Globals.ghostHP > 0) {
+            inst.hp = Globals.ghostHP;
+        } else {
+            Globals.ghostHP = inst.hp;
+        }
+
+        inst.spawnTime = Date.now(); // FIX: Ensure spawnTime is set so lock timer works properly
+
+
+
+        // Standard random placement or center
+        inst.x = Globals.random() * (Globals.canvas.width - 60) + 30;
+        inst.y = Globals.random() * (Globals.canvas.height - 60) + 30;
+        inst.frozen = false; // Active immediately
+        inst.invulnerable = false;
+
+        Globals.enemies.push(inst);
+        SFX.ghost();
+        // return; // Don't skip normal spawns - user wants enemies + ghost
+    }
+
+    // FIX: If room is cleared, do NOT spawn normal enemies (but Ghost still spawns if haunted)
+    if (Globals.roomData.cleared) return;
+
+    // Skip if explicitly set to 0 enemies
+    if (Globals.roomData.enemyCount === 0) return;
+
+    // Handle Explicit Boss Property (e.g. "boss": "enemies/bosses/boss1.json")
+    if (Globals.roomData.boss) {
+        const bossKey = Globals.roomData.boss.split('/').pop().replace('.json', '');
+        const template = Globals.enemyTemplates[bossKey];
+
+        if (template) {
+            log("Spawning Boss from Property:", bossKey);
+            const inst = JSON.parse(JSON.stringify(template));
+            inst.templateId = bossKey;
+
+            // Init Defaults (Avoid Center so portal doesn't trap them)
+            inst.x = (Globals.canvas.width / 2);
+            inst.y = (Globals.canvas.height / 4);
+            if (inst.size) {
+                inst.x -= inst.size / 2;
+                inst.y -= inst.size / 2;
+            }
+
+            // Use template overrides if valid
+            if (template.x !== undefined) inst.x = template.x;
+            if (template.y !== undefined) inst.y = template.y;
+
+            // Standard Init
+            inst.frozen = true;
+            inst.freezeEnd = freezeUntil;
+            inst.invulnerable = true; // Wait for freeze
+
+            // Ensure ID/Key is set for uniqueness/logic
+            inst.isBoss = true;
+
+            // Apply Always Angry stats for explicit bosses
+            if (inst.alwaysAngry) {
+                inst.mode = 'angry';
+                inst.angryUntil = Infinity;
+                if (!inst.baseStats) {
+                    inst.baseStats = {
+                        speed: inst.speed,
+                        hp: inst.hp,
+                        damage: inst.damage,
+                        color: inst.color,
+                        size: inst.size
+                    };
+                }
+                const angryStats = Globals.gameData.enemyConfig?.modeStats?.angry;
+                if (angryStats) {
+                    if (angryStats.hp) inst.hp = (inst.baseStats?.hp || inst.hp || 10) * angryStats.hp;
+                    if (angryStats.damage) inst.damage = (inst.baseStats?.damage || inst.damage || 1) * angryStats.damage;
+                    if (angryStats.speed) inst.speed = (inst.baseStats?.speed || inst.speed || 1) * angryStats.speed;
+                    if (angryStats.color) inst.color = angryStats.color;
+                }
+            }
+
+            Globals.enemies.push(inst);
+        } else {
+            console.error("Boss Template Not Found for key:", bossKey);
+        }
+    }
+
+    // Use roomData.enemies if defined (array of {type, count}), otherwise fallback
+    if (Globals.roomData.enemies && Array.isArray(Globals.roomData.enemies)) {
+        log(`Spawning enemies for room: ${Globals.roomData.name}`, Globals.roomData.enemies);
+        Globals.roomData.enemies.forEach(group => {
+            const template = Globals.enemyTemplates[group.type];
+            log(`Looking for enemy type: ${group.type}, found: ${!!template}`);
+            if (template) {
+                for (let i = 0; i < group.count; i++) {
+                    const inst = JSON.parse(JSON.stringify(template));
+                    inst.templateId = group.type; // Store ID for persistence lookup
+
+                    // NEW: Apply Variants, Modes, and Modifiers
+                    applyEnemyConfig(inst, group);
+
+                    // ASSIGN LORE
+                    if (Globals.loreData) {
+                        inst.lore = generateLore(inst);
+                    }
+
+                    // MERGE moveType from Room Config (Override)
+                    if (group.moveType) {
+                        inst.moveType = { ...(inst.moveType || {}), ...group.moveType };
+                    }
+
+                    // Allow top-level spawn overrides (x, y) from room.json
+                    if (group.x !== undefined) {
+                        inst.moveType = inst.moveType || {};
+                        inst.moveType.x = group.x;
+                    }
+                    if (group.y !== undefined) {
+                        inst.moveType = inst.moveType || {};
+                        inst.moveType.y = group.y;
+                    }
+
+                    // Indestructible Check
+                    if (inst.hp === 0) {
+                        inst.indestructible = true;
+                        inst.hp = 9999; // Set high HP just in case, though we rely on the flag
+                    }
+
+                    // Determine Spawn Position
+                    // User Rule: Use specified X/Y "unless its 0,0 then it will be ignored"
+                    // We check inst.moveType because we just merged it. 
+                    // Or specifically check the group override? User phrasing implies generic behavior.
+
+                    // Helper to check valid coord
+                    const mt = inst.moveType;
+                    let useFixed = false;
+                    let fixedX = 0;
+                    let fixedY = 0;
+
+                    if (mt && typeof mt === 'object') {
+                        if (mt.x !== undefined && mt.y !== undefined) {
+                            // Rule 1: Ignore 0,0 (treat as unset/random)
+                            // Rule 2: user requested "if movetype has x,y start it there" regardless of type
+                            if (mt.x !== 0 || mt.y !== 0) {
+                                useFixed = true;
+                                fixedX = mt.x;
+                                fixedY = mt.y;
+                            }
+                        }
+                    }
+
+                    if (useFixed) {
+                        inst.x = Math.max(30, Math.min(fixedX, Globals.canvas.width - 30));
+                        inst.y = Math.max(30, Math.min(fixedY, Globals.canvas.height - 30));
+                    } else {
+                        inst.x = Globals.random() * (Globals.canvas.width - 60) + 30;
+                        inst.y = Globals.random() * (Globals.canvas.height - 60) + 30;
+
+                        // Guard against bosses spawning in absolute center (portal trap)
+                        if (inst.isBoss || inst.type === 'boss') {
+                            const cx = Globals.canvas.width / 2;
+                            const cy = Globals.canvas.height / 2;
+                            if (Math.hypot(inst.x - cx, inst.y - cy) < 60) {
+                                inst.y = Globals.canvas.height / 4; // Shift up
+                            }
+                        }
+                    }
+                    inst.frozen = true;
+                    inst.freezeEnd = freezeUntil;
+                    inst.invulnerable = true;
+
+                    if (Globals.bossKilled) {
+                        inst.hp = (inst.hp || 1) * 2;
+                        inst.speed = (inst.speed || 1) * 2;
+                        inst.damage = (inst.damage || 1) * 2;
+                    }
+
+                    // Force Min HP
+                    if (!inst.hp || inst.hp <= 0) {
+                        console.warn("Enemy HP was 0/Null on Spawn. Forcing to 1. Original:", inst.hp, "Variant:", group.variant);
+                        inst.hp = 1;
+                        inst.maxHp = Math.max(inst.maxHp || 0, 1);
+                        // Ensure baseStats logic doesn't revert it
+                        if (inst.baseStats && inst.baseStats.hp <= 0) inst.baseStats.hp = 1;
+                    }
+
+                    Globals.enemies.push(inst);
+                    log(`Spawned ${inst.type} (ID: ${group.type}). HP: ${inst.hp}, Index: ${i}`);
+                }
+            } else {
+                console.warn(`Enemy template not found for: ${group.type}`);
+            }
+        });
+    } else {
+        // Fallback: Random Grunts
+        // FILTER: Don't spawn special enemies (Boss, Ghost) as randoms
+        const validKeys = Object.keys(Globals.enemyTemplates).filter(k => !Globals.enemyTemplates[k].special).sort();
+        const randomType = validKeys.length > 0 ? validKeys[Math.floor(Globals.random() * validKeys.length)] : "grunt";
+
+        let count = 3 + Math.floor(Globals.random() * 3);
+        if (Globals.gameData.difficulty) count += Globals.gameData.difficulty;
+
+        const template = Globals.enemyTemplates[randomType] || { hp: 2, speed: 1, size: 25 };
+
+
+        for (let i = 0; i < count; i++) {
+            const inst = JSON.parse(JSON.stringify(template));
+            inst.templateId = randomType; // Store ID for persistence lookup
+            inst.x = Globals.random() * (Globals.canvas.width - 60) + 30;
+            inst.y = Globals.random() * (Globals.canvas.height - 60) + 30;
+            inst.frozen = true;
+            inst.freezeEnd = freezeUntil;
+            inst.invulnerable = true;
+
+            // DIFFICULTY SPIKE: If Boss is Dead, 2x Stats
+            if (Globals.bossKilled) {
+                inst.hp = (inst.hp || 1) * 2;
+                inst.speed = (inst.speed || 1) * 2;
+                inst.damage = (inst.damage || 1) * 2;
+                // Optional: visual indicator?
+                inst.color = "red"; // Make them look angry? or just keep same.
+            }
+
+            Globals.enemies.push(inst);
+        }
+    }
+
+    // --- LATE BINDING: LORE & SPEECH & ANGRY MODE ---
+    Globals.enemies.forEach(en => {
+        // 0. Ensure MaxHP (for health bars)
+        if (!en.maxHp) en.maxHp = en.hp;
+
+        // 1. Generate Lore if missing
+        if (!en.lore && Globals.loreData) {
+            en.lore = generateLore(en);
+        }
+
+        // 2. Global Angry Mode (Boss Killed)
+        if (Globals.bossKilled) {
+            en.mode = 'angry';
+            en.alwaysAngry = true;
+            en.angryUntil = Infinity;
+
+            // Apply Angry Stats immediately
+            const angryStats = (Globals.gameData.enemyConfig && Globals.gameData.enemyConfig.modeStats && Globals.gameData.enemyConfig.modeStats.angry) ? Globals.gameData.enemyConfig.modeStats.angry : null;
+
+            if (angryStats) {
+                if (angryStats.damage) en.damage = (en.baseStats?.damage || en.damage || 1) * angryStats.damage;
+                if (angryStats.speed) en.speed = (en.baseStats?.speed || en.speed || 1) * angryStats.speed;
+                if (angryStats.color) en.color = angryStats.color;
+            }
+        }
+    });
+
+}
+
+export function updateEnemies() {
+    const now = Date.now();
+    const isRoomFrozen = now < Globals.roomFreezeUntil;
+
+    Globals.enemies.forEach((en, ei) => {
+        // 1. Skip if dead
+        if (en.isDead) {
+            en.deathTimer--;
+            if (en.deathTimer <= 0) Globals.enemies.splice(ei, 1);
+            return;
+        }
+
+        // GHOST SPEECH - Idle Chatter
+        if (en.type === 'ghost' || en.type === 'ghost_trophy') triggerSpeech(en, 'idle');
+
+        // ROOM FREEZE OVERRIDE
+        if (isRoomFrozen) {
+            en.frozen = true;
+            en.invulnerable = true;
+        } else {
+            const isEffectFrozen = en.freezeEnd && now < en.freezeEnd;
+            if (!isEffectFrozen) {
+                en.frozen = false;
+                en.invulnerable = false;
+            }
+        }
+
+        // Angry Timer Revert
+        if (en.mode === 'angry' && !en.alwaysAngry && en.angryUntil && now > en.angryUntil) {
+            en.mode = 'normal';
+            if (en.baseStats) {
+                // Revert Stats
+                en.speed = en.baseStats.speed;
+                en.damage = en.baseStats.damage;
+                // HP Handling: Maintain current HP percentage or just cap? 
+                // If we drop max HP (implied by baseStats.hp being lower), we should probably ensure current hp isn't > base.
+                // But en.hp is used as current HP. 
+                // Simple approach: If current HP > base HP, cap it.
+                if (en.hp > en.baseStats.hp) en.hp = en.baseStats.hp;
+
+                en.color = en.baseStats.color;
+
+                // Reset size if we changed it? (Angry doesn't usually change size but safe to have)
+                en.size = en.baseStats.size;
+            }
+        }
+
+        // 2. Frozen/Movement Logic
+        if (!en.frozen) {
+            // --- STATIC MOVEMENT CHECK ---
+            let isStatic = false;
+            if (en.moveType) {
+                if (en.moveType === 'static') isStatic = true;
+                if (typeof en.moveType === 'object' && en.moveType.type === 'static') isStatic = true;
+                // 'track' type (or undefined) falls through to default movement below
+            }
+
+            if (!isStatic) {
+                // --- STEERING BEHAVIORS ---
+                // Determine Move Strategy
+                const isRunAway = en.moveType === 'runAway' || (typeof en.moveType === 'object' && en.moveType.type === 'runAway');
+                const isWander = en.moveType === 'wander';
+
+                // 1. Seek (or Flee) Player
+                let dx = Globals.player.x - en.x;
+                let dy = Globals.player.y - en.y;
+                const distToPlayer = Math.hypot(dx, dy);
+                let dirX = 0, dirY = 0;
+
+                let factor = isRunAway ? -1.0 : 1.0;
+                let isFleeingTrophy = false;
+
+                // --- GHOST TROPHY FLEE LOGIC ---
+                if (en.type === 'ghost_trophy' || (en.type === 'ghost' && (Globals.roomData.type === 'trophy' || Globals.roomData._type === 'trophy'))) {
+                    if (distToPlayer < 150) {
+                        isFleeingTrophy = true;
+                        factor = -1.5; // Flee quickly when close
+                    }
+                }
+
+                if (isFleeingTrophy || (!isWander && distToPlayer > 0.1)) {
+                    // Seek or Flee
+                    dirX = (dx / distToPlayer) * factor;
+                    dirY = (dy / distToPlayer) * factor;
+                } else if (isWander) {
+                    if (en.wanderAngle === undefined) en.wanderAngle = Math.random() * Math.PI * 2;
+                    en.wanderAngle += (Math.random() - 0.5) * 0.5; // Turn slightly
+                    dirX = Math.cos(en.wanderAngle);
+                    dirY = Math.sin(en.wanderAngle);
+                }
+
+                // 2. Avoid Bombs
+                const AVOID_WEIGHT = 4.0;
+                // Heavy enemies (Bosses, Large Variants) don't fear bombs, they kick them.
+                const isHeavy = (en.type === 'boss' || (en.size && en.size >= 35));
+
+                if (!isHeavy) {
+                    for (const b of Globals.bombs) {
+                        if (b.solid && !b.exploding) {
+                            const bdx = en.x - b.x; const bdy = en.y - b.y;
+                            const bDist = Math.hypot(bdx, bdy);
+                            const safeDist = en.size + (b.baseR || 15) + 50;
+                            if (bDist < safeDist) {
+                                const push = (safeDist - bDist) / safeDist;
+                                if (bDist > 0) { dirX += (bdx / bDist) * push * AVOID_WEIGHT; dirY += (bdy / bDist) * push * AVOID_WEIGHT; }
+                            }
+                        }
+                    }
+                } else {
+                    // Heavy Enemy Bomb Kicking Logic
+                    for (const b of Globals.bombs) {
+                        if (b.solid && !b.exploding) {
+                            const dist = Math.hypot(en.x - b.x, en.y - b.y);
+                            // Check simpler collision radius
+                            if (dist < en.size + (b.baseR || 15)) {
+                                // Kick!
+                                const angle = Math.atan2(b.y - en.y, b.x - en.x);
+                                const force = 8.0; // Strong kick
+                                b.vx = Math.cos(angle) * force;
+                                b.vy = Math.sin(angle) * force;
+                                b.moveable = true; // Ensure it slides
+                            }
+                        }
+                    }
+                }
+
+                // 2.2 Avoid Solid Enemies (e.g. Turrets)
+                for (const other of Globals.enemies) {
+                    if (other !== en && !other.isDead && other.solid) {
+                        const odx = en.x - other.x; const ody = en.y - other.y;
+                        const oDist = Math.hypot(odx, ody);
+                        const safeDist = en.size + other.size + 40; // Detection range
+                        if (oDist < safeDist) {
+                            const push = (safeDist - oDist) / safeDist;
+                            if (oDist > 0) {
+                                dirX += (odx / oDist) * push * AVOID_WEIGHT;
+                                dirY += (ody / oDist) * push * AVOID_WEIGHT;
+                            }
+                        }
+                    }
+                }
+
+                // 2.5 Avoid Walls (Stay in Room)
+                const WALL_DETECT_DIST = 30;
+                const WALL_PUSH_WEIGHT = 1.5; // Reduced so they can corner the player
+
+                if (en.x < BOUNDARY + WALL_DETECT_DIST) dirX += WALL_PUSH_WEIGHT * ((BOUNDARY + WALL_DETECT_DIST - en.x) / WALL_DETECT_DIST);
+                if (en.x > Globals.canvas.width - BOUNDARY - WALL_DETECT_DIST) dirX -= WALL_PUSH_WEIGHT * ((en.x - (Globals.canvas.width - BOUNDARY - WALL_DETECT_DIST)) / WALL_DETECT_DIST);
+                if (en.y < BOUNDARY + WALL_DETECT_DIST) dirY += WALL_PUSH_WEIGHT * ((BOUNDARY + WALL_DETECT_DIST - en.y) / WALL_DETECT_DIST);
+                if (en.y > Globals.canvas.height - BOUNDARY - WALL_DETECT_DIST) dirY -= WALL_PUSH_WEIGHT * ((en.y - (Globals.canvas.height - BOUNDARY - WALL_DETECT_DIST)) / WALL_DETECT_DIST);
+
+                // 3. Separation
+                const SEP_WEIGHT = 6.0; // Increased for stronger push
+                Globals.enemies.forEach((other, oi) => {
+                    if (ei === oi || other.isDead) return;
+                    const odx = en.x - other.x; const ody = en.y - other.y;
+                    const odist = Math.hypot(odx, ody);
+                    const checkDist = (en.size + other.size); // Full size check
+                    if (odist < checkDist) {
+                        const overlap = checkDist - odist;
+                        if (odist === 0) {
+                            // Random spread if exact overlap
+                            const rx = (Math.random() - 0.5) * 2;
+                            const ry = (Math.random() - 0.5) * 2;
+                            dirX += rx * 10; dirY += ry * 10;
+                            en.x += rx; en.y += ry; // Hard nudge
+                        } else {
+                            const push = (checkDist - odist) / checkDist;
+                            // Cubic push for steering velocity
+                            const strongPush = push * push * push;
+                            dirX += (odx / odist) * strongPush * SEP_WEIGHT * 5;
+                            dirY += (ody / odist) * strongPush * SEP_WEIGHT * 5;
+
+                            // HARD MOVEMENT RESOLVE (Fix stuck enemies)
+                            const resolveFactor = 0.1;
+                            en.x += (odx / odist) * overlap * resolveFactor;
+                            en.y += (ody / odist) * overlap * resolveFactor;
+                        }
+                    }
+                });
+
+                // 4. Move
+                const finalMag = Math.hypot(dirX, dirY);
+                if (finalMag > 0) {
+                    const vx = (dirX / finalMag) * en.speed;
+                    const vy = (dirY / finalMag) * en.speed;
+
+                    // Collision Check
+                    const isBlocked = (tx, ty) => {
+                        // Check Bombs
+                        for (const b of Globals.bombs) {
+                            if (b.solid && !b.exploding && Math.hypot(tx - b.x, ty - b.y) < en.size + (b.baseR || 15)) return true;
+                        }
+                        // Check Solid Enemies (e.g. Turrets)
+                        for (const other of Globals.enemies) {
+                            if (other === en || other.isDead || !other.solid) continue;
+                            const dist = Math.hypot(tx - other.x, ty - other.y);
+                            if (dist < en.size + other.size) return true;
+                        }
+                        return false;
+                    };
+                    const nextX = en.x + vx; const nextY = en.y + vy;
+
+                    // Helper to clamp
+                    const clampX = (v) => Math.max(BOUNDARY + en.size / 2, Math.min(Globals.canvas.width - BOUNDARY - en.size / 2, v));
+                    const clampY = (v) => Math.max(BOUNDARY + en.size / 2, Math.min(Globals.canvas.height - BOUNDARY - en.size / 2, v));
+
+                    if (!isBlocked(nextX, nextY)) {
+                        en.x = clampX(nextX);
+                        en.y = clampY(nextY);
+                    }
+                    else if (!isBlocked(nextX, en.y)) { en.x = clampX(nextX); }
+                    else if (!isBlocked(en.x, nextY)) { en.y = clampY(nextY); }
+                }
+            } // End !isStatic
+
+            // --- GUN LOGIC ---
+            if (en.gun && typeof en.gun === 'string' && !en.gunConfig) {
+                if (!en.gunLoading) {
+                    en.gunLoading = true;
+                    fetch(en.gun + '?t=' + Date.now())
+                        .then(r => r.json())
+                        .then(d => {
+                            en.gunConfig = d;
+                            en.gunLoading = false;
+                            log(`Loaded Enemy Gun: ${en.gun}`, d.Bullet?.canDamagePlayer ? "Has Damage" : "NO DAMAGE", d);
+                        })
+                        .catch(e => { en.gunConfig = { error: true }; });
+                }
+            }
+            if (en.gunConfig && !en.gunConfig.error && Globals.player.hp > 0) {
+                const dist = Math.hypot(Globals.player.x - en.x, Globals.player.y - en.y);
+                if (dist < 500) {
+                    let fireRate = (en.gunConfig.Bullet?.fireRate || 1) * 1000;
+
+                    // Apply Angry Fire Rate Modifier
+                    if (en.mode === 'angry') {
+                        const config = Globals.gameData.enemyConfig || {};
+                        const angryStats = config.modeStats?.angry;
+                        if (angryStats && angryStats.fireRate) {
+                            fireRate *= angryStats.fireRate;
+                        }
+                    }
+
+                    if (!en.lastShot || now - en.lastShot > fireRate) {
+                        const angle = Math.atan2(Globals.player.y - en.y, Globals.player.x - en.x);
+                        const speed = en.gunConfig.Bullet?.speed || 4;
+                        const vx = Math.cos(angle) * speed; const vy = Math.sin(angle) * speed;
+                        const sx = en.x + Math.cos(angle) * (en.size + 5); const sy = en.y + Math.sin(angle) * (en.size + 5);
+                        spawnBullet(sx, sy, vx, vy, en.gunConfig, "enemy", en);
+                        en.lastShot = now;
+                    }
+                }
+            }
+        } // End !en.frozen
+
+        // 3. Player Collision (Thorns)
+        // Skip for trophy display
+        if (!en.isStatDisplay) {
+            const distToPlayer = Math.hypot(Globals.player.x - en.x, Globals.player.y - en.y);
+            if (distToPlayer < en.size + Globals.player.size) {
+                const baseDmg = Globals.gun.Bullet?.damage || 1;
+                const thornsDmg = baseDmg / 2;
+                if (thornsDmg > 0 && !en.frozen && !en.invulnerable && !en.indestructible) {
+                    en.hp -= thornsDmg;
+                    en.hitTimer = 5;
+                    if (en.hp <= 0 && !en.isDead) { // Kill check handled by shared block below? No, separate logs usually.
+                        // But shared block is safer. Let's rely on falling through.
+                    }
+                }
+                playerHit(en, true, true, true);
+            }
+        }
+
+        // 4. BULLET COLLISION
+        Globals.bullets.forEach((b, bi) => {
+            if (en.isStatDisplay) return;
+            // Skip checks only if invulnerable AND NOT explicitly solid
+            // (Standard enemies are valid targets, but if invulnerable we usually skip unless solid)
+            // Default "solid" to false if undefined? No, standard behavior for invuln is pass-through.
+            // If user sets "solid": true, we process collision even if invuln.
+            if (en.invulnerable && !en.solid) return;
+
+            if (b.ownerType === 'enemy') return;
+            const dist = Math.hypot(b.x - en.x, b.y - en.y);
+            if (dist < en.size + (b.size || 5)) {
+                if (Globals.gun.Bullet?.pierce && b.hitEnemies?.includes(ei)) return;
+
+                // Track Accuracy (Perfect Bonus)
+                Globals.hitsInRoom++;
+                b.hasHit = true;
+
+                let finalDamage = b.damage || 1;
+                const isCrit = Math.random() < (Globals.gun.Bullet?.critChance || 0);
+                if (en.type !== 'ghost' && isCrit) {
+                    finalDamage *= (Globals.gun.Bullet?.critDamage || 2);
+                    en.lastHitCritical = true;
+                    log(`CRIT! Chance: ${Globals.gun.Bullet?.critChance}, Damage: ${finalDamage}`);
+                    SFX.yelp();
+
+                    // Add hit particle
+                    const hitColor = en.color || en.baseStats?.color || 'white';
+                    Globals.particles.push({
+                        x: en.x + (Math.random() - 0.5) * en.size,
+                        y: en.y + (Math.random() - 0.5) * en.size,
+                        vx: (Math.random() - 0.5) * 5,
+                        vy: (Math.random() - 0.5) * 5,
+                        life: 0.5,
+                        maxLife: 0.5,
+                        size: 3,
+                        color: hitColor
+                    });
+                    // Critical Hit Particles (Red + 50% Larger)
+                    for (let i = 0; i < 8; i++) {
+                        Globals.particles.push({
+                            x: b.x,
+                            y: b.y,
+                            vx: (Math.random() - 0.5) * 5, // Explosion velocity
+                            vy: (Math.random() - 0.5) * 5,
+                            life: 1.0,
+                            maxLife: 0.6,
+                            size: (b.size || 5) * 0.75, // 50% larger than normal 0.5 mult
+                            color: "red"
+                        });
+                    }
+                } else {
+                    en.lastHitCritical = false;
+                }
+
+                if (!en.indestructible && !en.invulnerable && Date.now() >= Globals.bossIntroEndTime) { // Only damage if not invuln/indestructible AND intro finished
+                    en.hp -= finalDamage;
+                    if (en.type === 'ghost') Globals.ghostHP = en.hp; // Sync Persistence
+                    en.hitTimer = 10;
+
+                    // Speech: Hit
+                    triggerSpeech(en, 'hit');
+
+                    // Angry After Hit Logic
+                    if (en.angryAfterHit && Math.random() < en.angryAfterHit) {
+                        const config = Globals.gameData.enemyConfig || {};
+                        const angryStats = config.modeStats?.angry;
+                        if (angryStats) {
+                            // Ensure base stats are captured if they weren't already (e.g. if spawned without applyEnemyConfig or weird state)
+                            if (!en.baseStats) {
+                                en.baseStats = {
+                                    speed: en.speed,
+                                    hp: en.hp,
+                                    damage: en.damage,
+                                    color: en.color,
+                                    size: en.size
+                                };
+                            }
+
+                            // If already angry, just extend timer
+                            if (en.mode === 'angry') {
+                                if (!en.alwaysAngry && !Globals.bossKilled) {
+                                    const duration = en.angryTime || angryStats.angryTime;
+                                    if (duration) {
+                                        en.angryUntil = Date.now() + duration;
+                                    }
+                                } else if (Globals.bossKilled) {
+                                    en.alwaysAngry = true;
+                                    en.angryUntil = Infinity;
+                                }
+                            } else {
+                                // Become Angry
+                                en.mode = 'angry';
+
+                                // Apply Angry Stats (similar to applyEnemyConfig)
+                                if (angryStats.damage) en.damage = (en.baseStats.damage || 1) * angryStats.damage;
+
+                                // Special handling for speedy variant speed in angry mode
+                                // We need to check variant. Assuming en.variant is set.
+                                if (en.variant === 'speedy' && angryStats.speedySpeed) {
+                                    en.speed = (en.baseStats.speed || 1) * angryStats.speedySpeed;
+                                } else if (angryStats.speed) {
+                                    // Use base speed * angry multiplier
+                                    en.speed = (en.baseStats.speed || 1) * angryStats.speed;
+                                }
+
+                                if (angryStats.color) en.color = angryStats.color;
+
+                                // Timer
+                                if (en.alwaysAngry) {
+                                    en.angryUntil = Infinity;
+                                } else {
+                                    const duration = en.angryTime || angryStats.angryTime;
+                                    if (duration) {
+                                        en.angryUntil = Date.now() + duration;
+                                    }
+                                }
+
+                                log(`${en.type} became ANGRY!`);
+                                SFX.scream();
+                                spawnFloatingText(en.x, en.y - 30, "RAAAGH!", "red");
+
+                                // Speech: Angry
+                                triggerSpeech(en, 'angry');
+                            }
+                        }
+                    }
+                }
+
+                // Explode/Remove bullet if it hit something solid or took damage
+                // If it took damage, it's a hit.
+                // If it didn't take damage (indestructible/invuln) BUT is solid, it's a hit.
+                SFX.explode(0.08);
+
+                if (en.type !== 'ghost' && Math.random() < (Globals.gun.Bullet?.freezeChance || 0)) {
+                    en.frozen = true;
+                    en.freezeEnd = now + (Globals.gun.Bullet?.freezeDuration || 1000);
+                }
+
+                if (Globals.gun.Bullet?.Explode?.active && !b.isShard) spawnBulletShards(b);
+
+                if (Globals.gun.Bullet?.pierce) {
+                    if (!b.hitEnemies) b.hitEnemies = [];
+                    b.hitEnemies.push(ei);
+                    b.damage *= 0.5;
+                    if (b.damage <= 0.1) Globals.bullets.splice(bi, 1);
+                } else {
+                    Globals.bullets.splice(bi, 1);
+                }
+            }
+        });
+
+        // 5. DEATH CHECK
+        if (en.hp <= 0 && !en.isDead && !en.indestructible) {
+            en.isDead = true;
+            en.deathTimer = 30;
+            log(`Enemy died: ${en.type}`);
+
+            // DROP GREEN SHARDS (Difficulty Based)
+            if (en.type !== 'boss') { // Bosses drop Red Shards separately
+                const amount = calculateShardDrop('green', 'killEnemy', en);
+                //update kill enemy global counter
+                updateGameStats('kill', en);
+
+                if (amount > 0) {
+                    spawnCurrencyShard(en.x, en.y, 'green', amount);
+                }
+
+                // UNLOCK ITEM DROP (New Logic for Normal Enemies)
+                const unlockCfg = en.gunConfig?.unlockItem || en.unlockItem;
+                if (unlockCfg && unlockCfg.active) {
+                    const chance = unlockCfg.unlockChance || 0; // Default 0 for normal enemies unless configured
+                    if (Math.random() <= chance) {
+                        const count = unlockCfg.count || 1;
+                        let finalFilter = (typeof unlockCfg.rarity === 'object') ? unlockCfg.rarity : null;
+                        if (typeof unlockCfg.rarity === 'string') finalFilter = { [unlockCfg.rarity]: true };
+
+                        for (let i = 0; i < count; i++) {
+                            spawnUnlockItem(en.x + (i * 20), en.y, false, finalFilter);
+                        }
+                    }
+                }
+            }
+
+            if (en.type === 'boss') {
+                log("BOSS DEFEATED! The Curse Strengthens... Resetting Rooms!");
+                SFX.explode(0.5);
+
+                // RED SHARD REWARD
+                const amount = calculateShardDrop('red', 'killBoss', en);
+                //update kill enemy global counter
+                updateGameStats('bossKill', en);
+                spawnCurrencyShard(en.x, en.y, 'red', amount);
+
+                Globals.bossKilled = true;
+
+                // UNLOCK ITEM DROP (New Logic for Enemies & Bosses)
+                const unlockCfg = en.gunConfig?.unlockItem || en.unlockItem || Globals.roomData.unlockItem;
+                // Note: en.unlockItem comes from enemy JSON (e.g. Grunt/Tank)
+
+                if (unlockCfg && unlockCfg.active) {
+                    const chance = unlockCfg.unlockChance || 1;
+                    log(`Enemy/Boss Defeated! Checking unlock drop. Chance: ${chance}`);
+
+                    if (Math.random() <= chance) {
+                        const count = unlockCfg.count || 1;
+                        const rarityFilter = (typeof unlockCfg.rarity === 'object') ? unlockCfg.rarity : null;
+                        // If rarity is a string "common", convert to filter? 
+                        // Legacy support: if rarity is string, make object { [str]: true }
+                        let finalFilter = rarityFilter;
+                        if (typeof unlockCfg.rarity === 'string') {
+                            finalFilter = { [unlockCfg.rarity]: true };
+                        }
+
+                        log(`Roll Success! Spawning ${count} unlock items. Filter:`, finalFilter);
+                        for (let i = 0; i < count; i++) {
+                            spawnUnlockItem(en.x + (i * 20), en.y, en.type === 'boss', finalFilter);
+                        }
+                    } else {
+                        log("Unlock Roll Failed.");
+                    }
+                }
+
+                // Clear Rooms
+                Object.keys(Globals.visitedRooms).forEach(key => {
+                    if (key !== `${Globals.player.roomX},${Globals.player.roomY}`) {
+                        if (Globals.levelMap[key]) {
+                            Globals.levelMap[key].cleared = false;
+                            if (Globals.levelMap[key].roomData?.doors) {
+                                Object.values(Globals.levelMap[key].roomData.doors).forEach(d => d.forcedOpen = true);
+                            }
+                        }
+                    }
+                });
+            } else if (en.type === 'ghost') {
+                log("Ghost Defeated!");
+                Globals.ghostKilled = true;
+                if (Globals.gameData.rewards && Globals.gameData.rewards.ghost) {
+                    spawnRoomRewards(Globals.gameData.rewards.ghost, "GHOST BONUS");
+
+                    if (Globals.elements.perfect) {
+                        Globals.elements.perfect.innerText = "GHOST BONUS!";
+                        Globals.elements.perfect.classList.add('show');
+                        setTimeout(() => Globals.elements.perfect.classList.remove('show'), 2000);
+                    }
+
+                    const specialPath = Globals.gameData.rewards.ghost.special?.item;
+                    if (specialPath) {
+                        (async () => {
+                            try {
+                                const cleanPath = specialPath.trim();
+                                const url = (cleanPath.startsWith('json') || cleanPath.startsWith('/json'))
+                                    ? cleanPath
+                                    : ("json" + (cleanPath.startsWith('/') ? cleanPath : '/' + cleanPath));
+                                log("Loading Special Ghost Item:", cleanPath, "->", url);
+
+                                const res = await fetch(`${url}?t=${Date.now()}`);
+                                if (res.ok) {
+                                    const itemData = await res.json();
+                                    Globals.groundItems.push({
+                                        x: en.x, y: en.y,
+                                        data: itemData,
+                                        roomX: Globals.player.roomX, roomY: Globals.player.roomY,
+                                        vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.5) * 5,
+                                        friction: 0.9, solid: true, moveable: true, size: 15, floatOffset: Math.random() * 100
+                                    });
+                                    log("Spawned Special Ghost Item:", itemData.name);
+                                    spawnFloatingText(en.x, en.y - 40, "SPECIAL DROP!", "#e74c3c");
+                                }
+                            } catch (e) { console.error(e); }
+                        })();
+                    }
+                }
+            }
+        }
+    });
+
+    // SPAWN PORTAL IF BOSS IS DEAD     AND NO ENEMIES LEFT
+    // Only spawn portal in the BOSS ROOM
+    const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`;
+    // Check for active threats (ignore indestructible/static like turrets)
+    const activeThreats = Globals.enemies.filter(en => !en.isDead && !en.indestructible);
+
+    const isMatrixRoom = Globals.roomData._type === 'matrix' || Globals.roomData.name === "Guns Lots of Guns";
+
+    if (Globals.roomData.isBoss && activeThreats.length === 0 && !Globals.portal.active && !isMatrixRoom) {
+        Globals.portal.active = true;
+        Globals.portal.scrapping = false; // Reset flags
+        Globals.portal.finished = false;
+        Globals.portal.x = Globals.canvas.width / 2;
+        Globals.portal.y = Globals.canvas.height / 2;
+        log("Room Clear! Spawning Portal.");
+    }
+}
+
+// Rooms the ghost will not enter ("what is she scared of?")
+const GHOST_FREE_ROOM_TYPES = ['boss', 'shop', 'home', 'matrix', 'start'];
+
+function isGhostFreeRoom(room) {
+    if (!room) return false;
+    if (room.isBoss) return true;
+    return GHOST_FREE_ROOM_TYPES.includes(room.type) || GHOST_FREE_ROOM_TYPES.includes(room._type);
+}
+
+export function updateGhost() {
+    if (Globals.gameState !== STATES.PLAY) return;
+
+    // GHOST EXCLUSION: Boss, Shop, Home, Matrix, Start
+    // If we are in these rooms, ensure ghost is gone.
+    if (isGhostFreeRoom(Globals.roomData)) {
+        if (Globals.ghostSpawned) {
+            Globals.enemies = Globals.enemies.filter(e => e.type !== 'ghost' && e.type !== 'ghost_trophy');
+            Globals.ghostSpawned = false;
+            Globals.ghostEntry = null; // Clear entry point
+        }
+        return;
+    }
+
+    // Check if Ghost should spawn
+    const now = Date.now();
+    // Use config from gameData, default if missing
+    const ghostConfig = Globals.gameData.ghost || { spawn: true, roomGhostTimer: 10000 };
+
+    // DELAY: If enemies are still alive (locking the room), hold the timer at zero.
+    // This allows the player to fight without the ghost timer ticking down.
+    // Check purely for combat enemies to avoid circular dependency with isRoomLocked()
+    // EXCEPTION: If ghostEntry is set (ghost is following), we IGNORE this check and spawn immediately.
+    const aliveEnemies = Globals.enemies.filter(en => !en.isDead);
+    const combatMock = aliveEnemies.filter(en => en.type !== 'ghost');
+
+    if (!Globals.ghostEntry && combatMock.length > 0) {
+        Globals.roomStartTime = now;
+        return;
+    }
+
+    // Only spawn if:
+    // 1. Config enabled
+    // 2. Not already spawned in this room
+    // 3. Time exceeded
+    if (ghostConfig.spawn && !Globals.ghostSpawned && (now - Globals.roomStartTime > ghostConfig.roomGhostTimer)) {
+        if (Globals.player.roomX === 0 && Globals.player.roomY === 0) return; // Start room coord (welcome screen spawn) - kept as a backstop
+
+        log("THE GHOST APPEARS!");
+        Globals.ghostSpawned = true;
+        emit(EVENTS.GHOST_APPEARED, { x: Globals.player.roomX, y: Globals.player.roomY });
+
+        // Mark room as Haunted (Persistent)
+        const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`;
+        if (Globals.levelMap[currentCoord]) {
+            Globals.levelMap[currentCoord].haunted = true;
+        }
+
+        // Spawn Ghost
+        const template = Globals.enemyTemplates["ghost"] || {
+            hp: 2000, speed: 1.2, damage: 1000, size: 50, color: "rgba(231, 76, 60, 0.8)", type: "ghost"
+        };
+
+        const inst = JSON.parse(JSON.stringify(template));
+        inst.maxHp = inst.hp; // Ensure Max HP for health bar
+
+        // Assign Name
+        const ghostName = inst.displayName || "Player Snr";
+        inst.lore = {
+            displayName: ghostName,
+            fullName: ghostName,
+            nickname: "The Departed",
+            title: ghostName
+        };
+
+        // Spawn Location   
+        if (Globals.ghostEntry) {
+            // Spawn at the door the player entered
+            inst.x = Globals.ghostEntry.x;
+            inst.y = Globals.ghostEntry.y;
+            // Give it some momentum into the room
+            inst.vx = Globals.ghostEntry.vx || 0;
+            inst.vy = Globals.ghostEntry.vy || 0;
+            Globals.ghostEntry = null; // Consume
+        } else {
+            // Default: Spawn away from player
+            // Simple: Opposite corner or random edge
+            if (Math.random() > 0.5) {
+                inst.x = Globals.player.x > Globals.canvas.width / 2 ? 50 : Globals.canvas.width - 50;
+                inst.y = Math.random() * Globals.canvas.height;
+            } else {
+                inst.x = Math.random() * Globals.canvas.width;
+                inst.y = Globals.player.y > Globals.canvas.height / 2 ? 50 : Globals.canvas.height - 50;
+            }
+        }
+
+        inst.frozen = false; // active immediately
+        inst.invulnerable = false; // Ghost is killable? Or maybe super tanky (high HP in json)
+
+        // Ghost specific: pass through walls? (Needs logic update in updateEnemies if so)
+        // For now, standard movement
+
+        inst.spawnTime = now; // Track when ghost appeared
+        Globals.enemies.push(inst);
+        SFX.ghost(); // Spooky sound!
+    } // End Spawn Check
+
+    // --- ROOM SHRINKING LOGIC & LOCKING ---
+    const ghost = Globals.enemies.find(e => e.type === 'ghost' && !e.isDead);
+    if (ghost) {
+        // Use logic from Game Data (roomGhostTimer)
+        const ghostConfig = Globals.gameData.ghost || { roomGhostTimer: 10000 };
+        const delay = ghostConfig.roomGhostTimer;
+        const elapsed = Date.now() - (ghost.spawnTime || 0);
+
+        // 1. LOCK DOORS (after 1 timer cycle)
+        if (elapsed > delay) {
+            ghost.locksRoom = true;
+        } else {
+            ghost.locksRoom = false;
+        }
+
+        // 2. SHRINK ROOM (after 2 timer cycles)
+        if (elapsed > delay * 2) {
+            if (!ghost.hasSpokenGhostHealth) {
+                // Only speak if we actually have health bar to hide (and it's not already hidden locally)
+                if (!ghost.hideHealth) triggerSpeech(ghost, "", "HEALTH BAR BE GONE!!!!", false);
+
+                ghost.hasSpokenGhostHealth = true;
+                ghost.hideHealth = true; // Local hide, do not modify Global Config
+            }
+
+            // Shrink the room!
+            const maxShrink = (Globals.canvas.width / 2) - 60; // Leave a 120px box
+            if (Globals.roomShrinkSize < maxShrink) {
+                Globals.roomShrinkSize += 0.1; // Slow creep
+            }
+        }
+
+        // 3. GLANCE AT SECRET DOORS
+        // Check if there are any hidden doors in this room
+        const doors = Globals.roomData.doors || {};
+        const hiddenDoors = Object.entries(doors).filter(([dir, d]) => d.active && d.hidden);
+
+        if (hiddenDoors.length > 0) {
+            // Chance to glance
+            if (!ghost.glanceTimer) ghost.glanceTimer = Date.now() + 2000 + Math.random() * 3000;
+
+            if (Date.now() > ghost.glanceTimer) {
+                // Pick a target door
+                const [dir, targetDoor] = hiddenDoors[Math.floor(Math.random() * hiddenDoors.length)];
+
+                // Calculate target point
+                let tx = targetDoor.x ?? Globals.canvas.width / 2;
+                let ty = targetDoor.y ?? Globals.canvas.height / 2;
+                if (dir === 'top') ty = 0;
+                if (dir === 'bottom') ty = Globals.canvas.height;
+                if (dir === 'left') tx = 0;
+                if (dir === 'right') tx = Globals.canvas.width;
+
+                // Set Glance State
+                ghost.glanceTarget = { x: tx, y: ty };
+                ghost.glanceEndTime = Date.now() + 1000; // Look for 1s
+
+                // Reset Timer
+                ghost.glanceTimer = Date.now() + 3000 + Math.random() * 5000;
+                // log("Ghost glancing at secret door:", dir);
+            }
+        }
+    } else {
+        // Reset if ghost is gone
+        if (Globals.roomShrinkSize > 0) {
+            Globals.roomShrinkSize -= 2.0; // Fast expand
+            if (Globals.roomShrinkSize < 0) Globals.roomShrinkSize = 0;
+        }
+    }
+}
+
+export function drawEnemies() {
+
+    // Helper for 3D/Shape Drawing
+    const drawEnemyShape = (ctx, en, x, y, size) => {
+        const shape = en.shape || "circle";
+        const isGhost = en.type === 'ghost' || (en.isStatDisplay && !en.needsKill);
+
+        ctx.beginPath();
+        if (shape === "square") {
+            if (isGhost) {
+                // Square with wavy feet
+                ctx.moveTo(x - size, y + size); // Bottom Left
+                ctx.lineTo(x - size, y - size); // Top Left
+                ctx.lineTo(x + size, y - size); // Top Right
+                ctx.lineTo(x + size, y + size); // Bottom Right
+                // Waves (R -> L)
+                const width = size * 2;
+                const waves = 3;
+                const waveWidth = width / waves;
+                for (let i = 1; i <= waves; i++) {
+                    const waveX = (x + size) - (waveWidth * i);
+                    const waveY = (y + size);
+                    const cX = (x + size) - (waveWidth * (i - 0.5));
+                    const cY = waveY - (size * 0.3);
+                    ctx.quadraticCurveTo(cX, cY, waveX, waveY);
+                }
+                ctx.closePath();
+            } else {
+                ctx.rect(x - size, y - size, size * 2, size * 2);
+            }
+        } else if (shape === "triangle") {
+            if (isGhost) {
+                ctx.moveTo(x, y - size); // Top
+                ctx.lineTo(x + size, y + size); // Bottom Right
+                // Waves
+                const width = size * 2;
+                const waves = 3;
+                const waveWidth = width / waves;
+                for (let i = 1; i <= waves; i++) {
+                    const waveX = (x + size) - (waveWidth * i);
+                    const waveY = (y + size);
+                    const cX = (x + size) - (waveWidth * (i - 0.5));
+                    const cY = waveY - (size * 0.3);
+                    ctx.quadraticCurveTo(cX, cY, waveX, waveY);
+                }
+                ctx.closePath();
+            } else {
+                ctx.moveTo(x, y - size);
+                ctx.lineTo(x + size, y + size);
+                ctx.lineTo(x - size, y + size);
+                ctx.closePath();
+            }
+        } else if (shape === "star") {
+            const spikes = 5;
+            const outerRadius = size;
+            const innerRadius = size / 2;
+            let rot = Math.PI / 2 * 3;
+            let step = Math.PI / spikes;
+
+            if (isGhost) {
+                ctx.moveTo(x, y - outerRadius);
+                // i = 0
+                ctx.lineTo(x + Math.cos(rot) * outerRadius, y + Math.sin(rot) * outerRadius); rot += step;
+                ctx.lineTo(x + Math.cos(rot) * innerRadius, y + Math.sin(rot) * innerRadius); rot += step;
+                // i = 1
+                ctx.lineTo(x + Math.cos(rot) * outerRadius, y + Math.sin(rot) * outerRadius); rot += step;
+                ctx.lineTo(x + Math.cos(rot) * innerRadius, y + Math.sin(rot) * innerRadius); rot += step;
+
+                // SKIRT
+                ctx.lineTo(x + size, y + size);
+                const waves = 3;
+                const waveWidth = (size * 2) / waves;
+                for (let j = 1; j <= waves; j++) {
+                    const waveX = (x + size) - (waveWidth * j);
+                    const waveY = (y + size);
+                    const cX = (x + size) - (waveWidth * (j - 0.5));
+                    const cY = waveY - (size * 0.3);
+                    ctx.quadraticCurveTo(cX, cY, waveX, waveY);
+                }
+
+                // Resume at i = 3 inner (skip bottom points)
+                rot = Math.PI / 2 * 3 + step * 7;
+                ctx.lineTo(x + Math.cos(rot) * innerRadius, y + Math.sin(rot) * innerRadius); rot += step;
+                // i = 4
+                ctx.lineTo(x + Math.cos(rot) * outerRadius, y + Math.sin(rot) * outerRadius); rot += step;
+                ctx.lineTo(x + Math.cos(rot) * innerRadius, y + Math.sin(rot) * innerRadius);
+                ctx.closePath();
+            } else {
+                ctx.moveTo(x, y - outerRadius);
+                for (let i = 0; i < spikes; i++) {
+                    let px = x + Math.cos(rot) * outerRadius;
+                    let py = y + Math.sin(rot) * outerRadius;
+                    ctx.lineTo(px, py);
+                    rot += step;
+                    px = x + Math.cos(rot) * innerRadius;
+                    py = y + Math.sin(rot) * innerRadius;
+                    ctx.lineTo(px, py);
+                    rot += step;
+                }
+                ctx.lineTo(x, y - outerRadius);
+                ctx.closePath();
+            }
+        } else if (shape === "hexagon" || shape === "pentagon") {
+            const sides = shape === "hexagon" ? 6 : 5;
+            const angleStep = (Math.PI * 2) / sides;
+            const startAngle = -Math.PI / 2;
+
+            if (isGhost) {
+                ctx.moveTo(x + size * Math.cos(startAngle), y + size * Math.sin(startAngle));
+                if (sides === 5) {
+                    ctx.lineTo(x + size * Math.cos(startAngle + 1 * angleStep), y + size * Math.sin(startAngle + 1 * angleStep));
+                } else {
+                    ctx.lineTo(x + size * Math.cos(startAngle + 1 * angleStep), y + size * Math.sin(startAngle + 1 * angleStep));
+                    ctx.lineTo(x + size * Math.cos(startAngle + 2 * angleStep), y + size * Math.sin(startAngle + 2 * angleStep));
+                }
+
+                // SKIRT
+                ctx.lineTo(x + size, y + size);
+                const waves = 3;
+                const waveWidth = (size * 2) / waves;
+                for (let j = 1; j <= waves; j++) {
+                    const waveX = (x + size) - (waveWidth * j);
+                    const waveY = (y + size);
+                    const cX = (x + size) - (waveWidth * (j - 0.5));
+                    const cY = waveY - (size * 0.3);
+                    ctx.quadraticCurveTo(cX, cY, waveX, waveY);
+                }
+
+                if (sides === 5) {
+                    ctx.lineTo(x + size * Math.cos(startAngle + 4 * angleStep), y + size * Math.sin(startAngle + 4 * angleStep));
+                } else {
+                    ctx.lineTo(x + size * Math.cos(startAngle + 4 * angleStep), y + size * Math.sin(startAngle + 4 * angleStep));
+                    ctx.lineTo(x + size * Math.cos(startAngle + 5 * angleStep), y + size * Math.sin(startAngle + 5 * angleStep));
+                }
+                ctx.closePath();
+            } else {
+                ctx.moveTo(x + size * Math.cos(startAngle), y + size * Math.sin(startAngle));
+                for (let i = 1; i <= sides; i++) {
+                    const angle = startAngle + i * angleStep;
+                    ctx.lineTo(x + size * Math.cos(angle), y + size * Math.sin(angle));
+                }
+                ctx.closePath();
+            }
+        } else if (shape === "diamond") {
+            if (isGhost) {
+                ctx.moveTo(x, y - size); // Top
+                ctx.lineTo(x + size, y); // Right
+                // Skirt
+                ctx.lineTo(x + size, y + size);
+                const waves = 3;
+                const waveWidth = (size * 2) / waves;
+                for (let j = 1; j <= waves; j++) {
+                    const waveX = (x + size) - (waveWidth * j);
+                    const waveY = (y + size);
+                    const cX = (x + size) - (waveWidth * (j - 0.5));
+                    const cY = waveY - (size * 0.3);
+                    ctx.quadraticCurveTo(cX, cY, waveX, waveY);
+                }
+                ctx.lineTo(x - size, y); // Left
+                ctx.closePath();
+            } else {
+                ctx.moveTo(x, y - size);
+                ctx.lineTo(x + size, y);
+                ctx.lineTo(x, y + size);
+                ctx.lineTo(x - size, y);
+                ctx.closePath();
+            }
+        } else if (en.type === 'ghost' || en.type === 'ghost_trophy' || (isGhost && (shape === 'circle' || !shape))) {
+            const r = size;
+            const h = r * 0.8;
+            ctx.arc(x, y - (r * 0.2), r, Math.PI, 0);
+            ctx.lineTo(x + r, y + h);
+            const waves = 3;
+            const waveWidth = (r * 2) / waves;
+            for (let i = 1; i <= waves; i++) {
+                const waveX = (x + r) - (waveWidth * i);
+                const waveY = (y + h);
+                const cX = (x + r) - (waveWidth * (i - 0.5));
+                const cY = waveY - (r * 0.3);
+                ctx.quadraticCurveTo(cX, cY, waveX, waveY);
+            }
+            ctx.closePath();
+        } else {
+            ctx.arc(x, y, size, 0, Math.PI * 2);
+        }
+    };
+
+    const unlockedIds = getUnlockedIds();
+    const isGlobal3D = Globals.gameData["3dGlasses"] || Globals.gameData["3dglasses"] || unlockedIds.includes('3dGlasses') || unlockedIds.includes('3dglasses') || Globals.player["3dGlasses"] || Globals.player["3dglasses"];
+
+    Globals.enemies.forEach(en => {
+        Globals.ctx.save();
+
+        // --- GLANCE LOGIC (Enhanced for Obviousness) ---
+        // Frequent glances: every 0.5s - 2.5s
+        if (!en.glanceTimer) en.glanceTimer = Date.now() + 2000 + Math.random() * 5000;
+
+        if (Date.now() > en.glanceTimer) {
+            const doors = Globals.roomData.doors || {};
+            const hiddenDoors = Object.entries(doors).filter(([dir, d]) => d.active && d.hidden);
+
+            if (hiddenDoors.length > 0) {
+                const [dir, targetDoor] = hiddenDoors[Math.floor(Math.random() * hiddenDoors.length)];
+                let tx = targetDoor.x ?? Globals.canvas.width / 2;
+                let ty = targetDoor.y ?? Globals.canvas.height / 2;
+                if (dir === 'top') ty = 0;
+                if (dir === 'bottom') ty = Globals.canvas.height;
+                if (dir === 'left') tx = 0;
+                if (dir === 'right') tx = Globals.canvas.width;
+
+                en.glanceTarget = { x: tx, y: ty };
+                // Long Look: 2s
+                en.glanceEndTime = Date.now() + 2000;
+            }
+            // Short Cooldown: 1s - 3s
+            en.glanceTimer = Date.now() + 1000 + Math.random() * 2000;
+        }
+
+        // GHOST EFFECTS
+        let bounceY = 0;
+        let sizeMod = 0;
+
+        // PICTURE FRAME (Unkilled in Trophy Room)
+        if (en.needsKill) {
+            Globals.ctx.save();
+            Globals.ctx.strokeStyle = "#f1c40f"; // Gold Frame
+            Globals.ctx.lineWidth = 5;
+            Globals.ctx.strokeRect(en.x - en.size - 10, en.y - en.size - 10, (en.size * 2) + 20, (en.size * 2) + 20);
+            Globals.ctx.restore();
+        }
+
+        if (en.type === 'ghost' || (en.isStatDisplay && !en.needsKill)) {
+            // Ectoplasmic Wobble
+            const time = Date.now() / 200;
+            bounceY = Math.sin(time) * 5; // Float up and down
+            sizeMod = Math.cos(time) * 2; // Pulse size slightly
+
+            // Translucency (Base 0.8 for better visibility)
+            const baseAlpha = 0.8;
+            Globals.ctx.globalAlpha = en.isDead ? (en.deathTimer / 30) * baseAlpha : baseAlpha;
+            Globals.ctx.globalCompositeOperation = "screen"; // Additive glow
+
+            // Ghostly Glow/Shadow
+            Globals.ctx.shadowBlur = 35;
+            Globals.ctx.shadowColor = en.color || "white";
+        } else {
+            // Standard Death Fade
+            if (en.isDead) Globals.ctx.globalAlpha = en.deathTimer / 30;
+        }
+
+        // Visual Feedback: White for hit, Blue for frozen, Red for normal
+        // Improved: Use invulColour if frozen/invulnerable
+        if (en.hitTimer > 0) {
+            Globals.ctx.fillStyle = en.invulColour || "white";
+            en.hitTimer--; // Countdown the hit flash
+        } else if (en.frozen || en.invulnerable) {
+            Globals.ctx.fillStyle = en.invulColour || "#85c1e9"; // Use invulColour (white) if set, else fallback
+        } else {
+            Globals.ctx.fillStyle = en.color || "#e74c3c";
+        }
+
+
+
+        // DRAWING SHAPE
+        const size = en.size + sizeMod;
+        const currentY = en.y + bounceY;
+
+        // 3D Effect (Extrusion)
+        if (en["3d"] || isGlobal3D) {
+            Globals.ctx.save();
+            Globals.ctx.filter = 'brightness(0.7)'; // Darker shade for sides
+            const depth = 20; // Internal steps
+            for (let d = depth; d > 0; d -= 2) {
+                // More X offset, Less Y offset (Squashed height)
+                drawEnemyShape(Globals.ctx, en, en.x + (d * 0.5), currentY + (d * 0.5), size);
+                Globals.ctx.fill();
+            }
+            Globals.ctx.restore();
+        }
+
+        // Main Shape
+        drawEnemyShape(Globals.ctx, en, en.x, currentY, size);
+        Globals.ctx.fill();
+
+        // RESTORED: Original Ghost Eyes (Large Black) - Now with Glance
+        if (en.type === 'ghost' || en.type === 'ghost_trophy') {
+            Globals.ctx.save(); // Save context for ghost eyes
+            Globals.ctx.globalCompositeOperation = "source-over"; // Reset blend mode
+            Globals.ctx.globalAlpha = 1.0; // Reset alpha to fully opaque
+            Globals.ctx.fillStyle = "black";
+
+            const eyeSize = en.size * 0.3;
+            const eyeXOffset = en.size * 0.4;
+            const lookDist = en.size * 0.15; // How far eyes track player
+
+            // Calculate Look Vector
+            const dx = Globals.player.x - en.x;
+            const dy = Globals.player.y - en.y;
+
+            const d = Math.hypot(dx, dy);
+            let lx = 0, ly = 0;
+            if (d > 0) { lx = (dx / d) * lookDist; ly = (dy / d) * lookDist; }
+
+            // Left Eye
+            Globals.ctx.beginPath();
+            Globals.ctx.arc(en.x - eyeXOffset + lx, en.y + bounceY + ly, eyeSize, 0, Math.PI * 2);
+            Globals.ctx.fill();
+
+            // Right Eye
+            Globals.ctx.beginPath();
+            Globals.ctx.arc(en.x + eyeXOffset + lx, en.y + bounceY + ly, eyeSize, 0, Math.PI * 2);
+            Globals.ctx.fill();
+
+            Globals.ctx.restore();
+        }
+
+        // Draw Name (After Fill to avoid color bleed)
+        if (Globals.gameData.showEnemyNames !== false && en.lore && en.lore.displayName && !en.isDead) {
+            Globals.ctx.save(); // Isolate text styles
+            Globals.ctx.textAlign = "center";
+            Globals.ctx.textBaseline = "bottom";
+            Globals.ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+            Globals.ctx.font = "10px monospace";
+            Globals.ctx.fillText(en.lore.displayName, en.x, en.y - en.size - 5);
+            Globals.ctx.restore();
+            Globals.ctx.restore();
+        }
+
+        // DRAW HEALTH BAR, use ShowGhost health to draw the ghost
+        // DRAW HEALTH BAR
+
+        // STAT DISPLAY (Trophy Room)
+        // STAT DISPLAY (Trophy Room)
+        if (en.isStatDisplay) {
+            Globals.ctx.save();
+            Globals.ctx.fillStyle = "#f1c40f";
+            Globals.ctx.textAlign = "center";
+            Globals.ctx.font = "bold 14px monospace";
+            Globals.ctx.shadowColor = "black";
+            Globals.ctx.shadowBlur = 2;
+
+            if (en.displayInfo) {
+                Globals.ctx.font = "bold 10px monospace";
+                Globals.ctx.fillText(en.displayInfo.toUpperCase(), en.x, en.y - en.size - 10);
+                Globals.ctx.font = "bold 14px monospace";
+            }
+
+            // Calculate Max Kills based on type
+            let maxKills = 1000;
+            const mkc = Globals.gameData.maxKillCount;
+            if (typeof mkc === 'number') {
+                maxKills = mkc;
+            } else if (mkc) {
+                if (en.type === 'boss') maxKills = mkc.boss || 100;
+                else if (en.type === 'ghost') maxKills = mkc.ghost || 1;
+                else maxKills = mkc.normal || 1000;
+            }
+
+            Globals.ctx.fillText(`Kills: ${en.killCount} / ${maxKills}`, en.x, en.y + en.size + 20);
+            Globals.ctx.restore();
+            // Skip Health Bar
+        } else if (Globals.gameData.showEnemyHealth !== false && !en.isDead && en.maxHp > 0 && en.hp <= en.maxHp) {
+            let skipDraw = false;
+
+            // Ghost specific logic
+            if (en.type === 'ghost') {
+                // If globally disabled OR locally hidden (by lock)
+                if (Globals.gameData.showGhostHealth === false || en.hideHealth) {
+                    skipDraw = true;
+                    // Trigger Speech if it happens during lock event?
+                    // No, logic handles speech. Drawing just stops here.
+                }
+            }
+
+            if (!skipDraw) {
+                const barWidth = 30;
+                const barHeight = 4;
+                const yOffset = en.size + 10; // Below enemy
+                const pct = Math.max(0, en.hp / en.maxHp);
+
+                Globals.ctx.save();
+                Globals.ctx.fillStyle = "rgba(0,0,0,0.5)";
+                Globals.ctx.fillRect(en.x - barWidth / 2, en.y + yOffset, barWidth, barHeight);
+
+                Globals.ctx.fillStyle = pct > 0.5 ? "#2ecc71" : (pct > 0.25 ? "#f1c40f" : "#e74c3c");
+                Globals.ctx.fillRect(en.x - barWidth / 2, en.y + yOffset, barWidth * pct, barHeight);
+                Globals.ctx.restore();
+            }
+        }
+
+        // DRAW SPEECH BUBBLE
+        if (en.speech && en.speech.timer > 0) {
+            Globals.ctx.save();
+            Globals.ctx.font = "bold 12px sans-serif";
+            const text = en.speech.text;
+            const textMetrics = Globals.ctx.measureText(text);
+            const w = textMetrics.width + 10;
+            const h = 20;
+            const bX = en.x;
+            const bY = en.y - en.size - 25 - (bounceY || 0); // Above name
+
+            // Bubble Background
+            Globals.ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+            Globals.ctx.strokeStyle = en.speech.color || "white";
+            Globals.ctx.lineWidth = 1;
+
+            // Rounded Rect
+            Globals.ctx.beginPath();
+            Globals.ctx.roundRect(bX - w / 2, bY - h, w, h, 5);
+            Globals.ctx.fill();
+            Globals.ctx.stroke();
+
+            // Text
+            Globals.ctx.fillStyle = en.speech.color || "white";
+            Globals.ctx.textAlign = "center";
+            Globals.ctx.textBaseline = "middle";
+            Globals.ctx.fillText(text, bX, bY - h / 2);
+
+            en.speech.timer--;
+            Globals.ctx.restore();
+            Globals.ctx.restore();
+        }
+
+
+
+
+
+
+        Globals.ctx.fillStyle = "white";
+        Globals.ctx.textAlign = "center";
+        Globals.ctx.textBaseline = "middle";
+        Globals.ctx.font = `bold ${Math.max(10, en.size * 0.8)}px sans-serif`;
+
+        // SKIP TEXT EYES ON GHOST (It has its own eyes)
+        if (en.type !== 'ghost' && en.type !== 'ghost_trophy') {
+
+            // Ensure eye color contrasts with body
+            // Simple check: if body is white/very light, use black eyes? 
+            // For now, default white, but if body is white (invuln), use black?
+            if (en.hitTimer > 0 || en.frozen || en.invulnerable) {
+                Globals.ctx.fillStyle = "black";
+            }
+
+            let eyes = "- -";
+
+            if (en.frozen || (en.invulnerable && en.freezeEnd && Date.now() < en.freezeEnd)) {
+                eyes = "* *";
+            } else if (en.hitTimer > 0) {
+                if (en.lastHitCritical) {
+                    eyes = "* !"; // Manga Style
+                } else {
+                    eyes = "x x";
+                }
+            } else if (en.mode === 'angry') {
+                eyes = "> <";
+            }
+
+            // Calculate Eye Offset to look at player OR Glance Target
+            let aimDx = Globals.player.x - en.x;
+            let aimDy = Globals.player.y - en.y;
+
+            // GLANCE OVERRIDE
+            if (en.glanceTarget && Date.now() < en.glanceEndTime) {
+                aimDx = en.glanceTarget.x - en.x;
+                aimDy = en.glanceTarget.y - en.y;
+            }
+
+            const aimDist = Math.hypot(aimDx, aimDy);
+            const lookOffset = en.size * 0.3; // How far eyes move
+            let eyeX = en.x;
+            let eyeY = en.y + bounceY;
+
+            if (aimDist > 0) {
+                eyeX += (aimDx / aimDist) * lookOffset;
+                eyeY += (aimDy / aimDist) * lookOffset;
+            }
+
+            Globals.ctx.fillText(eyes, eyeX, eyeY);
+        }
+
+        Globals.ctx.restore();
+    });
+
+    // TROPHY ROOM UI Overlay
+
+    if (Globals.roomData && (Globals.roomData.type === 'trophy' || Globals.roomData._type === 'trophy') && Globals.trophyCounts) {
+        const ctx = Globals.ctx;
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 20px monospace';
+        ctx.shadowColor = 'black';
+        ctx.shadowBlur = 4;
+        ctx.fillText(`COLLECTION: ${Globals.trophyCounts.killed} / ${Globals.trophyCounts.total}`, Globals.canvas.width / 2, 80);
+        ctx.font = '12px monospace';
+        ctx.fillText("UNIQUE SPECIES ADDED TO MY COLLECTION", Globals.canvas.width / 2, 100);
+        ctx.restore();
+    }
+}

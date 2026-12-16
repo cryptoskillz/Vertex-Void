@@ -3,6 +3,7 @@ import { JSON_PATHS, DEBUG_FLAGS } from './Constants.js';
 import { SFX, introMusic, fadeIn, fadeOut } from './Audio.js'; // Assuming SFX is exported
 import { log } from './Utils.js';
 import { updateUI } from './UI.js';
+import { saveLoadout, Save, KEYS, wipeEverything } from './Persistence.js';
 
 export function updateDebugEditor() {
     // const selector = Globals.elements.debugSelect;
@@ -78,7 +79,7 @@ export function renderDebugForm() {
             // Sync Runtime Mute
             Globals.musicMuted = !Globals.gameData.music;
 
-            localStorage.setItem('setting_music', Globals.gameData.music);
+            Save.set(KEYS.SETTING_MUSIC, Globals.gameData.music);
 
             if (Globals.gameData.music) {
                 log("Music Enabled");
@@ -97,7 +98,7 @@ export function renderDebugForm() {
             // Sync Runtime Mute
             Globals.sfxMuted = !Globals.gameData.soundEffects;
 
-            localStorage.setItem('setting_sfx', Globals.gameData.soundEffects);
+            Save.set(KEYS.SETTING_SFX, Globals.gameData.soundEffects);
             log(Globals.gameData.soundEffects ? "SFX Enabled" : "SFX Disabled");
             renderDebugForm();
         });
@@ -117,7 +118,7 @@ export function renderDebugForm() {
 
         createBtn("NEW GAME (RESET & RELOAD)", "#2ecc71", () => {
             if (confirm("Reset game data and reload?")) {
-                localStorage.clear();
+                wipeEverything();
                 location.reload();
             }
         });
@@ -128,10 +129,10 @@ export function renderDebugForm() {
             Globals.gameData.debug.log = !Globals.gameData.debug.log;
 
             // Persist (simplified)
-            let saved = JSON.parse(localStorage.getItem('game_data') || '{}');
+            let saved = Save.json(KEYS.GAME_DATA, {});
             if (!saved.debug) saved.debug = {};
             saved.debug.log = Globals.gameData.debug.log;
-            localStorage.setItem('game_data', JSON.stringify(saved));
+            Save.set(KEYS.GAME_DATA, saved);
             // Immediate DOM update
             const debugLog = document.getElementById('debug-log');
             if (logState == "OFF") {
@@ -172,15 +173,13 @@ export function renderDebugForm() {
 
             // 2. Shotgun
             try {
-                // Ensure gun type is updated for persistence/logic
-                Globals.player.gunType = 'shotgun';
-                if (Globals.gameData) Globals.gameData.gunType = 'shotgun';
-
                 log("Fetching Shotgun...");
                 const res = await fetch('json/rewards/items/guns/player/shotgun.json?t=' + Date.now());
                 if (res.ok) {
                     const gunData = await res.json();
+                    if (!gunData.location) gunData.location = 'rewards/items/guns/player/shotgun.json';
                     Globals.gun = gunData;
+                    saveLoadout();
                     log("Shotgun Loaded:", gunData);
                     log("Equipped Shotgun!");
                 } else {
@@ -190,14 +189,13 @@ export function renderDebugForm() {
 
             // 3. Golden Bomb
             try {
-                Globals.player.bombType = 'golden';
-                if (Globals.gameData) Globals.gameData.bombType = 'golden';
-
                 log("Fetching Golden Bomb...");
                 const res = await fetch('json/rewards/items/bombs/golden.json?t=' + Date.now());
                 if (res.ok) {
                     const bombData = await res.json();
+                    if (!bombData.location) bombData.location = 'rewards/items/bombs/golden.json';
                     Globals.bomb = bombData;
+                    saveLoadout();
                     log("Golden Bomb Loaded:", bombData);
                     log("Equipped Golden Bomb!");
                 } else {
@@ -508,7 +506,7 @@ export function renderDebugForm() {
             .catch(e => console.warn("No boss room manifest found:", e));
 
         // Append Shop Rooms (Dynamic)
-        fetch('json/rooms/shops/manfiest.json')
+        fetch('json/rooms/shops/manifest.json')
             .then(res => res.json())
             .then(data => {
                 if (data.rooms) {

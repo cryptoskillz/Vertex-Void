@@ -1,13 +1,22 @@
 import { Globals } from './Globals.js';
-import { STATES, CONFIG, STORAGE_KEYS } from './Constants.js';
+import { emit, EVENTS } from './Events.js';
+import { STATES, CONFIG } from './Constants.js';
 import { drawPortal, drawInactivePortal, drawSwitch } from './Game.js';
 import { introMusic } from './Audio.js';
 // Utils might be needed if logging
 import { log } from './Utils.js';
+import { isStartRoom } from './Level.js';
+import { gunId, bombId, restoreCheckpoint, Save, KEYS, getUnlockedIds, wipeSession } from './Persistence.js';
 
 export function updateFloatingTexts() {
     for (let i = Globals.floatingTexts.length - 1; i >= 0; i--) {
         const ft = Globals.floatingTexts[i];
+
+        // A speech bubble goes away with its speaker (died, or no longer in this room)
+        if (ft.type === 'speech' && ft.target && (ft.target.isDead || !Globals.enemies.includes(ft.target))) {
+            Globals.floatingTexts.splice(i, 1);
+            continue;
+        }
 
         // Follow Target Logic
         if (ft.target && !ft.target.isDead) {
@@ -18,7 +27,7 @@ export function updateFloatingTexts() {
             ft.y += ft.vy;
         }
 
-        ft.life -= 0.02;
+        ft.life -= ft.decay || 0.02;
         if (ft.life <= 0) Globals.floatingTexts.splice(i, 1);
     }
 }
@@ -30,49 +39,58 @@ export function drawFloatingTexts() {
         Globals.ctx.font = "bold 12px monospace";
 
         if (ft.type === 'speech') {
-            // Measure text
+            // Full opacity until the last quarter of its life, then fade
+            Globals.ctx.globalAlpha = Math.min(1, ft.life * 4);
             const metrics = Globals.ctx.measureText(ft.text);
-            const w = metrics.width + 10;
+            const w = Math.ceil(metrics.width + 10);
             const h = 20;
-            const x = Math.floor(ft.x - w / 2); // Pixel perfect align
-            const y = Math.floor(ft.y - h);
+            const tail = 6;
+            const margin = 4;
+            const cw = Globals.canvas.width;
+            const ch = Globals.canvas.height;
+
+            // Keep the bubble inside the screen: slide it sideways at the edges, and put it
+            // under the speaker when there's no room above.
+            let x = Math.floor(ft.x - w / 2);
+            x = Math.max(margin, Math.min(cw - w - margin, x));
+            let y = Math.floor(ft.y - h);
+            let below = false;
+            if (y < margin) {
+                below = true;
+                const t = ft.target;
+                y = Math.floor(t ? t.y + (t.size || 0) + 12 : ft.y + 30) + tail;
+            }
+            y = Math.max(margin, Math.min(ch - h - margin, y));
+            // Tail points at the speaker, but stays on the bubble
+            const tx = Math.max(x + 6, Math.min(x + w - 6, Math.floor(ft.x)));
 
             Globals.ctx.lineWidth = 2; // Thicker border for 8-bit feel
             Globals.ctx.strokeStyle = "black";
             Globals.ctx.fillStyle = "white";
 
-            // Draw Box (Sharp Edges)
+            // Box (sharp edges)
             Globals.ctx.beginPath();
             Globals.ctx.rect(x, y, w, h);
             Globals.ctx.fill();
             Globals.ctx.stroke();
 
-            // Draw Tail (Simple Triangle)
+            // Tail: under the box normally, on top of it when the bubble sits below the speaker
+            const edge = below ? y : y + h;
+            const tip = below ? y - tail : y + h + tail;
             Globals.ctx.beginPath();
-            Globals.ctx.moveTo(Math.floor(ft.x), y + h);
-            Globals.ctx.lineTo(Math.floor(ft.x - 5), y + h + 6);
-            Globals.ctx.lineTo(Math.floor(ft.x + 5), y + h);
-            Globals.ctx.stroke(); // Stroke first for outline? No, complex.
-            // Fill tail to hide box stroke overlap
-            Globals.ctx.fill();
-
-            // Re-stroke box bottom segment to clean up? 
-            // Actually, for simple 8-bit, just a small triangle sticking out is fine.
-            // Let's just draw the tail shape filled and stroked.
-
-            Globals.ctx.beginPath();
-            Globals.ctx.moveTo(Math.floor(ft.x), y + h);
-            Globals.ctx.lineTo(Math.floor(ft.x + 4), y + h);
-            Globals.ctx.lineTo(Math.floor(ft.x), y + h + 6); // Pointy bit
-            Globals.ctx.lineTo(Math.floor(ft.x - 4), y + h);
+            Globals.ctx.moveTo(tx + 4, edge);
+            Globals.ctx.lineTo(tx, tip);
+            Globals.ctx.lineTo(tx - 4, edge);
             Globals.ctx.fill();
             Globals.ctx.stroke();
+            // Cover the box border where the tail joins it
+            Globals.ctx.fillRect(tx - 3, edge - 1, 6, 2);
 
-            // Draw Text (Black, centered)
+            // Text (black, centred)
             Globals.ctx.fillStyle = "black";
-            Globals.ctx.textAlign = "center"; // Align to center of bubble
+            Globals.ctx.textAlign = "center";
             Globals.ctx.textBaseline = "middle";
-            Globals.ctx.fillText(ft.text, Math.floor(ft.x), Math.floor(y + h / 2));
+            Globals.ctx.fillText(ft.text, x + w / 2, Math.floor(y + h / 2));
         } else {
             // Normal Floating Text
             Globals.ctx.textAlign = "center"; // Ensure normal text is also centered?
@@ -133,8 +151,8 @@ export function updateWelcomeScreen() {
     }
 
 
-    const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
-    const hasSave = localStorage.getItem('game_unlocks') || unlockedIds.length > 0;
+    const unlockedIds = getUnlockedIds();
+    const hasSave = Save.str(KEYS.UNLOCKS) || unlockedIds.length > 0;
     const startText = hasSave
         ? 'Press any key to continue<br><div style="margin-top:8px; font-size:0.8em; color:#e74c3c;">Press <span class="key-badge">N</span> to Delete Save</div>'
         : 'Press any key to start';
@@ -170,7 +188,7 @@ export function updateWelcomeScreen() {
 export async function updateUI() {
     //check the game has started
     if (Globals.gameState != 1) return;
-    const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+    const unlockedIds = getUnlockedIds();
 
     //show stats panel
     if (Globals.gameData.showStatsPanel == true || unlockedIds.includes("statsPanel")) {
@@ -190,9 +208,10 @@ export async function updateUI() {
         const bombEl = document.getElementById('bombs')
         const bombCount = Globals.player.inventory.bombs || 0;
         const maxBombs = Globals.player.inventory.maxBombs || 10;
-        if (Globals.player.bombType != "") {
+        const currentBomb = bombId();
+        if (currentBomb) {
             //white for normal, red for red, and yellow for golden
-            const bombColor = (Globals.player.bombType || 'normal') === 'normal' ? '#fff' : (Globals.player.bombType === 'red' ? '#e74c3c' : '#f1c40f');
+            const bombColor = currentBomb === 'red' ? '#e74c3c' : (currentBomb === 'golden' ? '#f1c40f' : '#fff');
             bombEl.innerText = `${bombCount}/${maxBombs}`;
             bombEl.style.color = bombColor;
         } else {
@@ -369,7 +388,7 @@ export function drawTutorial() {
     // --- Start Room Tutorial Text ---
     // Show in start room (0,0) if it is NOT a boss room
 
-    if (Globals.roomData.name == "The Beginning" && Globals.player.roomX === 0 && Globals.player.roomY === 0 && !Globals.roomData.isBoss && !STATES.DEBUG_START_BOSS && !STATES.DEBUG_TEST_ROOM) {
+    if (isStartRoom() && !STATES.DEBUG_START_BOSS && !STATES.DEBUG_TEST_ROOM) {
         Globals.ctx.save();
 
         //update start room name in the UI
@@ -406,7 +425,7 @@ export function drawTutorial() {
         drawKey("D", lx + 45, ly);
 
         // SHOOT (Arrows)
-        if (Globals.player.gunType || Object.keys(Globals.gun).length > 0) {
+        if (gunId()) {
             const rx = Globals.canvas.width - 200;
             Globals.ctx.fillText("SHOOT", rx, ly - 90);
             Globals.ctx.beginPath();
@@ -431,11 +450,11 @@ export function drawTutorial() {
         if (Globals.gameData.music) actions.push({ label: "MUSIC", key: "0" });
         if (Globals.gameData.soundEffects) actions.push({ label: "SFX", key: "9" });
 
-        if (Globals.player.bombType || Object.keys(Globals.bomb || {}).length > 0) {
+        if (bombId()) {
             actions.push({ label: "BOMB", key: "B" });
         }
 
-        actions.push({ label: "NEW RUN", key: "T" });
+        actions.push({ label: "NEW RUN", key: "N" });
 
         actions.push({ label: "RESTART", key: "R" });
 
@@ -453,7 +472,7 @@ export function drawTutorial() {
 /*
 export function drawStatsPanel() {
     //get the ids
-    const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+    const unlockedIds = getUnlockedIds();
     //check for minimap
     const statsPanel = Globals.gameData.showStatsPanel || unlockedIds.includes('statsPanel');
     if (Globals.gameData && statsPanel === false) {
@@ -470,7 +489,7 @@ export function drawStatsPanel() {
 export function drawMinimap() {
     if (!Globals.mctx) return; // Safety check
     //get the ids
-    const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+    const unlockedIds = getUnlockedIds();
     //check for minimap
     const showMinimap = Globals.gameData.showMinimap || unlockedIds.includes('minimap');
 
@@ -802,14 +821,10 @@ export function showCredits() {
 
         // Return to Welcome
         // Clear SESSION DATA (Level, Inventory) but KEEP UNLOCKS
-        STORAGE_KEYS.SESSION_WIPE.forEach(key => localStorage.removeItem(key));
+        wipeSession();
 
-        // Ensure the player doesn't restart with weapons from the completed run
-        // BUT keep base_gun and base_bomb so the new run has the right fallback defaults
-        const runWipeKeys = [
-            'current_gun', 'current_bomb', 'current_gun_config', 'current_bomb_config'
-        ];
-        runWipeKeys.forEach(k => localStorage.removeItem(k));
+        // The next run starts from the checkpoint loadout, not the weapons from the completed run
+        restoreCheckpoint();
 
         // Use Global Helper to Reset State & Go to Welcome
         if (Globals.goToWelcome) {
@@ -829,15 +844,18 @@ export function updateGameStats(statType, data) {
         Globals.killEnemyCount++;
         Globals.killEnemySessionCount++;
         trackEnemyKill(data);
+        emit(EVENTS.ENEMY_KILLED, { enemy: data });
     }
     if (statType === 'bossKill') {
         Globals.killBossCount++;
         Globals.killBossSessionCount++;
         trackEnemyKill(data);
+        emit(EVENTS.BOSS_KILLED, { enemy: data });
     }
     if (statType === 'death') {
         Globals.playerDeathCount++;
         Globals.playerDeathSessionCount++;
+        emit(EVENTS.PLAYER_DIED);
     }
     saveGameStats();
 }
@@ -913,11 +931,11 @@ export function saveGameStats() {
         ghostTime: Globals.ghostTimeSurvived,
         killStats: Globals.killStatsTotal
     };
-    localStorage.setItem('rogue_stats', JSON.stringify(stats));
+    Save.set(KEYS.STATS, stats);
 }
 
 export function loadGameStats() {
-    const saved = localStorage.getItem('rogue_stats');
+    const saved = Save.str(KEYS.STATS);
     if (saved) {
         const stats = JSON.parse(saved);
         Globals.killEnemyCount = stats.kills || 0;
@@ -931,7 +949,7 @@ export function loadGameStats() {
         Globals.killStatsTotal = stats.killStats || { types: {}, variants: {}, sizes: {} };
 
         // Load Level Splits (Separate Key for array)
-        const splits = localStorage.getItem('rogue_level_splits');
+        const splits = Save.str(KEYS.LEVEL_SPLITS);
         if (splits) Globals.levelSplits = JSON.parse(splits);
     } else {
         saveGameStats(); // Init if missing

@@ -50,30 +50,4 @@ export const DEBUG_FLAGS = {
     SPAWN_MODS_BULLET: true
 };
 
-export const STORAGE_KEYS = {
-    SESSION_WIPE: [
-        'rogue_player_state',
-        'rogue_transition',
-        'rogue_current_level'
-        // NOTE: Weapons (current_gun_config, etc.) are explicitly excluded here. 
-        // Game.js `initGame()` handles weapon wiping separately via the `isRestart` flag 
-        // so that returning to the Main Menu or using debug teleport keys doesn't wipe active loadouts!
-    ],
-    HARD_RESET: [
-        'rogue_player_state',
-        'rogue_transition',
-        'current_gun',
-        'current_bomb',
-        'current_gun_config',
-        'current_bomb_config',
-        'rogue_current_level',
-        'base_gun',
-        'base_bomb',
-        'rogue_stats',
-        'game_unlocked_ids',
-        'game_unlocks',
-        'base_gun_config',
-        'base_bomb_config',
-        'currency_red'
-    ]
-};
+// Save keys and wipe lists live in Storage.js (KEYS, SESSION_KEYS, HARD_RESET_KEYS).

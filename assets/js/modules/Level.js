@@ -1,6 +1,16 @@
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 
+// The start room is only ever the first room (0,0) of a level, and never a boss room
+export function isStartRoom(room = Globals.roomData, roomX = Globals.player?.roomX, roomY = Globals.player?.roomY) {
+    return !!room && roomX === 0 && roomY === 0 && !room.isBoss && (room._type === 'start' || room.type === 'start');
+}
+
+// Plain room used when a level has no room pool (e.g. levels 2 and 3)
+function makeEmptyRoom(width = 800, height = 600) {
+    return { name: "", description: "", hardness: 0, enemies: [], enemyCount: 0, doors: {}, width, height };
+}
+
 export function generateLevel(length) {
     let path = ["0,0"];
     let cx = 0, cy = 0;
@@ -121,8 +131,10 @@ export function generateLevel(length) {
             if (key) upgradeTmpl = Globals.roomTemplates[key];
         }
         if (upgradeTmpl) {
-            upgradeCoord = "-1,0";
-            if (!fullMapCoords.includes(upgradeCoord)) {
+            // Prefer left of start, but never on the golden path (it would replace a required room)
+            const startNeighbours = ["-1,0", "1,0", "0,-1", "0,1"];
+            upgradeCoord = startNeighbours.find(c => !Globals.goldenPath.includes(c)) || null;
+            if (upgradeCoord && !fullMapCoords.includes(upgradeCoord)) {
                 fullMapCoords.push(upgradeCoord);
             }
             log("Upgrade Room forced to left of start:", upgradeCoord);
@@ -155,6 +167,8 @@ export function generateLevel(length) {
         // Priority: Dead Ends (1 neighbor) AND Distance > 1 from Start
         let candidates = fullMapCoords.filter(c => {
             if (c === "0,0" || c === Globals.bossCoord || c === upgradeCoord) return false;
+            // Shop doors are key-locked, so it must never sit on the golden path
+            if (Globals.goldenPath.includes(c)) return false;
 
             const [x, y] = c.split(',').map(Number);
 
@@ -175,6 +189,7 @@ export function generateLevel(length) {
             // Fallback: Pick random valid (Distance > 1)
             let backup = fullMapCoords.filter(c => {
                 if (c === "0,0" || c === Globals.bossCoord || c === upgradeCoord) return false;
+                if (Globals.goldenPath.includes(c)) return false;
                 const [x, y] = c.split(',').map(Number);
                 return (Math.abs(x) + Math.abs(y) > 1);
             });
@@ -182,6 +197,25 @@ export function generateLevel(length) {
             if (backup.length > 0) {
                 shopCoord = backup[Math.floor(Globals.random() * backup.length)];
                 log("Shop placed at (Random - No DeadEnd):", shopCoord);
+            } else {
+                // Last resort: grow a new dead end off the golden path for the shop
+                for (const host of Globals.goldenPath) {
+                    if (host === Globals.bossCoord) continue;
+                    const [hx, hy] = host.split(',').map(Number);
+                    const spot = dirs
+                        .map(d => `${hx + d.dx},${hy + d.dy}`)
+                        .find(c => {
+                            if (fullMapCoords.includes(c) || c === upgradeCoord) return false;
+                            const [x, y] = c.split(',').map(Number);
+                            return Math.abs(x) + Math.abs(y) > 1;
+                        });
+                    if (spot) {
+                        shopCoord = spot;
+                        fullMapCoords.push(spot);
+                        log("Shop placed at (New Dead End):", shopCoord, "off", host);
+                        break;
+                    }
+                }
             }
         }
     }
@@ -299,7 +333,7 @@ export function generateLevel(length) {
     // Legacy Secret Room Logic (keep for other levels or generic secrets)
     // Filter out Trophy/Home/Matrix rooms from being spawned generically,
     // as they are handled by the cluster logic above.
-    let secretRoomTemplates = Globals.gameData.secrectrooms || [];
+    let secretRoomTemplates = Globals.gameData.secretrooms || [];
     secretRoomTemplates = secretRoomTemplates.filter(tmplPath => {
         if (!tmplPath) return false;
         if (Globals.gameData.trophyRoom && Globals.gameData.trophyRoom.active && (tmplPath.includes(Globals.gameData.trophyRoom.room) || Globals.gameData.trophyRoom.room.includes(tmplPath))) return false;
@@ -371,7 +405,7 @@ export function generateLevel(length) {
             const tmplPath = Globals.secretRooms[coord];
             // Try to find it in templates (assuming loaded by key)
             // Keys in roomTemplates are usually "json/rooms/..." or just "room_name" if legacy
-            // The gameData.secrectrooms has full path "/json/rooms/..."
+            // The gameData.secretrooms has full path "/json/rooms/..."
             // We might need to strip leading slash or match strictly
             const cleanPath = tmplPath.startsWith('/') ? tmplPath.substring(1) : tmplPath;
 
@@ -407,8 +441,8 @@ export function generateLevel(length) {
                     log("Keys Available:", keys);
                 }
             } else {
-                console.warn(`No Normal Room Keys allowed for filter! Fallback to Start Room.`);
-                template = startTmpl; // Last resort
+                // No room pool for this level: use an empty room, never a copy of the start room
+                template = makeEmptyRoom(startTmpl?.width, startTmpl?.height);
             }
         }
 
@@ -420,7 +454,7 @@ export function generateLevel(length) {
                 console.error(`Missing NORMAL template for coord: ${coord}.`);
             }
             console.warn("Available Templates Keys:", Object.keys(Globals.roomTemplates));
-            template = startTmpl || { width: 800, height: 600, name: "Empty Error Room", doors: {} };
+            template = { ...makeEmptyRoom(startTmpl?.width, startTmpl?.height), name: "Empty Error Room" };
         }
 
         // Deep copy template

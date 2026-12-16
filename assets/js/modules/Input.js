@@ -43,6 +43,7 @@ export function setupInput(callbacks) {
         if (Globals.gameState === STATES.GAMEOVER) {
             if (e.code === 'Enter') callbacks.goToWelcome();
             if (e.code === 'KeyR') callbacks.restartGame();
+            if (e.code === 'KeyN') callbacks.newRun(); // matches the "New Run (N)" button
 
             // "Revive" hack (C / M)
             if (e.code === 'KeyM' || e.code === 'KeyC') {
@@ -112,8 +113,7 @@ export function setupInput(callbacks) {
                 return;
             }
 
-            // Trigger New Run directly on T
-            if (e.code === 'KeyT' || e.code === 'KeyP') {
+            if (e.code === 'KeyP') {
                 // Let handleGlobalInputs handle it, or call here
                 return; // Allow propagation to handleGlobalInputs?
             }
@@ -187,15 +187,16 @@ export function handleGlobalInputs(callbacks) {
         }
     }
 
-    // New Run (T) - Restart Current Level, New Seed (Debug Only?)
-    // User requested "T & Y do nothing if debug not active"
-    if (isDebug && Globals.keys['KeyT']) {
-        log("New Run key pressed (T). Target: Current Level.");
-        if (Globals.ghostSpawned) return;
-        if (Globals.gameState === STATES.PLAY || Globals.gameState === STATES.GAMEOVER || Globals.gameState === STATES.WIN || Globals.gameState === STATES.GAMEMENU || Globals.gameState === STATES.START || Globals.ghostKilled) {
+    // New Run (N) - same as the "New Run (N)" button: fresh seed, weapons back to the checkpoint.
+    // Not on the welcome screen (N opens the delete-save prompt there) and not on game over
+    // (the keydown handler in setupInput already handles N there).
+    if (Globals.keys['KeyN']) {
+        if (Globals.ghostSpawned) return; // the ghost won't let you leave (Game.js answers)
+        if (Globals.gameState === STATES.PLAY || Globals.gameState === STATES.WIN || Globals.gameState === STATES.GAMEMENU || Globals.ghostKilled) {
+            Globals.keys['KeyN'] = false;
             if (callbacks.newRun) {
-                log("Calling newRun(null, true)...");
-                callbacks.newRun(null, true).catch(err => console.error("newRun failed:", err));
+                log("New Run key pressed (N).");
+                callbacks.newRun().catch(err => console.error("newRun failed:", err));
                 return true;
             }
         }

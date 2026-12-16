@@ -1,22 +1,19 @@
 import { Globals } from './Globals.js';
-import { STATES, BOUNDARY, DOOR_SIZE, DOOR_THICKNESS, CONFIG, DEBUG_FLAGS, JSON_PATHS, STORAGE_KEYS } from './Constants.js';
-import { log, deepMerge, triggerSpeech, generateLore, spawnFloatingText } from './Utils.js';
+import { emit, EVENTS } from './Events.js';
+import { STATES, DEBUG_FLAGS, JSON_PATHS } from './Constants.js';
+import { log, deepMerge, triggerSpeech, spawnFloatingText } from './Utils.js';
 import { SFX, introMusic, unlockAudio, fadeIn, fadeOut } from './Audio.js';
-import { setupInput, handleGlobalInputs } from './Input.js';
-import { updateUI, updateWelcomeScreen, showLevelTitle, drawMinimap, drawTutorial, drawBossIntro, drawRoomIntro, drawDebugLogs, drawFloatingTexts, updateFloatingTexts, getGameStats, updateGameStats, loadGameStats, resetSessionStats, saveGameStats } from './UI.js';
+import { handleGlobalInputs } from './Input.js';
+import { updateUI, updateWelcomeScreen, showLevelTitle, updateFloatingTexts, getGameStats, updateGameStats, loadGameStats, resetSessionStats, saveGameStats } from './UI.js';
 import { renderDebugForm, updateDebugEditor } from './Debug.js';
 import { generateLevel } from './Level.js';
-import {
-    spawnEnemies, updateEnemies, updateBulletsAndShards,
-    pickupItem, applyModifierToGun, spawnRoomRewards,
-    drawPlayer, drawBulletsAndShards, spawnBulletShards, spawnCurrencyShard, drawItems, drawEnemies,
-    spawnBullet, dropBomb, drawBombs, updateBombDropping, updateMovementAndDoors, updateItems,
-    updateRestart, updateRemoteDetonation, updateBombInteraction, updateUse, checkRemoteExplosions,
-    updateBombsPhysics, updateShooting, updateShield, updatePortal, updateGhost,
-    handleLevelComplete
-} from './Entities.js';
-import { spawnChests, updateChests, drawChests } from './Chests.js';
-import { spawnSwitches, updateSwitches, drawSwitches } from './Switches.js';
+import { resolveLoadout, applyLoadout, saveLoadout, saveCheckpoint, restoreCheckpoint, gunId, bombId, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, getUpgrades, hardReset } from './Persistence.js';
+import { spawnEnemies, updateEnemies, updateBulletsAndShards, spawnRoomRewards, updateBombDropping, updateMovementAndDoors, updateItems, updateRemoteDetonation, updateBombInteraction, updateUse, checkRemoteExplosions, updateBombsPhysics, updateShooting, updateShield, updatePortal, updateGhost } from './Entities.js';
+import { spawnChests, updateChests } from './Chests.js';
+import { spawnSwitches, updateSwitches } from './Switches.js';
+import { draw } from './Render.js';
+import { updateRoomTransitions, isRoomLocked, updateRoomLock } from './Rooms.js';
+import { handleUnlocks, saveUnlockOverride } from './Unlocks.js';
 
 // Placeholders for functions to be appended
 // Prevent accidental tab closure
@@ -25,6 +22,16 @@ window.addEventListener('beforeunload', (e) => {
     e.preventDefault();
     e.returnValue = '';
 });
+
+// Game.js used to hold the code in the modules below as well. They are re-exported here
+// so existing `from './Game.js'` imports keep working.
+export * from './Render.js';
+export * from './Rooms.js';
+export * from './Unlocks.js';
+export * from './Bank.js';
+
+// --- Game setup, the update loop, game over/menu, restarts and new runs ---
+
 export async function initGame(isRestart = false, nextLevel = null, keepStats = false) {
 
     // 0. Force Audio Resume (Must be first, to catch user interaction)
@@ -115,7 +122,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
     replace by update UI
     if (Globals.elements.ui) {
         Globals.elements.ui.style.display = 'flex'; // Always keep flex container for layout
-        const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+        const unlockedIds = getUnlockedIds();
         const statsPanel = document.getElementById('stats-panel');
         if (statsPanel) {
             const hasStats = Globals.gameData.showStatsPanel || unlockedIds.includes('statsPanel');
@@ -145,15 +152,11 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
 
     // Preserved Stats for Next Level
     let savedPlayerStats = null;
-    let savedGun = null;
-    let savedBomb = null;
-    log(`initGame called. isRestart=${isRestart}, keepStats=${keepStats}, player.bombType=${Globals.player ? Globals.player.bombType : 'null'}`);
+    log(`initGame called. isRestart=${isRestart}, keepStats=${keepStats}, gun=${gunId()}, bomb=${bombId()}`);
 
     if (keepStats && Globals.player) {
         // Deep Clone to preserve ALL properties (items, modifiers, etc.)
         savedPlayerStats = JSON.parse(JSON.stringify(Globals.player));
-        savedGun = localStorage.getItem('current_gun');
-        savedBomb = localStorage.getItem('current_bomb');
 
         // Remove volatile runtime state
         delete savedPlayerStats.x;
@@ -202,7 +205,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
 
     // SHARD CURRENCY INIT
     // Red Shards (Permanent)
-    const storedRed = localStorage.getItem('currency_red');
+    const storedRed = Save.str(KEYS.CURRENCY_RED);
     const redVal = storedRed ? parseInt(storedRed) : 0;
     Globals.player.redShards = redVal;
 
@@ -244,30 +247,18 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
 
         // CHECK UNLOCKS FOR WELCOME SCREEN
         try {
-            const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+            const unlockedIds = getUnlockedIds();
             if (unlockedIds.includes('welcome')) {
                 gData.showWelcome = true;
                 log("Welcome Screen Unlocked");
             }
         } catch (e) { }
 
-        // LOAD SAVED WEAPONS OVERRIDE
-        if (keepStats) {
-            if (savedGun) {
-                if (!gData) gData = {};
-                gData.gunType = savedGun;
-                log("Restored Gun: " + savedGun);
-            }
-            if (savedBomb) {
-                if (!gData) gData = {};
-                gData.bombType = savedBomb;
-                log("Restored Bomb: " + savedBomb);
-            }
-        }
+        // (Weapons are carried over by Persistence.js, see the loadout section below)
 
         // APPLY SAVED UNLOCK OVERRIDES (Moved here to affect startLevel)
         try {
-            const saved = localStorage.getItem('game_unlocks');
+            const saved = Save.str(KEYS.UNLOCKS);
             if (saved) {
                 const overrides = JSON.parse(saved);
                 // Target keys might still be old format in storage, so we keep compatibility or just check new
@@ -290,11 +281,11 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         // --- CAPTURE UPGRADE ROOM UNLOCK STATE ---
         // Save the global toggle before level configs overwrite the 'upgradeRoom' property with object definitions
         Globals.isUpgradeUnlocked = gData.upgradeRoom === true ||
-            JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]').includes('upgradeRoom') ||
-            (JSON.parse(localStorage.getItem('game_unlocks') || '{}')['game.json']?.upgradeRoom === true);
+            getUnlockedIds().includes('upgradeRoom') ||
+            (getUnlocks()['game.json']?.upgradeRoom === true);
 
         // 3. Load Level Specific Data
-        const storedLevel = localStorage.getItem('rogue_current_level');
+        const storedLevel = Save.str(KEYS.CURRENT_LEVEL);
         let levelFile = nextLevel;
 
         if (!levelFile) {
@@ -323,12 +314,12 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
                 const levelRes = await fetch(`${url}?t=${Date.now()}`);
                 if (levelRes.ok) {
                     // Update Persistence so Restart (R) uses this level
-                    localStorage.setItem('rogue_current_level', levelFile);
+                    Save.set(KEYS.CURRENT_LEVEL, levelFile);
 
 
                     const levelData = await levelRes.json();
                     // Set the level name
-                    localStorage.setItem('current_level_name', levelData.name);
+                    Save.set(KEYS.CURRENT_LEVEL_NAME, levelData.name);
 
                     // AUTO-DETECT: If this file is a Room (has isBoss), ensure it's set as the bossRoom 
                     // so it gets loaded into templates correctly.
@@ -386,7 +377,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         let musicSrc = Globals.gameData.introMusic;
 
         // Unlock Status (Check Persistence or Game Config Override)
-        const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+        const unlockedIds = getUnlockedIds();
         let isMusicEnabled = unlockedIds.includes('music');
         if (Globals.gameData.music === true) isMusicEnabled = true;
 
@@ -501,13 +492,13 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             }
 
             // 2. Spawnable Unlocks
-            let unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+            let unlockedIds = getUnlockedIds();
 
             // MIGRATION: 'ui' was renamed to 'statsPanel'
             if (unlockedIds.includes('ui')) {
                 unlockedIds = unlockedIds.filter(id => id !== 'ui');
                 if (!unlockedIds.includes('statsPanel')) unlockedIds.push('statsPanel');
-                localStorage.setItem('game_unlocked_ids', JSON.stringify(unlockedIds));
+                saveUnlockedIds(unlockedIds);
                 log("Migrated unlock: ui -> statsPanel");
             }
             // Load ALL potential unlocks so they exist for Matrix room testing
@@ -665,7 +656,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             const c = idx % cols;
             const r = Math.floor(idx / cols);
 
-            groundItems.push({
+            Globals.groundItems.push({
                 x: marginX + (c * itemSpacing) + (itemSpacing / 2),
                 y: marginY + (r * itemSpacing) + (itemSpacing / 2),
                 data: item,
@@ -696,62 +687,38 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             Globals.player = JSON.parse(JSON.stringify(Globals.availablePlayers[0]));
         } else {
             console.error("No players found!");
-            Globals.player = { hp: 3, speed: 4, inventory: { keys: 0 }, gunType: null, bombType: null }; // Fallback
+            Globals.player = { hp: 3, speed: 4, inventory: { keys: 0 } }; // Fallback
         }
 
         // Restore Stats if kept
         if (savedPlayerStats) {
             log("Restoring Full Player State");
 
-            // PREVENT DEEP-MERGE FROM OVERWRITING INTENTIONAL 'NULL' LOADOUTS
-            // To ensure Level 1 (no items) to Level 2 (no items) stays empty:
-            const wasGunless = savedPlayerStats.gunType === null || savedPlayerStats.gunType === "";
-            const wasBombless = savedPlayerStats.bombType === null || savedPlayerStats.bombType === "";
-
             // Use Deep Merge to ensure version compatibility (New keys in defaults are kept)
             deepMerge(Globals.player, savedPlayerStats);
-
-            // Re-assert emptiness if the deepMerge accidentally populated from 'availablePlayers' default
-            if (wasGunless) Globals.player.gunType = null;
-            if (wasBombless) Globals.player.bombType = null;
 
             if (savedPlayerStats.perfectStreak !== undefined) {
                 Globals.perfectStreak = savedPlayerStats.perfectStreak;
             }
-        } else {
-            // Apply Defaults / Unlocks to New Player
-            if (!Globals.player.gunType && Globals.gameData.gunType) Globals.player.gunType = Globals.gameData.gunType;
-            if (!Globals.player.bombType && Globals.gameData.bombType) Globals.player.bombType = Globals.gameData.bombType;
-
-            // Explicitly ensure new players start with NO WEAPONS unless gameData overrides them or they have base checkpoints
-            if (!Globals.player.bombType) Globals.player.bombType = null;
-            if (!Globals.player.gunType) Globals.player.gunType = null;
-
-            log("Player Initialized. Bomb:", Globals.player.bombType, "Gun:", Globals.player.gunType);
         }
 
-        // Apply Game Config Overrides
-        // FIXED: Only override if we are NOT preserving stats (Fresh Start / Restart),
-        // or if the stat was missing.
-        if (Globals.gameData.gunType && !savedPlayerStats) {
-            log("Applying gameData override for gunType:", Globals.gameData.gunType);
-            Globals.player.gunType = Globals.gameData.gunType;
-        }
-        if (Globals.gameData.bombType && !savedPlayerStats) {
-            log("Applying gameData override for bombType:", Globals.gameData.bombType);
-            Globals.player.bombType = Globals.gameData.bombType;
-        }
+        // Starting weapons for a fresh player: game.json (unlocks) wins over the player template
+        const startGun = Globals.gameData.gunType || Globals.player.gunType || null;
+        const startBomb = Globals.gameData.bombType || Globals.player.bombType || null;
+        // The ids are derived from Globals.gun / Globals.bomb from here on
+        delete Globals.player.gunType;
+        delete Globals.player.bombType;
 
         // --- Apply Permanent Upgrades ---
         if (!savedPlayerStats) {
-            const bonusMaxHp = parseFloat(localStorage.getItem('upgrade_permanent_maxHp') || '0');
+            const bonusMaxHp = Save.float(KEYS.UPGRADE_PERMANENT_PREFIX + 'maxHp');
             if (bonusMaxHp > 0) {
                 Globals.player.maxHp = (Globals.player.maxHp || 3) + bonusMaxHp;
                 Globals.player.hp = Globals.player.maxHp;
                 log("Applied permanent maxHp bonus:", bonusMaxHp);
             }
 
-            const bonusKeys = parseFloat(localStorage.getItem('upgrade_permanent_keys') || '0');
+            const bonusKeys = Save.float(KEYS.UPGRADE_PERMANENT_PREFIX + 'keys');
             if (bonusKeys > 0) {
                 if (!Globals.player.inventory) Globals.player.inventory = {};
                 Globals.player.inventory.maxKeys = (Globals.player.inventory.maxKeys || 5) + bonusKeys;
@@ -759,123 +726,37 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
                 log("Applied permanent keys bonus:", bonusKeys);
             }
 
-            const bonusSpeed = parseFloat(localStorage.getItem('upgrade_permanent_speed') || '0');
+            const bonusSpeed = Save.float(KEYS.UPGRADE_PERMANENT_PREFIX + 'speed');
             if (bonusSpeed > 0) {
                 Globals.player.speed += bonusSpeed;
                 log("Applied permanent speed bonus:", bonusSpeed);
             }
         }
 
-        // Load player specific assets
-        let fetchedGun = null;
-        let fetchedBomb = null;
+        // --- LOADOUT ---
+        // Saved loadout wins (it carries modifiers). A level transition carries over exactly what you had;
+        // otherwise a player with nothing saved gets the starting weapons.
+        applyLoadout(await resolveLoadout({ startGun, startBomb, allowStartingItems: !savedPlayerStats }));
+        saveLoadout();
+        log("Loadout:", gunId(), bombId());
 
-        try {
-            // FIRST: Always prioritize checking cache for runtime upgrades during current run
-            const cachedGunData = localStorage.getItem('current_gun_config');
-            if (cachedGunData) {
-                fetchedGun = JSON.parse(cachedGunData);
-                log("Loaded Gun from LocalStorage Cache (Preserving Modifiers)");
-                if (!Globals.player.gunType) Globals.player.gunType = localStorage.getItem('current_gun') || "unknown";
-            } else if (Globals.player.gunType) {
-                // SECOND: No cache, so fetch from gunType
-                const gunUrl = `/json/rewards/items/guns/player/${Globals.player.gunType}.json?t=` + Date.now();
-                const gRes = await fetch(gunUrl);
-                if (gRes.ok) {
-                    fetchedGun = await gRes.json();
-                    if (fetchedGun.location) {
-                        let loc = fetchedGun.location;
-                        if (loc.startsWith('items/')) loc = 'rewards/' + loc;
-                        const realRes = await fetch(`${JSON_PATHS.ROOT}${loc}?t=` + Date.now());
-                        if (realRes.ok) fetchedGun = await realRes.json();
-                    }
-                } else console.error("Gun fetch failed:", gRes.status, gRes.statusText);
-            } else {
-                log("No cache and no player.gunType defined, skipping initial fetch.");
-            }
-        } catch (e) { console.error("Gun fetch error:", e); }
-
-        if (!fetchedGun && !savedPlayerStats && Globals.player.gunType) {
-            log(`Attempting fallback to '${Globals.player.gunType}'...`);
-            try {
-                const res = await fetch(`/json/rewards/items/guns/player/${Globals.player.gunType}.json?t=` + Date.now());
-                if (res.ok) {
-                    fetchedGun = await res.json();
-                    if (fetchedGun.location) {
-                        // Normalize location path
-                        let loc = fetchedGun.location;
-                        if (loc.startsWith('items/')) loc = 'rewards/' + loc;
-                        const realRes = await fetch(`${JSON_PATHS.ROOT}${loc}?t=` + Date.now());
-                        if (realRes.ok) fetchedGun = await realRes.json();
-                    }
-                    Globals.player.gunType = Globals.player.gunType; // Update player state
-                }
-            } catch (e) {
-                console.error("Failed fallback load for gun:", Globals.player.gunType, e);
-            }
-        }
-
-        const bombUrl = Globals.player.bombType ? `/json/rewards/items/bombs/${Globals.player.bombType}.json?t=` + Date.now() : null;
-        if (bombUrl) {
-            try {
-                const cachedBombData = localStorage.getItem('current_bomb_config');
-                if (cachedBombData) {
-                    fetchedBomb = JSON.parse(cachedBombData);
-                    log("Loaded Bomb from LocalStorage Cache");
-                } else {
-                    const bRes = await fetch(bombUrl);
-                    if (bRes.ok) {
-                        fetchedBomb = await bRes.json();
-                        if (fetchedBomb.location) {
-                            let loc = fetchedBomb.location;
-                            if (loc.startsWith('items/')) loc = 'rewards/' + loc;
-                            const realRes = await fetch(`${JSON_PATHS.ROOT}${loc}?t=` + Date.now());
-                            if (realRes.ok) fetchedBomb = await realRes.json();
-                        }
-                    }
-                }
-            } catch (e) {
-                console.error("Failed fallback load for bomb:", Globals.player.bombType, e);
-            }
-        }
-
-        if (!fetchedGun) {
-            Globals.gun = { Bullet: { NoBullets: true } };
-        } else {
-            Globals.gun = fetchedGun;
-            log("Loaded Gun Data:", Globals.gun.name);
-        }
-        Globals.bomb = fetchedBomb || {};
-
-        // SAVE BASE LOADOUT (For Resets/Deaths)
-        // Only save if NOT already saved, to preserve the true "starting" weapon
-        if (!savedPlayerStats && !isRestart) {
-            if (!localStorage.getItem('base_gun') && Globals.player.gunType) {
-                localStorage.setItem('base_gun', Globals.player.gunType);
-                localStorage.setItem('base_gun_config', JSON.stringify(Globals.gun));
-                log("Saved Base Gun & Config:", Globals.player.gunType);
-            }
-            if (!localStorage.getItem('base_bomb') && Globals.player.bombType) {
-                localStorage.setItem('base_bomb', Globals.player.bombType);
-                localStorage.setItem('base_bomb_config', JSON.stringify(Globals.bomb));
-                log("Saved Base Bomb & Config:", Globals.player.bombType);
-            }
-        }
+        // First weapons of a run become the checkpoint (what a death resets to)
+        if (!savedPlayerStats && !isRestart) saveCheckpoint({ onlyMissing: true });
 
         // Check for SFX mute and ensure unlock status is respected
-        const soundUnlocked = Globals.gameData.soundEffects || JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]').includes('soundEffects');
+        const soundUnlocked = Globals.gameData.soundEffects || getUnlockedIds().includes('soundEffects');
         if (soundUnlocked) {
             Globals.gameData.soundEffects = true;
         } else {
             Globals.sfxMuted = true;
         }
 
-        if (Globals.gameData.music || JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]').includes('music')) {
+        if (Globals.gameData.music || getUnlockedIds().includes('music')) {
             // Force enable if unlocked (override default config)
             Globals.gameData.music = true;
             // Respect previous state or load from storage
             if (Globals.musicMuted === undefined) {
-                Globals.musicMuted = localStorage.getItem('music_muted') === 'true';
+                Globals.musicMuted = Save.str(KEYS.MUSIC_MUTED) === 'true';
             }
             // --- 1. INSTANT AUDIO SETUP ---
             // Ensure global audio is ready
@@ -904,31 +785,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
 
         // Init Menu UI
         if (!isRestart) updateWelcomeScreen();
-        // Initialize Ammo
-        if (gun.Bullet?.ammo?.active) {
-            player.ammoMode = gun.Bullet?.ammo?.type || 'finite'; // 'finite', 'reload', 'recharge'
-            player.maxMag = gun.Bullet?.ammo?.amount || 100; // Clip size
-            // Handle resetTimer being 0 or undefined, treat as 0 if finite, but if reload/recharge usually non-zero.
-            // But if user sets resetTimer to 0, it instant reloads?
-            player.reloadTime = gun.Bullet?.ammo?.resetTimer !== undefined ? gun.Bullet?.ammo?.resetTimer : (gun.Bullet?.ammo?.reload || 1000);
-
-            // Initial State
-            player.ammo = player.maxMag;
-            player.reloading = false;
-
-            // Reserve Logic
-            if (player.ammoMode === 'reload') {
-                // Magazine Mode: maxAmount is total reserve
-                player.reserveAmmo = (gun.Bullet?.ammo?.maxAmount || 0) - player.maxMag;
-                if (player.reserveAmmo < 0) player.reserveAmmo = 0;
-            } else if (player.ammoMode === 'recharge') {
-                // Recharge Mode: Infinite reserve
-                player.reserveAmmo = Infinity;
-            } else {
-                // Finite Mode: No reserve
-                player.reserveAmmo = 0;
-            }
-        }
+        // Ammo is set up in startGame() once the loadout is known
 
 
 
@@ -979,7 +836,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         };
 
         // A. Standard Rooms
-        let available = Globals.gameData.avalibleroons || Globals.gameData.availablerooms || [];
+        let available = Globals.gameData.availablerooms || [];
         available = available.filter(p => p && p.trim() !== "");
         // If empty, fallback to manifest?
         // ONE CHECK: Only fallback if we DON'T have a startRoom/bossRoom config
@@ -1006,8 +863,8 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         }
 
         // D. Secret Rooms (FIX: Needed to be explicitly loaded)
-        if (Globals.gameData.secrectrooms) {
-            Globals.gameData.secrectrooms.forEach(path => {
+        if (Globals.gameData.secretrooms) {
+            Globals.gameData.secretrooms.forEach(path => {
                 roomProtos.push(loadRoomFile(path, 'secret'));
             });
         }
@@ -1076,13 +933,13 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         else if (isDebugRoom) {
             // --- EDITOR TEST ROOM BYPASS ---
             try {
-                const debugJson = localStorage.getItem('debugRoomData');
+                const debugJson = Save.str(KEYS.DEBUG_ROOM);
                 if (debugJson) {
                     const debugData = JSON.parse(debugJson);
 
-                    bossCoord = "0,0";
-                    goldenPath = ["0,0"];
-                    levelMap["0,0"] = { roomData: debugData, cleared: false }; // Directly inject into map
+                    Globals.bossCoord = "0,0";
+                    Globals.goldenPath = ["0,0"];
+                    Globals.levelMap["0,0"] = { roomData: debugData, cleared: false }; // Directly inject into map
 
                     // Force Skip Welcome
                     Globals.gameData.showWelcome = false;
@@ -1172,6 +1029,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         window.startGame = startGame;
     }
 }
+
 export async function startGame(keepState = false) {
     // Force Audio Resume on User Interaction
     if (Globals.audioCtx.state === 'suspended') Globals.audioCtx.resume();
@@ -1197,7 +1055,7 @@ export async function startGame(keepState = false) {
     Globals.isGameStarting = true;
 
     // MUSIC TRANSITION (Welcome -> Gameplay)
-    const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+    const unlockedIds = getUnlockedIds();
     const isMusicUnlocked = unlockedIds.includes('music');
     // Force update Globals music state
     Globals.gameData.music = isMusicUnlocked;
@@ -1267,7 +1125,7 @@ export async function startGame(keepState = false) {
         // Simpler: Just check if we are resetting logic.
         // If keepState is FALSE, it's a fresh run (or restart).
         Globals.NumberOfRuns++;
-        localStorage.setItem('numberOfRuns', Globals.NumberOfRuns);
+        Save.set(KEYS.NUMBER_OF_RUNS, Globals.NumberOfRuns);
 
         // RESET TIMER
         Globals.runStartTime = Date.now();
@@ -1295,11 +1153,16 @@ export async function startGame(keepState = false) {
         if (!Globals.player.inventory) Globals.player.inventory = { keys: 0, bombs: 0 };
 
         // RE-APPLY GameOverrides (Fixed: startGame was wiping initGame overrides)
-        if (Globals.gameData.gunType) Globals.player.gunType = Globals.gameData.gunType;
-        if (Globals.gameData.bombType) Globals.player.bombType = Globals.gameData.bombType;
+        // Starting weapons (only used if nothing is saved): game.json (unlocks) wins over the template
+        Globals.startWeapons = {
+            gun: Globals.gameData.gunType || Globals.player.gunType || null,
+            bomb: Globals.gameData.bombType || Globals.player.bombType || null,
+        };
+        delete Globals.player.gunType;
+        delete Globals.player.bombType;
 
         // RESTORE RED SHARDS (Fix: startGame wiped initGame sync)
-        const storedRed = localStorage.getItem('currency_red');
+        const storedRed = Save.str(KEYS.CURRENCY_RED);
         if (storedRed && Globals.player.inventory) {
             Globals.player.inventory.redShards = parseInt(storedRed);
             Globals.player.redShards = parseInt(storedRed); // Sync legacy too
@@ -1308,7 +1171,7 @@ export async function startGame(keepState = false) {
         // --- Apply Permanent Upgrades ---
         let upgrades = [];
         try {
-            upgrades = JSON.parse(localStorage.getItem('game_upgrades') || '[]');
+            upgrades = getUpgrades();
         } catch (e) {
             console.error("Failed to parse game_upgrades", e);
         }
@@ -1353,51 +1216,9 @@ export async function startGame(keepState = false) {
             // FIXED: Fetch weapons if NOT preserving state OR if Globals.gun was lost from RAM
             // If keepState is true, 'gun' and 'bomb' globals retain their runtime modifications (upgrades).
             if (!keepState || !Globals.gun || Object.keys(Globals.gun).length === 0) {
-                const [gData, bData] = await Promise.all([
-                    (async () => {
-                        try {
-                            const cachedGun = localStorage.getItem('current_gun_config');
-                            if (cachedGun) return JSON.parse(cachedGun);
-                        } catch (e) { }
-
-                        return Globals.player.gunType ? fetch(`/json/rewards/items/guns/player/${Globals.player.gunType}.json?t=` + Date.now())
-                            .then(res => res.json())
-                            .then(async (data) => {
-                                if (data.location) {
-                                    let loc = data.location;
-                                    if (loc.startsWith('items/')) loc = 'rewards/' + loc;
-                                    const url = loc.startsWith(JSON_PATHS.ROOT) ? loc : `${JSON_PATHS.ROOT}${loc.replace(/^json\//, '')}`;
-                                    const realRes = await fetch(`${url}?t=` + Date.now());
-                                    if (realRes.ok) return await realRes.json();
-                                }
-                                return data;
-                            })
-                            : Promise.resolve({ Bullet: { NoBullets: true } });
-                    })(),
-                    (async () => {
-                        try {
-                            const cachedBomb = localStorage.getItem('current_bomb_config');
-                            if (cachedBomb) return JSON.parse(cachedBomb);
-                        } catch (e) { }
-
-                        return Globals.player.bombType ? fetch(`/json/rewards/items/bombs/${Globals.player.bombType}.json?t=` + Date.now())
-                            .then(res => res.json())
-                            .then(async (data) => {
-                                if (data.location) {
-                                    let loc = data.location;
-                                    if (loc.startsWith('items/')) loc = 'rewards/' + loc;
-                                    const url = loc.startsWith(JSON_PATHS.ROOT) ? loc : `${JSON_PATHS.ROOT}${loc.replace(/^json\//, '')}`;
-                                    const realRes = await fetch(`${url}?t=` + Date.now());
-                                    if (realRes.ok) return await realRes.json();
-                                }
-                                return data;
-                            })
-                            : Promise.resolve({});
-                    })()
-
-                ]);
-                Globals.gun = gData;
-                Globals.bomb = bData;
+                const start = Globals.startWeapons || {};
+                applyLoadout(await resolveLoadout({ startGun: start.gun, startBomb: start.bomb }));
+                saveLoadout();
             } else {
                 log("Keeping existing Weapon State (Gun/Bomb globals preserved in RAM)");
             }
@@ -1420,6 +1241,9 @@ export async function startGame(keepState = false) {
             // Start Game
             log("TRACER: startGame Async End -> PLAY");
             Globals.gameState = STATES.PLAY;
+            // Never leave the game over / pause overlay up once play starts
+            if (Globals.elements.overlay) Globals.elements.overlay.style.display = 'none';
+            emit(EVENTS.RUN_STARTED, { level: Globals.gameData.name || null });
             Globals.elements.welcome.style.display = 'none';
             /*
             replaced by upadate UI
@@ -1470,500 +1294,7 @@ export async function startGame(keepState = false) {
         }
     })();
 }
-// Position player on opposite side of door (exactly on the boundary and centered on the DOOR)
-export function spawnPlayer(dx, dy, data) {
-    let requiredDoor = null;
-    if (dx === 1) requiredDoor = "left";
-    if (dx === -1) requiredDoor = "right";
-    if (dy === 1) requiredDoor = "top";
-    if (dy === -1) requiredDoor = "bottom";
 
-    const door = (data.doors && data.doors[requiredDoor]) || { x: (data.width || 800) / 2, y: (data.height || 600) / 2 };
-
-    // Use a safe offset > the door trigger threshold (t=50)
-    const SAFE_OFFSET = 70; // Must be > 50
-
-    if (dx === 1) {
-        Globals.player.x = BOUNDARY + SAFE_OFFSET;
-        Globals.player.y = door.y !== undefined ? door.y : (data.height || 600) / 2;
-    }
-    if (dx === -1) {
-        Globals.player.x = (data.width || 800) - BOUNDARY - SAFE_OFFSET;
-        Globals.player.y = door.y !== undefined ? door.y : (data.height || 600) / 2;
-    }
-    if (dy === 1) {
-        Globals.player.y = BOUNDARY + SAFE_OFFSET;
-        Globals.player.x = door.x !== undefined ? door.x : (data.width || 800) / 2;
-    }
-    if (dy === -1) {
-        Globals.player.y = (data.height || 600) - BOUNDARY - SAFE_OFFSET;
-        Globals.player.x = door.x !== undefined ? door.x : (data.width || 800) / 2;
-    }
-    // --- LATE BINDING: LORE & SPEECH & ANGRY MODE ---
-    Globals.enemies.forEach(en => {
-        // 1. Generate Lore if missing
-        if (!en.lore && Globals.loreData) {
-            en.lore = generateLore(en);
-        }
-
-        // 2. Global Angry Mode (Boss Killed)w
-        if (Globals.bossKilled) {
-            // Ghosts do NOT get angry
-            if (en.type === 'ghost') return;
-
-            en.mode = 'angry';
-            en.alwaysAngry = true;
-            en.angryUntil = Infinity;
-
-            // Apply Angry Stats immediately
-            const angryStats = Globals.gameData.enemyConfig?.modeStats?.angry;
-            if (angryStats) {
-                if (angryStats.damage) en.damage = (en.baseStats?.damage || en.damage || 1) * angryStats.damage;
-                if (angryStats.speed) en.speed = (en.baseStats?.speed || en.speed || 1) * angryStats.speed;
-                if (angryStats.color) en.color = angryStats.color;
-            }
-        }
-    });
-}
-
-export function changeRoom(dx, dy) {
-    // Save cleared status of current room before leaving
-    const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`;
-    if (Globals.levelMap[currentCoord]) {
-        // FILTER: Save only valid, living enemies (skip ghosts, dead, friendly)
-        const survivors = Globals.enemies.filter(en => !en.isDead && en.type !== 'ghost' && en.ownerType !== 'player');
-
-        // If enemies remain, save their state
-        if (survivors.length > 0) {
-            Globals.levelMap[currentCoord].savedEnemies = survivors.map(en => ({
-                templateId: en.templateId, // Save the Lookup Key
-                type: en.type,
-                x: en.x,
-                y: en.y,
-                hp: en.hp,
-                maxHp: en.maxHp, // If applicable
-                moveType: en.moveType,
-                solid: en.solid,
-                indestructible: en.indestructible,
-                // Add other necessary props if dynamic (e.g. specialized gun config? usually static)
-            }));
-            Globals.levelMap[currentCoord].cleared = false;
-        } else {
-            // No survivors? Room is cleared.
-            Globals.levelMap[currentCoord].savedEnemies = null;
-            Globals.levelMap[currentCoord].cleared = true;
-        }
-
-        // SAVE BOMBS
-        // Only save unexploded bombs. We save absolute 'explodeAt' so time passes while away.
-        const activeBombs = Globals.bombs.filter(b => !b.exploded && b.explodeAt > Date.now());
-        if (activeBombs.length > 0) {
-            Globals.levelMap[currentCoord].savedBombs = activeBombs.map(b => ({
-                x: b.x, y: b.y,
-                explodeAt: b.explodeAt, // Save Absolute Time
-                maxTimer: b.maxTimer,
-                damage: b.damage, radius: b.radius,
-                color: b.color,
-                ownerType: b.ownerType,
-                vx: b.vx || 0, vy: b.vy || 0,
-                // Visual Properties
-                type: b.type,
-                timerShow: b.timerShow,
-                image: b.image, // If it has an image
-                canInteract: b.canInteract,
-                openLockedDoors: b.openLockedDoors,
-                openRedDoors: b.openRedDoors,
-                openSecretRooms: b.openSecretRooms,
-                baseR: b.baseR, maxR: b.maxR,
-                explosionDuration: b.explosionDuration
-            }));
-            log(`Saved ${activeBombs.length} bombs in ${currentCoord}`);
-        } else {
-            Globals.levelMap[currentCoord].savedBombs = null;
-        }
-
-        // SAVE ITEMS (Ground Items)
-        if (Globals.groundItems && Globals.groundItems.length > 0) {
-            Globals.levelMap[currentCoord].savedItems = Globals.groundItems.map(i => ({
-                x: i.x, y: i.y,
-                type: i.type,
-                name: i.name,
-                data: i.data,
-                vx: i.vx, vy: i.vy,
-                color: i.color,
-                pickupCooldown: i.pickupCooldown
-            }));
-            log(`Saved ${Globals.groundItems.length} items in ${currentCoord}`);
-        } else {
-            Globals.levelMap[currentCoord].savedItems = null;
-        }
-
-        // SAVE CHESTS
-        if (Globals.chests && Globals.chests.length > 0) {
-            Globals.levelMap[currentCoord].savedChests = Globals.chests.map(c => ({
-                id: c.id,
-                x: c.x, y: c.y,
-                width: c.width, height: c.height,
-                config: c.config,
-                state: c.state,
-                locked: c.locked,
-                hp: c.hp,
-                manifest: c.manifest
-            }));
-        } else {
-            Globals.levelMap[currentCoord].savedChests = null;
-        }
-    }
-
-    // Reset Room Specific Flags
-    Globals.player.tookDamageInRoom = false;
-
-    // Check if door was locked or recently unlocked by a key
-    let doorUsed = null;
-    if (dx === 1) doorUsed = "right";
-    if (dx === -1) doorUsed = "left";
-    if (dy === 1) doorUsed = "bottom";
-    if (dy === -1) doorUsed = "top";
-
-    let keyWasUsedForThisRoom = false;
-    if (doorUsed && Globals.roomData.doors && Globals.roomData.doors[doorUsed]) {
-        if (Globals.roomData.doors[doorUsed].unlockedByKey) {
-            keyWasUsedForThisRoom = true;
-        }
-    }
-
-    Globals.player.roomX += dx;
-    Globals.player.roomY += dy;
-    const nextCoord = `${Globals.player.roomX},${Globals.player.roomY}`;
-
-    // --- GOLDEN PATH LOGIC ---
-    if (nextCoord === "0,0") {
-        // Reset if back at start
-        Globals.goldenPathIndex = 0;
-        Globals.goldenPathFailed = false;
-        log("Returned to Start.  Golden Path Reset.");
-    } else if (!Globals.goldenPathFailed) {
-        // Check if this is the next step in the path
-        // path[0] is "0,0". path[1] is the first real step.
-        // We want to be at path[goldenPathIndex + 1]
-        const expectedCoord = Globals.goldenPath[Globals.goldenPathIndex + 1];
-
-        if (nextCoord === expectedCoord) {
-            Globals.goldenPathIndex++;
-            log("Golden Path Progress:", Globals.goldenPathIndex);
-        } else if (Globals.goldenPath.includes(nextCoord) && Globals.goldenPath.indexOf(nextCoord) <= Globals.goldenPathIndex) {
-            // Just backtracking along the known path, do nothing
-        } else {
-            // Deviated!
-            Globals.goldenPathFailed = true;
-            log("Golden Path FAILED. Return to start to reset.");
-        }
-    }
-
-    Globals.bullets = []; // Clear bullets on room entry
-    Globals.bombs = []; // Clear bombs on room entry
-    Globals.groundItems = []; // Clear items on room entry (Fix persistence bug)
-
-    // RESTORE BOMBS
-    if (Globals.levelMap[nextCoord] && Globals.levelMap[nextCoord].savedBombs) {
-        const now = Date.now();
-        Globals.levelMap[nextCoord].savedBombs.forEach(sb => {
-            // "Keep Ticking" Logic:
-            // If the bomb exploded while we were away (now > explodeAt), do NOT restore it.
-            // (Or restore it as exploding? Usually better to just assume it's gone)
-            if (now > sb.explodeAt) {
-                // SIMULATED EXPLOSION
-                // The bomb exploded while we were away. Check if it should have hit any doors.
-                // We need to access the doors of the room we are ABOUT to enter.
-                // Fortunately, we can access levelMap[nextCoord].roomData
-                const targetRoom = Globals.levelMap[nextCoord].roomData;
-                if (targetRoom && targetRoom.doors) {
-                    // Check Logic similar to drawBombs collision
-                    Object.entries(targetRoom.doors).forEach(([dir, door]) => {
-                        let dX = door.x ?? (targetRoom.width || 800) / 2;
-                        let dY = door.y ?? (targetRoom.height || 600) / 2;
-                        if (dir === 'top') dY = 0; if (dir === 'bottom') dY = (targetRoom.height || 600);
-                        if (dir === 'left') dX = 0; if (dir === 'right') dX = (targetRoom.width || 800);
-
-                        // Max Radius (approximate if stored, else default)
-                        const maxR = sb.maxR || 100;
-                        if (Math.hypot(sb.x - dX, sb.y - dY) < maxR + 30) {
-                            if (sb.openLockedDoors && (door.locked === 1 || door.locked === true)) {
-                                door.locked = 0;
-                                log(`Simulated Explosion: Unlocked ${dir} door`);
-                            }
-                            if (sb.openRedDoors) {
-                                door.forcedOpen = true;
-                                log(`Simulated Explosion: Blew open ${dir} red door`);
-                            }
-                            if (sb.openSecretRooms && door.hidden) {
-                                door.hidden = false;
-                                door.active = true;
-                                log(`Simulated Explosion: Revealed ${dir} secret door`);
-                            }
-                        }
-                    });
-                }
-                return;
-            }
-
-            Globals.bombs.push({
-                x: sb.x, y: sb.y,
-                explodeAt: sb.explodeAt, // Restore absolute
-                maxTimer: sb.maxTimer,
-                damage: sb.damage, radius: sb.radius,
-                color: sb.color,
-                ownerType: sb.ownerType,
-                vx: sb.vx, vy: sb.vy,
-                exploded: false,
-                // Restore Visuals & Props
-                type: sb.type,
-                timerShow: sb.timerShow,
-                image: sb.image,
-                canInteract: sb.canInteract,
-                openLockedDoors: sb.openLockedDoors,
-                openRedDoors: sb.openRedDoors,
-                openSecretRooms: sb.openSecretRooms,
-                baseR: sb.baseR || 15, maxR: sb.maxR || 100,
-                explosionDuration: sb.explosionDuration || 300
-            });
-        });
-        log(`Restored ${Globals.bombs.length} bombs in ${nextCoord}`);
-    }
-
-    // RESTORE ITEMS
-    if (Globals.levelMap[nextCoord] && Globals.levelMap[nextCoord].savedItems) {
-        Globals.levelMap[nextCoord].savedItems.forEach(si => {
-            Globals.groundItems.push(si);
-        });
-        log(`Restored ${Globals.levelMap[nextCoord].savedItems.length} items for ${nextCoord}`);
-    }
-
-    // RESTORE CHESTS
-    Globals.chests = [];
-    if (Globals.levelMap[nextCoord] && Globals.levelMap[nextCoord].savedChests) {
-        Globals.levelMap[nextCoord].savedChests.forEach(sc => {
-            Globals.chests.push(sc);
-        });
-    } else if (Globals.levelMap[nextCoord]) {
-        // If entering a room for first time OR no chests saved (but maybe existed?)
-        // If visited but savedChests is null, implies no chests.
-        // Wait. spawnChests should be called only if !visited?
-        // But generateLevel creates "visitedRooms" entry? No.
-        // Globals.visitedRooms only stores rooms we stepped in.
-        // Globals.levelMap stores ALL generated rooms.
-        // If we visited (has entry in visitedRooms?), then we use saved state.
-        // If savedChests is null and visited, means 0 chests.
-        // If NOT visited, spawn from template.
-
-        if (!Globals.visitedRooms[nextCoord]) {
-            spawnChests(Globals.levelMap[nextCoord].roomData);
-        }
-    }
-
-    // Spawn Switches (Always reload from template for now)
-    if (Globals.levelMap[nextCoord]) {
-        spawnSwitches(Globals.levelMap[nextCoord].roomData);
-    }
-
-    // Check if Ghost should follow
-    const ghostConfig = Globals.gameData.ghost || { spawn: true, roomGhostTimer: 10000, roomFollow: false };
-    const activeGhost = Globals.enemies.find(e => e.type === 'ghost' && !e.isDead);
-    const shouldFollow = Globals.ghostSpawned && ghostConfig.roomFollow && activeGhost;
-
-    // Calculate Travel Time relative to the door we are exiting
-    let travelTime = 0;
-    if (shouldFollow) {
-        // Determine exit door coordinates (where player is going)
-        let doorX = Globals.player.x, doorY = Globals.player.y;
-        if (dx === 1) { doorX = Globals.canvas.width; doorY = Globals.canvas.height / 2; } // Right
-        else if (dx === -1) { doorX = 0; doorY = Globals.canvas.height / 2; } // Left
-        else if (dy === 1) { doorX = Globals.canvas.width / 2; doorY = Globals.canvas.height; } // Bottom
-        else if (dy === -1) { doorX = Globals.canvas.width / 2; doorY = 0; } // Top
-
-        const dist = Math.hypot(activeGhost.x - doorX, activeGhost.y - doorY);
-        // Speed ~1.2px/frame @ 60fps ~ 0.072px/ms -> ms = dist / 0.072 = dist * 13.8
-        travelTime = dist * 14;
-        log(`Ghost chasing! Distance: ${Math.round(dist)}, Travel Delay: ${Math.round(travelTime)}ms`);
-    }
-
-    Globals.ghostSpawned = false; // Reset Ghost flag (will respawn via timer hack if following)
-    Globals.bulletsInRoom = 0;
-    Globals.hitsInRoom = 0;
-    // Transition to the pre-generated room
-    const nextEntry = Globals.levelMap[nextCoord];
-    if (nextEntry) {
-        // RESET PORTAL STATE ON ROOM CHANGE
-        // This ensures portals from other rooms (like Start/Matrix) don't bleed over.
-        if (Globals.portal) {
-            Globals.portal.active = false;
-            Globals.portal.finished = false;
-            Globals.portal.scrapping = false;
-            Globals.portal.transitioning = false;
-            Globals.portal.color = null; // Reset color override
-            Globals.portal.x = 0;
-            Globals.portal.y = 0;
-        }
-
-        Globals.roomData = nextEntry.roomData;
-
-        // MUSIC SWITCH LOGIC (Trophy Room)
-        if (Globals.introMusic) {
-            let desiredTrack = Globals.levelMusic || Globals.gameData.introMusic;
-
-            if (Globals.roomData.type === 'trophy' || Globals.roomData._type === 'trophy') {
-                desiredTrack = Globals.gameData.trophyMusic || 'assets/music/trophyroom.mp3';
-            }
-
-            // Check if we need to switch
-            // Use loose check for filename match to avoid full URL issues
-            const currentFilename = Globals.introMusic.src ? Globals.introMusic.src.split('/').pop() : "";
-            const targetFilename = desiredTrack ? desiredTrack.split('/').pop() : "";
-
-            if (targetFilename && currentFilename !== targetFilename) {
-                log("Switching Room Music:", currentFilename, "->", targetFilename);
-                Globals.introMusic.src = desiredTrack;
-                if (!Globals.musicMuted && Globals.gameData.music) {
-                    Globals.introMusic.play().catch(e => console.warn("Music Switch Play Blocked", e));
-                }
-            }
-
-        }
-        //only show intro if it is the first time 
-        if (!Globals.visitedRooms[nextCoord]) {
-            Globals.roomIntroEndTime = Globals.roomData.showIntro ? (Date.now() + 2000) : 0;
-        }
-        Globals.visitedRooms[nextCoord] = nextEntry; // Add to visited for minimap
-        if (document.getElementById('roomName')) document.getElementById("roomName").innerText = Globals.roomData.name || "Unknown Room";
-        Globals.canvas.width = Globals.roomData.width || 800;
-        Globals.canvas.height = Globals.roomData.height || 600;
-
-        spawnPlayer(dx, dy, Globals.roomData);
-
-        // REMOVE OLD FREEZE LOGIC
-        // let freezeDelay = (player.roomX === 0 && player.roomY === 0) ? 0 : 1000;
-        // if (roomData.isBoss) freezeDelay = 2000;
-
-        // NEW ROOM FREEZE MECHANIC
-        // "freezeTimer" config (default 2000ms), applies to Player Invuln AND Enemy Freeze
-        const freezeDuration = (Globals.gameData.room && Globals.gameData.room.freezeTimer) ? Globals.gameData.room.freezeTimer : 2000;
-
-        // Skip freeze only for very first start room if desired (optional, maybe keep it consistent)
-        // const actualDuration = (player.roomX === 0 && player.roomY === 0) ? 0 : freezeDuration;
-        const actualDuration = freezeDuration; // Use config consistently
-
-        const now = Date.now();
-        Globals.roomFreezeUntil = now + actualDuration;
-        Globals.player.invulnUntil = Globals.roomFreezeUntil;
-        Globals.roomStartTime = Globals.roomFreezeUntil; // Ghost timer starts AFTER freeze ends
-        Globals.roomNativeStart = now; // ABSOLUTE START TIME (For Speedy Bonus Calculation)
-        log("Globals.roomStartTime set to FreezeUntil: " + Globals.roomStartTime);
-
-        log(`Room Freeze Active: ${actualDuration}ms (Enemies Frozen, Player Invulnerable)`);
-
-        // GHOST FOLLOW LOGIC
-        // If ghost was chasing and follow is on, fast-forward the timer so he appears immediately
-        // EXCLUDE: Start, Boss, Shop, Home, Matrix
-        const isExcluded = Globals.player.roomX === 0 && Globals.player.roomY === 0 ||
-            Globals.roomData.isBoss ||
-            Globals.roomData.type === 'shop' ||
-            Globals.roomData._type === 'home' ||
-            Globals.roomData._type === 'matrix';
-
-        if (shouldFollow && !isExcluded) {
-            log("The Ghost follows you...");
-            const timeAlreadyElapsed = ghostConfig.roomGhostTimer - travelTime;
-            // Clamp so we don't wait forever if travel is huge (max delay 3x timer?) or negative?
-            // If travelTime > ghostTimer, timeAlreadyElapsed is negative, so we wait longer than usual. Correct.
-
-            Globals.roomStartTime = Date.now() - timeAlreadyElapsed;
-            log("Globals.roomStartTime overridden by Ghost Logic: " + Globals.roomStartTime);
-
-            // Set Ghost Entry Point (The door we just came through)
-            // Player is currently AT the door (spawnPlayer just ran)
-            Globals.ghostEntry = {
-                x: Globals.player.x,
-                y: Globals.player.y,
-                vx: dx * 2, // Move in the same direction player entered
-                vy: dy * 2
-            };
-        } else {
-            Globals.ghostEntry = null;
-        }
-
-        const keyUsedForRoom = keyWasUsedForThisRoom; // Apply key usage penalty to next room
-
-        // Immediate Room Bonus if key used (First visit only)
-        if (keyUsedForRoom && !Globals.levelMap[nextCoord].bonusAwarded) {
-            // Use game.json bonuses.key config
-            if (Globals.gameData.bonuses && Globals.gameData.bonuses.key) {
-                const dropped = spawnRoomRewards(Globals.gameData.bonuses.key); // Try to spawn rewards
-
-                if (dropped) {
-                    Globals.levelMap[nextCoord].bonusAwarded = true; // Mark bonus as awarded
-                    Globals.elements.perfect.innerText = "KEY BONUS!"; // Renamed from Room Bonus
-                    Globals.elements.perfect.style.display = 'block';
-                    Globals.elements.perfect.style.animation = 'none';
-                    Globals.elements.perfect.offsetHeight; /* trigger reflow */
-                    Globals.elements.perfect.style.animation = null;
-                    setTimeout(() => Globals.elements.perfect.style.display = 'none', 2000);
-                }
-            }
-        }
-
-        // If you enter a room through a door, it must be open (unlocked)
-        if (Globals.roomData.doors) {
-            const entryDoor = dx === 1 ? "left" : (dx === -1 ? "right" : (dy === 1 ? "top" : "bottom"));
-            if (Globals.roomData.doors[entryDoor]) {
-                Globals.roomData.doors[entryDoor].locked = 0;
-                // Force active so the door exists (fixes Boss Room issue where defaults are 0)
-                Globals.roomData.doors[entryDoor].active = 1;
-                Globals.roomData.doors[entryDoor].hidden = false;
-            }
-        }
-        if (Globals.roomData.isBoss && !nextEntry.cleared) {
-            Globals.bossIntroEndTime = Date.now() + 2000;
-        }
-
-        // --- GOLDEN PATH BONUS ---
-        // Verify player actually completed the golden path, not just entered a boss room without failing
-        if (Globals.roomData.isBoss && !Globals.goldenPathFailed && !nextEntry.goldenBonusAwarded && Globals.goldenPathIndex >= Globals.goldenPath.length - 1) {
-            nextEntry.goldenBonusAwarded = true;
-            log("GOLDEN PATH BONUS AWARDED!");
-            let perfectEl = document.getElementById('perfect');
-
-            perfectEl.innerText = "GOLDEN PATH BONUS!";
-            perfectEl.style.color = "gold";
-            perfectEl.style.display = 'block';
-            perfectEl.style.animation = 'none';
-            perfectEl.offsetHeight; /* trigger reflow */
-            perfectEl.style.animation = null;
-
-            // Reward
-            Globals.player.inventory.bombs += Globals.gameData.rewards.goldenpath.bombs;
-            Globals.player.inventory.keys += Globals.gameData.rewards.goldenpath.keys;
-            Globals.player.hp = Math.min(Globals.player.hp + Globals.gameData.rewards.goldenpath.health, 10); // Heal
-
-            setTimeout(() => {
-                perfectEl.style.display = 'none';
-                perfectEl.style.color = '#e74c3c'; // Reset
-            }, 4000);
-        }
-
-        if (!nextEntry.cleared) {
-            spawnEnemies();
-        } else {
-            Globals.enemies = [];
-        }
-        updateUI();
-        renderDebugForm(); // Refresh form for new room
-    } else {
-        console.error("Critical: Room not found in levelMap at", nextCoord);
-        // Fallback: stay in current room but reset coords
-        Globals.player.roomX -= dx;
-        Globals.player.roomY -= dy;
-    }
-}
 // update loop
 export function update() {
     // 0. STOP updates if loading/initializing OR unlocking to prevent movement during transition
@@ -2031,7 +1362,7 @@ export function update() {
     //if (Globals.ghostSpawned && !window.DEBUG_WINDOW_ENABLED) {
     //trapped by ghsot no escape, pause or new run
     //trapped by ghsot no escape, pause or new run
-    if ((Globals.keys["KeyP"] || Globals.keys["KeyT"] || Globals.keys["KeyR"]) && Globals.gameData.pause !== false) {
+    if ((Globals.keys["KeyP"] || Globals.keys["KeyN"] || Globals.keys["KeyR"]) && Globals.gameData.pause !== false) {
 
         if (Globals.ghostSpawned) {
             // Find the ghost entity
@@ -2040,7 +1371,7 @@ export function update() {
                 // Determine Speech Key based on Input
                 let speechKey = "ghost_pause";
                 if (Globals.keys["KeyR"]) speechKey = "ghost_restart";
-                if (Globals.keys["KeyT"]) speechKey = "ghost_newgame";
+                if (Globals.keys["KeyN"]) speechKey = "ghost_newgame";
 
                 const ghostLore = Globals.speechData.types?.[speechKey] || ["You cannot escape me!!"];
                 //pick a random line from the ghost lore
@@ -2049,7 +1380,7 @@ export function update() {
                 triggerSpeech(ghost, speechKey, ghostLine, true);
 
                 Globals.keys['KeyP'] = false; // consume key
-                Globals.keys['KeyT'] = false; // consume key
+                Globals.keys['KeyN'] = false; // consume key
                 Globals.keys['KeyR'] = false; // consume key
             }
         }
@@ -2060,8 +1391,8 @@ export function update() {
                 gameMenu();
                 return;
             }
-            // If T/R reached here (unlikely if !ghostSpawned, as Input.js handles them), consume
-            if (Globals.keys["KeyT"]) Globals.keys["KeyT"] = false;
+            // If N/R reached here (unlikely if !ghostSpawned, as Input.js handles them), consume
+            if (Globals.keys["KeyN"]) Globals.keys["KeyN"] = false;
             if (Globals.keys["KeyR"]) Globals.keys["KeyR"] = false;
         }
     }
@@ -2136,510 +1467,10 @@ export function updateReload() {
     }
 }
 
-// --- MATRIX RAIN GLOBAL EFFECT ---
-function drawMatrixRain() {
-    // Lazy Init Columns
-    if (!Globals.matrixDrops || Globals.matrixDrops.length !== Math.floor(Globals.canvas.width / 20)) {
-        const cols = Math.floor(Globals.canvas.width / 20);
-        Globals.matrixDrops = Array.from({ length: cols }, () => ({
-            y: Math.random() * Globals.canvas.height, // Random start
-            speed: Math.random() * 5 + 3, // Fast fall (3-8)
-            chars: "01"
-        }));
-    }
-
-    Globals.ctx.save();
-    Globals.ctx.font = '15px monospace';
-    // Use semi-transparent context for trails? No, clearRect kills it.
-    // Instead simulate trails by drawing head + tail segments
-
-    Globals.matrixDrops.forEach((d, i) => {
-        // Draw Head (Bright)
-        Globals.ctx.fillStyle = '#0f0';
-        const char = Math.random() > 0.5 ? "1" : "0";
-        Globals.ctx.fillText(char, i * 20, d.y);
-
-        // Draw Tail (Faint)
-        Globals.ctx.fillStyle = 'rgba(0, 255, 0, 0.3)';
-        Globals.ctx.fillText(Math.random() > 0.5 ? "1" : "0", i * 20, d.y - 15);
-        Globals.ctx.fillStyle = 'rgba(0, 255, 0, 0.1)';
-        Globals.ctx.fillText(Math.random() > 0.5 ? "1" : "0", i * 20, d.y - 30);
-
-        // Move
-        if (Math.random() > 0.98) d.y = 0; // Random Reset
-        d.y += d.speed;
-
-        // Wrap
-        if (d.y > Globals.canvas.height) {
-            d.y = 0;
-            d.speed = Math.random() * 5 + 3;
-        }
-    });
-
-    Globals.ctx.restore();
-}
-
-//draw loop
-export async function draw() {
-    if (Globals.isInitializing) {
-        requestAnimationFrame(() => { draw(); });
-        return;
-    }
-    const aliveEnemies = Globals.enemies.filter(en => !en.isDead);
-    const roomLocked = isRoomLocked();
-    const doors = Globals.roomData.doors || {};
-    await updateUI();
-    Globals.ctx.clearRect(0, 0, Globals.canvas.width, Globals.canvas.height);
-
-    // Trophy Room Background (Ghostly Effect)
-    if (Globals.roomData && (Globals.roomData.type === 'trophy' || Globals.roomData._type === 'trophy')) {
-        const w = Globals.canvas.width;
-        const h = Globals.canvas.height;
-
-        // Dark Base
-        Globals.ctx.fillStyle = "#020205";
-        Globals.ctx.fillRect(0, 0, w, h);
-
-        // Procedural Fog/Orbs
-        Globals.ctx.save();
-        Globals.ctx.globalCompositeOperation = "screen"; // Make it glowy!
-        const time = Date.now() * 0.0002;
-        for (let i = 0; i < 15; i++) {
-            // Random-ish movement based on time and index
-            const x = ((Math.sin(time + i * 132.1) + 1) / 2) * w;
-            const y = ((Math.cos(time * 0.7 + i * 35.2) + 1) / 2) * h;
-            const s = 100 + Math.sin(time * 2 + i) * 50;
-            const alpha = 0.05 + (Math.sin(time + i) * 0.03); // Slightly boosted alpha
-
-            Globals.ctx.fillStyle = `rgba(100, 220, 255, ${alpha})`;
-            Globals.ctx.beginPath();
-            Globals.ctx.arc(x, y, s, 0, Math.PI * 2);
-            Globals.ctx.fill();
-        }
-        Globals.ctx.restore();
-
-        // Vignette Overlay
-        const grad = Globals.ctx.createRadialGradient(w / 2, h / 2, w / 3, w / 2, h / 2, w * 0.8);
-        grad.addColorStop(0, "rgba(0,0,0,0)");
-        grad.addColorStop(1, "rgba(0,10,20,0.8)");
-        Globals.ctx.fillStyle = grad;
-        Globals.ctx.fillRect(0, 0, w, h);
-
-        // Wanted Poster (If Ghost not killed)
-        // Check both 'ghost' (normal) and 'ghost_trophy' (trophy room variant)
-        const ghostKills = (Globals.killStatsTotal?.types?.ghost || 0) + (Globals.killStatsTotal?.types?.ghost_trophy || 0);
-
-        if (ghostKills === 0) {
-            const px = w / 2;
-            const py = h / 2;
-
-            Globals.ctx.save();
-            Globals.ctx.translate(px, py);
-            Globals.ctx.rotate(Math.sin(Date.now() * 0.001) * 0.05); // Subtle swing
-
-            // FORCE DEFAULT COMPOSITE to avoid "weird mask" issues
-            Globals.ctx.globalCompositeOperation = 'source-over';
-            Globals.ctx.globalAlpha = 1.0;
-
-            // Paper
-            Globals.ctx.fillStyle = "#f4f1e1"; // Parchment
-            Globals.ctx.fillRect(-80, -100, 160, 200); // Slightly larger
-            Globals.ctx.strokeStyle = "#5d4037";
-            Globals.ctx.lineWidth = 4;
-            Globals.ctx.strokeRect(-80, -100, 160, 200);
-
-            // Pin
-            Globals.ctx.fillStyle = "#c0392b"; // Red Pin
-            Globals.ctx.beginPath();
-            Globals.ctx.arc(0, -85, 6, 0, Math.PI * 2);
-            Globals.ctx.fill();
-
-            // Text
-            Globals.ctx.fillStyle = "#3e2723";
-            Globals.ctx.textAlign = "center";
-            Globals.ctx.font = "bold 24px monospace"; // Larger Header
-            Globals.ctx.fillText("WANTED", 0, -60);
-
-            Globals.ctx.font = "bold 20px monospace";
-            Globals.ctx.fillText("DEAD", 0, 70);
-
-            const ghostName = Globals.enemyTemplates?.ghost?.displayName || "Player Snr";
-
-            // Auto-scale name if too long
-            const maxW = 140;
-            let fontSize = 20;
-            Globals.ctx.font = `bold ${fontSize}px monospace`;
-            while (Globals.ctx.measureText(ghostName).width > maxW && fontSize > 10) {
-                fontSize--;
-                Globals.ctx.font = `bold ${fontSize}px monospace`;
-            }
-            Globals.ctx.fillText(ghostName, 0, 90);
-
-            // Ghost Sketch
-            Globals.ctx.strokeStyle = "#3e2723";
-            Globals.ctx.lineWidth = 2;
-            Globals.ctx.beginPath();
-
-            const r = 25;
-            const gx = 0;
-            const gy = -10;
-            const skirtH = 30;
-
-            // Head (Top Semicircle)
-            Globals.ctx.arc(gx, gy, r, Math.PI, 0);
-
-            // Right Side
-            Globals.ctx.lineTo(gx + r, gy + skirtH);
-
-            // Bottom Skirt (Waves Right to Left)
-            const waves = 3;
-            const wWidth = (r * 2) / waves;
-            for (let i = 1; i <= waves; i++) {
-                const wx = (gx + r) - (wWidth * i);
-                const wy = gy + skirtH;
-                const cX = (gx + r) - (wWidth * (i - 0.5));
-                const cY = wy - 8;
-                Globals.ctx.quadraticCurveTo(cX, cY, wx, wy);
-            }
-            Globals.ctx.lineTo(gx - r, gy); // Close Left side up
-
-            Globals.ctx.closePath();
-            Globals.ctx.stroke();
-
-            // Eyes
-            Globals.ctx.fillStyle = "#3e2723";
-            Globals.ctx.beginPath();
-            Globals.ctx.arc(gx - 8, gy - 5, 4, 0, Math.PI * 2); // Left Eye
-            Globals.ctx.arc(gx + 8, gy - 5, 4, 0, Math.PI * 2); // Right Eye
-            Globals.ctx.fill();
-
-            // Mouth (O shape)
-            Globals.ctx.beginPath();
-            Globals.ctx.arc(gx, gy + 15, 6, 0, Math.PI * 2);
-            Globals.ctx.stroke();
-
-
-            Globals.ctx.restore();
-        }
-    }
-
-    // Global Matrix Effect (Background)
-    if (Globals.roomData && Globals.roomData.name === "Guns Lots of Guns") {
-        Globals.roomData.isBoss = true; // Kept to lock the room if that was the intent
-
-        drawMatrixRain();
-    }
-    // Ghost Trap Effect
-    if (Globals.ghostTrapActive) {
-        drawGhostBorder();
-    }
-
-    drawShake()
-    drawDoors()
-    drawBossSwitch() // Draw switch underneath entities
-    drawStartRoomObjects(); // New: Draw start room specific floor items
-    drawHomeRoomObjects();
-    drawInactiveRoomPortals();
-    drawSwitches();
-    drawPortal(); // Draw portal on floor
-    drawPlayer()
-    drawBulletsAndShards()
-    drawBombs(doors)
-    drawChests()
-    drawItems() // Draw ground items
-    drawEnemies()
-    if (Globals.screenShake.power > 0) Globals.ctx.restore();
-
-    // --- PARTICLES ---
-    if (Globals.particles) {
-        for (let i = Globals.particles.length - 1; i >= 0; i--) {
-            const p = Globals.particles[i];
-            Globals.ctx.save();
-            Globals.ctx.globalAlpha = p.life;
-            Globals.ctx.fillStyle = p.color || "white";
-            Globals.ctx.beginPath();
-            Globals.ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-            Globals.ctx.fill();
-            Globals.ctx.restore();
-
-            if (p.vx) p.x += p.vx;
-            if (p.vy) p.y += p.vy;
-
-            p.life -= 0.05; // Decay
-            if (p.life <= 0) Globals.particles.splice(i, 1);
-        }
-    }
-
-    // --- DRAW ROOM SHRINK VOID ---
-    if (Globals.roomShrinkSize > 0) {
-        Globals.ctx.fillStyle = "black";
-        const s = Globals.roomShrinkSize;
-        const w = Globals.canvas.width;
-        const h = Globals.canvas.height;
-
-        // Top
-        Globals.ctx.fillRect(0, 0, w, s);
-        // Bottom
-        Globals.ctx.fillRect(0, h - s, w, s);
-        // Left
-        Globals.ctx.fillRect(0, 0, s, h);
-        // Right
-        Globals.ctx.fillRect(w - s, 0, s, h);
-        if (typeof Globals.ghostRoomShrinkCount !== 'number') Globals.ghostRoomShrinkCount = 0;
-        Globals.ghostRoomShrinkCount++;
-
-        // every 500 frames (approx 8s), ONLY if playing (not Game Over)
-        // using 4 instead of STATES.GAMEOVER (which is likely 4 or 3)
-        // Safest: Check player HP > 0
-        if (Globals.ghostRoomShrinkCount % 500 === 0 && Globals.player.hp > 0) {
-            //make the ghost say something from ghost_room_shrink using lore
-            const ghostLore = Globals.speechData.types?.ghost_room_shrink || ["COME TO ME!"];
-            //pick a random line from the ghost lore
-            const ghostLine = ghostLore[Math.floor(Globals.random() * ghostLore.length)];
-
-            // Find the ghost entity
-            const ghost = Globals.enemies.find(e => e.type === 'ghost');
-            if (ghost) {
-                triggerSpeech(ghost, "ghost_room_shrink", ghostLine, true);
-            }
-
-        }
-    }
-    //drawStatsPanel();
-    drawMinimap();
-    if (!DEBUG_FLAGS.TEST_ROOM) drawTutorial();
-    drawBossIntro();
-    drawRoomIntro();
-    // drawPortal() moved to before drawPlayer
-    drawFloatingTexts(); // Draw notification texts on top
-
-    // --- SLEEP FADE EFFECT ---
-    if (Globals.sleepTimer) {
-        const elapsed = Date.now() - Globals.sleepTimer;
-        const totalDuration = 2000; // total duration of sleep/freeze
-        const fadeTime = 500; // 500ms fade in, 500ms fade out
-
-        if (elapsed < totalDuration) {
-            let alpha = 0;
-            if (elapsed < fadeTime) {
-                alpha = elapsed / fadeTime; // Fade in
-            } else if (elapsed > totalDuration - fadeTime) {
-                alpha = 1 - ((elapsed - (totalDuration - fadeTime)) / fadeTime); // Fade out
-            } else {
-                alpha = 1; // Solid black in middle
-            }
-            Globals.ctx.save();
-            Globals.ctx.fillStyle = `rgba(0, 0, 0, ${alpha})`;
-            Globals.ctx.fillRect(0, 0, Globals.canvas.width, Globals.canvas.height);
-            // Draw a Zzz sleeping text
-            if (alpha > 0.3) {
-                Globals.ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
-                Globals.ctx.font = "bold 40px monospace";
-                Globals.ctx.textAlign = "center";
-                Globals.ctx.fillText("Zzz...", Globals.canvas.width / 2, Globals.canvas.height / 2);
-            }
-            Globals.ctx.restore();
-        } else {
-            Globals.sleepTimer = 0; // End the sleep effect
-        }
-    }
-
-    drawDebugLogs();
-    requestAnimationFrame(() => { update(); draw(); });
-}
-
-export function drawPortal(overrideColor = null) {
-    // Only draw if active
-    if (!Globals.portal.active) return;
-    drawInactivePortal(Globals.portal.x, Globals.portal.y, overrideColor || Globals.portal.color || 'purple');
-}
-
-export function drawInactivePortal(x, y, colorMode = 'purple') {
-    const time = Date.now() / 500;
-
-    Globals.ctx.save();
-    Globals.ctx.translate(x, y);
-
-    // Determine Colors based on Room (Matrix Room = Green/Used)
-    let mainColor = "#8e44ad"; // Default Purple
-    let glowColor = "#8e44ad";
-    let swirlColor = "#ffffff";
-
-    if (colorMode === 'green') {
-        mainColor = "#2ecc71"; // Matrix Green
-        glowColor = "#00ff00"; // Bright Green
-        swirlColor = "#aaffaa"; // Light Green Swirl
-    }
-
-    // Outer glow
-    Globals.ctx.shadowBlur = 20;
-    Globals.ctx.shadowColor = glowColor;
-
-    // Portal shape
-    Globals.ctx.fillStyle = mainColor;
-    Globals.ctx.beginPath();
-    Globals.ctx.ellipse(0, 0, 50, 70, 0, 0, Math.PI * 2);
-    Globals.ctx.fill();
-
-    // Swirl effect
-    Globals.ctx.strokeStyle = swirlColor;
-    Globals.ctx.lineWidth = 3;
-    Globals.ctx.beginPath();
-    Globals.ctx.ellipse(0, 0, 50 + Math.sin(time) * 5, 70 + Math.cos(time) * 5, time, 0, Math.PI * 2);
-    Globals.ctx.stroke();
-
-    Globals.ctx.restore();
-}
-
-export function drawSwitch(cx = Globals.canvas.width / 2, cy = Globals.canvas.height / 2, size = 40) {
-
-
-    Globals.ctx.save();
-    Globals.ctx.fillStyle = "#9b59b6"; // Purple
-    Globals.ctx.fillRect(cx - size / 2, cy - size / 2, size, size);
-
-    // Optional: Add a border or inner detail to look like a switch plate
-    Globals.ctx.strokeStyle = "#8e44ad";
-    Globals.ctx.lineWidth = 4;
-    Globals.ctx.strokeRect(cx - size / 2, cy - size / 2, size, size);
-
-    Globals.ctx.restore();
-}
-
-export function drawBossSwitch() {
-    if (!Globals.roomData.isBoss) return;
-    if (Globals.roomData._type === 'matrix' || Globals.roomData.name === "Guns Lots of Guns") return;
-    drawSwitch()
-}
-
-export function drawStartRoomObjects() {
-    // Check if we are in Start Room
-    if (Globals.roomData.name == "The Beginning" && Globals.player.roomX === 0 && Globals.player.roomY === 0) {
-
-    }
-}
-
-export function drawInactiveRoomPortals() {
-    if (Globals.roomData.inactivePortal) {
-        drawInactivePortal(Globals.canvas.width / 2, Globals.canvas.height / 2, 'green');
-    }
-}
-
-export function drawHomeRoomObjects() {
-    if (Globals.roomData.type !== 'home' && Globals.roomData._type !== 'home') return;
-
-    Globals.ctx.save();
-
-    // Draw Bed (Top Left)
-    Globals.ctx.fillStyle = "#34495e"; // Bed Frame
-    Globals.ctx.fillRect(50, 50, 80, 140);
-    Globals.ctx.fillStyle = "#ecf0f1"; // Mattress/Sheets
-    Globals.ctx.fillRect(55, 80, 70, 105);
-    Globals.ctx.fillStyle = "#bdc3c7"; // Pillow
-    Globals.ctx.fillRect(60, 55, 60, 20);
-
-    // Draw Table (Center right)
-    Globals.ctx.fillStyle = "#8e44ad"; // Table top
-    Globals.ctx.beginPath();
-    Globals.ctx.arc(300, 200, 45, 0, Math.PI * 2);
-    Globals.ctx.fill();
-    Globals.ctx.lineWidth = 4;
-    Globals.ctx.strokeStyle = "#9b59b6";
-    Globals.ctx.stroke();
-
-    // Draw TV (Top Right)
-    Globals.ctx.fillStyle = "#2c3e50"; // TV Stand
-    Globals.ctx.fillRect(270, 40, 100, 20);
-    Globals.ctx.fillStyle = "#34495e"; // TV Border
-    Globals.ctx.fillRect(280, 30, 80, 10);
-    Globals.ctx.fillRect(260, -20, 120, 60);
-    Globals.ctx.fillStyle = "#111"; // Screen
-    Globals.ctx.fillRect(265, -15, 110, 50);
-
-    // TV Static/Glow
-    Globals.ctx.fillStyle = "rgba(41, 128, 185, 0.4)";
-    Globals.ctx.fillRect(265, -15, 110, 50);
-    if (Math.random() > 0.8) {
-        Globals.ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
-        for (let i = 0; i < 5; i++) {
-            Globals.ctx.fillRect(265, -15 + Math.random() * 45, 110, 2);
-        }
-    }
-
-    // Draw Piggy Bank (Bottom Left)
-    const px = 100, py = 320;
-
-    // Body (Pink ellipse)
-    Globals.ctx.fillStyle = "#ffb6c1"; // light pink
-    Globals.ctx.beginPath();
-    Globals.ctx.ellipse(px, py, 25, 20, 0, 0, Math.PI * 2);
-    Globals.ctx.fill();
-    Globals.ctx.lineWidth = 2;
-    Globals.ctx.strokeStyle = "#ff69b4"; // hot pink border
-    Globals.ctx.stroke();
-
-    // Snout
-    Globals.ctx.fillStyle = "#ffc0cb"; // slightly different pink
-    Globals.ctx.beginPath();
-    Globals.ctx.ellipse(px + 23, py, 8, 12, 0, 0, Math.PI * 2);
-    Globals.ctx.fill();
-    Globals.ctx.stroke();
-
-    // Eye
-    Globals.ctx.fillStyle = "#2c3e50";
-    Globals.ctx.beginPath();
-    Globals.ctx.arc(px + 12, py - 5, 2, 0, Math.PI * 2);
-    Globals.ctx.fill();
-
-    // Coin Slot
-    Globals.ctx.fillStyle = "#34495e";
-    Globals.ctx.fillRect(px - 5, py - 15, 10, 3);
-
-    // Legs
-    Globals.ctx.fillStyle = "#ff69b4";
-    Globals.ctx.fillRect(px - 15, py + 15, 6, 8);
-    Globals.ctx.fillRect(px + 5, py + 15, 6, 8);
-
-    // Tail (Curly)
-    Globals.ctx.beginPath();
-    Globals.ctx.arc(px - 25, py - 5, 4, 0, Math.PI);
-    Globals.ctx.stroke();
-
-    // Proximity Prompts
-    const pbDist = Math.hypot(Globals.player.x - px, Globals.player.y - py);
-    if (pbDist < 60) {
-        Globals.ctx.fillStyle = "white";
-        Globals.ctx.font = "14px monospace";
-        Globals.ctx.textAlign = "center";
-        Globals.ctx.fillText("Press Space to open bank", px, py - 40);
-    }
-
-    // Bed is x:50-130, y:50-190. Expand box by ~30px for interaction
-    const nearBed = Globals.player.x > 20 && Globals.player.x < 160 && Globals.player.y > 20 && Globals.player.y < 220;
-
-    if (nearBed) {
-        Globals.ctx.fillStyle = "white";
-        Globals.ctx.font = "14px monospace";
-        Globals.ctx.textAlign = "center";
-
-        if (Globals.usedBed) {
-            Globals.ctx.fillStyle = "red";
-            Globals.ctx.fillText("Already rested today", 90, 40);
-        } else if (Globals.player.hp >= Globals.player.maxHp) {
-            Globals.ctx.fillStyle = "red";
-            Globals.ctx.fillText("Player well rested", 90, 40);
-        } else {
-            Globals.ctx.fillText("Press Space to sleep", 90, 40);
-        }
-    }
-
-    Globals.ctx.restore();
-}
-
 export function updateMusicToggle() {
     // If music is NOT enabled (either via config or unlock), do not allow toggling
     // Check both GameData (instant ref) and Storage (persistence ref)
-    const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+    const unlockedIds = getUnlockedIds();
     const isUnlocked = Globals.gameData.music || unlockedIds.includes('music');
     if (!isUnlocked) {
         // Ensure it stays muted if locked
@@ -2662,438 +1493,19 @@ export function updateMusicToggle() {
                 fadeIn(introMusic, 5000); // Smooth fade in
             }
         }
-        localStorage.setItem('music_muted', Globals.musicMuted);
+        Save.set(KEYS.MUSIC_MUTED, Globals.musicMuted);
     }
 
-}
-
-export function updateRoomTransitions(doors, roomLocked) {
-    // --- 8. ROOM TRANSITIONS ---
-    const t = 50;
-    // Check if we are in a Trophy Room or Secret Room (Force Unlock logic for exiting)
-    const isSecretExit = (Globals.roomData.type === 'trophy' || Globals.roomData._type === 'trophy' || Globals.roomData.isSecret);
-    const triggerDist = t;
-
-    // PREVENT INSTANT BACK-TRANSITION
-    // Wait for 500ms after room start before allowing another transition
-    // EXCEPTION: Secret Exits can be exited immediately
-    if (!isSecretExit && Date.now() - Globals.roomStartTime < 500) return;
-
-    // Constraint for center alignment
-    const doorW = 50;
-    const shrink = Globals.roomShrinkSize || 0;
-
-    // Unified Door Handler
-    const attemptDoor = (door, dx, dy) => {
-        // 1. Basic Validity & Visibility Check
-        if (!door || !door.active || door.hidden) return;
-
-        // 2. Position Check
-        let inRange = false;
-        if (dx === -1) { // Left
-            const doorY = door.y !== undefined ? door.y : Globals.canvas.height / 2;
-            inRange = (Globals.player.x < triggerDist + shrink) && (Math.abs(Globals.player.y - doorY) < doorW);
-        } else if (dx === 1) { // Right
-            const doorY = door.y !== undefined ? door.y : Globals.canvas.height / 2;
-            inRange = (Globals.player.x > Globals.canvas.width - triggerDist - shrink) && (Math.abs(Globals.player.y - doorY) < doorW);
-        } else if (dy === -1) { // Top
-            const doorX = door.x !== undefined ? door.x : Globals.canvas.width / 2;
-            inRange = (Globals.player.y < triggerDist + shrink) && (Math.abs(Globals.player.x - doorX) < doorW);
-        } else if (dy === 1) { // Bottom
-            const doorX = door.x !== undefined ? door.x : Globals.canvas.width / 2;
-            inRange = (Globals.player.y > Globals.canvas.height - triggerDist - shrink) && (Math.abs(Globals.player.x - doorX) < doorW);
-        }
-
-        if (!inRange) return;
-
-        // 3. Input Check (Directional)
-        let hasKeyInput = false;
-        if (dx === -1) hasKeyInput = (Globals.keys['KeyA'] || Globals.keys['ArrowLeft']);
-        if (dx === 1) hasKeyInput = (Globals.keys['KeyD'] || Globals.keys['ArrowRight']);
-        if (dy === -1) hasKeyInput = (Globals.keys['KeyW'] || Globals.keys['ArrowUp']);
-        if (dy === 1) hasKeyInput = (Globals.keys['KeyS'] || Globals.keys['ArrowDown']);
-
-        if (!hasKeyInput) return;
-
-        // 4. Lock & Access Logic
-        // Force conversion to number, default to 0
-        let lockVal = parseInt(door.locked, 10);
-        if (isNaN(lockVal)) lockVal = 0;
-
-        //console.log(`Door Check: ${dx},${dy} | Locked: ${door.locked} | Parsed: ${lockVal}`);
-
-        let allowed = false;
-        let promptY = Globals.player.y - 60;
-        let promptX = Globals.player.x;
-
-        // Adjust for edges so text doesn't overlap boundary
-        if (dy === -1) promptY = Globals.player.y + 60; // Top door -> shift text below
-        if (dx === -1) promptX = Globals.player.x + 120; // Left door -> shift text right
-        if (dx === 1) promptX = Globals.player.x - 120; // Right door -> shift text left
-
-        // STRICT HIERARCHY: Specific Locks override generic "Unlocked" status
-        if (lockVal === 2) { // Home Key
-            if (Globals.player.inventory.houseKey) {
-                // Interaction Required
-                spawnFloatingText(promptX, promptY, "Press SPACE to open Home Room", "#fff", 2);
-
-            } else {
-                spawnFloatingText(promptX, promptY, "Need House Key!", "#ff0000", 2);
-            }
-        } else if (lockVal === 3) { // Matrix Key
-            if (Globals.player.inventory.matrixKey) {
-                spawnFloatingText(promptX, promptY, "Press SPACE to open Matrix Room", "#fff", 2);
-
-
-            } else {
-                spawnFloatingText(promptX, promptY, "Need Matrix Key!", "#ff0000", 2);
-            }
-        } else if (lockVal === 1) { // Standard Key
-            // Interaction Required (Unified Logic)
-            if (Globals.player.inventory.keys > 0) {
-                log("Press SPACE to open door");
-                spawnFloatingText(promptX, promptY, "Press SPACE", "#fff", 2);
-
-
-            } else if (door.forcedOpen || isSecretExit) {
-                // Allow passing through standard locked door if it's forced open or we are exiting secret room
-                allowed = true;
-            } else {
-                spawnFloatingText(promptX, promptY, "Key Required!", "#ff0000", 2);
-            }
-        } else {
-
-            allowed = true;
-
-        }
-
-        // 5. Execution
-        if (!allowed) {
-            return;
-        }
-
-        // Room Locked Check (Combat Lock)
-        // If the door is ALLOWED (unlocked/key used), we still check if the ROOM itself prevents exit.
-        // Exception: Secret Exits and Forced Open doors bypass Combat Lock.
-        if (roomLocked && !door.forcedOpen && !isSecretExit) {
-            // implicit block by enemies
-            return;
-        }
-
-        changeRoom(dx, dy);
-    };
-
-    attemptDoor(doors.left, -1, 0);
-    attemptDoor(doors.right, 1, 0);
-    attemptDoor(doors.top, 0, -1);
-    attemptDoor(doors.bottom, 0, 1);
-}
-
-export function isRoomLocked() {
-    // Trophy Rooms are NEVER locked, regardless of enemies (trophies) inside
-    // Add logging to verify this is called
-    if (Globals.roomData.type === 'trophy' || Globals.roomData._type === 'trophy' || Globals.roomData.isSecret) {
-        return false;
-    }
-
-    const aliveEnemies = Globals.enemies.filter(en => !en.isDead && !en.indestructible);
-
-    // 1. Any normal enemy -> LOCK
-    const nonGhostEnemies = aliveEnemies.filter(en => en.type !== 'ghost' && en.type !== 'ghost_trophy');
-    if (nonGhostEnemies.length > 0) return true;
-
-    // 2. Ghost enemy -> LOCK only if it has triggered the lock
-    const ghost = aliveEnemies.find(en => en.type === 'ghost');
-    if (ghost && ghost.locksRoom) return true;
-
-    return false;
-}
-
-Globals.isRoomLocked = isRoomLocked;
-
-export function updateRoomLock() {
-    // --- 2. ROOM & LOCK STATUS ---
-    const roomLocked = isRoomLocked();
-
-    // --- GHOST MUSIC LOGIC ---
-    // If not already detected, check if ghost is trapping player
-    const activeGhost = Globals.enemies.find(en => en.type === 'ghost');
-    const isGhostTrap = activeGhost && activeGhost.locksRoom;
-
-    if (isGhostTrap && !Globals.ghostTrapActive) {
-        // Trap Started - FORCE PLAY GHOST MUSIC (Override mute/lock)
-        if (introMusic) {
-            // Store previous state (was it playing Tron?)
-            if (Globals.wasMusicPlayingBeforeGhost === undefined) Globals.wasMusicPlayingBeforeGhost = !introMusic.paused;
-
-            log("GHOST TRAP: Switching to Ghost Music and FORCING Play. Previous:", Globals.wasMusicPlayingBeforeGhost);
-            introMusic.src = Globals.gameData.ghostMusic || 'assets/music/ghost.mp3';
-            introMusic.volume = 0.4; // Force Volume Up (Override mute)
-            // Force Play
-            introMusic.play().then(() => log("Ghost Music Started")).catch((e) => { console.error("Ghost Music Force Play Failed:", e); });
-            Globals.ghostTrapActive = true;
-        }
-    } else if (!isGhostTrap && Globals.ghostTrapActive) {
-        // Trap Ended - Revert to Tron and Previous State
-        if (introMusic) {
-            let revertSrc = Globals.gameData.introMusic;
-            // Check for level override (merged into gameData.music as string?)
-            if (typeof Globals.gameData.music === 'string') {
-                revertSrc = Globals.gameData.music;
-            }
-            introMusic.src = revertSrc;
-            if (Globals.wasMusicPlayingBeforeGhost) {
-                introMusic.play().catch(() => { });
-            } else {
-                introMusic.pause(); // Return to silence if it was silenced
-            }
-            Globals.ghostTrapActive = false;
-            Globals.wasMusicPlayingBeforeGhost = undefined;
-        }
-    }
-    const doors = Globals.roomData.doors || {};
-
-    // Check if we expect enemies but none are present (meaning spawn failed or hasn't happened yet)
-    // This handles the instant-clear racing condition on room entry
-    const expectsEnemies = Globals.roomData.enemies && Globals.roomData.enemies.length > 0;
-    const hasEnemiesList = Globals.enemies && Globals.enemies.length > 0;
-
-    // Auto-fix Dead-on-Arrival Bug (Speedy Bonus Exploit Fix)
-    // If room just started (< 1000ms after freeze ends) and all enemies are dead but shouldn't be
-    const timeSinceFreeze = Date.now() - (Globals.roomFreezeUntil || 0);
-    // Use a negative buffer because freezeUntil might be in future slightly or just passed
-    // We care if we are within the first second of gameplay.
-    const isEarlyGame = timeSinceFreeze > -1500 && timeSinceFreeze < 1000;
-
-    if (!roomLocked && expectsEnemies && hasEnemiesList && !Globals.roomData.cleared && isEarlyGame) {
-        // Check if all spawned enemies are dead (which is impossible for player to do instantly)
-        const allDead = Globals.enemies.every(en => en.isDead || en.hp <= 0);
-
-        if (allDead) {
-            Globals.enemies.forEach(en => {
-                if (en.isDead || en.hp <= 0) {
-                    en.isDead = false;
-                    en.hp = Math.max(en.maxHp || 1, 1);
-                    if (en.baseStats) {
-                        if (!en.baseStats.hp || en.baseStats.hp <= 0) en.baseStats.hp = en.hp;
-                    } else {
-                        en.baseStats = { hp: en.hp, speed: en.speed || 1, damage: en.damage || 1 };
-                    }
-                    en.deathTimer = undefined; // Reset despawn timer
-                }
-            });
-            // Force roomLocked to true for this frame so we don't clear
-            // But relies on isRoomLocked() next frame which will be true (since we revived them)
-            return;
-        }
-    }
-
-    if (expectsEnemies && !hasEnemiesList && !Globals.roomData.cleared) {
-        // Room expects enemies, but none found in list. 
-        // Do not clear. Wait for spawnEnemies() to populate list.
-        return;
-    }
-
-    if (!roomLocked && !Globals.roomData.cleared) {
-        // Prevent clearing room instantly during freeze/spawn time
-        // This stops "Speedy Bonus" from triggering before enemies even spawn
-        if (Globals.roomFreezeUntil && Date.now() < Globals.roomFreezeUntil) return;
-
-        Globals.roomData.cleared = true;
-        const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`; // Fixed space typo
-        if (Globals.visitedRooms[currentCoord]) Globals.visitedRooms[currentCoord].cleared = true;
-
-        // Trigger Room Rewards
-        if (Globals.roomData.item) {
-            spawnRoomRewards(Globals.roomData.item);
-        }
-
-        // --- SPEEDY BONUS ---
-        // Calculate Time Taken using STABLE timer (Globals.roomNativeStart)
-        // Subtract freeze duration to be fair (only gameplay time counts)
-        const freezeEnd = Globals.roomFreezeUntil || Globals.roomNativeStart || 0;
-        const timeTakenMs = Date.now() - freezeEnd; // Time since freeze ended
-
-        // Require minimum time to disqualify glitches (e.g. 100ms)
-        const isGlitch = timeTakenMs < 100;
-        const speedyLimitMs = (Globals.roomData.speedGoal !== undefined) ? Globals.roomData.speedGoal : 0;
-        log(`Room Cleared! TimeTaken: ${timeTakenMs}ms, Limit: ${speedyLimitMs}ms (Start: ${freezeEnd}, Now: ${Date.now()})`);
-
-        // Fix: check timeTakenMs > 100 to avoid glitch "instant clears"
-        if (speedyLimitMs > 0 && timeTakenMs > 100 && timeTakenMs <= speedyLimitMs) {
-            log("SPEEDY BONUS AWARDED!");
-            Globals.speedyBonusCount++;
-            Globals.speedyBonusSessionCount++;
-            if (Globals.gameData.rewards && Globals.gameData.rewards.speedy) {
-                const dropped = spawnRoomRewards(Globals.gameData.rewards.speedy);
-                if (dropped) {
-                    spawnFloatingText(Globals.player.x, Globals.player.y - 40, "SPEEDY BONUS!", "#3498db");
-                    // Do not reset streak? Speedy is timer based. No streak.
-                }
-            }
-        } else {
-            log("Speedy Bonus Missed (or disabled).");
-        }
-
-        // --- PERFECT BONUS (STREAK) ---
-        // Check if no damage taken in this room AND room had enemies
-        const hasCombat = Globals.roomData.enemies && Globals.roomData.enemies.some(e => (e.count || 0) > 0);
-
-        // Accuracy Check: No Missed Shots (hits >= bullets)
-        // Note: Using >= to allow for piercing/explosions counting > 100% which is fine.
-        const perfectAccuracy = (Globals.hitsInRoom >= Globals.bulletsInRoom);
-
-        // --- PERFECT STREAK ---
-        if (!Globals.player.tookDamageInRoom && hasCombat && perfectAccuracy) {
-            Globals.perfectRoomCount++;
-            Globals.perfectRoomSessionCount++;
-            Globals.perfectStreak++;
-            const goal = Globals.gameData.perfectGoal || 3;
-
-            if (Globals.perfectStreak >= goal) {
-                if (Globals.gameData.rewards && Globals.gameData.rewards.perfect) {
-                    const dropped = spawnRoomRewards(Globals.gameData.rewards.perfect);
-                    if (dropped) {
-                        spawnFloatingText(Globals.player.x, Globals.player.y - 80, "PERFECT BONUS!", "#9b59b6");
-                        Globals.perfectStreak = 0;
-                    }
-                }
-            }
-        } else if (Globals.player.tookDamageInRoom || (hasCombat && !perfectAccuracy)) {
-            Globals.perfectStreak = 0; // Reset streak if hit OR missed a shot
-        }
-
-        // --- NO DAMAGE STREAK ---
-        if (!Globals.player.tookDamageInRoom && hasCombat) {
-            Globals.noDamageStreak++;
-            const goal = Globals.gameData.noDamageGoal || 3;
-            if (Globals.noDamageStreak >= goal) {
-                if (Globals.gameData.rewards && Globals.gameData.rewards.noDamage) {
-                    const dropped = spawnRoomRewards(Globals.gameData.rewards.noDamage);
-                    if (dropped) {
-                        spawnFloatingText(Globals.player.x, Globals.player.y - 40, "NO DAMAGE BONUS!", "#e74c3c");
-                        Globals.noDamageStreak = 0;
-                    }
-                }
-            }
-        } else if (Globals.player.tookDamageInRoom) {
-            Globals.noDamageStreak = 0;
-        }
-
-        // --- SHOOTER STREAK ---
-        if (perfectAccuracy && hasCombat) {
-            Globals.shooterStreak++;
-            const goal = Globals.gameData.shooterGoal || 3;
-            if (Globals.shooterStreak >= goal) {
-                if (Globals.gameData.rewards && Globals.gameData.rewards.shooter) {
-                    const dropped = spawnRoomRewards(Globals.gameData.rewards.shooter);
-                    if (dropped) {
-                        spawnFloatingText(Globals.player.x, Globals.player.y - 60, "SHARP SHOOTER!", "#f39c12");
-                        Globals.shooterStreak = 0;
-                    }
-                }
-            }
-        } else if (hasCombat && !perfectAccuracy) {
-            Globals.shooterStreak = 0;
-        }
-    }
-}
-
-// Helper to show/hide the big text
-export function triggerPerfectText() {
-    Globals.elements.perfect.style.display = 'block';
-    Globals.elements.perfect.style.animation = 'none';
-    Globals.elements.perfect.offsetHeight;
-    Globals.elements.perfect.style.animation = null;
-    setTimeout(() => Globals.elements.perfect.style.display = 'none', 2000);
-}
-export function drawShake() {
-    const now = Date.now();
-    // 1. --- SHAKE ---
-    if (Globals.screenShake.power > 0 && now < Globals.screenShake.endAt) {
-        Globals.ctx.save();
-        let s = Globals.screenShake.power * ((Globals.screenShake.endAt - now) / 180);
-
-        // TELEPORT GLITCH BOOST
-        if (Globals.screenShake.teleport) {
-            s *= 3; // Super Shake
-            // Random Color Flash (Digital Artifact)
-            const color = Math.random() > 0.5 ? "cyan" : "magenta";
-            Globals.ctx.fillStyle = color;
-            Globals.ctx.globalAlpha = 0.2;
-            Globals.ctx.fillRect(0, 0, Globals.canvas.width, Globals.canvas.height);
-            Globals.ctx.globalAlpha = 1.0;
-        }
-
-        Globals.ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
-    }
-    else {
-        // Reset Logic when shake ends
-        if (Globals.screenShake.power > 0) {
-            Globals.screenShake.power = 0;
-            Globals.screenShake.teleport = 0;
-        }
-    }
-}
-
-export function drawDoors() {
-    const roomLocked = isRoomLocked();
-    const doors = Globals.roomData.doors || {};
-    Object.entries(doors).forEach(([dir, door]) => {
-        if (!door.active) return;
-
-        let color = "#222"; // default open
-
-        let isHidden = false;
-
-        if (door.hidden) {
-            isHidden = true;
-        } else if (roomLocked && !door.forcedOpen) {
-            color = "#c0392b"; // red if locked by enemies
-        } else if (door.locked) {
-            color = "#f1c40f"; // yellow if locked by key
-        }
-
-        const dx = door.x ?? Globals.canvas.width / 2, dy = door.y ?? Globals.canvas.height / 2;
-        const s = Globals.roomShrinkSize || 0;
-
-        if (!isHidden) {
-            Globals.ctx.fillStyle = color;
-            if (dir === 'top') Globals.ctx.fillRect(dx - DOOR_SIZE / 2, 0 + s, DOOR_SIZE, DOOR_THICKNESS);
-            if (dir === 'bottom') Globals.ctx.fillRect(dx - DOOR_SIZE / 2, Globals.canvas.height - DOOR_THICKNESS - s, DOOR_SIZE, DOOR_THICKNESS);
-            if (dir === 'left') Globals.ctx.fillRect(0 + s, dy - DOOR_SIZE / 2, DOOR_THICKNESS, DOOR_SIZE);
-            if (dir === 'right') Globals.ctx.fillRect(Globals.canvas.width - DOOR_THICKNESS - s, dy - DOOR_SIZE / 2, DOOR_THICKNESS, DOOR_SIZE);
-        }
-
-        // Draw Hitbox Overlay when debug window is active
-        if (DEBUG_FLAGS.WINDOW) {
-            Globals.ctx.save();
-            // User requested: "how when debug is on we draw paurple line... i want the same for secret doors"
-            // We use purple (#8e44ad) for secret doors and magenta for standard doors
-            Globals.ctx.strokeStyle = isHidden ? "#8e44ad" : "magenta";
-            if (isHidden) {
-                Globals.ctx.setLineDash([5, 5]); // Dashed line to further indicate hidden status in debug mode
-            }
-            Globals.ctx.lineWidth = 2;
-            const doorRangeW = DOOR_SIZE; // +/- DOOR_SIZE from center = 2*DOOR_SIZE width
-            const doorRangeH = 45; // BOUNDARY (20) + TOLERANCE (25)
-
-            if (dir === 'top') Globals.ctx.strokeRect(dx - doorRangeW, 0, doorRangeW * 2, doorRangeH);
-            if (dir === 'bottom') Globals.ctx.strokeRect(dx - doorRangeW, Globals.canvas.height - doorRangeH, doorRangeW * 2, doorRangeH);
-            if (dir === 'left') Globals.ctx.strokeRect(0, dy - doorRangeW, doorRangeH, doorRangeW * 2);
-            if (dir === 'right') Globals.ctx.strokeRect(Globals.canvas.width - doorRangeH, dy - doorRangeW, doorRangeH, doorRangeW * 2);
-
-            Globals.ctx.restore();
-        }
-
-    });
 }
 
 export function gameOver() {
     Globals.gameOver = gameOver; // Re-assign if needed, or ensure it's set
 
     // Determine state if not already set (default to GAMEOVER if just called independently)
-    if (Globals.gameState !== STATES.WIN) Globals.gameState = STATES.GAMEOVER;
+    if (Globals.gameState !== STATES.WIN) {
+        if (Globals.gameState !== STATES.GAMEOVER) emit(EVENTS.GAME_OVER);
+        Globals.gameState = STATES.GAMEOVER;
+    }
 
     // Save Persistent Stats (Lifetime)
     // Note: session stats are reset on next run, so current values are added to lifetime logic in saveGameStats.
@@ -3148,6 +1560,7 @@ export function gameOver() {
 
 export function gameWon() {
     Globals.gameState = STATES.WIN;
+    emit(EVENTS.GAME_WON);
 
     // Play End Game Music if configured and allowed
     // Play End Game Music if configured and allowed
@@ -3165,14 +1578,14 @@ export function gameWon() {
     Globals.gameBeatSessionCount++;
     if (Globals.BestRunTime === 0 || Globals.SessionRunTime < Globals.BestRunTime) {
         Globals.BestRunTime = Globals.SessionRunTime;
-        localStorage.setItem('bestRunTime', Globals.BestRunTime);
+        Save.set(KEYS.BEST_RUN_TIME, Globals.BestRunTime);
     }
 
     // Persist all stats
     saveGameStats();
 
-    overlayEl.style.display = 'flex';
-    statsEl.innerText = getGameStats(1);
+    Globals.elements.overlay.style.display = 'flex';
+    document.getElementById('stats').innerText = getGameStats(1);
 
     // Explicitly call gameOver logic to update UI text/buttons sharing logic
     gameOver();
@@ -3196,7 +1609,7 @@ export function gameMenu() {
     const newRunBtn = overlayEl.querySelector('#newRunBtn');
     if (newRunBtn) {
         newRunBtn.style.display = '';
-        newRunBtn.innerText = "New Run (T)";
+        newRunBtn.innerText = "New Run (N)";
     }
 
     // Show Main Menu Button
@@ -3207,29 +1620,7 @@ export function gameMenu() {
 
 // Helper to reset runtime state to base state (Death/Restart)
 function resetWeaponState() {
-    const baseGun = localStorage.getItem('base_gun');
-    const baseGunConfig = localStorage.getItem('base_gun_config');
-
-    if (baseGun) {
-        localStorage.setItem('current_gun', baseGun);
-        if (baseGunConfig) localStorage.setItem('current_gun_config', baseGunConfig);
-        log(`Reset Gun to Base: ${baseGun}`);
-    } else {
-        // Fallback: If no base saved, CLEAR current so initGame uses player default
-        localStorage.removeItem('current_gun');
-        localStorage.removeItem('current_gun_config');
-        log("No Base Gun found. Cleared Current Gun to force default.");
-    }
-
-    const baseBomb = localStorage.getItem('base_bomb');
-    const baseBombConfig = localStorage.getItem('base_bomb_config');
-    if (baseBomb) {
-        localStorage.setItem('current_bomb', baseBomb);
-        if (baseBombConfig) localStorage.setItem('current_bomb_config', baseBombConfig);
-    } else {
-        localStorage.removeItem('current_bomb');
-        localStorage.removeItem('current_bomb_config');
-    }
+    restoreCheckpoint();
 }
 
 export function updateSFXToggle() {
@@ -3245,7 +1636,17 @@ export function updateSFXToggle() {
     }
 }
 
+// initGame ignores calls while another load is running, so a key pressed during a load
+// (e.g. N straight after dying) would do nothing. Wait for the load to finish first.
+async function waitForInit(timeoutMs = 10000) {
+    const start = Date.now();
+    while (Globals.isInitializing && Date.now() - start < timeoutMs) {
+        await new Promise(r => setTimeout(r, 50));
+    }
+}
+
 export async function restartGame(keepItems = false, targetLevel = null) {
+    await waitForInit();
     const isDebug = Globals.gameData && (
         Globals.gameData.showDebugWindow !== undefined
             ? Globals.gameData.showDebugWindow
@@ -3270,6 +1671,7 @@ export async function restartGame(keepItems = false, targetLevel = null) {
 Globals.restartGame = restartGame;
 
 export async function newRun(targetLevel = null, keepWeapons = false) {
+    await waitForInit();
     if (!keepWeapons) {
         resetWeaponState();
     }
@@ -3300,14 +1702,16 @@ export async function newRun(targetLevel = null, keepWeapons = false) {
 Globals.newRun = newRun;
 
 export function goToWelcome() {
+    // Cover the canvas straight away so the old room doesn't flash while the welcome level loads
+    const loadingEl = document.getElementById('loading');
+    if (loadingEl) loadingEl.style.display = 'flex';
+
     saveGameStats();
-    localStorage.removeItem('rogue_current_level');
+    Save.remove(KEYS.CURRENT_LEVEL);
     // Restore weapons from the base checkpoint (e.g. Level 2 earned unlocks)
     resetWeaponState();
 
-    // Explicitly wipe runtime weapon objects so initGame(false) enforces defaults
-    Globals.player.gunType = null;
-    Globals.player.bombType = null;
+    // Explicitly wipe runtime weapon objects so initGame(false) reloads them from the checkpoint
     Globals.gun = {};
     Globals.bomb = {};
 
@@ -3370,189 +1774,10 @@ Globals.spawnEnemy = (type, x, y, overrides = {}) => {
     });
 };
 
-export async function handleUnlocks(unlockKeys) {
-    Globals.handleUnlocks = handleUnlocks; // Expose for Entities
-    if (Globals.isUnlocking) return Promise.resolve();
-    Globals.isUnlocking = true;
-    Globals.unlockQueue = [...unlockKeys]; // Copy
-
-    // Create Unlock UI if not exists
-    let unlockEl = document.getElementById('unlock-overlay');
-    if (!unlockEl) {
-        unlockEl = document.createElement('div');
-        unlockEl.id = 'unlock-overlay';
-        unlockEl.style.cssText = `
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.9); display: none; flex-direction: column;
-            align-items: center; justify-content: center; z-index: 2000; color: white;
-            font-family: monospace; text-align: center;
-        `;
-        document.body.appendChild(unlockEl);
-    }
-
-    // Process first unlock and return the promise so Entities.js waits
-    return showNextUnlock();
-}
-
-
-
-
-export async function showNextUnlock() {
-    return new Promise(async (resolve) => {
-        const unlockEl = document.getElementById('unlock-overlay');
-        if (Globals.unlockQueue.length === 0) {
-            // All Done -> Proceed to Victory
-            unlockEl.style.display = 'none';
-            Globals.isUnlocking = false;
-            Globals.keys = {}; // Clear inputs to prevent stuck movement after modal closes
-
-            resolve();
-            return;
-        }
-
-        let key = Globals.unlockQueue.shift();
-        if (key.startsWith('/')) key = key.substring(1);
-
-        // Try to fetch unlock data
-        try {
-            // Handle "victory" specially or just ignore if file missing (user deleted it)
-            // If file is missing, fetch throws or returns 404
-            const res = await fetch(`json/rewards/unlocks/${key}.json?t=${Date.now()}`);
-            if (res.ok) {
-                const data = await res.json();
-
-                // Save Persistent Override (if applicable)
-                if (data.json && data.attr && data.value !== undefined) {
-                    saveUnlockOverride(data.json, data.attr, data.value);
-                }
-
-                // SPECIAL: Instant Music Play
-                if (key === 'music') {
-                    log("Music Unlocked! Playing immediately...");
-                    Globals.musicMuted = false;
-                    localStorage.setItem('music_muted', 'false');
-                    // Ensure music is enabled in gameData too so toggle works
-                    Globals.gameData.music = true;
-
-                    if (introMusic) {
-                        if (introMusic.paused) fadeIn(introMusic, 5000);
-                    }
-                }
-
-                // CHECK HISTORY: Skip if already unlocked
-                const history = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
-                if (history.includes(key)) {
-                    log(`Skipping already unlocked: ${key}`);
-                    showNextUnlock().then(resolve);
-                    return;
-                }
-
-                // Add to history now (or after OK? better now to prevent loop if crash)
-                history.push(key);
-                localStorage.setItem('game_unlocked_ids', JSON.stringify(history));
-
-                // Render
-                unlockEl.innerHTML = `
-                    <h1 style="color: gold; text-shadow: 0 0 10px gold;">UNLOCKED!</h1>
-                    <h2 style="font-size: 2em; margin: 20px;">${data.name || key}</h2>
-                    
-                    <p style="font-size: 1.5em; margin: 20px 0; color: #3498db;">Game Info</p>
-                    <div style="color: #ccc; font-family: monospace; text-align: left; display: inline-block; margin: 0 auto;">
-                         <p>Seed: <span style="color: #95a5a6">${Globals.seed || 'Unknown'}</span></p>
-                    </div>
-
-                    <p style="font-size: 1.2em; color: #aaa;">${data.description || "You have unlocked a new feature!"}</p>
-                    <p style="font-size: 1.5em; margin: 20px 0; color: #3498db;">Design & Code</p>
-                    <p style="color: #ccc;">Cryptoskillz</p>
-                    <div style="margin-top: 40px; padding: 10px 20px; border: 2px solid white; cursor: pointer; display: inline-block;" id="unlock-ok-btn">
-                        CONTINUE (Enter)
-                    </div>
-                `;
-                unlockEl.style.display = 'flex';
-
-                // SFX??
-                if (window.SFX && SFX.coin) SFX.coin(); // Reuse coin sound for now
-
-                // Handler for click/key
-                const proceed = () => {
-                    window.removeEventListener('keydown', keyHandler);
-                    document.getElementById('unlock-ok-btn').removeEventListener('click', proceed);
-                    showNextUnlock().then(resolve); // Recursion for next item
-                };
-
-                const keyHandler = (e) => {
-                    if (e.code === 'Enter' || e.code === 'Space') {
-                        proceed();
-                    }
-                };
-
-                document.getElementById('unlock-ok-btn').addEventListener('click', proceed);
-                window.addEventListener('keydown', keyHandler);
-
-            } else {
-                console.warn(`Unlock file not found for: ${key}`);
-                showNextUnlock().then(resolve); // Skip if not found
-            }
-        } catch (e) {
-            console.warn(`Failed to load unlock: ${key}`, e);
-            showNextUnlock().then(resolve); // Skip on error
-        }
-    });
-}
-
-export function saveUnlockOverride(file, attr, value) {
-    try {
-        const store = JSON.parse(localStorage.getItem('game_unlocks') || '{}');
-        if (!store[file]) store[file] = {};
-
-        // Handle dot notation for nested attributes (e.g., "ghost.spawn")
-        const parts = attr.split('.');
-        let current = store[file];
-
-        for (let i = 0; i < parts.length - 1; i++) {
-            const part = parts[i];
-            if (!current[part] || typeof current[part] !== 'object') {
-                current[part] = {};
-            }
-            current = current[part];
-        }
-
-        current[parts[parts.length - 1]] = value;
-
-        localStorage.setItem('game_unlocks', JSON.stringify(store));
-        log(`Saved Unlock Override: ${file} -> ${attr} = ${value}`);
-
-        // IMMEDIATE UPDATE: If this is for game.json, update Globals.gameData too!
-        if (file === 'game.json' || file === 'game') {
-            if (Globals.gameData) {
-                // handle nested? For now, attr is usually top level like "showTimer"
-                // But could be "ghost.spawn".
-                const parts = attr.split('.');
-                let current = Globals.gameData;
-                for (let i = 0; i < parts.length - 1; i++) {
-                    if (!current[parts[i]]) current[parts[i]] = {};
-                    current = current[parts[i]];
-                }
-                current[parts[parts.length - 1]] = value;
-                log(`Updated Globals.gameData.${attr} = ${value}`);
-            }
-        }
-    } catch (e) {
-        console.error("Failed to save unlock persistence", e);
-    }
-}
-
 export function confirmNewGame() {
     // Clear Persistence to ensure fresh start
     // Clear Persistence to ensure fresh start (Hard Reset)
-    STORAGE_KEYS.HARD_RESET.forEach(key => localStorage.removeItem(key));
-
-    // Clear Permanent Upgrades array and Payment Progress
-    localStorage.removeItem('game_upgrades');
-    const keysToRemove = Object.keys(localStorage).filter(k =>
-        k.startsWith('upgrade_permanent_') || k.startsWith('upgrade_amountSpent_')
-    );
-    keysToRemove.forEach(k => localStorage.removeItem(k));
+    hardReset();
 
     location.reload();
 }
@@ -3568,109 +1793,3 @@ export function cancelNewGame() {
 Globals.loadRoom = initGame; // Alias for clarity
 Globals.saveUnlockOverride = saveUnlockOverride;
 Globals.confirmNewGame = confirmNewGame;
-
-// --- GHOST EFFECT ---
-export function drawGhostBorder() {
-    const w = Globals.canvas.width;
-    const h = Globals.canvas.height;
-
-    // Flickering Red Overlay
-    Globals.ctx.fillStyle = `rgba(255, 0, 0, ${Math.random() * 0.1})`;
-    Globals.ctx.fillRect(0, 0, w, h);
-
-    // Draw "Creepy Particles" rising from borders
-    Globals.ctx.fillStyle = `rgba(180, 0, 0, ${Math.random() * 0.5 + 0.5})`;
-    for (let i = 0; i < 40; i++) {
-        const x = Math.random() * w;
-        const y = Math.random() * h;
-        const size = Math.random() * 6 + 2;
-
-        // Only on edges (frame)
-        if (x < 60 || x > w - 60 || y < 60 || y > h - 60) {
-            Globals.ctx.fillRect(x, y, size, size);
-        }
-    }
-}
-// --- BANK / ATM UI ---
-export function bankDeposit(amountStr) {
-    if (Globals.gameState !== STATES.BANK) return;
-
-    let amount = parseInt(amountStr);
-    if (isNaN(amount) || amount <= 0) return;
-
-    let bankedShards = parseInt(localStorage.getItem('piggy_bank_balance') || '0');
-    let inventoryShards = Globals.player.inventory.greenShards || 0;
-
-    if (inventoryShards > 0) {
-        // Cap deposit amount to what player actually has
-        const depositAmt = Math.min(amount, inventoryShards);
-
-        bankedShards += depositAmt;
-        Globals.player.inventory.greenShards -= depositAmt;
-        localStorage.setItem('piggy_bank_balance', bankedShards);
-
-        // Update UI
-        if (Globals.elements.bankInvVal) Globals.elements.bankInvVal.innerText = Globals.player.inventory.greenShards;
-        if (Globals.elements.bankVaultVal) Globals.elements.bankVaultVal.innerText = bankedShards;
-
-        SFX.atmDeposit();
-        log(`Deposited ${depositAmt} green shards. Total: ${bankedShards}`);
-        document.getElementById('bankMessage').innerText = "Deposited " + depositAmt + " green shards.";
-        spawnFloatingText(depositAmt, 'green', Globals.player.x, Globals.player.y);
-    } else {
-        if (SFX && SFX.cantPickup) SFX.cantPickup();
-    }
-}
-
-export function bankWithdraw(amountStr) {
-    if (Globals.gameState !== STATES.BANK) return;
-
-    let amount = parseInt(amountStr);
-    if (isNaN(amount) || amount <= 0) return;
-
-    let bankedShards = parseInt(localStorage.getItem('piggy_bank_balance') || '0');
-
-    if (bankedShards > 0) {
-        // Calculate the player's max capacity (usually 100 unless upgraded)
-        const maxCapacity = Globals.player.inventory.maxGreenShards || Globals.player.maxGreenShards || 100;
-
-        // Calculate how much room the player actually has
-        const spaceAvailable = maxCapacity - Globals.player.inventory.greenShards;
-
-        if (spaceAvailable <= 0) {
-            document.getElementById('bankMessage').innerText = "Inventory full!";
-            if (SFX && SFX.cantPickup) SFX.cantPickup();
-            return;
-        }
-
-        // Cap withdraw amount to MIN of (requested amount, bank balance, available space)
-        const withdrawAmt = Math.min(amount, bankedShards, spaceAvailable);
-        document.getElementById('bankMessage').innerText = ""; // Clear message on success
-
-        Globals.player.inventory.greenShards += withdrawAmt;
-        bankedShards -= withdrawAmt;
-        localStorage.setItem('piggy_bank_balance', bankedShards);
-
-        // Update UI
-        if (Globals.elements.bankInvVal) Globals.elements.bankInvVal.innerText = Globals.player.inventory.greenShards;
-        if (Globals.elements.bankVaultVal) Globals.elements.bankVaultVal.innerText = bankedShards;
-
-        // Save inventory so player actually has them
-
-        localStorage.setItem('currency_green', Globals.player.inventory.greenShards);
-
-        if (SFX && SFX.atmWithdraw) SFX.atmWithdraw();
-        spawnFloatingText(withdrawAmt, 'green', Globals.player.x, Globals.player.y);
-        document.getElementById('bankMessage').innerText = "Withdrew " + withdrawAmt + " green shards.";
-    } else {
-        if (SFX && SFX.cantPickup) SFX.cantPickup();
-    }
-}
-
-export function bankClose() {
-    if (Globals.elements.bankModal) {
-        Globals.elements.bankModal.style.display = 'none';
-    }
-    Globals.gameState = STATES.PLAY; // Resume play
-}
-

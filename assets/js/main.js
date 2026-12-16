@@ -11,7 +11,7 @@ window.addEventListener('load', () => {
     // Setup Input Callbacks
     setupInput({
         restartGame: () => restartGame(),
-        newRun: () => newRun(),
+        newRun: (...args) => newRun(...args), // pass level/keepWeapons through (debug T/Y keys)
         goToWelcome: () => goToWelcome(),
         goContinue: () => goContinue(),
         confirmNewGame: () => confirmNewGame(),

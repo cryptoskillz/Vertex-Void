@@ -1,0 +1,56 @@
+// Events.js - a tiny publish/subscribe bus for game moments.
+// Game code calls emit(EVENTS.X, data) at the moment it happens; systems that want to
+// react (the narrator, achievements, the ghost) call on(EVENTS.X, handler).
+// A failing listener is logged and never breaks the game loop.
+
+export const EVENTS = {
+    RUN_STARTED: 'runStarted',        // { level }               startGame finished, play begins
+    ROOM_ENTERED: 'roomEntered',      // { x, y, room, firstVisit }
+    ROOM_CLEARED: 'roomCleared',      // { x, y, room }
+    ENEMY_KILLED: 'enemyKilled',      // { enemy }
+    BOSS_KILLED: 'bossKilled',        // { enemy }
+    PLAYER_HURT: 'playerHurt',        // { amount, hp }
+    PLAYER_DIED: 'playerDied',        // {}
+    GHOST_APPEARED: 'ghostAppeared',  // { x, y }
+    ITEM_PICKED_UP: 'itemPickedUp',   // { item }  item config (type, name, location...)
+    LEVEL_COMPLETE: 'levelComplete',  // { level }
+    GAME_OVER: 'gameOver',            // {}
+    GAME_WON: 'gameWon',              // {}
+};
+
+const listeners = new Map();
+
+export function on(event, handler) {
+    if (!listeners.has(event)) listeners.set(event, new Set());
+    listeners.get(event).add(handler);
+    return () => off(event, handler);
+}
+
+export function once(event, handler) {
+    const unsub = on(event, (data) => {
+        unsub();
+        handler(data);
+    });
+    return unsub;
+}
+
+export function off(event, handler) {
+    listeners.get(event)?.delete(handler);
+}
+
+export function emit(event, data = {}) {
+    const set = listeners.get(event);
+    if (!set) return;
+    for (const handler of [...set]) {
+        try {
+            handler(data);
+        } catch (e) {
+            console.error(`Event listener for "${event}" failed`, e);
+        }
+    }
+}
+
+// Test/debug helper
+export function clearListeners() {
+    listeners.clear();
+}

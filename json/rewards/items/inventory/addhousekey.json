@@ -1,23 +1,23 @@
 {
-    "name": "Key +1",
-    "description": "Adds a key to your inventory",
+    "name": "House Key",
+    "description": "Opens the door to your home",
     "purchasable": {
         "active": true,
-        "purchaseType": "greenshards",
-        "cost": 50
+        "purchaseType": "redshards",
+        "cost": 10000
     },
-    "location": "rewards/items/inventory/addkey.json",
+    "location": "rewards/items/inventory/addhousekey.json",
     "type": "modifier",
     "modify": "player",
     "modifiers": {
-        "inventory.keys": "+1"
+        "inventory.houseKey": "true"
     },
     "starter": false,
-    "special": false,
+    "special": true,
     "consumed": true,
     "unlocked": {
         "active": true,
-        "modifyType": "session"
+        "modifyType": "perm"
     },
-    "rarity": "common"
+    "rarity": "legendary"
 }

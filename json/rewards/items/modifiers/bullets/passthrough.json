@@ -1,0 +1,23 @@
+{
+    "name": "pass-through bullets",
+    "purchasable": {
+        "active": true,
+        "purchaseType": "greenshards",
+        "cost": 250
+    },
+    "description": "your own bullets pass through you instead of pushing you",
+    "location": "rewards/items/modifiers/bullets/passthrough.json",
+    "type": "modifier",
+    "modify": "gun",
+    "modifiers": {
+        "passThroughPlayer": "true"
+    },
+    "starter": false,
+    "special": false,
+    "consumed": true,
+    "unlocked": {
+        "active": false,
+        "modifyType": "session"
+    },
+    "rarity": "common"
+}

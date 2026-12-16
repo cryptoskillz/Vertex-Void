@@ -1,171 +1,167 @@
-DONT DO ANY OF THESE TASKS AI
-133262
-709726
-415303 <--- home room can be bombed intow
+Spec: `game.md` · Status: [ ] to do · [x] done
 
-# Bugs & Fixes
-some levels cannot be completed as the shop renders requiring a key, might leave this to annoy the user but may fix it
-check the key required on each door 
-  left door: key required has to be a few pixels from the door to the right 
- 
+## Test seeds
+- 133262
+- 709726
+- 415303 (home room can be bombed into)
 
-check why we are sing gun tyoe when we have a globals.gun element it seems to make things more complex for no real reason. 
+---
 
-if you pick up the normal bomb type on level 2 you have it, it is equipped i can see current_bomb etc in localstorage, but when you go through the portal it is remvoed from local storage and you no longer have it.   In entities JS we have this
+## Bugs: To Check
+- [ ] WATCH (re-check if seen again): left-door key prompt seemed to fire a few pixels to the right of the door. Not reproduced on 16 Dec: all four doors unlock from the same spot (x=20 left vs x=780 right). Note the left door's "Press SPACE" / "Need Key" label is drawn 120px to the right of the player on purpose so it stays on screen, which may be what was seen. Also fixed the use range ignoring shrinking walls. If it happens again, note the room/seed and how you approached the door.
 
-  if (targetKey === 'inventory.bombs' && !Globals.player.bombType) {
-                            Globals.player.bombType = 'normal'; // Assign basic bomb if they just got ammo but had no type
-                            log("Player picked up bomb but no bomb type assigned");
-                        }
+## Phase 0: Bugs & fixes (done 16 Dec 2026)
+- [x] Undefined names found by a lint pass: all fixed, lint is clean. Real crashes among them: `gameWon()` (beating the game), re-entering a haunted room, the random-grunt fallback, and the reload bar in drawPlayer. `gun`/`player` in initGame only "worked" because the page has an element with id="gun"; that dead duplicate of startGame's ammo setup was removed. God mode now also blocks damage in takeDamage.
+- [x] N/R pressed while a level was still loading were ignored (initGame drops calls during a load), and the game-over overlay could stay up after play resumed. newRun/restartGame now wait for the load, and entering play always hides the overlay. Test helper waits for the game to settle.
+- [x] Some levels couldn't be completed because the shop needed a key: the shop could be placed on the golden path (about 13% of Level 4 maps). It's now always off the path. Covered by `tests/level.spec.js`.
+- [x] Why do we use `gunType` when there is a `Globals.gun` element? Done: `Globals.gun` / `Globals.bomb` are now the only source of truth, the id comes from their `location`, and the loadout is saved under one key plus one checkpoint key by `Persistence.js` (old saves are migrated).
+- [x] Modifiers carry over between levels (tested 4→5 and through the welcome screen). (Was `startGame` wiping `gunType`/`bombType`; that field is gone now.)
+- [x] Gun modifiers are lost on level complete, but come back on restart if you pick the gun up again. (Couldn't reproduce after the fixes above; recheck.)
+- [x] Dropped guns and bombs keep their modifiers.
+- [x] 360 name mismatch: dropped guns and bombs keep their real name ("360 gun").
+- [x] Level transition: the last screen flashed before the welcome screen. The loading cover now shows straight away.
+- [x] Ghost exclusion checks use one helper (boss, shop, home, matrix, start).
+- [x] JSON typos fixed: `remoteDetonate` (old saves still work), `availablerooms`, `secretrooms`, `manifest.json` x3. `json/rooms/special/manifest.json` was empty.
+- [x] `game.html` title is now "Vertex Void".
+- [x] Tests rewritten for the module code; `npm test` runs Playwright (27 tests).
+- [x] Removed `json/rewards/unlocks/roomsnotused/` (it was an exact copy of `game/rooms/`).
 
-this made it work as we assigned normal bomb but this is inccorrect as it breaks pacacifists runss.  If you pick up bombs but not have a bomb type you cannot drop them
+## Phase 1: Levels 0–10 (main path)
+- Level 0: just a portal ✅
+- Level 1: The Beginning (one room and a portal) ✅
+- Level 2: Tooling Up, first boss ✅
+- Level 3: It Begins (For Real), second boss ✅
+- Level 4: Sokath, His Eyes Uncovered (first enemies, real start of the game), third boss ✅
+- Level 5: Oh My God, Level 5, fourth boss ✅
+- [ ] Level 6: golden-path maze ("7-4"); room names end in "deja vu". `levels/6.json` has `"type": "maze"`, but nothing reads it yet.
+- [ ] Level 7: Ghost chase.
+- [ ] Level 8: Crazy rooms (see special rooms).
+- [ ] Level 9: Boss rush.
+- [ ] Level 10: final level. Clearing it unlocks Permanence Mode (sweet modifiers, but the whole game gets harder).
+- [ ] Move the ending: boss6 is currently the final boss (`completedItMate: true`, `nextLevel` points at 4.json) and `levelCount` is 6.
+- [ ] Final boss: Transformer (square, circle, 4 rectangles; shoot off the limbs).
+- [ ] Narration: the full script is in game.md > Story & Tone. Build a `narration` block per level JSON plus `json/narration/events.json`.
 
-  if (targetKey === 'inventory.bombs' && !Globals.player.bombType) {
-                            //Globals.player.bombType = 'normal'; // Assign basic bomb if they just got ammo but had no type
-                            log("Player picked up bomb but no bomb type assigned");
-                        }
-either way on level 2 tooling up it should not be resetting your bomg back to nothing when you go through the portal.
+## Phase 2: Ghost & secret ending
+- [ ] Ghost trap: buy it (10k red shards) → catch the ghost (5 seconds) → push it to the Level 10 portal → release it → second portal to the Ghost Realm. Trap timer upgrade. (The item data exists; the behaviour doesn't.)
+- [ ] Alternative: kill the ghost → equip the ghost gun → trophy room → portal to the Ghost Realm.
+- [ ] Ghost Realm level: everyone you killed; the reveal.
+- [ ] Push/kick for objects and items (currently only bombs can be kicked).
+- [ ] Ghost avoids the matrix, home, start and boss rooms ("what is she scared of?").
+- [ ] Ghost won't enter a room with an indestructible enemy.
+- [ ] Ghost respawns fully healed if you get too far away (hard to kill; you coax her to chase you).
+- [ ] Ghost and non-solid enemies pass through bombs (no explosion) and solid objects/enemies.
+- [ ] Bomb dropped inside the ghost: her eating you doesn't explode it (maybe the kick fires).
+- [ ] Backtracking through several rooms shows several ghosts. Ghost position should update based on her speed when you re-enter.
+- [ ] Add back the old Ghost Gun.
+- [ ] Add the ghost to the welcome screen.
 
-- **Level Sequences**:
-  - **Level 0**: Just a portal
-  - **Level 1**: The Gebining (one room and a portal)
-  - **Level 2**: Tooling UP First Boss
-  - **Level 3**: It Begins for real (second boss)
-  - **Level 4**: Sokata, his eyes uncovered (first enemies, real start to the game) Third Boss
-  - **Level 5**: oh my god level 5 fourth boss
+## Phase 3: Pacifist route
+- [ ] Every room has switches you stand on for X seconds (or in sequence, or with your weight) to open the doors.
+- [ ] Boss rooms: portal opens by standing on tile(s) for a set time or in a sequence.
+- [ ] Finish the game without killing anyone → Pacifist Gun.
 
+## Rooms & level generation
+- [ ] Shop room can spawn a locked door as the only way to the boss. There should always be a keyless route; otherwise spawn a key in the start room as a hint.
+- [ ] Generate levels from `maxHardness` and `maxRooms` (plus player modifiers) instead of a static room list.
+- [ ] Max special rooms per level (attribute).
+- [ ] Special rooms:
+  - [ ] Gauntlet: enemies keep spawning.
+  - [ ] Scroll: extra-large room you scroll through.
+  - [ ] Large: grows every tick until you can't move.
+  - [ ] Small: shrinks; if you don't kill everything before it reaches nothing, you die.
+  - [ ] Squeeze: gets smaller the longer you stay.
+  - [ ] Rotate: rotates while you're inside.
+  - [ ] Backwards: reversed controls.
+  - [ ] Secret: random, hidden behind walls, not on the golden path.
+- [ ] Maybe require Space to enter special rooms.
 
-  - **Level 6**: Golden path maze level (World 7-4). Room name followed by "deja vu".
-  - **Level 7**: Ghost chase.
-  - **Level 8**: Crazy rooms.
-  - **Level 9**: Boss rush.
-  - **Level 10**: Unlocks permanence (enabling permanence mode lets you use sweet modifiers, but the whole game becomes harder).
+## Gameplay & mechanics
+- [ ] "Can go through bullets" modifier.
+- [ ] Bullet time.
+- [ ] Drop chances scale with room hardness and player modifiers.
+- [ ] Global gun/bomb modifiers as unlockables.
+- [ ] Luck: affects bonus room, secret room and item drop chances.
+- [ ] Iron Man Mode: one hit and you're dead, all modifiers reset (requires a save first).
+- [ ] Triangle/player rotation: point the way you're moving.
+- [ ] Blur effect when player speed is over 2× the starting speed.
 
-# Upgrades
-- start with shield
-- clear the room (one time massive bomb does not work on ghost)
+## Upgrades
+- [ ] Start with shield.
+- [ ] Clear the room (a one-time massive bomb; doesn't work on the ghost).
 
-# Rooms & Levels
-- All rooms should have a number of switches that have to be stood on for x seconds to open the door, so we can do a pacafist run.
+## Items, guns & bombs
+- [ ] Only drop unlocked items.
+- [ ] Epic rarity.
+- [ ] Item ideas: `speed+`, `luck+`, `randomstat+`, kick bombs, `fps` item (special item is `game.json`).
+- [ ] Guns: critical, freeze, angry, cosine, shard gun (earned by pushing 50 items into the portal).
+- [ ] Bombs: the blast should travel outwards (wave speed) so you can outrun it instead of being hit instantly.
+- [ ] Remote bombs: chained explosions go off in sequence, not all at once.
+  ```json
+  "remoteDenoate": { "active": true, "detonateAll": false, "key": "space" }
+  ```
 
-- **Shop Room**: Can spawn a locked door as the only way to the boss (there should always be a keyless way, otherwise spawn a key in the start room as a hint).
-- **Special Rooms**:
-  - Max special rooms per level attribute.
-  - **Gauntlet room**: Enemies will spawn.
-  - **Scroll rooms**: Extra large rooms you scroll through.
-  - **Large rooms**: Grow in size every tick until you cannot move.
-  - **Small rooms**: Shrink; if you don't kill all enemies before reducing to nothing, you die.
-  - **Squeeze rooms**: Get smaller the longer you are in them.
-  - **Rotate rooms**: Rotate while inside.
-  - **Backwards rooms**: Reverse controls.
-  - **Secret rooms**: Generate at random, hidden behind walls, don't render on the golden path.
-- Require pressing the space bar to enter special rooms (maybe).
-- Level room generation: instead of static level JSON, use `maxHardness` and `maxRooms` (and player modifiers) to decide room pool.
-
-# Gameplay & Mechanics
-- Implement "can go through bullets" modifier.
-- Add bullet time.
-- Drops should calculate room hardness and player modifiers to increase drop pool chances.
-- **Modifiers**:
-- `max bullet+1`, `pierce`, and other modifiers don't stay on the next level.
-  - You pick up `360 gun` and drop `360` (name mismatch).
-  - Global gun/bomb modifiers as unlockables.
-  - Lose gun modifiers on complete level, but they return on player restart if you pick the gun back up.
-  - Dropped guns shouldn't lose their modifiers.
-  - Luck modifier affects bonus room, secret room, and item drop chances.
-- **Pacifist Run**: Complete game without killing to get Pacifist Gun. The boss room requirement for opening the portal could be standing on tile(s) for a set amount of time or in a sequence.
-- [x] in the portal warning if you hit cancel it brings it straight back up as you are still in the portal, could we push the player out if you hit cancel?
-- **Iron Man Mode**: One hit dead, all modifiers reset (requires saving first).
-- **Triangle/Player Rotation**: Should point the way you are moving.
-- Show blur effect if player speed goes over 2x starting speed.
-
-# UI, Polish, & Sound
-- Level transition fix: Last screen shows a little before going to the welcome screen on levels 0, 1, 2, and 5.
-- Add "Speech" attribute to enemies (used for entering, bosses, death). Show text below enemies rather than at the top of the screen.
-- Narration:
-  - Level 0: "You can hear me? go through the portal"
-  - Level 1: "you found it again, interesting"
-  - Level 2: "you will require some help"
-  - Level 3: "find the secrets"
-- Achievements: Enemies killed, feed the portal.
-- Game Over Screen: Add what killed you.
-- Add Epic rarity items.
-- Menus & Settings: Add Inventory screen (shows unlocked items), Stats, Player modifiers, unlocks.
-- Minimap:
-  - Show full map button (or item additions for bigger, massive, fullscreen map, show boss, secret rooms).
-  - Change static enemies to yellow once room is clear.
-  - If boss killed, rooms turn red until traversed.
-- Key bindings: `i` = inventory, `m` = full map, `s` = stats.
-- **Sound**: Different sounds for each gun, enemy speech/type (yelp, angry), button presses, passing a secret room.
-- If no bullets and you fire, play a broken gun sound.
-
-# Ghost Mechanics
-- Ghost shouldn't go into matrix room, home room, start room, or boss room ("what is he scared of?").
-- Ghost won't enter a room with an indestructible enemy.
-- Add back the old Ghost Gun.
-- Kill ghost -> equip ghost gun -> go to trophy room -> portal to ghost realm (real final level).
-- Ghost respawns fully healed if you get too far away (should be hard to kill; coax him to chase you).
-- Add ghost to the welcome screen.
-- Ghost and non-solid enemies pass through bombs (bombs don't explode) and solid objects/enemies.
-- Dropping a bomb inside the ghost: eating you doesn't explode it (maybe kick mechanic fires).
-- Backtracking through multiple rooms shows multiple ghosts. Ghost position updates based on speed when re-entering.
-- Defeating Ghost: Buy ghost trap (10k red shards) -> Catch ghost (5 seconds) -> take to portal room to let out -> he dies. Upgrade trap timer.
-
-# Enemies & NPCs
-- Enemies spawn outside the room if they are very big.
-- Add stay angry when hit feature
-- Add Shopkeeper NPC.
-- Boss speech events (entry & death).
-- Add physics and hit/death sounds to enemy JSON instead of hardcoded in `logic.js`.
-- Transformer boss: square, circle, 4 rectangles (take out limbs).
-- Swarm enemies that run away unless there are >X of them.
-- Add `canPickUp` flag: enemies steal and use player items/guns.
-- Add Charisma stat: turns enemies into pets/friends.
-- Random states: Happy (jump for joy, heal player if hit), Dazed (run away), Confused (attack each other).
-- Scared "WITNESS ME" enemies: they run out of rooms, group up in boss room, and attack shouting "WITNESS ME", Boss responds "MEDIOCRE".
-- Secrets interaction: enemies look at the secret quickly, then look away.
-- **Shapes**:
+## Enemies & NPCs
+- [ ] Very big enemies spawn outside the room.
+- [ ] Stay angry when hit.
+- [ ] Shopkeeper NPC.
+- [ ] Speech attribute on enemies (entry, boss, death); show text under the enemy, not at the top of the screen.
+- [ ] Boss speech events (entry and death).
+- [ ] Physics and hit/death sounds in enemy JSON instead of hardcoded.
+- [ ] Turrets/gunners as their own enemy type: fire delay (so turrets stagger), line of sight, range, shoot through enemies, default layouts (tl, c, tr, bl, br, tc, bc).
+- [ ] Swarm enemies that run away unless there are more than X of them.
+- [ ] `canPickUp` flag: enemies steal and use your items and guns.
+- [ ] Charisma stat: turns enemies into pets or friends.
+- [ ] Random moods: Happy (jumps for joy, heals you if hit), Dazed (runs away), Confused (attacks other enemies).
+- [ ] "WITNESS ME" enemies: they flee the room, group up in the boss room, and attack shouting "WITNESS ME". The boss replies "MEDIOCRE".
+- [ ] Enemies glance at a secret, then look away.
+- [ ] Shapes:
   - Regular: pentagon, heptagon, octagon, nonagon, decagon, parallelogram, rhombus, trapezoid, kite.
   - Irregular: triangle, quadrilateral, pentagon, hexagon, heptagon, octagon, nonagon, decagon.
   - 3D: sphere, cone, box, cube, cylinder, pyramid.
 
-# Items, Guns, & Bombs
-- Only drop unlocked items.
-- Item concepts: `speed+`, `luck+`, `randomstat+`, kick bombs, `fps item` (special item is `game.json`).
-- **Guns**: Critical gun, freeze gun, angry gun, cosine gun, shard gun (got by pushing 50 items into the portal).
-- **Turrets/Gunners**: Separate enemy type. Fire delay (so multiple turrets stagger fire). Line of sight matching. Ranges. Shoot through enemies. Default load patterns (tl, c, tr, bl, br, tc, bc).
-- **Bombs**:  
-- Bomb radius shouldn't hit you instantly; add wave speed so you can run from the blast wave.
-- remote bomb Chained explosions should blow in sequence, not all at the same time.
-  "remoteDenoate": {
-        "active": true,
-        "detonateAll": false,
-        "key": "space"
-    },
+## Player & stats
+- [ ] Idle state.
+- [ ] Tunable parameters: speed, size, strength, mass, drag, friction, elasticity, bounciness, luck, solid.
+- [ ] Shield parameters: hp, maxHp, regenActive, regen, regenTimer.
 
-# Player / Stats
-- Add an idle state.
-- Parameters to tune: speed, size, strength, mass, drag, friction, elasticity, bounciness, luck, solid.
-- Shield parameters: hp, maxHp, regenActive, regen, regenTimer.
+## UI, polish & sound
+- [ ] Game over screen: show what killed you.
+- [ ] Achievements: enemies killed, feed the portal.
+- [ ] Screens: inventory (unlocked items), stats, player modifiers, unlocks. Keys: `I` inventory, `M` full map, `S` stats.
+- [ ] Minimap: full-map button (or items for bigger, massive or fullscreen maps; show boss and secret rooms).
+- [ ] Minimap: static enemies turn yellow once the room is clear.
+- [ ] Minimap: after the boss is killed, rooms turn red until you walk through them.
+- [ ] Sound: a sound per gun, enemy speech by type (yelp, angry), button presses, passing near a secret room.
+- [ ] Broken-gun sound when you fire with no bullets.
 
-# Editor & Debug
-- If you press 0 or 9, it should update the debug buttons to on/off.
-- Update debug editor so it updates in real-time when the game runs.
-- Clicking off the debug window should focus back on the game.
-- Add visual editors: Enemy editor, player editor, item editor, object editor.
-- Look into JSON compressors.
+## Balance
+- [ ] Speedy timer: set it for the standard peashooter, and lower it for stronger guns.
+- [ ] Portal bonus based on how many items are in the room.
 
-# Backend & Persistence
-- Replace `localStorage` with a local DB (like SQLite with `sql.js` or `absurd-sql`) to sync with a server.
-- Store permance unlocks, permanent modifiers, session/global stats.
-- Speedrun leaderboard: Store player name, level, and time on the server.
-- Permanent unlocks can be purchased with red shards once permanence mode is unlocked.
+## Editor & debug
+- [ ] Pressing 0 or 9 should toggle the matching debug buttons.
+- [ ] Debug editor updates in real time while the game runs.
+- [ ] Clicking off the debug window puts focus back on the game.
+- [ ] Visual editors: enemy, player, item, object.
+- [ ] Look into JSON compressors.
 
-# Misc Engine Needs
-- Mobile inputs, touch screen, and joypad support.
-- Implement `matter.js` for physics.
+## Backend & persistence
+- [ ] Replace `localStorage` with a local DB (SQLite via `sql.js` or `absurd-sql`) that can sync to a server.
+- [ ] Store permanent unlocks, permanent modifiers, session and global stats.
+- [ ] Speedrun leaderboard: player name, level and time, stored on the server.
+- [ ] Permanent unlocks can be bought with red shards once Permanence Mode is unlocked.
 
-# Balance
-- Speedy timer should be set for standard peashooter time, but adjust down for more powerful guns.
-- change the portal bonus based on how many items are in the room.
+## Engine
+- [ ] Mobile, touch screen and gamepad support.
+- [ ] `matter.js` physics.
 
+---
+
+## Done
+- [x] Portal warning: hitting cancel brought the warning straight back because you were still in the portal. Now you get pushed out.
+- [x] 16 Dec: Bomb lost after Level 2 → welcome screen. `initGame`/`startGame` now restore `bombType` from `current_bomb`, the same way guns are restored. Bombs are still not auto-assigned on pickup, so pacifist runs are safe.
+- [x] 16 Dec: Home/matrix door key checks were swapped in `updateUse`.
+- [x] 16 Dec: `addghostrap`, `addhousekey` and `addmatrixkey` were copies of "Key +1". They're now real items.
+- [x] 16 Dec: Ghost name was hardcoded to "Player Snr". It now reads "Miss. Player" from `ghost.json`.
+- [x] 16 Dec: `circle.json` started with the house and matrix keys (debug leftover).

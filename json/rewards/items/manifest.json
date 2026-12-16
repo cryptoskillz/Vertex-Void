@@ -19,6 +19,7 @@
         "modifiers/bullets/decreasefirerate",
         "modifiers/bullets/homing",
         "modifiers/bullets/pierce",
+        "modifiers/bullets/passthrough",
         "modifiers/bullets/freezeChance",
         "modifiers/bullets/freezeDuration",
         "modifiers/bullets/critChance",
