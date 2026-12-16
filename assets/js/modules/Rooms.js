@@ -68,6 +68,8 @@ export function spawnPlayer(dx, dy, data) {
 }
 
 export function changeRoom(dx, dy) {
+    // Speech bubbles and "can't pick up" labels belong to the room you're leaving
+    Globals.floatingTexts = Globals.floatingTexts.filter(ft => ft.type !== 'speech' && !ft.cantPickupFor);
     // Save cleared status of current room before leaving
     const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`;
     if (Globals.levelMap[currentCoord]) {

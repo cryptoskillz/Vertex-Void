@@ -12,6 +12,12 @@ export function updateFloatingTexts() {
     for (let i = Globals.floatingTexts.length - 1; i >= 0; i--) {
         const ft = Globals.floatingTexts[i];
 
+        // A speech bubble goes away with its speaker (died, or no longer in this room)
+        if (ft.type === 'speech' && ft.target && (ft.target.isDead || !Globals.enemies.includes(ft.target))) {
+            Globals.floatingTexts.splice(i, 1);
+            continue;
+        }
+
         // Follow Target Logic
         if (ft.target && !ft.target.isDead) {
             ft.x = ft.target.x;

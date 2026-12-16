@@ -240,23 +240,23 @@ test('speech bubbles stay on screen and last a few seconds', async ({ page }) =>
     const r = await page.evaluate(async () => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
         const U = await import('/assets/js/modules/Utils.js');
+        const UI = await import('/assets/js/modules/UI.js');
         Globals.floatingTexts = [];
         const enemy = { x: 10, y: 5, size: 20, isDead: false };
         U.spawnFloatingText(enemy.x, enemy.y - 40, 'I will find you, eventually', 'black', 'speech', enemy);
-        const ft = Globals.floatingTexts[0];
-        return { seconds: 1 / ft.decay / 60 };
-    });
-    expect(r.seconds).toBeGreaterThanOrEqual(2.5);
-    // Drawn inside the canvas: check the top-left corner area got painted white (bubble pushed in/below)
-    await page.waitForTimeout(100);
-    const painted = await page.evaluate(async () => {
-        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const seconds = 1 / Globals.floatingTexts[0].decay / 60;
+        // Draw it now (synchronously) and look for the white bubble in the top-left corner
+        Globals.ctx.fillStyle = '#000';
+        Globals.ctx.fillRect(0, 0, 200, 120);
+        UI.drawFloatingTexts();
         const d = Globals.ctx.getImageData(0, 0, 200, 120).data;
         let white = 0;
         for (let i = 0; i < d.length; i += 4) if (d[i] > 240 && d[i + 1] > 240 && d[i + 2] > 240) white++;
-        return white;
+        return { seconds, white };
     });
-    expect(painted).toBeGreaterThan(300);
+    expect(r.seconds).toBeGreaterThanOrEqual(2.5);
+    // A bubble drawn off screen would leave no white pixels here
+    expect(r.white).toBeGreaterThan(300);
 });
 
 test("a full-HP pickup says why it can't be taken and shakes", async ({ page }) => {
@@ -274,4 +274,32 @@ test("a full-HP pickup says why it can't be taken and shakes", async ({ page }) 
         return { stillThere: Globals.groundItems.includes(item), shaking: !!item.cantPickupAt, text: Globals.floatingTexts.map(f => f.text) };
     });
     expect(r).toEqual({ stillThere: true, shaking: true, text: ['HP FULL'] });
+});
+
+test('a speech bubble disappears when its enemy dies or you change room', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const U = await import('/assets/js/modules/Utils.js');
+        const UI = await import('/assets/js/modules/UI.js');
+        const G = await import('/assets/js/modules/Game.js');
+        const enemy = { x: 300, y: 300, size: 20, isDead: false };
+        Globals.enemies.push(enemy);
+        Globals.floatingTexts = [];
+        U.spawnFloatingText(enemy.x, enemy.y - 40, 'hello', 'black', 'speech', enemy);
+        UI.updateFloatingTexts();
+        const whileAlive = Globals.floatingTexts.length;
+        enemy.isDead = true;
+        UI.updateFloatingTexts();
+        const afterDeath = Globals.floatingTexts.length;
+
+        const other = { x: 300, y: 300, size: 20, isDead: false };
+        Globals.enemies.push(other);
+        U.spawnFloatingText(other.x, other.y - 40, 'bye', 'black', 'speech', other);
+        const [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => Globals.levelMap[`${dx},${dy}`]);
+        G.changeRoom(dx, dy);
+        return { whileAlive, afterDeath, afterRoomChange: Globals.floatingTexts.filter(f => f.type === 'speech').length };
+    });
+    expect(r).toEqual({ whileAlive: 1, afterDeath: 0, afterRoomChange: 0 });
 });
