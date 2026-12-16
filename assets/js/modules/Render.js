@@ -320,7 +320,29 @@ export async function draw() {
     }
 
     drawDebugLogs();
-    requestAnimationFrame(() => { update(); draw(); });
+    requestAnimationFrame(nextFrame);
+}
+
+// The game logic moves things a fixed amount per update (e.g. player.speed pixels), so
+// update() must run at a fixed 60 times a second. Otherwise a 120Hz screen plays at double
+// speed. Drawing still happens every screen refresh.
+const UPDATE_STEP_MS = 1000 / 60;
+const MAX_UPDATES_PER_FRAME = 5; // after a long pause (tab hidden), don't fast-forward
+let lastFrameTime = null;
+let updateBacklog = 0;
+
+function nextFrame(now) {
+    if (lastFrameTime === null) lastFrameTime = now;
+    updateBacklog += Math.min(now - lastFrameTime, UPDATE_STEP_MS * MAX_UPDATES_PER_FRAME);
+    lastFrameTime = now;
+    // 1ms slack so a 60Hz screen (frames of ~16.6ms with jitter) gets exactly one update per frame
+    let updates = 0;
+    while (updateBacklog >= UPDATE_STEP_MS - 1 && updates < MAX_UPDATES_PER_FRAME) {
+        update();
+        updateBacklog -= UPDATE_STEP_MS;
+        updates++;
+    }
+    draw();
 }
 
 export function drawPortal(overrideColor = null) {

@@ -210,3 +210,68 @@ test('game moments are announced on the event bus', async ({ page }) => {
         expect(seen).toContain(name);
     }
 });
+
+test('the player moves at the same speed on a 120Hz screen', async ({ page }) => {
+    // Fake a 120Hz display: animation frames every ~8ms
+    await page.addInitScript(() => {
+        window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 1000 / 120);
+    });
+    await openGame(page);
+    await playLevel(page, 4);
+    await page.waitForTimeout(2500); // room freeze
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        Globals.player.x = 100;
+        const x0 = Globals.player.x;
+        const t0 = performance.now();
+        Globals.keys['KeyD'] = true;
+        await new Promise(res => setTimeout(res, 400));
+        Globals.keys['KeyD'] = false;
+        return { moved: Globals.player.x - x0, ms: performance.now() - t0, speed: Globals.player.speed };
+    });
+    const expected = r.speed * 60 * (r.ms / 1000); // pixels at 60 updates a second
+    expect(r.moved).toBeGreaterThan(expected * 0.6);
+    expect(r.moved).toBeLessThan(expected * 1.35);
+});
+
+test('speech bubbles stay on screen and last a few seconds', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const U = await import('/assets/js/modules/Utils.js');
+        Globals.floatingTexts = [];
+        const enemy = { x: 10, y: 5, size: 20, isDead: false };
+        U.spawnFloatingText(enemy.x, enemy.y - 40, 'I will find you, eventually', 'black', 'speech', enemy);
+        const ft = Globals.floatingTexts[0];
+        return { seconds: 1 / ft.decay / 60 };
+    });
+    expect(r.seconds).toBeGreaterThanOrEqual(2.5);
+    // Drawn inside the canvas: check the top-left corner area got painted white (bubble pushed in/below)
+    await page.waitForTimeout(100);
+    const painted = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const d = Globals.ctx.getImageData(0, 0, 200, 120).data;
+        let white = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] > 240 && d[i + 1] > 240 && d[i + 2] > 240) white++;
+        return white;
+    });
+    expect(painted).toBeGreaterThan(300);
+});
+
+test("a full-HP pickup says why it can't be taken and shakes", async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const E = await import('/assets/js/modules/Entities.js');
+        Globals.player.hp = Globals.player.maxHp;
+        const data = await (await fetch('/json/rewards/items/modifiers/player/addhp.json')).json();
+        const item = { x: Globals.player.x, y: Globals.player.y, data };
+        Globals.groundItems.push(item);
+        Globals.floatingTexts = [];
+        await E.pickupItem(item, 0);
+        return { stillThere: Globals.groundItems.includes(item), shaking: !!item.cantPickupAt, text: Globals.floatingTexts.map(f => f.text) };
+    });
+    expect(r).toEqual({ stillThere: true, shaking: true, text: ['HP FULL'] });
+});

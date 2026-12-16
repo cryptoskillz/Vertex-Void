@@ -21,7 +21,7 @@ export function updateFloatingTexts() {
             ft.y += ft.vy;
         }
 
-        ft.life -= 0.02;
+        ft.life -= ft.decay || 0.02;
         if (ft.life <= 0) Globals.floatingTexts.splice(i, 1);
     }
 }
@@ -33,49 +33,58 @@ export function drawFloatingTexts() {
         Globals.ctx.font = "bold 12px monospace";
 
         if (ft.type === 'speech') {
-            // Measure text
+            // Full opacity until the last quarter of its life, then fade
+            Globals.ctx.globalAlpha = Math.min(1, ft.life * 4);
             const metrics = Globals.ctx.measureText(ft.text);
-            const w = metrics.width + 10;
+            const w = Math.ceil(metrics.width + 10);
             const h = 20;
-            const x = Math.floor(ft.x - w / 2); // Pixel perfect align
-            const y = Math.floor(ft.y - h);
+            const tail = 6;
+            const margin = 4;
+            const cw = Globals.canvas.width;
+            const ch = Globals.canvas.height;
+
+            // Keep the bubble inside the screen: slide it sideways at the edges, and put it
+            // under the speaker when there's no room above.
+            let x = Math.floor(ft.x - w / 2);
+            x = Math.max(margin, Math.min(cw - w - margin, x));
+            let y = Math.floor(ft.y - h);
+            let below = false;
+            if (y < margin) {
+                below = true;
+                const t = ft.target;
+                y = Math.floor(t ? t.y + (t.size || 0) + 12 : ft.y + 30) + tail;
+            }
+            y = Math.max(margin, Math.min(ch - h - margin, y));
+            // Tail points at the speaker, but stays on the bubble
+            const tx = Math.max(x + 6, Math.min(x + w - 6, Math.floor(ft.x)));
 
             Globals.ctx.lineWidth = 2; // Thicker border for 8-bit feel
             Globals.ctx.strokeStyle = "black";
             Globals.ctx.fillStyle = "white";
 
-            // Draw Box (Sharp Edges)
+            // Box (sharp edges)
             Globals.ctx.beginPath();
             Globals.ctx.rect(x, y, w, h);
             Globals.ctx.fill();
             Globals.ctx.stroke();
 
-            // Draw Tail (Simple Triangle)
+            // Tail: under the box normally, on top of it when the bubble sits below the speaker
+            const edge = below ? y : y + h;
+            const tip = below ? y - tail : y + h + tail;
             Globals.ctx.beginPath();
-            Globals.ctx.moveTo(Math.floor(ft.x), y + h);
-            Globals.ctx.lineTo(Math.floor(ft.x - 5), y + h + 6);
-            Globals.ctx.lineTo(Math.floor(ft.x + 5), y + h);
-            Globals.ctx.stroke(); // Stroke first for outline? No, complex.
-            // Fill tail to hide box stroke overlap
-            Globals.ctx.fill();
-
-            // Re-stroke box bottom segment to clean up? 
-            // Actually, for simple 8-bit, just a small triangle sticking out is fine.
-            // Let's just draw the tail shape filled and stroked.
-
-            Globals.ctx.beginPath();
-            Globals.ctx.moveTo(Math.floor(ft.x), y + h);
-            Globals.ctx.lineTo(Math.floor(ft.x + 4), y + h);
-            Globals.ctx.lineTo(Math.floor(ft.x), y + h + 6); // Pointy bit
-            Globals.ctx.lineTo(Math.floor(ft.x - 4), y + h);
+            Globals.ctx.moveTo(tx + 4, edge);
+            Globals.ctx.lineTo(tx, tip);
+            Globals.ctx.lineTo(tx - 4, edge);
             Globals.ctx.fill();
             Globals.ctx.stroke();
+            // Cover the box border where the tail joins it
+            Globals.ctx.fillRect(tx - 3, edge - 1, 6, 2);
 
-            // Draw Text (Black, centered)
+            // Text (black, centred)
             Globals.ctx.fillStyle = "black";
-            Globals.ctx.textAlign = "center"; // Align to center of bubble
+            Globals.ctx.textAlign = "center";
             Globals.ctx.textBaseline = "middle";
-            Globals.ctx.fillText(ft.text, Math.floor(ft.x), Math.floor(y + h / 2));
+            Globals.ctx.fillText(ft.text, x + w / 2, Math.floor(y + h / 2));
         } else {
             // Normal Floating Text
             Globals.ctx.textAlign = "center"; // Ensure normal text is also centered?

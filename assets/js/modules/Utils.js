@@ -88,6 +88,9 @@ export function spawnFloatingText(x, y, text, color = "white", type = "normal", 
         return;
     }
 
+    // Speech stays up long enough to read: 2.5s plus a bit per character, at most 5s
+    const speechSeconds = isSpeech ? Math.min(5, 2.5 + String(text).length * 0.05) : 0;
+
     Globals.floatingTexts.push({
         x: x,
         y: y,
@@ -95,6 +98,7 @@ export function spawnFloatingText(x, y, text, color = "white", type = "normal", 
         color: color,
         type: actualType,
         life: life,
+        decay: isSpeech ? 1 / (speechSeconds * 60) : 0.02,
         vy: isSpeech ? -0.5 : -1, // Speech floats slower
         target: target // Store target for following
     });

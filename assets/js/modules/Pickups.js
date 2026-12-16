@@ -7,6 +7,23 @@ import { SFX, fadeIn } from './Audio.js';
 import { JSON_PATHS } from './Constants.js';
 import { gunId, bombId, saveLoadout, saveCheckpoint, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks } from './Persistence.js';
 
+// Tell the player an item can't be taken: sound, a short shake of the item and a label,
+// so it still reads when sound is off.
+export const CANT_PICKUP_SHAKE_MS = 400;
+export function cantPickUp(item, reason) {
+    item.pickingUp = false;
+    const now = Date.now();
+    if (item.cantPickupAt && now - item.cantPickupAt < CANT_PICKUP_SHAKE_MS) return; // don't spam while Space is held
+    item.cantPickupAt = now;
+    if (SFX && SFX.cantPickup) SFX.cantPickup();
+    // Pushed directly: spawnFloatingText skips new text while any other text is showing
+    Globals.floatingTexts = Globals.floatingTexts.filter(ft => ft.cantPickupFor !== item);
+    Globals.floatingTexts.push({
+        x: item.x, y: item.y - 30, text: reason, color: "#e74c3c", type: "normal",
+        life: 1.0, vy: -0.6, cantPickupFor: item,
+    });
+}
+
 export async function pickupItem(item, index) {
 
 
@@ -51,9 +68,7 @@ export async function pickupItem(item, index) {
 
     if (type === 'modifier' && data.modifiers && data.modifiers.hp) {
         if (Globals.player.hp >= Globals.player.maxHp) {
-            item.pickingUp = false;
-            //play cant pick up sound
-            if (SFX && SFX.cantPickup) SFX.cantPickup();
+            cantPickUp(item, "HP FULL");
             return; // Full HP
         }
         Globals.player.hp = Math.min(Globals.player.maxHp, Globals.player.hp + (data.modifiers?.hp ? parseInt(data.modifiers.hp) : (data.value || 1)));
@@ -77,7 +92,7 @@ export async function pickupItem(item, index) {
             return;
         }
         // Infinite ammo - don't pick up
-        item.pickingUp = false;
+        cantPickUp(item, "AMMO NOT NEEDED");
         return;
     }
 
@@ -310,8 +325,7 @@ export async function pickupItem(item, index) {
                 const max = Globals.player.inventory.maxKeys || 5;
 
                 if (current >= max) {
-                    if (SFX && SFX.cantPickup) SFX.cantPickup();
-                    item.pickingUp = false;
+                    cantPickUp(item, "KEYS FULL");
                     return; // Full
                 }
 
@@ -376,8 +390,7 @@ export async function pickupItem(item, index) {
                                     const currentBombs = typeof current[leaf] === 'number' ? current[leaf] : 0;
 
                                     if (currentBombs >= maxBombs && (isRelative ? val > 0 : val > currentBombs)) {
-                                        if (SFX && SFX.cantPickup) SFX.cantPickup();
-                                        item.pickingUp = false;
+                                        cantPickUp(item, "BOMBS FULL");
                                         return; // Full
                                     }
                                 }
@@ -388,8 +401,7 @@ export async function pickupItem(item, index) {
                                     const currentKeys = typeof current[leaf] === 'number' ? current[leaf] : 0;
 
                                     if (currentKeys >= maxKeys && (isRelative ? val > 0 : val > currentKeys)) {
-                                        if (SFX && SFX.cantPickup) SFX.cantPickup();
-                                        item.pickingUp = false;
+                                        cantPickUp(item, "KEYS FULL");
                                         return; // Full
                                     }
                                 }
@@ -1127,6 +1139,10 @@ export function drawItems() {
 
         Globals.ctx.save();
         Globals.ctx.translate(x, y);
+        // Shake briefly when it couldn't be picked up
+        if (item.cantPickupAt && Date.now() - item.cantPickupAt < CANT_PICKUP_SHAKE_MS) {
+            Globals.ctx.translate(Math.sin(Date.now() / 25) * 4, 0);
+        }
 
         // Hover effect
         const bob = Math.sin(Date.now() / 300) * 3;
