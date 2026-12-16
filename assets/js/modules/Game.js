@@ -656,7 +656,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             const c = idx % cols;
             const r = Math.floor(idx / cols);
 
-            groundItems.push({
+            Globals.groundItems.push({
                 x: marginX + (c * itemSpacing) + (itemSpacing / 2),
                 y: marginY + (r * itemSpacing) + (itemSpacing / 2),
                 data: item,
@@ -785,31 +785,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
 
         // Init Menu UI
         if (!isRestart) updateWelcomeScreen();
-        // Initialize Ammo
-        if (gun.Bullet?.ammo?.active) {
-            player.ammoMode = gun.Bullet?.ammo?.type || 'finite'; // 'finite', 'reload', 'recharge'
-            player.maxMag = gun.Bullet?.ammo?.amount || 100; // Clip size
-            // Handle resetTimer being 0 or undefined, treat as 0 if finite, but if reload/recharge usually non-zero.
-            // But if user sets resetTimer to 0, it instant reloads?
-            player.reloadTime = gun.Bullet?.ammo?.resetTimer !== undefined ? gun.Bullet?.ammo?.resetTimer : (gun.Bullet?.ammo?.reload || 1000);
-
-            // Initial State
-            player.ammo = player.maxMag;
-            player.reloading = false;
-
-            // Reserve Logic
-            if (player.ammoMode === 'reload') {
-                // Magazine Mode: maxAmount is total reserve
-                player.reserveAmmo = (gun.Bullet?.ammo?.maxAmount || 0) - player.maxMag;
-                if (player.reserveAmmo < 0) player.reserveAmmo = 0;
-            } else if (player.ammoMode === 'recharge') {
-                // Recharge Mode: Infinite reserve
-                player.reserveAmmo = Infinity;
-            } else {
-                // Finite Mode: No reserve
-                player.reserveAmmo = 0;
-            }
-        }
+        // Ammo is set up in startGame() once the loadout is known
 
 
 
@@ -961,9 +937,9 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
                 if (debugJson) {
                     const debugData = JSON.parse(debugJson);
 
-                    bossCoord = "0,0";
-                    goldenPath = ["0,0"];
-                    levelMap["0,0"] = { roomData: debugData, cleared: false }; // Directly inject into map
+                    Globals.bossCoord = "0,0";
+                    Globals.goldenPath = ["0,0"];
+                    Globals.levelMap["0,0"] = { roomData: debugData, cleared: false }; // Directly inject into map
 
                     // Force Skip Welcome
                     Globals.gameData.showWelcome = false;
@@ -1265,6 +1241,8 @@ export async function startGame(keepState = false) {
             // Start Game
             log("TRACER: startGame Async End -> PLAY");
             Globals.gameState = STATES.PLAY;
+            // Never leave the game over / pause overlay up once play starts
+            if (Globals.elements.overlay) Globals.elements.overlay.style.display = 'none';
             emit(EVENTS.RUN_STARTED, { level: Globals.gameData.name || null });
             Globals.elements.welcome.style.display = 'none';
             /*
@@ -1606,8 +1584,8 @@ export function gameWon() {
     // Persist all stats
     saveGameStats();
 
-    overlayEl.style.display = 'flex';
-    statsEl.innerText = getGameStats(1);
+    Globals.elements.overlay.style.display = 'flex';
+    document.getElementById('stats').innerText = getGameStats(1);
 
     // Explicitly call gameOver logic to update UI text/buttons sharing logic
     gameOver();
@@ -1658,7 +1636,17 @@ export function updateSFXToggle() {
     }
 }
 
+// initGame ignores calls while another load is running, so a key pressed during a load
+// (e.g. N straight after dying) would do nothing. Wait for the load to finish first.
+async function waitForInit(timeoutMs = 10000) {
+    const start = Date.now();
+    while (Globals.isInitializing && Date.now() - start < timeoutMs) {
+        await new Promise(r => setTimeout(r, 50));
+    }
+}
+
 export async function restartGame(keepItems = false, targetLevel = null) {
+    await waitForInit();
     const isDebug = Globals.gameData && (
         Globals.gameData.showDebugWindow !== undefined
             ? Globals.gameData.showDebugWindow
@@ -1683,6 +1671,7 @@ export async function restartGame(keepItems = false, targetLevel = null) {
 Globals.restartGame = restartGame;
 
 export async function newRun(targetLevel = null, keepWeapons = false) {
+    await waitForInit();
     if (!keepWeapons) {
         resetWeaponState();
     }

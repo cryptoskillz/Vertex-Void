@@ -467,7 +467,7 @@ function proceedLevelComplete() {
         Save.set(KEYS.TRANSITION, 'true');
         Save.set(KEYS.CURRENT_LEVEL, nextLevel);
         Save.set(KEYS.PLAYER_STATE, Globals.player);
-        initGame(true, nextLevel, true);
+        Globals.loadRoom(true, nextLevel, true); // initGame (set in Game.js; importing it here would be circular)
         return;
     }
 
@@ -487,7 +487,7 @@ function proceedLevelComplete() {
 // --- DAMAGE & SHIELD LOGIC ---
 export function takeDamage(amount) {
     // 0. CHECK GODMODE
-    if (typeof GODMODE_ENABLED !== 'undefined' && GODMODE_ENABLED) {
+    if (Globals.gameData.debug?.godMode) {
         log("BLOCKED DAMAGE! (God Mode Enabled)");
         return;
     }
@@ -1001,8 +1001,8 @@ export function drawPlayer() {
         if (pct < 1 && Globals.gun.Bullet?.fireRate > 4) { // Only draw if reloading AND long cooldown
             const barW = 40;
             const barH = 5;
-            const barX = player.x - barW / 2;
-            const barY = player.y - player.size - 15;
+            const barX = Globals.player.x - barW / 2;
+            const barY = Globals.player.y - Globals.player.size - 15;
 
             // Background
             Globals.ctx.fillStyle = "rgba(0,0,0,0.5)";
@@ -1014,8 +1014,8 @@ export function drawPlayer() {
 
             // Border
             Globals.ctx.strokeStyle = "white";
-            ctx.lineWidth = 1;
-            ctx.strokeRect(barX, barY, barW, barH);
+            Globals.ctx.lineWidth = 1;
+            Globals.ctx.strokeRect(barX, barY, barW, barH);
         }
     }
 }

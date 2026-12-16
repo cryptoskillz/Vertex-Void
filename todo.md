@@ -10,9 +10,9 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 ## Bugs: To Check
 - [ ] WATCH (re-check if seen again): left-door key prompt seemed to fire a few pixels to the right of the door. Not reproduced on 16 Dec: all four doors unlock from the same spot (x=20 left vs x=780 right). Note the left door's "Press SPACE" / "Need Key" label is drawn 120px to the right of the player on purpose so it stays on screen, which may be what was seen. Also fixed the use range ignoring shrinking walls. If it happens again, note the room/seed and how you approached the door.
 
-## Phase 0: Bugs & fixes
-- [ ] Undefined names found by a lint pass during the Dec 2026 refactor (pre-existing; they only fail when that code path runs). Worst one: `gameWon()` in Game.js uses `overlayEl` / `statsEl`, which don't exist, so beating the game may throw. Others: `player`/`gun` (should be `Globals.player`/`Globals.gun`) in Game.js startGame and Entities.js drawPlayer, `ctx` in drawPlayer, `bossCoord`/`goldenPath`/`levelMap` in Game.js, `groundItems` in Game.js, `initGame` and `GODMODE_ENABLED` in Entities.js, `enemyTemplates`/`loreData`/`bossKilled` in Enemies.js.
-- [ ] Flaky test: "N on the game over screen starts a new run" sometimes still shows the game-over overlay when tests run in parallel. Passes 20/20 with one worker. Possibly a real race if N is pressed right after dying.
+## Phase 0: Bugs & fixes (done 16 Dec 2026)
+- [x] Undefined names found by a lint pass: all fixed, lint is clean. Real crashes among them: `gameWon()` (beating the game), re-entering a haunted room, the random-grunt fallback, and the reload bar in drawPlayer. `gun`/`player` in initGame only "worked" because the page has an element with id="gun"; that dead duplicate of startGame's ammo setup was removed. God mode now also blocks damage in takeDamage.
+- [x] N/R pressed while a level was still loading were ignored (initGame drops calls during a load), and the game-over overlay could stay up after play resumed. newRun/restartGame now wait for the load, and entering play always hides the overlay. Test helper waits for the game to settle.
 - [x] Some levels couldn't be completed because the shop needed a key: the shop could be placed on the golden path (about 13% of Level 4 maps). It's now always off the path. Covered by `tests/level.spec.js`.
 - [x] Why do we use `gunType` when there is a `Globals.gun` element? Done: `Globals.gun` / `Globals.bomb` are now the only source of truth, the id comes from their `location`, and the loadout is saved under one key plus one checkpoint key by `Persistence.js` (old saves are migrated).
 - [x] Modifiers carry over between levels (tested 4→5 and through the welcome screen). (Was `startGame` wiping `gunType`/`bombType`; that field is gone now.)
@@ -23,7 +23,7 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 - [x] Ghost exclusion checks use one helper (boss, shop, home, matrix, start).
 - [x] JSON typos fixed: `remoteDetonate` (old saves still work), `availablerooms`, `secretrooms`, `manifest.json` x3. `json/rooms/special/manifest.json` was empty.
 - [x] `game.html` title is now "Vertex Void".
-- [x] Tests rewritten for the module code; `npm test` runs Playwright (12 tests).
+- [x] Tests rewritten for the module code; `npm test` runs Playwright (27 tests).
 - [x] Removed `json/rewards/unlocks/roomsnotused/` (it was an exact copy of `game/rooms/`).
 
 ## Phase 1: Levels 0–10 (main path)

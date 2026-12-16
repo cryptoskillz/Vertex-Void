@@ -381,11 +381,11 @@ export function spawnEnemies() {
         // Ensure ghostSpawned is true so we don't spawn another one later via timer
         Globals.ghostSpawned = true;
 
-        const template = enemyTemplates["ghost"] || { hp: 2000, speed: 1.2, size: 50, type: "ghost" };
+        const template = Globals.enemyTemplates["ghost"] || { hp: 2000, speed: 1.2, size: 50, type: "ghost" };
         const inst = JSON.parse(JSON.stringify(template));
         inst.maxHp = inst.hp; // Ensure Max HP for health bar
         // Inst config
-        if (loreData) {
+        if (Globals.loreData) {
             // inst.lore = generateLore(inst);
             inst.lore = {
                 displayName: "Player Snr",
@@ -594,7 +594,7 @@ export function spawnEnemies() {
         let count = 3 + Math.floor(Globals.random() * 3);
         if (Globals.gameData.difficulty) count += Globals.gameData.difficulty;
 
-        const template = enemyTemplates[randomType] || { hp: 2, speed: 1, size: 25 };
+        const template = Globals.enemyTemplates[randomType] || { hp: 2, speed: 1, size: 25 };
 
 
         for (let i = 0; i < count; i++) {
@@ -607,7 +607,7 @@ export function spawnEnemies() {
             inst.invulnerable = true;
 
             // DIFFICULTY SPIKE: If Boss is Dead, 2x Stats
-            if (bossKilled) {
+            if (Globals.bossKilled) {
                 inst.hp = (inst.hp || 1) * 2;
                 inst.speed = (inst.speed || 1) * 2;
                 inst.damage = (inst.damage || 1) * 2;

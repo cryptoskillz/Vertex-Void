@@ -6,12 +6,15 @@ async function openGame(page) {
     page.on('pageerror', e => errors.push(e.message));
     await page.goto('/game.html');
     await expect(page.locator('#gameCanvas')).toBeVisible();
+    // Level 0 auto-starts (sometimes with a second load straight after): wait until the game
+    // has been settled in play, with no load running, for half a second
     await page.waitForFunction(async () => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
-        // Level 0 auto-starts: wait until that start has fully finished
-        return !Globals.isInitializing && Globals.gameState === 1 && Object.keys(Globals.levelMap || {}).length > 0;
-    });
-    await page.waitForTimeout(300);
+        const settled = !Globals.isInitializing && Globals.gameState === 1 && Object.keys(Globals.levelMap || {}).length > 0;
+        if (!settled) { window.__settledSince = null; return false; }
+        window.__settledSince = window.__settledSince || Date.now();
+        return Date.now() - window.__settledSince > 500;
+    }, null, { polling: 50 });
     return errors;
 }
 
