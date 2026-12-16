@@ -323,3 +323,19 @@ test('pass-through bullets go through the player instead of pushing them', async
     });
     expect(r).toEqual({ flag: true, stillThere: true, pushed: false });
 });
+
+test('N during play starts a new run, and the controls hint says N', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    await page.waitForTimeout(300);
+    const seedBefore = await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.seed);
+    await page.keyboard.down('KeyN');
+    await page.waitForTimeout(100);
+    await page.keyboard.up('KeyN');
+    await expect.poll(() => page.evaluate(async (before) => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        return !Globals.isInitializing && Globals.gameState === 1 && Globals.seed !== before;
+    }, seedBefore)).toBe(true);
+    const src = await (await page.request.get('/assets/js/modules/UI.js')).text();
+    expect(src).toContain('{ label: "NEW RUN", key: "N" }');
+});

@@ -1362,7 +1362,7 @@ export function update() {
     //if (Globals.ghostSpawned && !window.DEBUG_WINDOW_ENABLED) {
     //trapped by ghsot no escape, pause or new run
     //trapped by ghsot no escape, pause or new run
-    if ((Globals.keys["KeyP"] || Globals.keys["KeyT"] || Globals.keys["KeyR"]) && Globals.gameData.pause !== false) {
+    if ((Globals.keys["KeyP"] || Globals.keys["KeyN"] || Globals.keys["KeyR"]) && Globals.gameData.pause !== false) {
 
         if (Globals.ghostSpawned) {
             // Find the ghost entity
@@ -1371,7 +1371,7 @@ export function update() {
                 // Determine Speech Key based on Input
                 let speechKey = "ghost_pause";
                 if (Globals.keys["KeyR"]) speechKey = "ghost_restart";
-                if (Globals.keys["KeyT"]) speechKey = "ghost_newgame";
+                if (Globals.keys["KeyN"]) speechKey = "ghost_newgame";
 
                 const ghostLore = Globals.speechData.types?.[speechKey] || ["You cannot escape me!!"];
                 //pick a random line from the ghost lore
@@ -1380,7 +1380,7 @@ export function update() {
                 triggerSpeech(ghost, speechKey, ghostLine, true);
 
                 Globals.keys['KeyP'] = false; // consume key
-                Globals.keys['KeyT'] = false; // consume key
+                Globals.keys['KeyN'] = false; // consume key
                 Globals.keys['KeyR'] = false; // consume key
             }
         }
@@ -1391,8 +1391,8 @@ export function update() {
                 gameMenu();
                 return;
             }
-            // If T/R reached here (unlikely if !ghostSpawned, as Input.js handles them), consume
-            if (Globals.keys["KeyT"]) Globals.keys["KeyT"] = false;
+            // If N/R reached here (unlikely if !ghostSpawned, as Input.js handles them), consume
+            if (Globals.keys["KeyN"]) Globals.keys["KeyN"] = false;
             if (Globals.keys["KeyR"]) Globals.keys["KeyR"] = false;
         }
     }
@@ -1609,7 +1609,7 @@ export function gameMenu() {
     const newRunBtn = overlayEl.querySelector('#newRunBtn');
     if (newRunBtn) {
         newRunBtn.style.display = '';
-        newRunBtn.innerText = "New Run (T)";
+        newRunBtn.innerText = "New Run (N)";
     }
 
     // Show Main Menu Button

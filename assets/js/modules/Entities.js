@@ -229,7 +229,7 @@ export function updateRestart() {
             const ghost = Globals.enemies.find(e => e.type === 'ghost');
             if (ghost) {
                 //pick the ghost lore from ghost restart
-                if (Globals.keys['KeyT']) {
+                if (Globals.keys['KeyN']) {
                     const ghostLore = Globals.speechData.types?.ghost_restart || ["You cannot escape me!!"];
                     const ghostLine = ghostLore[Math.floor(Math.random() * ghostLore.length)];
                     triggerSpeech(ghost, "ghost_restart", ghostLine, true);
