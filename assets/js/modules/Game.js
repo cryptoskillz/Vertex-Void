@@ -6,6 +6,7 @@ import { setupInput, handleGlobalInputs } from './Input.js';
 import { updateUI, updateWelcomeScreen, showLevelTitle, drawMinimap, drawTutorial, drawBossIntro, drawRoomIntro, drawDebugLogs, drawFloatingTexts, updateFloatingTexts, getGameStats, updateGameStats, loadGameStats, resetSessionStats, saveGameStats } from './UI.js';
 import { renderDebugForm, updateDebugEditor } from './Debug.js';
 import { generateLevel, isStartRoom } from './Level.js';
+import { resolveLoadout, applyLoadout, saveLoadout, saveCheckpoint, restoreCheckpoint, gunId, bombId } from './Persistence.js';
 import {
     spawnEnemies, updateEnemies, updateBulletsAndShards,
     pickupItem, applyModifierToGun, spawnRoomRewards,
@@ -145,15 +146,11 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
 
     // Preserved Stats for Next Level
     let savedPlayerStats = null;
-    let savedGun = null;
-    let savedBomb = null;
-    log(`initGame called. isRestart=${isRestart}, keepStats=${keepStats}, player.bombType=${Globals.player ? Globals.player.bombType : 'null'}`);
+    log(`initGame called. isRestart=${isRestart}, keepStats=${keepStats}, gun=${gunId()}, bomb=${bombId()}`);
 
     if (keepStats && Globals.player) {
         // Deep Clone to preserve ALL properties (items, modifiers, etc.)
         savedPlayerStats = JSON.parse(JSON.stringify(Globals.player));
-        savedGun = localStorage.getItem('current_gun');
-        savedBomb = localStorage.getItem('current_bomb');
 
         // Remove volatile runtime state
         delete savedPlayerStats.x;
@@ -251,19 +248,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             }
         } catch (e) { }
 
-        // LOAD SAVED WEAPONS OVERRIDE
-        if (keepStats) {
-            if (savedGun) {
-                if (!gData) gData = {};
-                gData.gunType = savedGun;
-                log("Restored Gun: " + savedGun);
-            }
-            if (savedBomb) {
-                if (!gData) gData = {};
-                gData.bombType = savedBomb;
-                log("Restored Bomb: " + savedBomb);
-            }
-        }
+        // (Weapons are carried over by Persistence.js, see the loadout section below)
 
         // APPLY SAVED UNLOCK OVERRIDES (Moved here to affect startLevel)
         try {
@@ -696,51 +681,27 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             Globals.player = JSON.parse(JSON.stringify(Globals.availablePlayers[0]));
         } else {
             console.error("No players found!");
-            Globals.player = { hp: 3, speed: 4, inventory: { keys: 0 }, gunType: null, bombType: null }; // Fallback
+            Globals.player = { hp: 3, speed: 4, inventory: { keys: 0 } }; // Fallback
         }
 
         // Restore Stats if kept
         if (savedPlayerStats) {
             log("Restoring Full Player State");
 
-            // PREVENT DEEP-MERGE FROM OVERWRITING INTENTIONAL 'NULL' LOADOUTS
-            // To ensure Level 1 (no items) to Level 2 (no items) stays empty:
-            const wasGunless = savedPlayerStats.gunType === null || savedPlayerStats.gunType === "";
-            const wasBombless = savedPlayerStats.bombType === null || savedPlayerStats.bombType === "";
-
             // Use Deep Merge to ensure version compatibility (New keys in defaults are kept)
             deepMerge(Globals.player, savedPlayerStats);
-
-            // Re-assert emptiness if the deepMerge accidentally populated from 'availablePlayers' default
-            if (wasGunless) Globals.player.gunType = null;
-            if (wasBombless) Globals.player.bombType = null;
 
             if (savedPlayerStats.perfectStreak !== undefined) {
                 Globals.perfectStreak = savedPlayerStats.perfectStreak;
             }
-        } else {
-            // Apply Defaults / Unlocks to New Player
-            if (!Globals.player.gunType && Globals.gameData.gunType) Globals.player.gunType = Globals.gameData.gunType;
-            if (!Globals.player.bombType && Globals.gameData.bombType) Globals.player.bombType = Globals.gameData.bombType;
-
-            // Explicitly ensure new players start with NO WEAPONS unless gameData overrides them or they have base checkpoints
-            if (!Globals.player.bombType) Globals.player.bombType = null;
-            if (!Globals.player.gunType) Globals.player.gunType = null;
-
-            log("Player Initialized. Bomb:", Globals.player.bombType, "Gun:", Globals.player.gunType);
         }
 
-        // Apply Game Config Overrides
-        // FIXED: Only override if we are NOT preserving stats (Fresh Start / Restart),
-        // or if the stat was missing.
-        if (Globals.gameData.gunType && !savedPlayerStats) {
-            log("Applying gameData override for gunType:", Globals.gameData.gunType);
-            Globals.player.gunType = Globals.gameData.gunType;
-        }
-        if (Globals.gameData.bombType && !savedPlayerStats) {
-            log("Applying gameData override for bombType:", Globals.gameData.bombType);
-            Globals.player.bombType = Globals.gameData.bombType;
-        }
+        // Starting weapons for a fresh player: game.json (unlocks) wins over the player template
+        const startGun = Globals.gameData.gunType || Globals.player.gunType || null;
+        const startBomb = Globals.gameData.bombType || Globals.player.bombType || null;
+        // The ids are derived from Globals.gun / Globals.bomb from here on
+        delete Globals.player.gunType;
+        delete Globals.player.bombType;
 
         // --- Apply Permanent Upgrades ---
         if (!savedPlayerStats) {
@@ -766,107 +727,15 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             }
         }
 
-        // Load player specific assets
-        let fetchedGun = null;
-        let fetchedBomb = null;
+        // --- LOADOUT ---
+        // Saved loadout wins (it carries modifiers). A level transition carries over exactly what you had;
+        // otherwise a player with nothing saved gets the starting weapons.
+        applyLoadout(await resolveLoadout({ startGun, startBomb, allowStartingItems: !savedPlayerStats }));
+        saveLoadout();
+        log("Loadout:", gunId(), bombId());
 
-        try {
-            // FIRST: Always prioritize checking cache for runtime upgrades during current run
-            const cachedGunData = localStorage.getItem('current_gun_config');
-            if (cachedGunData) {
-                fetchedGun = JSON.parse(cachedGunData);
-                log("Loaded Gun from LocalStorage Cache (Preserving Modifiers)");
-                if (!Globals.player.gunType) Globals.player.gunType = localStorage.getItem('current_gun') || "unknown";
-            } else if (Globals.player.gunType) {
-                // SECOND: No cache, so fetch from gunType
-                const gunUrl = `/json/rewards/items/guns/player/${Globals.player.gunType}.json?t=` + Date.now();
-                const gRes = await fetch(gunUrl);
-                if (gRes.ok) {
-                    fetchedGun = await gRes.json();
-                    if (fetchedGun.location) {
-                        let loc = fetchedGun.location;
-                        if (loc.startsWith('items/')) loc = 'rewards/' + loc;
-                        const realRes = await fetch(`${JSON_PATHS.ROOT}${loc}?t=` + Date.now());
-                        if (realRes.ok) fetchedGun = await realRes.json();
-                    }
-                } else console.error("Gun fetch failed:", gRes.status, gRes.statusText);
-            } else {
-                log("No cache and no player.gunType defined, skipping initial fetch.");
-            }
-        } catch (e) { console.error("Gun fetch error:", e); }
-
-        if (!fetchedGun && !savedPlayerStats && Globals.player.gunType) {
-            log(`Attempting fallback to '${Globals.player.gunType}'...`);
-            try {
-                const res = await fetch(`/json/rewards/items/guns/player/${Globals.player.gunType}.json?t=` + Date.now());
-                if (res.ok) {
-                    fetchedGun = await res.json();
-                    if (fetchedGun.location) {
-                        // Normalize location path
-                        let loc = fetchedGun.location;
-                        if (loc.startsWith('items/')) loc = 'rewards/' + loc;
-                        const realRes = await fetch(`${JSON_PATHS.ROOT}${loc}?t=` + Date.now());
-                        if (realRes.ok) fetchedGun = await realRes.json();
-                    }
-                    Globals.player.gunType = Globals.player.gunType; // Update player state
-                }
-            } catch (e) {
-                console.error("Failed fallback load for gun:", Globals.player.gunType, e);
-            }
-        }
-
-        // Mirror the gun cache fallback: restore an earned bomb type after welcome-screen transitions
-        if (!Globals.player.bombType && localStorage.getItem('current_bomb_config') && localStorage.getItem('current_bomb')) {
-            Globals.player.bombType = localStorage.getItem('current_bomb');
-            log("Restored Bomb Type from LocalStorage:", Globals.player.bombType);
-        }
-
-        const bombUrl = Globals.player.bombType ? `/json/rewards/items/bombs/${Globals.player.bombType}.json?t=` + Date.now() : null;
-        if (bombUrl) {
-            try {
-                const cachedBombData = localStorage.getItem('current_bomb_config');
-                if (cachedBombData) {
-                    fetchedBomb = JSON.parse(cachedBombData);
-                    log("Loaded Bomb from LocalStorage Cache");
-                } else {
-                    const bRes = await fetch(bombUrl);
-                    if (bRes.ok) {
-                        fetchedBomb = await bRes.json();
-                        if (fetchedBomb.location) {
-                            let loc = fetchedBomb.location;
-                            if (loc.startsWith('items/')) loc = 'rewards/' + loc;
-                            const realRes = await fetch(`${JSON_PATHS.ROOT}${loc}?t=` + Date.now());
-                            if (realRes.ok) fetchedBomb = await realRes.json();
-                        }
-                    }
-                }
-            } catch (e) {
-                console.error("Failed fallback load for bomb:", Globals.player.bombType, e);
-            }
-        }
-
-        if (!fetchedGun) {
-            Globals.gun = { Bullet: { NoBullets: true } };
-        } else {
-            Globals.gun = fetchedGun;
-            log("Loaded Gun Data:", Globals.gun.name);
-        }
-        Globals.bomb = fetchedBomb || {};
-
-        // SAVE BASE LOADOUT (For Resets/Deaths)
-        // Only save if NOT already saved, to preserve the true "starting" weapon
-        if (!savedPlayerStats && !isRestart) {
-            if (!localStorage.getItem('base_gun') && Globals.player.gunType) {
-                localStorage.setItem('base_gun', Globals.player.gunType);
-                localStorage.setItem('base_gun_config', JSON.stringify(Globals.gun));
-                log("Saved Base Gun & Config:", Globals.player.gunType);
-            }
-            if (!localStorage.getItem('base_bomb') && Globals.player.bombType) {
-                localStorage.setItem('base_bomb', Globals.player.bombType);
-                localStorage.setItem('base_bomb_config', JSON.stringify(Globals.bomb));
-                log("Saved Base Bomb & Config:", Globals.player.bombType);
-            }
-        }
+        // First weapons of a run become the checkpoint (what a death resets to)
+        if (!savedPlayerStats && !isRestart) saveCheckpoint({ onlyMissing: true });
 
         // Check for SFX mute and ensure unlock status is respected
         const soundUnlocked = Globals.gameData.soundEffects || JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]').includes('soundEffects');
@@ -1301,14 +1170,13 @@ export async function startGame(keepState = false) {
         if (!Globals.player.inventory) Globals.player.inventory = { keys: 0, bombs: 0 };
 
         // RE-APPLY GameOverrides (Fixed: startGame was wiping initGame overrides)
-        if (Globals.gameData.gunType) Globals.player.gunType = Globals.gameData.gunType;
-        if (Globals.gameData.bombType) Globals.player.bombType = Globals.gameData.bombType;
-
-        // Restore earned gun/bomb (startGame rebuilds the player from the template, which wiped them)
-        const storedGun = localStorage.getItem('current_gun');
-        if (storedGun && localStorage.getItem('current_gun_config')) Globals.player.gunType = storedGun;
-        const storedBomb = localStorage.getItem('current_bomb');
-        if (storedBomb && localStorage.getItem('current_bomb_config')) Globals.player.bombType = storedBomb;
+        // Starting weapons (only used if nothing is saved): game.json (unlocks) wins over the template
+        Globals.startWeapons = {
+            gun: Globals.gameData.gunType || Globals.player.gunType || null,
+            bomb: Globals.gameData.bombType || Globals.player.bombType || null,
+        };
+        delete Globals.player.gunType;
+        delete Globals.player.bombType;
 
         // RESTORE RED SHARDS (Fix: startGame wiped initGame sync)
         const storedRed = localStorage.getItem('currency_red');
@@ -1365,51 +1233,9 @@ export async function startGame(keepState = false) {
             // FIXED: Fetch weapons if NOT preserving state OR if Globals.gun was lost from RAM
             // If keepState is true, 'gun' and 'bomb' globals retain their runtime modifications (upgrades).
             if (!keepState || !Globals.gun || Object.keys(Globals.gun).length === 0) {
-                const [gData, bData] = await Promise.all([
-                    (async () => {
-                        try {
-                            const cachedGun = localStorage.getItem('current_gun_config');
-                            if (cachedGun) return JSON.parse(cachedGun);
-                        } catch (e) { }
-
-                        return Globals.player.gunType ? fetch(`/json/rewards/items/guns/player/${Globals.player.gunType}.json?t=` + Date.now())
-                            .then(res => res.json())
-                            .then(async (data) => {
-                                if (data.location) {
-                                    let loc = data.location;
-                                    if (loc.startsWith('items/')) loc = 'rewards/' + loc;
-                                    const url = loc.startsWith(JSON_PATHS.ROOT) ? loc : `${JSON_PATHS.ROOT}${loc.replace(/^json\//, '')}`;
-                                    const realRes = await fetch(`${url}?t=` + Date.now());
-                                    if (realRes.ok) return await realRes.json();
-                                }
-                                return data;
-                            })
-                            : Promise.resolve({ Bullet: { NoBullets: true } });
-                    })(),
-                    (async () => {
-                        try {
-                            const cachedBomb = localStorage.getItem('current_bomb_config');
-                            if (cachedBomb) return JSON.parse(cachedBomb);
-                        } catch (e) { }
-
-                        return Globals.player.bombType ? fetch(`/json/rewards/items/bombs/${Globals.player.bombType}.json?t=` + Date.now())
-                            .then(res => res.json())
-                            .then(async (data) => {
-                                if (data.location) {
-                                    let loc = data.location;
-                                    if (loc.startsWith('items/')) loc = 'rewards/' + loc;
-                                    const url = loc.startsWith(JSON_PATHS.ROOT) ? loc : `${JSON_PATHS.ROOT}${loc.replace(/^json\//, '')}`;
-                                    const realRes = await fetch(`${url}?t=` + Date.now());
-                                    if (realRes.ok) return await realRes.json();
-                                }
-                                return data;
-                            })
-                            : Promise.resolve({});
-                    })()
-
-                ]);
-                Globals.gun = gData;
-                Globals.bomb = bData;
+                const start = Globals.startWeapons || {};
+                applyLoadout(await resolveLoadout({ startGun: start.gun, startBomb: start.bomb }));
+                saveLoadout();
             } else {
                 log("Keeping existing Weapon State (Gun/Bomb globals preserved in RAM)");
             }
@@ -3219,29 +3045,7 @@ export function gameMenu() {
 
 // Helper to reset runtime state to base state (Death/Restart)
 function resetWeaponState() {
-    const baseGun = localStorage.getItem('base_gun');
-    const baseGunConfig = localStorage.getItem('base_gun_config');
-
-    if (baseGun) {
-        localStorage.setItem('current_gun', baseGun);
-        if (baseGunConfig) localStorage.setItem('current_gun_config', baseGunConfig);
-        log(`Reset Gun to Base: ${baseGun}`);
-    } else {
-        // Fallback: If no base saved, CLEAR current so initGame uses player default
-        localStorage.removeItem('current_gun');
-        localStorage.removeItem('current_gun_config');
-        log("No Base Gun found. Cleared Current Gun to force default.");
-    }
-
-    const baseBomb = localStorage.getItem('base_bomb');
-    const baseBombConfig = localStorage.getItem('base_bomb_config');
-    if (baseBomb) {
-        localStorage.setItem('current_bomb', baseBomb);
-        if (baseBombConfig) localStorage.setItem('current_bomb_config', baseBombConfig);
-    } else {
-        localStorage.removeItem('current_bomb');
-        localStorage.removeItem('current_bomb_config');
-    }
+    restoreCheckpoint();
 }
 
 export function updateSFXToggle() {
@@ -3321,9 +3125,7 @@ export function goToWelcome() {
     // Restore weapons from the base checkpoint (e.g. Level 2 earned unlocks)
     resetWeaponState();
 
-    // Explicitly wipe runtime weapon objects so initGame(false) enforces defaults
-    Globals.player.gunType = null;
-    Globals.player.bombType = null;
+    // Explicitly wipe runtime weapon objects so initGame(false) reloads them from the checkpoint
     Globals.gun = {};
     Globals.bomb = {};
 

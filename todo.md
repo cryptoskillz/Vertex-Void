@@ -7,12 +7,14 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 
 ---
 
+## Bugs: To Check
+- [ ] WATCH (re-check if seen again): left-door key prompt seemed to fire a few pixels to the right of the door. Not reproduced on 16 Dec: all four doors unlock from the same spot (x=20 left vs x=780 right). Note the left door's "Press SPACE" / "Need Key" label is drawn 120px to the right of the player on purpose so it stays on screen, which may be what was seen. Also fixed the use range ignoring shrinking walls. If it happens again, note the room/seed and how you approached the door.
+
 ## Phase 0: Bugs & fixes
 - [x] Some levels couldn't be completed because the shop needed a key: the shop could be placed on the golden path (about 13% of Level 4 maps). It's now always off the path. Covered by `tests/level.spec.js`.
-- [ ] Check the key-required prompt on each door. Left door: the prompt only fires a few pixels to the right of the door. (Couldn't reproduce: the left door unlocks from the same distance as the others. Fixed the use range ignoring walls that move in when the room shrinks. Needs a repro if it still happens.)
-- [ ] Why do we use `gunType` when there is a `Globals.gun` element? It seems to add complexity for no real reason. (Refactor, not a bug; leave for the Persistence.js split.)
-- [x] Modifiers carry over between levels (tested 4→5 and through the welcome screen). `startGame` was wiping `gunType`/`bombType`; it now restores them.
-- [ ] Gun modifiers are lost on level complete, but come back on restart if you pick the gun up again. (Couldn't reproduce after the fixes above; recheck.)
+- [x] Why do we use `gunType` when there is a `Globals.gun` element? Done: `Globals.gun` / `Globals.bomb` are now the only source of truth, the id comes from their `location`, and the loadout is saved under one key plus one checkpoint key by `Persistence.js` (old saves are migrated).
+- [x] Modifiers carry over between levels (tested 4→5 and through the welcome screen). (Was `startGame` wiping `gunType`/`bombType`; that field is gone now.)
+- [x] Gun modifiers are lost on level complete, but come back on restart if you pick the gun up again. (Couldn't reproduce after the fixes above; recheck.)
 - [x] Dropped guns and bombs keep their modifiers.
 - [x] 360 name mismatch: dropped guns and bombs keep their real name ("360 gun").
 - [x] Level transition: the last screen flashed before the welcome screen. The loading cover now shows straight away.

@@ -64,10 +64,11 @@ test.describe('Game', () => {
         const dropped = await page.evaluate(async () => {
             const { Globals } = await import('/assets/js/modules/Globals.js');
             const E = await import('/assets/js/modules/Entities.js');
+            const P = await import('/assets/js/modules/Persistence.js');
             const item = Globals.groundItems.find(i => i.data.type === 'gun');
             const name = item.data.name;
             await E.pickupItem(item, 0);
-            return { name, gunType: Globals.player.gunType, pierce: Globals.gun.Bullet.pierce };
+            return { name, gunType: P.gunId(), pierce: Globals.gun.Bullet.pierce };
         });
         expect(dropped.name).toBe('360 gun');
         expect(dropped.gunType).toBe('360');
@@ -118,4 +119,52 @@ test('N on the game over screen starts a new run', async ({ page }) => {
     await expect(page.locator('#overlay')).toBeHidden();
     const seedAfter = await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.seed);
     expect(seedAfter).not.toBe(seedBefore);
+});
+
+test('an old save (current_/base_ gun keys) is migrated into the new loadout keys', async ({ page }) => {
+    await openGame(page);
+    const result = await page.evaluate(async () => {
+        const P = await import('/assets/js/modules/Persistence.js');
+        const shotgun = await (await fetch('/json/rewards/items/guns/player/shotgun.json')).json();
+        shotgun.Bullet = { ...shotgun.Bullet, pierce: true };
+        const golden = await (await fetch('/json/rewards/items/bombs/golden.json')).json();
+        localStorage.removeItem(P.LOADOUT_KEY);
+        localStorage.removeItem(P.CHECKPOINT_KEY);
+        localStorage.setItem('current_gun', 'shotgun');
+        localStorage.setItem('current_gun_config', JSON.stringify(shotgun));
+        localStorage.setItem('current_bomb', 'golden');
+        localStorage.setItem('current_bomb_config', JSON.stringify(golden));
+        localStorage.setItem('base_gun', 'peashooter');
+        localStorage.setItem('base_gun_config', JSON.stringify({ name: 'peashooter', location: 'rewards/items/guns/player/peashooter.json', Bullet: {} }));
+
+        const loadout = P.loadLoadout();
+        const checkpoint = P.loadCheckpoint();
+        const legacyLeft = ['current_gun', 'current_gun_config', 'current_bomb', 'current_bomb_config',
+            'base_gun', 'base_gun_config'].filter(k => localStorage.getItem(k) !== null);
+        return {
+            gun: P.itemId(loadout.gun), pierce: loadout.gun?.Bullet?.pierce, bomb: P.itemId(loadout.bomb),
+            checkpointGun: P.itemId(checkpoint.gun),
+            stored: !!localStorage.getItem(P.LOADOUT_KEY) && !!localStorage.getItem(P.CHECKPOINT_KEY),
+            legacyLeft,
+        };
+    });
+    expect(result).toEqual({
+        gun: 'shotgun', pierce: true, bomb: 'golden', checkpointGun: 'peashooter', stored: true, legacyLeft: [],
+    });
+});
+
+test('restarting after a death goes back to the checkpoint gun', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    // The first gun of a run becomes the checkpoint; later guns don't replace it
+    await pickUp(page, 'rewards/items/guns/player/peashooter.json');
+    await pickUp(page, 'rewards/items/guns/player/shotgun.json');
+    expect((await loadout(page)).gunType).toBe('shotgun');
+    await page.evaluate(async () => (await import('/assets/js/modules/Game.js')).restartGame(false));
+    await expect.poll(async () => page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        return !Globals.isInitializing && Globals.gameState;
+    })).toBeTruthy();
+    await page.waitForTimeout(300);
+    expect((await loadout(page)).gunType).toBe('peashooter');
 });

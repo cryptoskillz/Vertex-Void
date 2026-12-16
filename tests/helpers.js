@@ -64,9 +64,10 @@ async function completeLevel(page, { nextLevel, welcomeScreen }) {
 async function loadout(page) {
     return page.evaluate(async () => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
+        const P = await import('/assets/js/modules/Persistence.js');
         return {
-            gunType: Globals.player.gunType,
-            bombType: Globals.player.bombType,
+            gunType: P.gunId(),
+            bombType: P.bombId(),
             pierce: Globals.gun?.Bullet?.pierce,
             damage: Globals.gun?.Bullet?.damage,
             bombName: Globals.bomb?.name,

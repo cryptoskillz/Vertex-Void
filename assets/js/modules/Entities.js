@@ -3,6 +3,7 @@ import { log, spawnFloatingText, triggerSpeech } from './Utils.js';
 import { SFX, fadeIn } from './Audio.js';
 import { generateLore } from './Utils.js'; // Assuming generateLore is in Utils (or I need to extract it)
 import { CONFIG, STATES, BOUNDARY, DOOR_SIZE, JSON_PATHS } from './Constants.js';
+import { gunId, bombId, saveLoadout, saveCheckpoint, restoreCheckpoint } from './Persistence.js';
 import { updateWelcomeScreen, updateUI, drawTutorial, drawMinimap, drawBossIntro, updateFloatingTexts, drawFloatingTexts, showCredits, updateGameStats, saveGameStats } from './UI.js';
 
 // Functions will be appended below
@@ -640,8 +641,7 @@ export function spawnEnemies() {
 
 }
 export async function dropBomb() {
-    log("Bonb Type: ", Globals.player.bombType);
-    if (!Globals.player.bombType) return false;
+    if (!bombId()) return false;
 
     // Parse Timer Config
     let timerDuration = 1000;
@@ -801,7 +801,7 @@ export async function dropBomb() {
         timerShow: timerShow,
         timerStart: Date.now(),
         exploding: false,
-        type: Globals.player.bombType, // Use Player's bomb type
+        type: bombId(), // Use Player's bomb type
         color: Globals.bomb.colour || 'yellow', // Default color
         canShoot: !!Globals.bomb.canShoot, // Shootable?
         solid: !!Globals.bomb.solid,       // Solid?
@@ -2511,24 +2511,9 @@ function proceedLevelComplete() {
     // 1. Always go to welcome screen
     if (hasNextLevel && welcomeScreen === true && completedItMate === false) {
         log("Level Complete. Returning to Welcome Screen. Pending Next Level:", nextLevel);
-        // Force save current weapon config to prevent loss on transition
-        if (Globals.gun) {
-            localStorage.setItem('current_gun', Globals.player.gunType || 'peashooter');
-            localStorage.setItem('current_gun_config', JSON.stringify(Globals.gun));
-            localStorage.setItem('base_gun', Globals.player.gunType || 'peashooter');
-            localStorage.setItem('base_gun_config', JSON.stringify(Globals.gun));
-        }
-        if (Globals.player.bombType && Object.keys(Globals.bomb || {}).length > 0) {
-            localStorage.setItem('current_bomb', Globals.player.bombType);
-            localStorage.setItem('current_bomb_config', JSON.stringify(Globals.bomb));
-            localStorage.setItem('base_bomb', Globals.player.bombType);
-            localStorage.setItem('base_bomb_config', JSON.stringify(Globals.bomb));
-        } else {
-            localStorage.removeItem('current_bomb');
-            localStorage.removeItem('current_bomb_config');
-            localStorage.removeItem('base_bomb');
-            localStorage.removeItem('base_bomb_config');
-        }
+        // Save the loadout and make it the new checkpoint (the welcome screen resets to the checkpoint)
+        saveLoadout();
+        saveCheckpoint();
         localStorage.setItem('rogue_transition', 'true');
         localStorage.setItem('rogue_current_level', nextLevel);
         localStorage.setItem('rogue_player_state', JSON.stringify(Globals.player));
@@ -2551,29 +2536,9 @@ function proceedLevelComplete() {
 
         // RESTORE BASE WEAPONS ON GAME COMPLETE
         // So a new game inherits standard defaults (e.g. from Level 2) instead of endgame loadouts
-        const baseGun = localStorage.getItem('base_gun');
-        const baseGunConfig = localStorage.getItem('base_gun_config');
-        if (baseGun) {
-            localStorage.setItem('current_gun', baseGun);
-            if (baseGunConfig) localStorage.setItem('current_gun_config', baseGunConfig);
-        } else {
-            localStorage.removeItem('current_gun');
-            localStorage.removeItem('current_gun_config');
-        }
-
-        const baseBomb = localStorage.getItem('base_bomb');
-        const baseBombConfig = localStorage.getItem('base_bomb_config');
-        if (baseBomb) {
-            localStorage.setItem('current_bomb', baseBomb);
-            if (baseBombConfig) localStorage.setItem('current_bomb_config', baseBombConfig);
-        } else {
-            localStorage.removeItem('current_bomb');
-            localStorage.removeItem('current_bomb_config');
-        }
+        restoreCheckpoint();
 
         localStorage.removeItem('rogue_player_state');
-        Globals.player.gunType = null;
-        Globals.player.bombType = null;
         Globals.gun = {};
         Globals.bomb = {};
 
@@ -2584,18 +2549,8 @@ function proceedLevelComplete() {
     // 3. Always go to next level
     if (hasNextLevel && welcomeScreen === false && completedItMate === false) {
         log("Proceeding to Next Level:", nextLevel);
-        // Force save current weapon config to prevent loss on transition
-        if (Globals.gun) {
-            localStorage.setItem('current_gun', Globals.player.gunType || 'peashooter');
-            localStorage.setItem('current_gun_config', JSON.stringify(Globals.gun));
-        }
-        if (Globals.player.bombType && Object.keys(Globals.bomb || {}).length > 0) {
-            localStorage.setItem('current_bomb', Globals.player.bombType);
-            localStorage.setItem('current_bomb_config', JSON.stringify(Globals.bomb));
-        } else {
-            localStorage.removeItem('current_bomb');
-            localStorage.removeItem('current_bomb_config');
-        }
+        // Carry the loadout (with modifiers) into the next level
+        saveLoadout();
         localStorage.setItem('rogue_transition', 'true');
         localStorage.setItem('rogue_current_level', nextLevel);
         localStorage.setItem('rogue_player_state', JSON.stringify(Globals.player));
@@ -3747,7 +3702,7 @@ export function updateBombDropping() {
         }
 
         // 2. Check Type (Should always exist)
-        if (Globals.player.bombType) {
+        if (bombId()) {
             dropBomb().then(dropped => {
                 if (dropped) {
                     Globals.player.inventory.bombs--;
@@ -4126,7 +4081,7 @@ export async function pickupItem(item, index) {
 
         if (type === 'gun') {
             // Drop Helper
-            const oldName = Globals.player.gunType;
+            const oldName = gunId();
             if (oldName) {
                 // CLAMP DROP POSITION (20% margin)
                 const marginX = Globals.canvas.width * 0.2;
@@ -4178,31 +4133,11 @@ export async function pickupItem(item, index) {
                 Globals.player.ammo = 999;
             }
 
-            // FIXED: If the ground item lacked a location, but the fetched config has one, use the config's location!
-            const saveLocation = config.location || location || "";
-
-            let filename = config.name; // Fallback to name if location parsing fails
-            if (saveLocation.includes("/")) {
-                const parts = saveLocation.split('/');
-                filename = parts[parts.length - 1].replace(".json", "");
-            }
-
-            if (filename) {
-                Globals.player.gunType = filename;
-                try {
-                    // 1. Is this the first gun? (Base Checkpoint)
-                    if (!localStorage.getItem('base_gun')) {
-                        localStorage.setItem('base_gun', filename);
-                        localStorage.setItem('base_gun_config', JSON.stringify(config));
-                        log(`Checkpoint Set: Base Gun = ${filename}`);
-                    }
-
-                    // 2. Always update Current
-                    localStorage.setItem('current_gun', filename);
-                    localStorage.setItem('current_gun_config', JSON.stringify(config));
-                } catch (e) { console.error("Gun save failed:", e); }
-            }
-            log(`Equipped Gun: ${config.name}`);
+            // The gun's id comes from its location, so make sure the config carries one
+            if (!config.location && location) config.location = location;
+            saveLoadout();
+            saveCheckpoint({ onlyMissing: true }); // first gun of the run becomes the checkpoint
+            log(`Equipped Gun: ${config.name} (${gunId()})`);
             spawnFloatingText(Globals.player.x, Globals.player.y - 30, config.name.toUpperCase(), config.colour || "gold");
 
             // PERSIST UNLOCKS ONLY (Peashooter)
@@ -4217,7 +4152,7 @@ export async function pickupItem(item, index) {
             } catch (e) { console.error("Failed to save unlock:", e); }
         }
         else if (type === 'bomb') {
-            const oldName = Globals.player.bombType;
+            const oldName = bombId();
             if (oldName) {
                 const marginX = Globals.canvas.width * 0.2;
                 const marginY = Globals.canvas.height * 0.2;
@@ -4251,23 +4186,9 @@ export async function pickupItem(item, index) {
             }
 
             Globals.bomb = config;
-            // FIXED: If the ground item lacked a location, but the fetched config has one, use the config's location!
-            const saveLocation = config.location || location || "";
-
-            let filename = config.name; // Fallback to name if location parsing fails
-            if (saveLocation.includes("/")) {
-                const parts = saveLocation.split('/');
-                filename = parts[parts.length - 1].replace(".json", "");
-            }
-
-            if (filename) {
-                Globals.player.bombType = filename;
-                try {
-                    // Update Current cache only, do NOT override base_bomb checkpoint mid-run
-                    localStorage.setItem('current_bomb', filename);
-                    localStorage.setItem('current_bomb_config', JSON.stringify(config));
-                } catch (e) { }
-            }
+            // The bomb's id comes from its location, so make sure the config carries one
+            if (!config.location && location) config.location = location;
+            saveLoadout(); // current only: picking up a bomb mid-run doesn't move the checkpoint
             // Grant +3 bombs immediately upon getting a new bomb type so player has ammo to test it
             Globals.player.inventory = Globals.player.inventory || {};
             Globals.player.inventory.bombs = (Globals.player.inventory.bombs || 0) + 3;
@@ -4305,7 +4226,7 @@ export async function pickupItem(item, index) {
                 if (applied) {
                     spawnFloatingText(Globals.player.x, Globals.player.y - 40, "+GUN MOD", "#9b59b6");
                     // PERSIST CHANGE
-                    localStorage.setItem('current_gun_config', JSON.stringify(Globals.gun));
+                    saveLoadout();
                 }
             }
             else if (target === 'player' || target.startsWith('player.')) {
@@ -4319,10 +4240,9 @@ export async function pickupItem(item, index) {
                         // Map 'bombs' shorthand to 'inventory.bombs'
                         let targetKey = baseTarget + key;
                         if (targetKey === 'bombs') targetKey = 'inventory.bombs';
-                        log("bomb type", Globals.player.bombType)
-                        if (targetKey === 'inventory.bombs' && !Globals.player.bombType) {
-                            //Globals.player.bombType = 'normal'; // Assign basic bomb if they just got ammo but had no type
-                            log("Player picked up bomb but no bomb type assigned");
+                        // Bomb ammo without a bomb type can't be dropped (on purpose: keeps pacifist runs bomb-free)
+                        if (targetKey === 'inventory.bombs' && !bombId()) {
+                            log("Player picked up bombs but has no bomb type");
                         }
 
                         let isRelative = false;

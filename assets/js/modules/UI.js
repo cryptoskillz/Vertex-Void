@@ -5,6 +5,7 @@ import { introMusic } from './Audio.js';
 // Utils might be needed if logging
 import { log } from './Utils.js';
 import { isStartRoom } from './Level.js';
+import { gunId, bombId, restoreCheckpoint } from './Persistence.js';
 
 export function updateFloatingTexts() {
     for (let i = Globals.floatingTexts.length - 1; i >= 0; i--) {
@@ -191,9 +192,10 @@ export async function updateUI() {
         const bombEl = document.getElementById('bombs')
         const bombCount = Globals.player.inventory.bombs || 0;
         const maxBombs = Globals.player.inventory.maxBombs || 10;
-        if (Globals.player.bombType != "") {
+        const currentBomb = bombId();
+        if (currentBomb) {
             //white for normal, red for red, and yellow for golden
-            const bombColor = (Globals.player.bombType || 'normal') === 'normal' ? '#fff' : (Globals.player.bombType === 'red' ? '#e74c3c' : '#f1c40f');
+            const bombColor = currentBomb === 'red' ? '#e74c3c' : (currentBomb === 'golden' ? '#f1c40f' : '#fff');
             bombEl.innerText = `${bombCount}/${maxBombs}`;
             bombEl.style.color = bombColor;
         } else {
@@ -407,7 +409,7 @@ export function drawTutorial() {
         drawKey("D", lx + 45, ly);
 
         // SHOOT (Arrows)
-        if (Globals.player.gunType || Object.keys(Globals.gun).length > 0) {
+        if (gunId()) {
             const rx = Globals.canvas.width - 200;
             Globals.ctx.fillText("SHOOT", rx, ly - 90);
             Globals.ctx.beginPath();
@@ -432,7 +434,7 @@ export function drawTutorial() {
         if (Globals.gameData.music) actions.push({ label: "MUSIC", key: "0" });
         if (Globals.gameData.soundEffects) actions.push({ label: "SFX", key: "9" });
 
-        if (Globals.player.bombType || Object.keys(Globals.bomb || {}).length > 0) {
+        if (bombId()) {
             actions.push({ label: "BOMB", key: "B" });
         }
 
@@ -805,12 +807,8 @@ export function showCredits() {
         // Clear SESSION DATA (Level, Inventory) but KEEP UNLOCKS
         STORAGE_KEYS.SESSION_WIPE.forEach(key => localStorage.removeItem(key));
 
-        // Ensure the player doesn't restart with weapons from the completed run
-        // BUT keep base_gun and base_bomb so the new run has the right fallback defaults
-        const runWipeKeys = [
-            'current_gun', 'current_bomb', 'current_gun_config', 'current_bomb_config'
-        ];
-        runWipeKeys.forEach(k => localStorage.removeItem(k));
+        // The next run starts from the checkpoint loadout, not the weapons from the completed run
+        restoreCheckpoint();
 
         // Use Global Helper to Reset State & Go to Welcome
         if (Globals.goToWelcome) {

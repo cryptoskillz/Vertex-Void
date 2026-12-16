@@ -55,11 +55,14 @@ export const STORAGE_KEYS = {
         'rogue_player_state',
         'rogue_transition',
         'rogue_current_level'
-        // NOTE: Weapons (current_gun_config, etc.) are explicitly excluded here. 
-        // Game.js `initGame()` handles weapon wiping separately via the `isRestart` flag 
-        // so that returning to the Main Menu or using debug teleport keys doesn't wipe active loadouts!
+        // NOTE: The loadout (vv_loadout / vv_loadout_checkpoint, see Persistence.js) is
+        // explicitly excluded here, so returning to the Main Menu or using debug teleport
+        // keys doesn't wipe the active loadout.
     ],
     HARD_RESET: [
+        'vv_loadout',
+        'vv_loadout_checkpoint',
+        // The current_*/base_* keys below are legacy loadout keys (migrated by Persistence.js)
         'rogue_player_state',
         'rogue_transition',
         'current_gun',
