@@ -27,6 +27,7 @@ export function spawnBullet(x, y, vx, vy, weaponSource, ownerType = "player", ow
         curve: bulletConfig.curve || 0,
         homing: bulletConfig.homing,
         canDamagePlayer: bulletConfig.canDamagePlayer !== undefined ? bulletConfig.canDamagePlayer : (ownerType === 'enemy'),
+        passThroughPlayer: ownerType === 'player' && !!bulletConfig.passThroughPlayer, // your own bullets go through you
         hasLeftPlayer: ownerType === 'enemy',
         shape: bulletShape,
         animated: bulletConfig.geometry?.animated || false,
@@ -255,7 +256,9 @@ export function updateBulletsAndShards(aliveEnemies) {
         const distToPlayer = Math.hypot(Globals.player.x - b.x, b.y - Globals.player.y);
         const collisionThreshold = Globals.player.size + b.size;
 
-        if (!b.hasLeftPlayer) {
+        if (b.passThroughPlayer) {
+            // Your own bullets ignore you completely (no push, not eaten, no damage)
+        } else if (!b.hasLeftPlayer) {
             // Check if it has exited the player for the first time
             if (distToPlayer > collisionThreshold) {
                 b.hasLeftPlayer = true;

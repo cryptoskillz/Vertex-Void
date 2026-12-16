@@ -303,3 +303,23 @@ test('a speech bubble disappears when its enemy dies or you change room', async 
     });
     expect(r).toEqual({ whileAlive: 1, afterDeath: 0, afterRoomChange: 0 });
 });
+
+test('pass-through bullets go through the player instead of pushing them', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    await pickUp(page, 'rewards/items/modifiers/bullets/passthrough.json');
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const W = await import('/assets/js/modules/Weapons.js');
+        const flag = Globals.gun.Bullet.passThroughPlayer;
+        Globals.bullets = [];
+        W.spawnBullet(Globals.player.x, Globals.player.y, 0, 0, Globals.gun, 'player');
+        const b = Globals.bullets[Globals.bullets.length - 1];
+        b.hasLeftPlayer = true;
+        b.createdAt = 0;
+        Globals.player.vx = 0;
+        W.updateBulletsAndShards([]);
+        return { flag, stillThere: Globals.bullets.includes(b), pushed: Globals.player.vx !== 0 };
+    });
+    expect(r).toEqual({ flag: true, stillThere: true, pushed: false });
+});
