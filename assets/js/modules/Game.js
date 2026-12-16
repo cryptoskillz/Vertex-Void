@@ -1,12 +1,12 @@
 import { Globals } from './Globals.js';
-import { STATES, BOUNDARY, DOOR_SIZE, DOOR_THICKNESS, CONFIG, DEBUG_FLAGS, JSON_PATHS, STORAGE_KEYS } from './Constants.js';
+import { STATES, BOUNDARY, DOOR_SIZE, DOOR_THICKNESS, CONFIG, DEBUG_FLAGS, JSON_PATHS } from './Constants.js';
 import { log, deepMerge, triggerSpeech, generateLore, spawnFloatingText } from './Utils.js';
 import { SFX, introMusic, unlockAudio, fadeIn, fadeOut } from './Audio.js';
 import { setupInput, handleGlobalInputs } from './Input.js';
 import { updateUI, updateWelcomeScreen, showLevelTitle, drawMinimap, drawTutorial, drawBossIntro, drawRoomIntro, drawDebugLogs, drawFloatingTexts, updateFloatingTexts, getGameStats, updateGameStats, loadGameStats, resetSessionStats, saveGameStats } from './UI.js';
 import { renderDebugForm, updateDebugEditor } from './Debug.js';
 import { generateLevel, isStartRoom } from './Level.js';
-import { resolveLoadout, applyLoadout, saveLoadout, saveCheckpoint, restoreCheckpoint, gunId, bombId } from './Persistence.js';
+import { resolveLoadout, applyLoadout, saveLoadout, saveCheckpoint, restoreCheckpoint, gunId, bombId, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks, getUpgrades, hardReset } from './Persistence.js';
 import {
     spawnEnemies, updateEnemies, updateBulletsAndShards,
     pickupItem, applyModifierToGun, spawnRoomRewards,
@@ -116,7 +116,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
     replace by update UI
     if (Globals.elements.ui) {
         Globals.elements.ui.style.display = 'flex'; // Always keep flex container for layout
-        const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+        const unlockedIds = getUnlockedIds();
         const statsPanel = document.getElementById('stats-panel');
         if (statsPanel) {
             const hasStats = Globals.gameData.showStatsPanel || unlockedIds.includes('statsPanel');
@@ -199,7 +199,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
 
     // SHARD CURRENCY INIT
     // Red Shards (Permanent)
-    const storedRed = localStorage.getItem('currency_red');
+    const storedRed = Save.str(KEYS.CURRENCY_RED);
     const redVal = storedRed ? parseInt(storedRed) : 0;
     Globals.player.redShards = redVal;
 
@@ -241,7 +241,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
 
         // CHECK UNLOCKS FOR WELCOME SCREEN
         try {
-            const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+            const unlockedIds = getUnlockedIds();
             if (unlockedIds.includes('welcome')) {
                 gData.showWelcome = true;
                 log("Welcome Screen Unlocked");
@@ -252,7 +252,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
 
         // APPLY SAVED UNLOCK OVERRIDES (Moved here to affect startLevel)
         try {
-            const saved = localStorage.getItem('game_unlocks');
+            const saved = Save.str(KEYS.UNLOCKS);
             if (saved) {
                 const overrides = JSON.parse(saved);
                 // Target keys might still be old format in storage, so we keep compatibility or just check new
@@ -275,11 +275,11 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         // --- CAPTURE UPGRADE ROOM UNLOCK STATE ---
         // Save the global toggle before level configs overwrite the 'upgradeRoom' property with object definitions
         Globals.isUpgradeUnlocked = gData.upgradeRoom === true ||
-            JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]').includes('upgradeRoom') ||
-            (JSON.parse(localStorage.getItem('game_unlocks') || '{}')['game.json']?.upgradeRoom === true);
+            getUnlockedIds().includes('upgradeRoom') ||
+            (getUnlocks()['game.json']?.upgradeRoom === true);
 
         // 3. Load Level Specific Data
-        const storedLevel = localStorage.getItem('rogue_current_level');
+        const storedLevel = Save.str(KEYS.CURRENT_LEVEL);
         let levelFile = nextLevel;
 
         if (!levelFile) {
@@ -308,12 +308,12 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
                 const levelRes = await fetch(`${url}?t=${Date.now()}`);
                 if (levelRes.ok) {
                     // Update Persistence so Restart (R) uses this level
-                    localStorage.setItem('rogue_current_level', levelFile);
+                    Save.set(KEYS.CURRENT_LEVEL, levelFile);
 
 
                     const levelData = await levelRes.json();
                     // Set the level name
-                    localStorage.setItem('current_level_name', levelData.name);
+                    Save.set(KEYS.CURRENT_LEVEL_NAME, levelData.name);
 
                     // AUTO-DETECT: If this file is a Room (has isBoss), ensure it's set as the bossRoom 
                     // so it gets loaded into templates correctly.
@@ -371,7 +371,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         let musicSrc = Globals.gameData.introMusic;
 
         // Unlock Status (Check Persistence or Game Config Override)
-        const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+        const unlockedIds = getUnlockedIds();
         let isMusicEnabled = unlockedIds.includes('music');
         if (Globals.gameData.music === true) isMusicEnabled = true;
 
@@ -486,13 +486,13 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             }
 
             // 2. Spawnable Unlocks
-            let unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+            let unlockedIds = getUnlockedIds();
 
             // MIGRATION: 'ui' was renamed to 'statsPanel'
             if (unlockedIds.includes('ui')) {
                 unlockedIds = unlockedIds.filter(id => id !== 'ui');
                 if (!unlockedIds.includes('statsPanel')) unlockedIds.push('statsPanel');
-                localStorage.setItem('game_unlocked_ids', JSON.stringify(unlockedIds));
+                saveUnlockedIds(unlockedIds);
                 log("Migrated unlock: ui -> statsPanel");
             }
             // Load ALL potential unlocks so they exist for Matrix room testing
@@ -705,14 +705,14 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
 
         // --- Apply Permanent Upgrades ---
         if (!savedPlayerStats) {
-            const bonusMaxHp = parseFloat(localStorage.getItem('upgrade_permanent_maxHp') || '0');
+            const bonusMaxHp = Save.float(KEYS.UPGRADE_PERMANENT_PREFIX + 'maxHp');
             if (bonusMaxHp > 0) {
                 Globals.player.maxHp = (Globals.player.maxHp || 3) + bonusMaxHp;
                 Globals.player.hp = Globals.player.maxHp;
                 log("Applied permanent maxHp bonus:", bonusMaxHp);
             }
 
-            const bonusKeys = parseFloat(localStorage.getItem('upgrade_permanent_keys') || '0');
+            const bonusKeys = Save.float(KEYS.UPGRADE_PERMANENT_PREFIX + 'keys');
             if (bonusKeys > 0) {
                 if (!Globals.player.inventory) Globals.player.inventory = {};
                 Globals.player.inventory.maxKeys = (Globals.player.inventory.maxKeys || 5) + bonusKeys;
@@ -720,7 +720,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
                 log("Applied permanent keys bonus:", bonusKeys);
             }
 
-            const bonusSpeed = parseFloat(localStorage.getItem('upgrade_permanent_speed') || '0');
+            const bonusSpeed = Save.float(KEYS.UPGRADE_PERMANENT_PREFIX + 'speed');
             if (bonusSpeed > 0) {
                 Globals.player.speed += bonusSpeed;
                 log("Applied permanent speed bonus:", bonusSpeed);
@@ -738,19 +738,19 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         if (!savedPlayerStats && !isRestart) saveCheckpoint({ onlyMissing: true });
 
         // Check for SFX mute and ensure unlock status is respected
-        const soundUnlocked = Globals.gameData.soundEffects || JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]').includes('soundEffects');
+        const soundUnlocked = Globals.gameData.soundEffects || getUnlockedIds().includes('soundEffects');
         if (soundUnlocked) {
             Globals.gameData.soundEffects = true;
         } else {
             Globals.sfxMuted = true;
         }
 
-        if (Globals.gameData.music || JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]').includes('music')) {
+        if (Globals.gameData.music || getUnlockedIds().includes('music')) {
             // Force enable if unlocked (override default config)
             Globals.gameData.music = true;
             // Respect previous state or load from storage
             if (Globals.musicMuted === undefined) {
-                Globals.musicMuted = localStorage.getItem('music_muted') === 'true';
+                Globals.musicMuted = Save.str(KEYS.MUSIC_MUTED) === 'true';
             }
             // --- 1. INSTANT AUDIO SETUP ---
             // Ensure global audio is ready
@@ -951,7 +951,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         else if (isDebugRoom) {
             // --- EDITOR TEST ROOM BYPASS ---
             try {
-                const debugJson = localStorage.getItem('debugRoomData');
+                const debugJson = Save.str(KEYS.DEBUG_ROOM);
                 if (debugJson) {
                     const debugData = JSON.parse(debugJson);
 
@@ -1072,7 +1072,7 @@ export async function startGame(keepState = false) {
     Globals.isGameStarting = true;
 
     // MUSIC TRANSITION (Welcome -> Gameplay)
-    const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+    const unlockedIds = getUnlockedIds();
     const isMusicUnlocked = unlockedIds.includes('music');
     // Force update Globals music state
     Globals.gameData.music = isMusicUnlocked;
@@ -1142,7 +1142,7 @@ export async function startGame(keepState = false) {
         // Simpler: Just check if we are resetting logic.
         // If keepState is FALSE, it's a fresh run (or restart).
         Globals.NumberOfRuns++;
-        localStorage.setItem('numberOfRuns', Globals.NumberOfRuns);
+        Save.set(KEYS.NUMBER_OF_RUNS, Globals.NumberOfRuns);
 
         // RESET TIMER
         Globals.runStartTime = Date.now();
@@ -1179,7 +1179,7 @@ export async function startGame(keepState = false) {
         delete Globals.player.bombType;
 
         // RESTORE RED SHARDS (Fix: startGame wiped initGame sync)
-        const storedRed = localStorage.getItem('currency_red');
+        const storedRed = Save.str(KEYS.CURRENCY_RED);
         if (storedRed && Globals.player.inventory) {
             Globals.player.inventory.redShards = parseInt(storedRed);
             Globals.player.redShards = parseInt(storedRed); // Sync legacy too
@@ -1188,7 +1188,7 @@ export async function startGame(keepState = false) {
         // --- Apply Permanent Upgrades ---
         let upgrades = [];
         try {
-            upgrades = JSON.parse(localStorage.getItem('game_upgrades') || '[]');
+            upgrades = getUpgrades();
         } catch (e) {
             console.error("Failed to parse game_upgrades", e);
         }
@@ -2477,7 +2477,7 @@ export function drawHomeRoomObjects() {
 export function updateMusicToggle() {
     // If music is NOT enabled (either via config or unlock), do not allow toggling
     // Check both GameData (instant ref) and Storage (persistence ref)
-    const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+    const unlockedIds = getUnlockedIds();
     const isUnlocked = Globals.gameData.music || unlockedIds.includes('music');
     if (!isUnlocked) {
         // Ensure it stays muted if locked
@@ -2500,7 +2500,7 @@ export function updateMusicToggle() {
                 fadeIn(introMusic, 5000); // Smooth fade in
             }
         }
-        localStorage.setItem('music_muted', Globals.musicMuted);
+        Save.set(KEYS.MUSIC_MUTED, Globals.musicMuted);
     }
 
 }
@@ -3003,7 +3003,7 @@ export function gameWon() {
     Globals.gameBeatSessionCount++;
     if (Globals.BestRunTime === 0 || Globals.SessionRunTime < Globals.BestRunTime) {
         Globals.BestRunTime = Globals.SessionRunTime;
-        localStorage.setItem('bestRunTime', Globals.BestRunTime);
+        Save.set(KEYS.BEST_RUN_TIME, Globals.BestRunTime);
     }
 
     // Persist all stats
@@ -3121,7 +3121,7 @@ export function goToWelcome() {
     if (loadingEl) loadingEl.style.display = 'flex';
 
     saveGameStats();
-    localStorage.removeItem('rogue_current_level');
+    Save.remove(KEYS.CURRENT_LEVEL);
     // Restore weapons from the base checkpoint (e.g. Level 2 earned unlocks)
     resetWeaponState();
 
@@ -3248,7 +3248,7 @@ export async function showNextUnlock() {
                 if (key === 'music') {
                     log("Music Unlocked! Playing immediately...");
                     Globals.musicMuted = false;
-                    localStorage.setItem('music_muted', 'false');
+                    Save.set(KEYS.MUSIC_MUTED, 'false');
                     // Ensure music is enabled in gameData too so toggle works
                     Globals.gameData.music = true;
 
@@ -3258,7 +3258,7 @@ export async function showNextUnlock() {
                 }
 
                 // CHECK HISTORY: Skip if already unlocked
-                const history = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+                const history = getUnlockedIds();
                 if (history.includes(key)) {
                     log(`Skipping already unlocked: ${key}`);
                     showNextUnlock().then(resolve);
@@ -3267,7 +3267,7 @@ export async function showNextUnlock() {
 
                 // Add to history now (or after OK? better now to prevent loop if crash)
                 history.push(key);
-                localStorage.setItem('game_unlocked_ids', JSON.stringify(history));
+                saveUnlockedIds(history);
 
                 // Render
                 unlockEl.innerHTML = `
@@ -3320,7 +3320,7 @@ export async function showNextUnlock() {
 
 export function saveUnlockOverride(file, attr, value) {
     try {
-        const store = JSON.parse(localStorage.getItem('game_unlocks') || '{}');
+        const store = getUnlocks();
         if (!store[file]) store[file] = {};
 
         // Handle dot notation for nested attributes (e.g., "ghost.spawn")
@@ -3337,7 +3337,7 @@ export function saveUnlockOverride(file, attr, value) {
 
         current[parts[parts.length - 1]] = value;
 
-        localStorage.setItem('game_unlocks', JSON.stringify(store));
+        saveUnlocks(store);
         log(`Saved Unlock Override: ${file} -> ${attr} = ${value}`);
 
         // IMMEDIATE UPDATE: If this is for game.json, update Globals.gameData too!
@@ -3363,14 +3363,7 @@ export function saveUnlockOverride(file, attr, value) {
 export function confirmNewGame() {
     // Clear Persistence to ensure fresh start
     // Clear Persistence to ensure fresh start (Hard Reset)
-    STORAGE_KEYS.HARD_RESET.forEach(key => localStorage.removeItem(key));
-
-    // Clear Permanent Upgrades array and Payment Progress
-    localStorage.removeItem('game_upgrades');
-    const keysToRemove = Object.keys(localStorage).filter(k =>
-        k.startsWith('upgrade_permanent_') || k.startsWith('upgrade_amountSpent_')
-    );
-    keysToRemove.forEach(k => localStorage.removeItem(k));
+    hardReset();
 
     location.reload();
 }
@@ -3416,7 +3409,7 @@ export function bankDeposit(amountStr) {
     let amount = parseInt(amountStr);
     if (isNaN(amount) || amount <= 0) return;
 
-    let bankedShards = parseInt(localStorage.getItem('piggy_bank_balance') || '0');
+    let bankedShards = Save.int(KEYS.PIGGY_BANK);
     let inventoryShards = Globals.player.inventory.greenShards || 0;
 
     if (inventoryShards > 0) {
@@ -3425,7 +3418,7 @@ export function bankDeposit(amountStr) {
 
         bankedShards += depositAmt;
         Globals.player.inventory.greenShards -= depositAmt;
-        localStorage.setItem('piggy_bank_balance', bankedShards);
+        Save.set(KEYS.PIGGY_BANK, bankedShards);
 
         // Update UI
         if (Globals.elements.bankInvVal) Globals.elements.bankInvVal.innerText = Globals.player.inventory.greenShards;
@@ -3446,7 +3439,7 @@ export function bankWithdraw(amountStr) {
     let amount = parseInt(amountStr);
     if (isNaN(amount) || amount <= 0) return;
 
-    let bankedShards = parseInt(localStorage.getItem('piggy_bank_balance') || '0');
+    let bankedShards = Save.int(KEYS.PIGGY_BANK);
 
     if (bankedShards > 0) {
         // Calculate the player's max capacity (usually 100 unless upgraded)
@@ -3467,7 +3460,7 @@ export function bankWithdraw(amountStr) {
 
         Globals.player.inventory.greenShards += withdrawAmt;
         bankedShards -= withdrawAmt;
-        localStorage.setItem('piggy_bank_balance', bankedShards);
+        Save.set(KEYS.PIGGY_BANK, bankedShards);
 
         // Update UI
         if (Globals.elements.bankInvVal) Globals.elements.bankInvVal.innerText = Globals.player.inventory.greenShards;
@@ -3475,7 +3468,7 @@ export function bankWithdraw(amountStr) {
 
         // Save inventory so player actually has them
 
-        localStorage.setItem('currency_green', Globals.player.inventory.greenShards);
+        Save.set(KEYS.CURRENCY_GREEN, Globals.player.inventory.greenShards);
 
         if (SFX && SFX.atmWithdraw) SFX.atmWithdraw();
         spawnFloatingText(withdrawAmt, 'green', Globals.player.x, Globals.player.y);

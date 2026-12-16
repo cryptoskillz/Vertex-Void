@@ -3,7 +3,7 @@ import { JSON_PATHS, DEBUG_FLAGS } from './Constants.js';
 import { SFX, introMusic, fadeIn, fadeOut } from './Audio.js'; // Assuming SFX is exported
 import { log } from './Utils.js';
 import { updateUI } from './UI.js';
-import { saveLoadout } from './Persistence.js';
+import { saveLoadout, Save, KEYS, wipeEverything } from './Persistence.js';
 
 export function updateDebugEditor() {
     // const selector = Globals.elements.debugSelect;
@@ -79,7 +79,7 @@ export function renderDebugForm() {
             // Sync Runtime Mute
             Globals.musicMuted = !Globals.gameData.music;
 
-            localStorage.setItem('setting_music', Globals.gameData.music);
+            Save.set(KEYS.SETTING_MUSIC, Globals.gameData.music);
 
             if (Globals.gameData.music) {
                 log("Music Enabled");
@@ -98,7 +98,7 @@ export function renderDebugForm() {
             // Sync Runtime Mute
             Globals.sfxMuted = !Globals.gameData.soundEffects;
 
-            localStorage.setItem('setting_sfx', Globals.gameData.soundEffects);
+            Save.set(KEYS.SETTING_SFX, Globals.gameData.soundEffects);
             log(Globals.gameData.soundEffects ? "SFX Enabled" : "SFX Disabled");
             renderDebugForm();
         });
@@ -118,7 +118,7 @@ export function renderDebugForm() {
 
         createBtn("NEW GAME (RESET & RELOAD)", "#2ecc71", () => {
             if (confirm("Reset game data and reload?")) {
-                localStorage.clear();
+                wipeEverything();
                 location.reload();
             }
         });
@@ -129,10 +129,10 @@ export function renderDebugForm() {
             Globals.gameData.debug.log = !Globals.gameData.debug.log;
 
             // Persist (simplified)
-            let saved = JSON.parse(localStorage.getItem('game_data') || '{}');
+            let saved = Save.json(KEYS.GAME_DATA, {});
             if (!saved.debug) saved.debug = {};
             saved.debug.log = Globals.gameData.debug.log;
-            localStorage.setItem('game_data', JSON.stringify(saved));
+            Save.set(KEYS.GAME_DATA, saved);
             // Immediate DOM update
             const debugLog = document.getElementById('debug-log');
             if (logState == "OFF") {

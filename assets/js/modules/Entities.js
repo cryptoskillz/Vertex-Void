@@ -3,7 +3,7 @@ import { log, spawnFloatingText, triggerSpeech } from './Utils.js';
 import { SFX, fadeIn } from './Audio.js';
 import { generateLore } from './Utils.js'; // Assuming generateLore is in Utils (or I need to extract it)
 import { CONFIG, STATES, BOUNDARY, DOOR_SIZE, JSON_PATHS } from './Constants.js';
-import { gunId, bombId, saveLoadout, saveCheckpoint, restoreCheckpoint } from './Persistence.js';
+import { gunId, bombId, saveLoadout, saveCheckpoint, restoreCheckpoint, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks } from './Persistence.js';
 import { updateWelcomeScreen, updateUI, drawTutorial, drawMinimap, drawBossIntro, updateFloatingTexts, drawFloatingTexts, showCredits, updateGameStats, saveGameStats } from './UI.js';
 
 // Functions will be appended below
@@ -1400,7 +1400,7 @@ export function updateUse() {
         if (pbDist < 60) {
             // Open Bank UI
             if (Globals.elements.bankModal) {
-                let bankedShards = parseInt(localStorage.getItem('piggy_bank_balance') || '0');
+                let bankedShards = Save.int(KEYS.PIGGY_BANK);
                 if (Globals.elements.bankInvVal) Globals.elements.bankInvVal.innerText = Globals.player.inventory.greenShards || 0;
                 if (Globals.elements.bankVaultVal) Globals.elements.bankVaultVal.innerText = bankedShards;
 
@@ -2495,12 +2495,12 @@ function proceedLevelComplete() {
         Globals.levelSplits = Globals.levelSplits || [];
 
         // Store Object: { name, time }
-        const levelName = localStorage.getItem('current_level_name') || Globals.gameData.name || `Level ${Globals.levelSplits.length + 1}`;
+        const levelName = Save.str(KEYS.CURRENT_LEVEL_NAME) || Globals.gameData.name || `Level ${Globals.levelSplits.length + 1}`;
         Globals.levelSplits.push({
             name: levelName,
             time: split
         });
-        localStorage.setItem('rogue_level_splits', JSON.stringify(Globals.levelSplits));
+        Save.set(KEYS.LEVEL_SPLITS, Globals.levelSplits);
     }
 
     const nextLevel = Globals.roomData.nextLevel !== undefined ? Globals.roomData.nextLevel : Globals.gameData.nextLevel;
@@ -2514,9 +2514,9 @@ function proceedLevelComplete() {
         // Save the loadout and make it the new checkpoint (the welcome screen resets to the checkpoint)
         saveLoadout();
         saveCheckpoint();
-        localStorage.setItem('rogue_transition', 'true');
-        localStorage.setItem('rogue_current_level', nextLevel);
-        localStorage.setItem('rogue_player_state', JSON.stringify(Globals.player));
+        Save.set(KEYS.TRANSITION, 'true');
+        Save.set(KEYS.CURRENT_LEVEL, nextLevel);
+        Save.set(KEYS.PLAYER_STATE, Globals.player);
         if (Globals.goToWelcome) Globals.goToWelcome();
         return;
     }
@@ -2530,15 +2530,15 @@ function proceedLevelComplete() {
 
         if (Globals.BestRunTime === 0 || duration < Globals.BestRunTime) {
             Globals.BestRunTime = duration;
-            localStorage.setItem('bestRunTime', duration);
+            Save.set(KEYS.BEST_RUN_TIME, duration);
         }
-        localStorage.setItem('numberOfRuns', Globals.NumberOfRuns);
+        Save.set(KEYS.NUMBER_OF_RUNS, Globals.NumberOfRuns);
 
         // RESTORE BASE WEAPONS ON GAME COMPLETE
         // So a new game inherits standard defaults (e.g. from Level 2) instead of endgame loadouts
         restoreCheckpoint();
 
-        localStorage.removeItem('rogue_player_state');
+        Save.remove(KEYS.PLAYER_STATE);
         Globals.gun = {};
         Globals.bomb = {};
 
@@ -2551,9 +2551,9 @@ function proceedLevelComplete() {
         log("Proceeding to Next Level:", nextLevel);
         // Carry the loadout (with modifiers) into the next level
         saveLoadout();
-        localStorage.setItem('rogue_transition', 'true');
-        localStorage.setItem('rogue_current_level', nextLevel);
-        localStorage.setItem('rogue_player_state', JSON.stringify(Globals.player));
+        Save.set(KEYS.TRANSITION, 'true');
+        Save.set(KEYS.CURRENT_LEVEL, nextLevel);
+        Save.set(KEYS.PLAYER_STATE, Globals.player);
         initGame(true, nextLevel, true);
         return;
     }
@@ -3015,7 +3015,7 @@ export function drawEnemies() {
         }
     };
 
-    const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+    const unlockedIds = getUnlockedIds();
     const isGlobal3D = Globals.gameData["3dGlasses"] || Globals.gameData["3dglasses"] || unlockedIds.includes('3dGlasses') || unlockedIds.includes('3dglasses') || Globals.player["3dGlasses"] || Globals.player["3dglasses"];
 
     Globals.enemies.forEach(en => {
@@ -3934,7 +3934,7 @@ export async function pickupItem(item, index) {
             const current = Globals.player.inventory.redShards || 0;
             const max = Globals.player.inventory.maxRedShards || 500;
             Globals.player.inventory.redShards = Math.min(max, current + amount);
-            localStorage.setItem('currency_red', Globals.player.inventory.redShards);
+            Save.set(KEYS.CURRENCY_RED, Globals.player.inventory.redShards);
             spawnFloatingText(Globals.player.x, Globals.player.y - 40, `+${amount} RED`, "#e74c3c");
         } else {
             const current = Globals.player.inventory.greenShards || 0;
@@ -3986,10 +3986,10 @@ export async function pickupItem(item, index) {
         // Original "Queue for Portal" logic is deprecated in favor of immediate gratification.
 
         // 1. Persist
-        const history = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+        const history = getUnlockedIds();
         if (!history.includes(data.unlockId)) {
             history.push(data.unlockId);
-            localStorage.setItem('game_unlocked_ids', JSON.stringify(history));
+            saveUnlockedIds(history);
         }
 
         // 2. Notification
@@ -4024,7 +4024,7 @@ export async function pickupItem(item, index) {
             }
 
             if (historyUpdated) {
-                localStorage.setItem('game_unlocked_ids', JSON.stringify(history));
+                saveUnlockedIds(history);
             }
 
             // SPECIAL: Instant sound effect
@@ -4041,7 +4041,7 @@ export async function pickupItem(item, index) {
                 log("Music Unlocked via Pickup! key=" + detailID);
 
                 Globals.musicMuted = false;
-                localStorage.setItem('music_muted', 'false');
+                Save.set(KEYS.MUSIC_MUTED, 'false');
                 Globals.gameData.music = true;
 
                 if (Globals.introMusic) {
@@ -4142,12 +4142,12 @@ export async function pickupItem(item, index) {
 
             // PERSIST UNLOCKS ONLY (Peashooter)
             try {
-                const saved = JSON.parse(localStorage.getItem('game_unlocks') || '{}');
+                const saved = getUnlocks();
                 const key = JSON_PATHS.GAME;
                 if (!saved[key]) saved[key] = {};
                 if (location.endsWith('peashooter.json')) {
                     saved[key].unlocked_peashooter = true;
-                    localStorage.setItem('game_unlocks', JSON.stringify(saved));
+                    saveUnlocks(saved);
                 }
             } catch (e) { console.error("Failed to save unlock:", e); }
         }
@@ -4443,7 +4443,7 @@ export async function spawnUnlockItem(x, y, isBossDrop = false, rarityFilter = n
         const allUnlocks = manifest.unlocks || [];
 
         // 2. Filter Unlocked
-        const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+        const unlockedIds = getUnlockedIds();
         Globals.sessionSpawnedUnlocks = Globals.sessionSpawnedUnlocks || [];
 
         const available = allUnlocks.filter(path => {
@@ -4592,8 +4592,8 @@ export function spawnRoomRewards(dropConfig, label = null) {
     let anyDropped = false;
     const pendingDrops = [];
     // 0. Fetch Unlock State
-    const unlocks = JSON.parse(localStorage.getItem('game_unlocks') || '{}');
-    const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+    const unlocks = getUnlocks();
+    const unlockedIds = getUnlockedIds();
 
     const isUnlocked = (item) => {
         if (!item.unlocked) return true; // Default: Unlocked

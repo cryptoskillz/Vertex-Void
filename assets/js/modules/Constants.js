@@ -50,33 +50,4 @@ export const DEBUG_FLAGS = {
     SPAWN_MODS_BULLET: true
 };
 
-export const STORAGE_KEYS = {
-    SESSION_WIPE: [
-        'rogue_player_state',
-        'rogue_transition',
-        'rogue_current_level'
-        // NOTE: The loadout (vv_loadout / vv_loadout_checkpoint, see Persistence.js) is
-        // explicitly excluded here, so returning to the Main Menu or using debug teleport
-        // keys doesn't wipe the active loadout.
-    ],
-    HARD_RESET: [
-        'vv_loadout',
-        'vv_loadout_checkpoint',
-        // The current_*/base_* keys below are legacy loadout keys (migrated by Persistence.js)
-        'rogue_player_state',
-        'rogue_transition',
-        'current_gun',
-        'current_bomb',
-        'current_gun_config',
-        'current_bomb_config',
-        'rogue_current_level',
-        'base_gun',
-        'base_bomb',
-        'rogue_stats',
-        'game_unlocked_ids',
-        'game_unlocks',
-        'base_gun_config',
-        'base_bomb_config',
-        'currency_red'
-    ]
-};
+// Save keys and wipe lists live in Storage.js (KEYS, SESSION_KEYS, HARD_RESET_KEYS).

@@ -1,4 +1,5 @@
 import { Globals } from './Globals.js';
+import { Save, KEYS, getUpgrades, saveUpgrades } from './Persistence.js';
 import { log, spawnFloatingText } from './Utils.js';
 import { SFX } from './Audio.js';
 
@@ -39,7 +40,7 @@ export function spawnSwitches(roomData) {
 
         let amountSpent = 0;
         if (cfg.action === 'upgrade' && cfg.modify && cfg.modify.attr) {
-            const saved = localStorage.getItem(`upgrade_amountSpent_${cfg.modify.attr}`);
+            const saved = Save.str(KEYS.UPGRADE_SPENT_PREFIX + cfg.modify.attr);
             if (saved !== null) amountSpent = parseInt(saved);
         }
 
@@ -282,16 +283,16 @@ function handleUpgradeSwitch(s) {
 
     // Also deduct from permanent banked currency
     const bankKey = `currency_${shardType}`;
-    let bankedCurrency = parseInt(localStorage.getItem(bankKey) || '0');
+    let bankedCurrency = Save.int(bankKey);
     bankedCurrency = Math.max(0, bankedCurrency - payment);
-    localStorage.setItem(bankKey, bankedCurrency);
+    Save.set(bankKey, bankedCurrency);
 
     const floatColor = shardType === 'red' ? '#e74c3c' : '#2ecc71';
     spawnFloatingText(s.x, s.y - 10, "-" + payment, floatColor);
 
     // Save
     if (s.modify && s.modify.attr) {
-        localStorage.setItem(`upgrade_amountSpent_${s.modify.attr}`, s.amountSpent);
+        Save.set(KEYS.UPGRADE_SPENT_PREFIX + s.modify.attr, s.amountSpent);
     }
 
     s.state = 'active';
@@ -302,12 +303,12 @@ function handleUpgradeSwitch(s) {
     if (s.amountSpent >= s.defaultCost) {
         s.amountSpent = 0;
         if (s.modify && s.modify.attr) {
-            localStorage.setItem(`upgrade_amountSpent_${s.modify.attr}`, 0);
+            Save.set(KEYS.UPGRADE_SPENT_PREFIX + s.modify.attr, 0);
 
             // Apply permanent stat bonus via array
             let upgrades = [];
             try {
-                upgrades = JSON.parse(localStorage.getItem('game_upgrades') || '[]');
+                upgrades = getUpgrades();
             } catch (e) {
                 upgrades = [];
             }
@@ -322,7 +323,7 @@ function handleUpgradeSwitch(s) {
                 value: upgradeValue
             });
 
-            localStorage.setItem('game_upgrades', JSON.stringify(upgrades));
+            saveUpgrades(upgrades);
             log("Added permanent upgrade to array:", upgrades[upgrades.length - 1]);
         }
 

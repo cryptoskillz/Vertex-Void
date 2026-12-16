@@ -1,11 +1,11 @@
 import { Globals } from './Globals.js';
-import { STATES, CONFIG, STORAGE_KEYS } from './Constants.js';
+import { STATES, CONFIG } from './Constants.js';
 import { drawPortal, drawInactivePortal, drawSwitch } from './Game.js';
 import { introMusic } from './Audio.js';
 // Utils might be needed if logging
 import { log } from './Utils.js';
 import { isStartRoom } from './Level.js';
-import { gunId, bombId, restoreCheckpoint } from './Persistence.js';
+import { gunId, bombId, restoreCheckpoint, Save, KEYS, getUnlockedIds, wipeSession } from './Persistence.js';
 
 export function updateFloatingTexts() {
     for (let i = Globals.floatingTexts.length - 1; i >= 0; i--) {
@@ -135,8 +135,8 @@ export function updateWelcomeScreen() {
     }
 
 
-    const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
-    const hasSave = localStorage.getItem('game_unlocks') || unlockedIds.length > 0;
+    const unlockedIds = getUnlockedIds();
+    const hasSave = Save.str(KEYS.UNLOCKS) || unlockedIds.length > 0;
     const startText = hasSave
         ? 'Press any key to continue<br><div style="margin-top:8px; font-size:0.8em; color:#e74c3c;">Press <span class="key-badge">N</span> to Delete Save</div>'
         : 'Press any key to start';
@@ -172,7 +172,7 @@ export function updateWelcomeScreen() {
 export async function updateUI() {
     //check the game has started
     if (Globals.gameState != 1) return;
-    const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+    const unlockedIds = getUnlockedIds();
 
     //show stats panel
     if (Globals.gameData.showStatsPanel == true || unlockedIds.includes("statsPanel")) {
@@ -456,7 +456,7 @@ export function drawTutorial() {
 /*
 export function drawStatsPanel() {
     //get the ids
-    const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+    const unlockedIds = getUnlockedIds();
     //check for minimap
     const statsPanel = Globals.gameData.showStatsPanel || unlockedIds.includes('statsPanel');
     if (Globals.gameData && statsPanel === false) {
@@ -473,7 +473,7 @@ export function drawStatsPanel() {
 export function drawMinimap() {
     if (!Globals.mctx) return; // Safety check
     //get the ids
-    const unlockedIds = JSON.parse(localStorage.getItem('game_unlocked_ids') || '[]');
+    const unlockedIds = getUnlockedIds();
     //check for minimap
     const showMinimap = Globals.gameData.showMinimap || unlockedIds.includes('minimap');
 
@@ -805,7 +805,7 @@ export function showCredits() {
 
         // Return to Welcome
         // Clear SESSION DATA (Level, Inventory) but KEEP UNLOCKS
-        STORAGE_KEYS.SESSION_WIPE.forEach(key => localStorage.removeItem(key));
+        wipeSession();
 
         // The next run starts from the checkpoint loadout, not the weapons from the completed run
         restoreCheckpoint();
@@ -912,11 +912,11 @@ export function saveGameStats() {
         ghostTime: Globals.ghostTimeSurvived,
         killStats: Globals.killStatsTotal
     };
-    localStorage.setItem('rogue_stats', JSON.stringify(stats));
+    Save.set(KEYS.STATS, stats);
 }
 
 export function loadGameStats() {
-    const saved = localStorage.getItem('rogue_stats');
+    const saved = Save.str(KEYS.STATS);
     if (saved) {
         const stats = JSON.parse(saved);
         Globals.killEnemyCount = stats.kills || 0;
@@ -930,7 +930,7 @@ export function loadGameStats() {
         Globals.killStatsTotal = stats.killStats || { types: {}, variants: {}, sizes: {} };
 
         // Load Level Splits (Separate Key for array)
-        const splits = localStorage.getItem('rogue_level_splits');
+        const splits = Save.str(KEYS.LEVEL_SPLITS);
         if (splits) Globals.levelSplits = JSON.parse(splits);
     } else {
         saveGameStats(); // Init if missing

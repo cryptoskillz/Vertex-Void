@@ -1,3 +1,4 @@
+import { Save, KEYS } from './Storage.js';
 export const Globals = {
     // DOM / Context
     canvas: null,
@@ -17,33 +18,33 @@ export const Globals = {
     },
 
     //game counters
-    playerDeathCount: parseInt(localStorage.getItem('playerDeathCount') || '0'),
+    playerDeathCount: Save.int(KEYS.LEGACY_STATS.playerDeathCount),
     playerDeathSessionCount: 0,
 
-    killEnemyCount: parseInt(localStorage.getItem('killEnemyCount') || '0'),
+    killEnemyCount: Save.int(KEYS.LEGACY_STATS.killEnemyCount),
     killEnemySessionCount: 0,
 
-    killBossCount: parseInt(localStorage.getItem('killBossCount') || '0'),
+    killBossCount: Save.int(KEYS.LEGACY_STATS.killBossCount),
     killBossSessionCount: 0,
 
     // New Counters
-    perfectRoomCount: parseInt(localStorage.getItem('perfectRoomCount') || '0'),
+    perfectRoomCount: Save.int(KEYS.LEGACY_STATS.perfectRoomCount),
     perfectRoomSessionCount: 0,
 
-    speedyBonusCount: parseInt(localStorage.getItem('speedyBonusCount') || '0'),
+    speedyBonusCount: Save.int(KEYS.LEGACY_STATS.speedyBonusCount),
     speedyBonusSessionCount: 0,
 
-    gameBeatCount: parseInt(localStorage.getItem('gameBeatCount') || '0'),
+    gameBeatCount: Save.int(KEYS.LEGACY_STATS.gameBeatCount),
     gameBeatSessionCount: 0,
 
-    ghostTimeSurvived: parseInt(localStorage.getItem('ghostTimeSurvived') || '0'),
+    ghostTimeSurvived: Save.int(KEYS.LEGACY_STATS.ghostTimeSurvived),
     ghostTimeSessionSurvived: 0,
 
     // Stats (Persisted)
-    NumberOfRuns: parseInt(localStorage.getItem('numberOfRuns') || '0'),
+    NumberOfRuns: Save.int(KEYS.NUMBER_OF_RUNS),
     NumberOfSessionRuns: 0,
     SessionRunTime: 0,
-    BestRunTime: parseInt(localStorage.getItem('bestRunTime') || '0'),
+    BestRunTime: Save.int(KEYS.BEST_RUN_TIME),
 
 
 
@@ -226,7 +227,7 @@ export const Globals = {
         // Initialize Debug Log Visibility from Storage
         if (this.elements.debugLog) {
             try {
-                const saved = JSON.parse(localStorage.getItem('game_data') || '{}');
+                const saved = Save.json(KEYS.GAME_DATA, {});
                 // Default to true if not set (or match game.json default which is true)
                 const showLog = (saved.debug && saved.debug.log !== undefined) ? saved.debug.log : true;
                 this.elements.debugLog.style.display = showLog ? 'block' : 'none';

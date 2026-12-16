@@ -1,4 +1,8 @@
-// Loadout persistence: the single source of truth for the equipped gun and bomb.
+// Persistence.js - everything the game saves between page loads.
+// Game code imports save helpers from here. The raw key/value layer lives in
+// Storage.js (re-exported below) so Globals.js can use it without an import cycle.
+//
+// Loadout: the single source of truth for the equipped gun and bomb.
 //
 // Globals.gun / Globals.bomb hold the full item configs (including picked-up modifiers).
 // An item's id ("peashooter", "360", "normal") is always derived from its config's
@@ -10,9 +14,12 @@
 import { Globals } from './Globals.js';
 import { JSON_PATHS } from './Constants.js';
 import { log } from './Utils.js';
+import { Save, KEYS } from './Storage.js';
 
-export const LOADOUT_KEY = 'vv_loadout';
-export const CHECKPOINT_KEY = 'vv_loadout_checkpoint';
+export * from './Storage.js';
+
+export const LOADOUT_KEY = KEYS.LOADOUT;
+export const CHECKPOINT_KEY = KEYS.LOADOUT_CHECKPOINT;
 
 // Old per-field keys (before Dec 2026). Read once for migration, then removed.
 const LEGACY = {
@@ -43,14 +50,7 @@ export function itemId(cfg) {
 export const gunId = () => (isRealGun(Globals.gun) ? itemId(Globals.gun) : null);
 export const bombId = () => (isRealBomb(Globals.bomb) ? itemId(Globals.bomb) : null);
 
-function readJSON(key) {
-    try {
-        const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : null;
-    } catch (e) {
-        return null;
-    }
-}
+const readJSON = (key) => Save.json(key, null);
 
 function read(key, legacy) {
     const stored = readJSON(key);
@@ -61,10 +61,10 @@ function read(key, legacy) {
     const bomb = readJSON(legacy.bomb);
     if (gun || bomb) {
         const migrated = { gun: isRealGun(gun) ? gun : null, bomb: isRealBomb(bomb) ? bomb : null };
-        localStorage.setItem(key, JSON.stringify(migrated));
+        Save.set(key, migrated);
         log(`Migrated legacy loadout into ${key}`);
     }
-    [legacy.gun, legacy.bomb, ...legacy.ids].forEach(k => localStorage.removeItem(k));
+    [legacy.gun, legacy.bomb, ...legacy.ids].forEach(Save.remove);
     return gun || bomb ? { gun: isRealGun(gun) ? gun : null, bomb: isRealBomb(bomb) ? bomb : null } : { gun: null, bomb: null };
 }
 
@@ -78,11 +78,11 @@ export function saveLoadout() {
         gun: isRealGun(Globals.gun) ? clone(Globals.gun) : null,
         bomb: isRealBomb(Globals.bomb) ? clone(Globals.bomb) : null,
     };
-    localStorage.setItem(LOADOUT_KEY, JSON.stringify(data));
+    Save.set(LOADOUT_KEY, data);
 }
 
 export function clearLoadout() {
-    localStorage.removeItem(LOADOUT_KEY);
+    Save.remove(LOADOUT_KEY);
 }
 
 // --- Checkpoint (what you get back after a death / main menu) ---
@@ -98,13 +98,13 @@ export function saveCheckpoint({ onlyMissing = false } = {}) {
         gun: existing.gun || (isRealGun(Globals.gun) ? clone(Globals.gun) : null),
         bomb: existing.bomb || (isRealBomb(Globals.bomb) ? clone(Globals.bomb) : null),
     };
-    localStorage.setItem(CHECKPOINT_KEY, JSON.stringify(data));
+    Save.set(CHECKPOINT_KEY, data);
 }
 
 // Make the checkpoint the current loadout again (used on death, main menu, game complete)
 export function restoreCheckpoint() {
     const cp = loadCheckpoint();
-    if (cp.gun || cp.bomb) localStorage.setItem(LOADOUT_KEY, JSON.stringify(cp));
+    if (cp.gun || cp.bomb) Save.set(LOADOUT_KEY, cp);
     else clearLoadout();
     log('Loadout reset to checkpoint:', itemId(cp.gun), itemId(cp.bomb));
 }

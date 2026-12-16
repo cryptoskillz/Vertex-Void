@@ -1,0 +1,121 @@
+// Storage.js - the only module that talks to localStorage.
+// No imports on purpose, so Globals.js can use it while it is being set up.
+// Key names are unchanged from older versions, so existing saves keep working.
+// Persistence.js re-exports everything here; game code should import from Persistence.js.
+
+export const KEYS = {
+    // Run in progress
+    PLAYER_STATE: 'rogue_player_state',
+    TRANSITION: 'rogue_transition',
+    CURRENT_LEVEL: 'rogue_current_level',
+    CURRENT_LEVEL_NAME: 'current_level_name',
+    LEVEL_SPLITS: 'rogue_level_splits',
+    LOADOUT: 'vv_loadout',
+    LOADOUT_CHECKPOINT: 'vv_loadout_checkpoint',
+
+    // Progress kept between runs
+    STATS: 'rogue_stats',
+    NUMBER_OF_RUNS: 'numberOfRuns',
+    BEST_RUN_TIME: 'bestRunTime',
+    UNLOCKED_IDS: 'game_unlocked_ids',
+    UNLOCKS: 'game_unlocks',
+    UPGRADES: 'game_upgrades',
+    CURRENCY_RED: 'currency_red',
+    CURRENCY_GREEN: 'currency_green',
+    PIGGY_BANK: 'piggy_bank_balance',
+    UPGRADE_PERMANENT_PREFIX: 'upgrade_permanent_',
+    UPGRADE_SPENT_PREFIX: 'upgrade_amountSpent_',
+
+    // Settings / tools
+    MUSIC_MUTED: 'music_muted',
+    SETTING_MUSIC: 'setting_music',
+    SETTING_SFX: 'setting_sfx',
+    GAME_DATA: 'game_data',
+    DEBUG_ROOM: 'debugRoomData',
+
+    // Old per-stat keys (only read; rogue_stats is the real store)
+    LEGACY_STATS: {
+        playerDeathCount: 'playerDeathCount',
+        killEnemyCount: 'killEnemyCount',
+        killBossCount: 'killBossCount',
+        perfectRoomCount: 'perfectRoomCount',
+        speedyBonusCount: 'speedyBonusCount',
+        gameBeatCount: 'gameBeatCount',
+        ghostTimeSurvived: 'ghostTimeSurvived',
+    },
+};
+
+// Wiped when a run ends and you go back to the menu. The loadout is kept on purpose,
+// so the main menu and debug teleports don't take your weapons.
+export const SESSION_KEYS = [KEYS.PLAYER_STATE, KEYS.TRANSITION, KEYS.CURRENT_LEVEL];
+
+// Wiped by "New Game". The current_*/base_* keys are the pre-Persistence loadout keys.
+export const HARD_RESET_KEYS = [
+    KEYS.LOADOUT, KEYS.LOADOUT_CHECKPOINT,
+    KEYS.PLAYER_STATE, KEYS.TRANSITION, KEYS.CURRENT_LEVEL,
+    KEYS.STATS, KEYS.UNLOCKED_IDS, KEYS.UNLOCKS, KEYS.CURRENCY_RED,
+    'current_gun', 'current_bomb', 'current_gun_config', 'current_bomb_config',
+    'base_gun', 'base_bomb', 'base_gun_config', 'base_bomb_config',
+];
+
+export const Save = {
+    has: (key) => localStorage.getItem(key) !== null,
+    str: (key, fallback = null) => {
+        const raw = localStorage.getItem(key);
+        return raw === null ? fallback : raw;
+    },
+    // Same as the old parseInt(localStorage.getItem(key) || '0')
+    int: (key, fallback = 0) => parseInt(localStorage.getItem(key) || String(fallback)),
+    float: (key, fallback = 0) => parseFloat(localStorage.getItem(key) || String(fallback)),
+    json: (key, fallback = null) => {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        try {
+            return JSON.parse(raw);
+        } catch (e) {
+            console.warn(`Bad JSON in save key ${key}`, e);
+            return fallback;
+        }
+    },
+    // Objects/arrays are stored as JSON; anything else the way localStorage always stored it
+    set: (key, value) => {
+        localStorage.setItem(key, value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value));
+    },
+    remove: (key) => localStorage.removeItem(key),
+    keysWithPrefix: (prefix) => Object.keys(localStorage).filter(k => k.startsWith(prefix)),
+};
+
+// --- Unlocks ---
+export const getUnlockedIds = () => Save.json(KEYS.UNLOCKED_IDS, []);
+export const saveUnlockedIds = (ids) => Save.set(KEYS.UNLOCKED_IDS, ids);
+export const isUnlockedId = (id) => getUnlockedIds().includes(id);
+// Adds the id if it is new. Returns true if it was added.
+export function addUnlockedId(id) {
+    const ids = getUnlockedIds();
+    if (ids.includes(id)) return false;
+    ids.push(id);
+    saveUnlockedIds(ids);
+    return true;
+}
+export const getUnlocks = () => Save.json(KEYS.UNLOCKS, {});
+export const saveUnlocks = (unlocks) => Save.set(KEYS.UNLOCKS, unlocks);
+
+// --- Permanent upgrades ---
+export const getUpgrades = () => Save.json(KEYS.UPGRADES, []);
+export const saveUpgrades = (upgrades) => Save.set(KEYS.UPGRADES, upgrades);
+
+// --- Wipes ---
+export function wipeSession() {
+    SESSION_KEYS.forEach(Save.remove);
+}
+
+export function hardReset() {
+    HARD_RESET_KEYS.forEach(Save.remove);
+    Save.remove(KEYS.UPGRADES);
+    [...Save.keysWithPrefix(KEYS.UPGRADE_PERMANENT_PREFIX), ...Save.keysWithPrefix(KEYS.UPGRADE_SPENT_PREFIX)]
+        .forEach(Save.remove);
+}
+
+export function wipeEverything() {
+    localStorage.clear();
+}

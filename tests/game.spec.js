@@ -168,3 +168,17 @@ test('restarting after a death goes back to the checkpoint gun', async ({ page }
     await page.waitForTimeout(300);
     expect((await loadout(page)).gunType).toBe('peashooter');
 });
+
+test('New Game wipes progress and upgrades but keeps settings', async ({ page }) => {
+    await openGame(page);
+    const left = await page.evaluate(async () => {
+        const P = await import('/assets/js/modules/Persistence.js');
+        const keys = ['vv_loadout', 'vv_loadout_checkpoint', 'game_unlocked_ids', 'game_unlocks', 'rogue_stats',
+            'currency_red', 'game_upgrades', 'upgrade_permanent_maxHp', 'upgrade_amountSpent_speed', 'current_gun_config'];
+        keys.forEach(k => localStorage.setItem(k, '1'));
+        localStorage.setItem('music_muted', 'true');
+        P.hardReset();
+        return { wiped: keys.filter(k => localStorage.getItem(k) !== null), muted: localStorage.getItem('music_muted') };
+    });
+    expect(left).toEqual({ wiped: [], muted: 'true' });
+});

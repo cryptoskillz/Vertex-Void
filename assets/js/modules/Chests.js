@@ -1,4 +1,5 @@
 import { Globals } from './Globals.js';
+import { Save, KEYS } from './Persistence.js';
 import { log, spawnFloatingText } from './Utils.js';
 import { SFX } from './Audio.js';
 import { JSON_PATHS, STATES, TILE_SIZE, BOUNDARY } from './Constants.js';
@@ -192,7 +193,7 @@ export function updateChests() {
                                 const current = player.inventory.redShards || 0;
                                 if (current >= cost) {
                                     player.inventory.redShards -= cost;
-                                    localStorage.setItem('currency_red', player.inventory.redShards);
+                                    Save.set(KEYS.CURRENCY_RED, player.inventory.redShards);
                                     canOpen = true;
                                     msg = `-${cost} Shards`;
                                     color = "#e74c3c";
