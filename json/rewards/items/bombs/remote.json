@@ -27,7 +27,7 @@
         "mass": 1.5,
         "restitution": 0.5
     },
-    "remoteDenoate": {
+    "remoteDetonate": {
         "active": true,
         "detonateAll": false,
         "key": "space"

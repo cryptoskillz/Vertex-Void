@@ -805,7 +805,7 @@ export async function dropBomb() {
         color: Globals.bomb.colour || 'yellow', // Default color
         canShoot: !!Globals.bomb.canShoot, // Shootable?
         solid: !!Globals.bomb.solid,       // Solid?
-        remoteDenoate: Globals.bomb.remoteDenoate || null,
+        remoteDetonate: Globals.bomb.remoteDetonate || Globals.bomb.remoteDenoate || null, // old misspelling kept for saved configs
         explodeAt: Date.now() + timerDuration,
         explosionDuration: Globals.bomb.explosion?.expirationDuration || Globals.bomb.explosion?.explosionDuration || 300,
         explosionColour: Globals.bomb.explosion?.explosionColour || Globals.bomb.colour || 'white',
@@ -1317,8 +1317,8 @@ export function updateRemoteDetonation() {
 
     for (let i = 0; i < Globals.bombs.length; i++) {
         const b = Globals.bombs[i];
-        if (!b.exploding && b.remoteDenoate?.active) {
-            const keyName = b.remoteDenoate.key || "space";
+        if (!b.exploding && b.remoteDetonate?.active) {
+            const keyName = b.remoteDetonate.key || "space";
 
             let isPressed = false;
             // Use Globals.keys
@@ -1332,7 +1332,7 @@ export function updateRemoteDetonation() {
 
                 // Respect detonateAll setting (default to true/undefined behavior acts as true)
                 // If false, only detonate one per press
-                if (b.remoteDenoate.detonateAll === false) {
+                if (b.remoteDetonate.detonateAll === false) {
                     break;
                 }
             }
@@ -1453,22 +1453,24 @@ export function updateUse() {
     // FIX: Increased tolerance from +5 to +25 because collision logic stops player movement
     // slightly outside the boundary (based on speed/step size).
     const TOLERANCE = 25;
+    // Walls move in when the room shrinks (ghost), so the use range must move with them
+    const SHRINK = Globals.roomShrinkSize || 0;
 
     const inRangeTop = (door) => {
         const doorX = door.x !== undefined ? door.x : Globals.canvas.width / 2;
-        return Globals.player.y <= BOUNDARY + TOLERANCE && Globals.player.x > doorX - DOOR_SIZE && Globals.player.x < doorX + DOOR_SIZE;
+        return Globals.player.y <= BOUNDARY + SHRINK + TOLERANCE && Globals.player.x > doorX - DOOR_SIZE && Globals.player.x < doorX + DOOR_SIZE;
     };
     const inRangeBottom = (door) => {
         const doorX = door.x !== undefined ? door.x : Globals.canvas.width / 2;
-        return Globals.player.y >= Globals.canvas.height - BOUNDARY - TOLERANCE && Globals.player.x > doorX - DOOR_SIZE && Globals.player.x < doorX + DOOR_SIZE;
+        return Globals.player.y >= Globals.canvas.height - BOUNDARY - SHRINK - TOLERANCE && Globals.player.x > doorX - DOOR_SIZE && Globals.player.x < doorX + DOOR_SIZE;
     };
     const inRangeLeft = (door) => {
         const doorY = door.y !== undefined ? door.y : Globals.canvas.height / 2;
-        return Globals.player.x <= BOUNDARY + TOLERANCE && Globals.player.y > doorY - DOOR_SIZE && Globals.player.y < doorY + DOOR_SIZE;
+        return Globals.player.x <= BOUNDARY + SHRINK + TOLERANCE && Globals.player.y > doorY - DOOR_SIZE && Globals.player.y < doorY + DOOR_SIZE;
     };
     const inRangeRight = (door) => {
         const doorY = door.y !== undefined ? door.y : Globals.canvas.height / 2;
-        return Globals.player.x >= Globals.canvas.width - BOUNDARY - TOLERANCE && Globals.player.y > doorY - DOOR_SIZE && Globals.player.y < doorY + DOOR_SIZE;
+        return Globals.player.x >= Globals.canvas.width - BOUNDARY - SHRINK - TOLERANCE && Globals.player.y > doorY - DOOR_SIZE && Globals.player.y < doorY + DOOR_SIZE;
     };
 
     // Prefer the door the player is "facing" (lastMoveX/lastMoveY), fall back to any nearby door.
@@ -1540,7 +1542,7 @@ export function updateUse() {
 
     // unlock if locked and player has keys
     if (d.locked && d.locked == 2) {
-        if (Globals.player.inventory?.matrixKey === true) {
+        if (Globals.player.inventory?.houseKey === true) {
             d.locked = 0;
             d.unlockedByKey = true;
             log(`${target.dir} house door unlocked via USE (Space)`);
@@ -1554,7 +1556,7 @@ export function updateUse() {
     }
 
     if (d.locked && d.locked == 3) {
-        if (Globals.player.inventory?.houseKey === true) {
+        if (Globals.player.inventory?.matrixKey === true) {
             d.locked = 0;
             d.unlockedByKey = true;
             log(`${target.dir} matrix door unlocked via USE (Space)`);
@@ -2614,12 +2616,20 @@ function proceedLevelComplete() {
     //if (window.alert) alert("INVALID PORTAL CONFIGURATION. Check console errors.");
 }
 
+// Rooms the ghost will not enter ("what is she scared of?")
+const GHOST_FREE_ROOM_TYPES = ['boss', 'shop', 'home', 'matrix', 'start'];
+function isGhostFreeRoom(room) {
+    if (!room) return false;
+    if (room.isBoss) return true;
+    return GHOST_FREE_ROOM_TYPES.includes(room.type) || GHOST_FREE_ROOM_TYPES.includes(room._type);
+}
+
 export function updateGhost() {
     if (Globals.gameState !== STATES.PLAY) return;
 
-    // GHOST EXCLUSION: Boss, Shop, Home, Matrix
+    // GHOST EXCLUSION: Boss, Shop, Home, Matrix, Start
     // If we are in these rooms, ensure ghost is gone.
-    if (Globals.roomData.isBoss || Globals.roomData.type === 'shop' || Globals.roomData._type === 'home' || Globals.roomData._type === 'matrix') {
+    if (isGhostFreeRoom(Globals.roomData)) {
         if (Globals.ghostSpawned) {
             Globals.enemies = Globals.enemies.filter(e => e.type !== 'ghost' && e.type !== 'ghost_trophy');
             Globals.ghostSpawned = false;
@@ -2650,8 +2660,7 @@ export function updateGhost() {
     // 2. Not already spawned in this room
     // 3. Time exceeded
     if (ghostConfig.spawn && !Globals.ghostSpawned && (now - Globals.roomStartTime > ghostConfig.roomGhostTimer)) {
-        if (Globals.player.roomX === 0 && Globals.player.roomY === 0) return; // Stop ghost in start room (Fixes welcome screen spawn)
-        if (Globals.roomData.type === 'shop') return; // Stop ghost in shop
+        if (Globals.player.roomX === 0 && Globals.player.roomY === 0) return; // Start room coord (welcome screen spawn) - kept as a backstop
 
         log("THE GHOST APPEARS!");
         Globals.ghostSpawned = true;
@@ -2671,11 +2680,12 @@ export function updateGhost() {
         inst.maxHp = inst.hp; // Ensure Max HP for health bar
 
         // Assign Name
+        const ghostName = inst.displayName || "Player Snr";
         inst.lore = {
-            displayName: "Player Snr",
-            fullName: "Player Snr",
+            displayName: ghostName,
+            fullName: ghostName,
             nickname: "The Departed",
-            title: "Player Snr"
+            title: ghostName
         };
 
         // Spawn Location   
@@ -3700,8 +3710,8 @@ export function drawBombs(doors) {
             }
 
             // Draw Remote Key Indicator (in center)
-            if (b.remoteDenoate && b.remoteDenoate.active) { // Typo in property 'remoteDenoate' preserved
-                const key = (b.remoteDenoate.key || "SPACE").toUpperCase();
+            if (b.remoteDetonate && b.remoteDetonate.active) {
+                const key = (b.remoteDetonate.key || "SPACE").toUpperCase();
                 ctx.fillStyle = "white";
                 ctx.font = "bold 12px monospace";
                 ctx.textAlign = "center";
@@ -4105,7 +4115,10 @@ export async function pickupItem(item, index) {
     // Simplified: Use existing data as config, fetch only if minimal ref
     let config = data;
     try {
-        if (location && (!config.damage && !config.modifiers && !config.timer && !config.value)) {
+        // A dropped gun/bomb carries its full config (with modifiers), so don't refetch the base JSON
+        if (data.savedConfig) {
+            config = JSON.parse(JSON.stringify(data.savedConfig));
+        } else if (location && (!config.damage && !config.modifiers && !config.timer && !config.value)) {
             log("Fetching full config from location:", location);
             const res = await fetch(`${JSON_PATHS.ROOT}${location}?t=${Date.now()}`);
             config = await res.json();
@@ -4137,12 +4150,13 @@ export async function pickupItem(item, index) {
                     size: 15,
                     floatOffset: Math.random() * 100,
                     data: {
-                        name: "gun_" + oldName,
+                        name: Globals.gun.name || ("gun_" + oldName), // same label as when it was picked up
                         type: "gun",
                         location: `${JSON_PATHS.ITEMS_DIR}guns/player/${oldName}.json`,
                         rarity: "common",
                         starter: false, // Old gun is no longer starter?
-                        colour: (Globals.gun.Bullet && (Globals.gun.Bullet.colour || Globals.gun.Bullet.color)) || Globals.gun.colour || Globals.gun.color || "gold"
+                        colour: (Globals.gun.Bullet && (Globals.gun.Bullet.colour || Globals.gun.Bullet.color)) || Globals.gun.colour || Globals.gun.color || "gold",
+                        savedConfig: JSON.parse(JSON.stringify(Globals.gun)) // keep modifiers on the dropped gun
                     }
                 });
             }
@@ -4225,12 +4239,13 @@ export async function pickupItem(item, index) {
                     size: 15,
                     floatOffset: Math.random() * 100,
                     data: {
-                        name: "bomb_" + oldName,
+                        name: Globals.bomb.name || ("bomb_" + oldName), // same label as when it was picked up
                         type: "bomb",
                         location: `${JSON_PATHS.ITEMS_DIR}bombs/${oldName}.json`,
                         rarity: "common",
                         starter: false,
-                        colour: Globals.bomb.colour || Globals.bomb.color || "white"
+                        colour: Globals.bomb.colour || Globals.bomb.color || "white",
+                        savedConfig: JSON.parse(JSON.stringify(Globals.bomb)) // keep modifiers on the dropped bomb
                     }
                 });
             }

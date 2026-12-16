@@ -42,7 +42,7 @@
         "openRedDoors": true,
         "openSecretRooms": true
     },
-    "remoteDenoate": {
+    "remoteDetonate": {
         "active": false,
         "detonateAll": false,
         "key": "SPACE"

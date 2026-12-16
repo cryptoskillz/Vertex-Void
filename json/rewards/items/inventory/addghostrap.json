@@ -1,23 +1,23 @@
 {
-    "name": "Key +1",
-    "description": "Adds a key to your inventory",
+    "name": "Ghost Trap",
+    "description": "Hold the ghost inside it for 5 seconds to catch her",
     "purchasable": {
         "active": true,
-        "purchaseType": "greenshards",
-        "cost": 50
+        "purchaseType": "redshards",
+        "cost": 10000
     },
-    "location": "rewards/items/inventory/addkey.json",
+    "location": "rewards/items/inventory/addghostrap.json",
     "type": "modifier",
     "modify": "player",
     "modifiers": {
-        "inventory.keys": "+1"
+        "inventory.ghostTrap": "true"
     },
     "starter": false,
-    "special": false,
+    "special": true,
     "consumed": true,
     "unlocked": {
         "active": true,
-        "modifyType": "session"
+        "modifyType": "perm"
     },
-    "rarity": "common"
+    "rarity": "legendary"
 }

@@ -5,7 +5,7 @@
     "NoRooms": 1,
     "startRoom": "json/rooms/special/start/room.json",
     "bossRoom": "json/rooms/bosses/boss1/room.json",
-    "avalibleroons": [
+    "availablerooms": [
         ""
     ],
     "specialrooms": [

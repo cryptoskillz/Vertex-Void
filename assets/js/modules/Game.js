@@ -815,6 +815,12 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             }
         }
 
+        // Mirror the gun cache fallback: restore an earned bomb type after welcome-screen transitions
+        if (!Globals.player.bombType && localStorage.getItem('current_bomb_config') && localStorage.getItem('current_bomb')) {
+            Globals.player.bombType = localStorage.getItem('current_bomb');
+            log("Restored Bomb Type from LocalStorage:", Globals.player.bombType);
+        }
+
         const bombUrl = Globals.player.bombType ? `/json/rewards/items/bombs/${Globals.player.bombType}.json?t=` + Date.now() : null;
         if (bombUrl) {
             try {
@@ -979,7 +985,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         };
 
         // A. Standard Rooms
-        let available = Globals.gameData.avalibleroons || Globals.gameData.availablerooms || [];
+        let available = Globals.gameData.availablerooms || [];
         available = available.filter(p => p && p.trim() !== "");
         // If empty, fallback to manifest?
         // ONE CHECK: Only fallback if we DON'T have a startRoom/bossRoom config
@@ -1006,8 +1012,8 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         }
 
         // D. Secret Rooms (FIX: Needed to be explicitly loaded)
-        if (Globals.gameData.secrectrooms) {
-            Globals.gameData.secrectrooms.forEach(path => {
+        if (Globals.gameData.secretrooms) {
+            Globals.gameData.secretrooms.forEach(path => {
                 roomProtos.push(loadRoomFile(path, 'secret'));
             });
         }
@@ -1297,6 +1303,12 @@ export async function startGame(keepState = false) {
         // RE-APPLY GameOverrides (Fixed: startGame was wiping initGame overrides)
         if (Globals.gameData.gunType) Globals.player.gunType = Globals.gameData.gunType;
         if (Globals.gameData.bombType) Globals.player.bombType = Globals.gameData.bombType;
+
+        // Restore earned gun/bomb (startGame rebuilds the player from the template, which wiped them)
+        const storedGun = localStorage.getItem('current_gun');
+        if (storedGun && localStorage.getItem('current_gun_config')) Globals.player.gunType = storedGun;
+        const storedBomb = localStorage.getItem('current_bomb');
+        if (storedBomb && localStorage.getItem('current_bomb_config')) Globals.player.bombType = storedBomb;
 
         // RESTORE RED SHARDS (Fix: startGame wiped initGame sync)
         const storedRed = localStorage.getItem('currency_red');
@@ -3300,6 +3312,10 @@ export async function newRun(targetLevel = null, keepWeapons = false) {
 Globals.newRun = newRun;
 
 export function goToWelcome() {
+    // Cover the canvas straight away so the old room doesn't flash while the welcome level loads
+    const loadingEl = document.getElementById('loading');
+    if (loadingEl) loadingEl.style.display = 'flex';
+
     saveGameStats();
     localStorage.removeItem('rogue_current_level');
     // Restore weapons from the base checkpoint (e.g. Level 2 earned unlocks)

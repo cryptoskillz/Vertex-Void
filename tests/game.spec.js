@@ -1,59 +1,101 @@
 const { test, expect } = require('@playwright/test');
+const { openGame, playLevel, pickUp, completeLevel, loadout } = require('./helpers');
 
-test.describe('Game Logic Tests', () => {
-
-    test.beforeEach(async ({ page }) => {
-        // Go to game
-        await page.goto('/');
-        // Wait for game to initialize (canvas present)
-        await expect(page.locator('#gameCanvas')).toBeVisible();
-        // Start game by pressing a key
-        await page.keyboard.press('Space');
-        await page.waitForTimeout(500);
+test.describe('Game', () => {
+    test('loads Level 0 without errors', async ({ page }) => {
+        const errors = await openGame(page);
+        await expect(page).toHaveTitle('Vertex Void');
+        await expect.poll(() => page.evaluate(async () => {
+            const { Globals } = await import('/assets/js/modules/Globals.js');
+            return { level: localStorage.getItem('rogue_current_level'), rooms: Object.keys(Globals.levelMap).length };
+        })).toEqual({ level: 'json/levels/0.json', rooms: 1 });
+        expect(errors).toEqual([]);
     });
 
-    test('Game loads and canvas is visible', async ({ page }) => {
-        await expect(page.locator('#gameCanvas')).toBeVisible();
-        // Check title just in case
-        await expect(page).toHaveTitle(/JS Dungeon/);
+    test('bomb survives the welcome screen (Level 2 -> 3)', async ({ page }) => {
+        await openGame(page);
+        await playLevel(page, 2);
+        await pickUp(page, 'rewards/items/bombs/normal.json');
+        expect((await loadout(page)).bombType).toBe('normal');
+
+        await completeLevel(page, { nextLevel: 'json/levels/3.json', welcomeScreen: true });
+        await page.evaluate(async () => (await import('/assets/js/modules/Game.js')).startGame(false));
+
+        const after = await loadout(page);
+        expect(after.bombType).toBe('normal');
+        expect(after.bombName).toBe('normal bomb');
     });
 
-    test('Player starts with inventory', async ({ page }) => {
-        // We can evaluate JS in the browser context to check game state
-        const inventory = await page.evaluate(() => window.player.inventory);
-        expect(inventory.bombs).toBeGreaterThan(0);
-        expect(inventory.keys).toBeGreaterThan(0);
+    test('gun keeps modifiers through the welcome screen', async ({ page }) => {
+        await openGame(page);
+        await playLevel(page, 2);
+        await pickUp(page, 'rewards/items/guns/player/peashooter.json');
+        await pickUp(page, 'rewards/items/modifiers/bullets/pierce.json');
+
+        await completeLevel(page, { nextLevel: 'json/levels/3.json', welcomeScreen: true });
+        await page.evaluate(async () => (await import('/assets/js/modules/Game.js')).startGame(false));
+
+        const after = await loadout(page);
+        expect(after.gunType).toBe('peashooter');
+        expect(after.pierce).toBe(true);
     });
 
-    test('Drop a bomb decreases inventory', async ({ page }) => {
-        const initialBombs = await page.evaluate(() => window.player.inventory.bombs);
+    test('gun keeps modifiers between continuous levels (4 -> 5)', async ({ page }) => {
+        await openGame(page);
+        await playLevel(page, 4);
+        await pickUp(page, 'rewards/items/guns/player/peashooter.json');
+        await pickUp(page, 'rewards/items/modifiers/bullets/damage.json');
+        const before = await loadout(page);
 
-        // Press B to drop bomb
-        await page.keyboard.down('KeyB'); // Hold it briefly to ensure registration in update loop
-        await page.waitForTimeout(50);
-        await page.keyboard.up('KeyB');
-        await page.waitForTimeout(300); // Wait for potential logic update
+        await completeLevel(page, { nextLevel: 'json/levels/5.json', welcomeScreen: false });
 
-        const newBombs = await page.evaluate(() => window.player.inventory.bombs);
-        expect(newBombs).toBe(initialBombs - 1);
+        const after = await loadout(page);
+        expect(after.gunType).toBe('peashooter');
+        expect(after.damage).toBe(before.damage);
     });
 
-    test('Kick a bomb log appears', async ({ page }) => {
-        // Press B to drop bomb
-        await page.keyboard.down('KeyB');
-        await page.waitForTimeout(50);
-        await page.keyboard.up('KeyB');
-        await page.waitForTimeout(300);
+    test('a dropped gun keeps its modifiers and its name', async ({ page }) => {
+        await openGame(page);
+        await playLevel(page, 4);
+        await pickUp(page, 'rewards/items/guns/player/360.json');
+        await pickUp(page, 'rewards/items/modifiers/bullets/pierce.json');
+        await pickUp(page, 'rewards/items/guns/player/shotgun.json');
 
-        // Initial console spy logic could go here, but verifying state is easier
-        // Check if the bomb exists in the bombs array
-        const bombCount = await page.evaluate(() => window.bombs.length);
-        expect(bombCount).toBeGreaterThan(0);
+        const dropped = await page.evaluate(async () => {
+            const { Globals } = await import('/assets/js/modules/Globals.js');
+            const E = await import('/assets/js/modules/Entities.js');
+            const item = Globals.groundItems.find(i => i.data.type === 'gun');
+            const name = item.data.name;
+            await E.pickupItem(item, 0);
+            return { name, gunType: Globals.player.gunType, pierce: Globals.gun.Bullet.pierce };
+        });
+        expect(dropped.name).toBe('360 gun');
+        expect(dropped.gunType).toBe('360');
+        expect(dropped.pierce).toBe(true);
+    });
 
-        // Mock player being close to bomb (since we just dropped it behind us)
-        // We might need to move "Back" to kick it if it drops behind?
-        // Let's just verify the bomb is solid/interactable properties
-        const canKick = await page.evaluate(() => window.bombs[0].canInteract.type === 'kick');
-        expect(canKick).toBeTruthy();
+    test('home door needs the house key, matrix door needs the matrix key', async ({ page }) => {
+        await openGame(page);
+        await playLevel(page, 4);
+        const result = await page.evaluate(async () => {
+            const { Globals } = await import('/assets/js/modules/Globals.js');
+            const E = await import('/assets/js/modules/Entities.js');
+            const tryDoor = (lock, inv) => {
+                Globals.enemies = [];
+                Globals.roomData.doors = { left: { active: 1, locked: lock } };
+                Object.assign(Globals.player.inventory, { houseKey: false, matrixKey: false }, inv);
+                Object.assign(Globals.player, { x: 25, y: Globals.canvas.height / 2, lastMoveX: -1, lastMoveY: 0 });
+                Globals.keys['Space'] = true;
+                E.updateUse();
+                return Globals.roomData.doors.left.locked;
+            };
+            return {
+                homeWithHouseKey: tryDoor(2, { houseKey: true }),
+                homeWithMatrixKey: tryDoor(2, { matrixKey: true }),
+                matrixWithMatrixKey: tryDoor(3, { matrixKey: true }),
+                matrixWithHouseKey: tryDoor(3, { houseKey: true }),
+            };
+        });
+        expect(result).toEqual({ homeWithHouseKey: 0, homeWithMatrixKey: 2, matrixWithMatrixKey: 0, matrixWithHouseKey: 3 });
     });
 });

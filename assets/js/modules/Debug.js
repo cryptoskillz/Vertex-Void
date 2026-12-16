@@ -508,7 +508,7 @@ export function renderDebugForm() {
             .catch(e => console.warn("No boss room manifest found:", e));
 
         // Append Shop Rooms (Dynamic)
-        fetch('json/rooms/shops/manfiest.json')
+        fetch('json/rooms/shops/manifest.json')
             .then(res => res.json())
             .then(data => {
                 if (data.rooms) {

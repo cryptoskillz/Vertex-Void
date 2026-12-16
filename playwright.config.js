@@ -23,6 +23,8 @@ module.exports = defineConfig({
 
         /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
         trace: 'on-first-retry',
+        /* Optional: point at an installed Chrome instead of Playwright's own (PW_CHROME=/path/to/chrome) */
+        launchOptions: process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {},
     },
 
     /* Configure projects for major browsers */
@@ -35,7 +37,7 @@ module.exports = defineConfig({
 
     /* Run your local dev server before starting the tests */
     webServer: {
-        command: 'npx http-server . -p 8080',
+        command: 'python3 -m http.server 8080',
         url: 'http://localhost:8080',
         reuseExistingServer: !process.env.CI,
     },
