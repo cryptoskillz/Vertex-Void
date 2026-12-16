@@ -4,6 +4,7 @@ import { drawPortal, drawInactivePortal, drawSwitch } from './Game.js';
 import { introMusic } from './Audio.js';
 // Utils might be needed if logging
 import { log } from './Utils.js';
+import { isStartRoom } from './Level.js';
 
 export function updateFloatingTexts() {
     for (let i = Globals.floatingTexts.length - 1; i >= 0; i--) {
@@ -369,7 +370,7 @@ export function drawTutorial() {
     // --- Start Room Tutorial Text ---
     // Show in start room (0,0) if it is NOT a boss room
 
-    if (Globals.roomData.name == "The Beginning" && Globals.player.roomX === 0 && Globals.player.roomY === 0 && !Globals.roomData.isBoss && !STATES.DEBUG_START_BOSS && !STATES.DEBUG_TEST_ROOM) {
+    if (isStartRoom() && !STATES.DEBUG_START_BOSS && !STATES.DEBUG_TEST_ROOM) {
         Globals.ctx.save();
 
         //update start room name in the UI

@@ -40,3 +40,34 @@ test.describe('Level generation', () => {
         });
     }
 });
+
+test.describe('Start room', () => {
+    for (const level of [2, 3, 4]) {
+        test(`Level ${level}: only the first room is the start room`, async ({ page }) => {
+            await openGame(page);
+            await loadLevel(page, level);
+            const startLike = await page.evaluate(async () => {
+                const { Globals } = await import('/assets/js/modules/Globals.js');
+                return Object.entries(Globals.levelMap)
+                    .filter(([, r]) => r.roomData.name === 'The Beginning' || r.roomData._type === 'start' ||
+                        (r.roomData.inactivePortal && !['home', 'matrix', 'upgrade'].includes(r.roomData._type || r.roomData.type)))
+                    .map(([c]) => c);
+            });
+            expect(startLike).toEqual(['0,0']);
+        });
+    }
+});
+
+test('the controls tutorial only shows in the first room', async ({ page }) => {
+    await openGame(page);
+    await loadLevel(page, 2);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { isStartRoom } = await import('/assets/js/modules/Level.js');
+        return Object.entries(Globals.levelMap).map(([c, room]) => {
+            const [x, y] = c.split(',').map(Number);
+            return [c, isStartRoom(room.roomData, x, y)];
+        }).filter(([, s]) => s).map(([c]) => c);
+    });
+    expect(r).toEqual(['0,0']);
+});

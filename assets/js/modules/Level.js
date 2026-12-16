@@ -1,6 +1,16 @@
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 
+// The start room is only ever the first room (0,0) of a level, and never a boss room
+export function isStartRoom(room = Globals.roomData, roomX = Globals.player?.roomX, roomY = Globals.player?.roomY) {
+    return !!room && roomX === 0 && roomY === 0 && !room.isBoss && (room._type === 'start' || room.type === 'start');
+}
+
+// Plain room used when a level has no room pool (e.g. levels 2 and 3)
+function makeEmptyRoom(width = 800, height = 600) {
+    return { name: "", description: "", hardness: 0, enemies: [], enemyCount: 0, doors: {}, width, height };
+}
+
 export function generateLevel(length) {
     let path = ["0,0"];
     let cx = 0, cy = 0;
@@ -431,8 +441,8 @@ export function generateLevel(length) {
                     log("Keys Available:", keys);
                 }
             } else {
-                console.warn(`No Normal Room Keys allowed for filter! Fallback to Start Room.`);
-                template = startTmpl; // Last resort
+                // No room pool for this level: use an empty room, never a copy of the start room
+                template = makeEmptyRoom(startTmpl?.width, startTmpl?.height);
             }
         }
 
@@ -444,7 +454,7 @@ export function generateLevel(length) {
                 console.error(`Missing NORMAL template for coord: ${coord}.`);
             }
             console.warn("Available Templates Keys:", Object.keys(Globals.roomTemplates));
-            template = startTmpl || { width: 800, height: 600, name: "Empty Error Room", doors: {} };
+            template = { ...makeEmptyRoom(startTmpl?.width, startTmpl?.height), name: "Empty Error Room" };
         }
 
         // Deep copy template

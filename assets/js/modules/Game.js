@@ -5,7 +5,7 @@ import { SFX, introMusic, unlockAudio, fadeIn, fadeOut } from './Audio.js';
 import { setupInput, handleGlobalInputs } from './Input.js';
 import { updateUI, updateWelcomeScreen, showLevelTitle, drawMinimap, drawTutorial, drawBossIntro, drawRoomIntro, drawDebugLogs, drawFloatingTexts, updateFloatingTexts, getGameStats, updateGameStats, loadGameStats, resetSessionStats, saveGameStats } from './UI.js';
 import { renderDebugForm, updateDebugEditor } from './Debug.js';
-import { generateLevel } from './Level.js';
+import { generateLevel, isStartRoom } from './Level.js';
 import {
     spawnEnemies, updateEnemies, updateBulletsAndShards,
     pickupItem, applyModifierToGun, spawnRoomRewards,
@@ -2526,7 +2526,7 @@ export function drawBossSwitch() {
 
 export function drawStartRoomObjects() {
     // Check if we are in Start Room
-    if (Globals.roomData.name == "The Beginning" && Globals.player.roomX === 0 && Globals.player.roomY === 0) {
+    if (isStartRoom()) {
 
     }
 }
