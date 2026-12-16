@@ -43,6 +43,7 @@ export function setupInput(callbacks) {
         if (Globals.gameState === STATES.GAMEOVER) {
             if (e.code === 'Enter') callbacks.goToWelcome();
             if (e.code === 'KeyR') callbacks.restartGame();
+            if (e.code === 'KeyN') callbacks.newRun(); // matches the "New Run (N)" button
 
             // "Revive" hack (C / M)
             if (e.code === 'KeyM' || e.code === 'KeyC') {

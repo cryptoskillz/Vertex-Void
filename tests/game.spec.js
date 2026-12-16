@@ -99,3 +99,23 @@ test.describe('Game', () => {
         expect(result).toEqual({ homeWithHouseKey: 0, homeWithMatrixKey: 2, matrixWithMatrixKey: 0, matrixWithHouseKey: 3 });
     });
 });
+
+test('N on the game over screen starts a new run', async ({ page }) => {
+    await openGame(page);
+    await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const G = await import('/assets/js/modules/Game.js');
+        Globals.player.hp = 0;
+        G.gameOver();
+    });
+    await expect(page.locator('#overlay')).toBeVisible();
+    const seedBefore = await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.seed);
+    await page.keyboard.press('KeyN');
+    await expect.poll(() => page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        return Globals.gameState === 1 && !Globals.isInitializing && Globals.player.hp > 0;
+    })).toBe(true);
+    await expect(page.locator('#overlay')).toBeHidden();
+    const seedAfter = await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.seed);
+    expect(seedAfter).not.toBe(seedBefore);
+});
