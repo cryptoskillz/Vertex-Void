@@ -465,16 +465,12 @@ for (const how of ['restartGame', 'newRun']) {
         await playLevel(page, 5);
         await tools(page);
         const settle = () => page.waitForFunction(() => !T.Globals.isInitializing && !T.Globals.isGameStarting && T.Globals.gameState === 1);
-        const state = () => page.evaluate(() => {
-            const { Globals } = T, p = Globals.player;
-            return { glasses: !!p['3dglasses'], shield: p.shield.active, maxHp: p.maxHp, homing: !!Globals.gun.Bullet?.homing, map: Globals.gameData.showMinimap };
+        const state = () => page.evaluate(async () => {
+            const { Globals } = T, p = Globals.player, { gunId } = await import('/assets/js/modules/Persistence.js');
+            return { gun: gunId(), glasses: !!p['3dglasses'], shield: p.shield.active, maxHp: p.maxHp, homing: !!Globals.gun.Bullet?.homing, map: Globals.gameData.showMinimap };
         });
-        // Start the run with the basic gun, and one upgrade bought for good
+        // Start with one upgrade bought for good
         await page.evaluate(async () => {
-            const S = await import('/assets/js/modules/Persistence.js');
-            S.applyLoadout({ gun: await S.fetchItemConfig('gun', 'peashooter') });
-            S.saveLoadout();
-            S.saveCheckpoint();
             localStorage.setItem('game_upgrades', JSON.stringify([{ type: 'player', attr: 'maxHp', value: 2 }]));
             await T.Globals.restartGame(false);
         });
@@ -482,17 +478,17 @@ for (const how of ['restartGame', 'newRun']) {
         const before = await state();
         await page.evaluate(async () => {
             const P = await import('/assets/js/modules/Pickups.js');
-            for (const id of ['modifiers/player/add3dglasses', 'modifiers/player/shield', 'modifiers/player/addMaxhp', 'modifiers/bullets/homing', 'game/visual/minimap']) {
+            for (const id of ['guns/player/2way', 'modifiers/player/add3dglasses', 'modifiers/player/shield', 'modifiers/player/addMaxhp', 'modifiers/bullets/homing', 'game/visual/minimap']) {
                 const details = await (await fetch(`/json/rewards/unlocks/${id}.json`)).json();
                 await P.pickupItem({ x: 300, y: 300, data: { type: 'unlock', name: details.name, details, unlockId: id } }, 'You');
             }
         });
-        expect(await state()).toEqual({ glasses: true, shield: true, maxHp: before.maxHp + 1, homing: true, map: true });
+        expect(await state()).toEqual({ gun: '2way', glasses: true, shield: true, maxHp: before.maxHp + 1, homing: true, map: true });
         expect(await sides(page)).toBe(true);
         await page.evaluate(how => T.Globals[how](), how);
         await settle();
         expect(await state()).toEqual({ ...before, map: true });
-        expect(before).toMatchObject({ glasses: false, shield: false, homing: false });
+        expect(before).toMatchObject({ gun: 'peashooter', glasses: false, shield: false, homing: false });
         expect(before.maxHp).toBe(12); // 10, and the upgrade
         expect(await sides(page)).toBe(false);
     });
@@ -583,4 +579,66 @@ test('the way to the last room never needs a key or a bomb', async ({ page }) =>
             return bad;
         }), `level ${level}`).toEqual([]);
     }
+});
+
+test('reloading the page takes your gun and bomb, and keeps red shards, unlocks and upgrades', async ({ page }) => {
+    await openGame(page);
+    const look = () => page.evaluate(async () => {
+        const S = await import('/assets/js/modules/Persistence.js'), { Globals } = await import('/assets/js/modules/Globals.js');
+        return { gun: S.gunId(), homing: !!Globals.gun.Bullet?.homing, bomb: S.bombId(), red: Globals.player.redShards, ids: S.getUnlockedIds(), upgrades: localStorage.getItem('game_upgrades') };
+    });
+    const fresh = await look();
+    await page.evaluate(async () => {
+        const S = await import('/assets/js/modules/Persistence.js');
+        const gun = await S.fetchItemConfig('gun', '360');
+        gun.Bullet.homing = true;
+        S.applyLoadout({ gun, bomb: await S.fetchItemConfig('bomb', 'normal') });
+        S.saveLoadout();
+        localStorage.setItem('currency_red', '42');
+        localStorage.setItem('game_unlocked_ids', JSON.stringify(['game/visual/minimap']));
+        localStorage.setItem('game_upgrades', JSON.stringify([{ type: 'player', attr: 'maxHp', value: 2 }]));
+    });
+    expect(await look()).toMatchObject({ gun: '360', homing: true, bomb: 'normal' });
+    await page.reload();
+    await page.waitForFunction(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); return !Globals.isInitializing && !!Globals.gameData?.name; });
+    expect(await look()).toEqual({ ...fresh, red: 42, ids: ['game/visual/minimap'], upgrades: JSON.stringify([{ type: 'player', attr: 'maxHp', value: 2 }]) });
+});
+
+test('maze: gold rooms only open onto the one before and the one after', async ({ page }) => {
+    await openGame(page);
+    await loadLevel(page, 6);
+    await tools(page);
+    const r = await page.evaluate(() => {
+        const { Globals } = T, D = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }, bad = [];
+        let touching = 0;
+        for (let s = 0; s < 200; s++) {
+            T.L.generateLevel(15);
+            const path = Globals.goldenPath;
+            path.forEach((c, i) => Object.entries(D).forEach(([side, [dx, dy]]) => {
+                const [x, y] = c.split(',').map(Number), step = path.indexOf(`${x + dx},${y + dy}`);
+                if (step === -1) return;
+                const door = Globals.levelMap[c].roomData.doors[side], next = Math.abs(step - i) === 1;
+                if (!next) touching++;
+                if (next ? !door.active || door.hidden || door.locked : door.active || !door.unbombable) bad.push(`${s} ${c} ${side}`);
+            }));
+        }
+        return { bad, touching: touching > 0 };
+    });
+    expect(r).toEqual({ bad: [], touching: true });
+});
+
+test('a reload with a later start level unlocked gives the basic gun, not the one you had', async ({ page }) => {
+    await openGame(page);
+    await page.evaluate(async () => {
+        const S = await import('/assets/js/modules/Persistence.js');
+        S.applyLoadout({ gun: await S.fetchItemConfig('gun', '2way'), bomb: null });
+        S.saveLoadout();
+        localStorage.setItem('game_unlocks', JSON.stringify({ 'game.json': { startLevel: 'json/levels/4.json' } }));
+    });
+    await page.reload();
+    const gun = () => page.evaluate(async () => {
+        const S = await import('/assets/js/modules/Persistence.js'), { Globals } = await import('/assets/js/modules/Globals.js');
+        return [Globals.gameData?.name, S.gunId(), S.bombId()];
+    });
+    await expect.poll(gun).toEqual(['Level 4', 'peashooter', 'normal']);
 });

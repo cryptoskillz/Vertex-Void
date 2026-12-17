@@ -3,6 +3,7 @@ import { Globals } from './modules/Globals.js'; // Path relative to index.html? 
 import { setupInput } from './modules/Input.js';
 import { initGame, restartGame, newRun, goToWelcome, goContinue, confirmNewGame, cancelNewGame, gameMenu, bankDeposit, bankWithdraw, bankClose } from './modules/Game.js';
 import { SFX } from './modules/Audio.js';
+import { forgetRun } from './modules/Persistence.js';
 import { setupNarrator } from './modules/Narrator.js';
 import { setupGifts } from './modules/Gift.js';
 
@@ -29,6 +30,7 @@ window.addEventListener('load', () => {
     if (cvs) cvs.focus();
 
     // Start Game Initialization
+    forgetRun();
     initGame();
 });
 

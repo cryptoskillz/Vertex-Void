@@ -198,7 +198,7 @@ export function handleGlobalInputs(callbacks) {
         }
     }
 
-    // New Run (9) - same as the "New Run (9)" button: fresh seed, weapons back to the checkpoint.
+    // New Run (9) - same as the "New Run (9)" button: fresh seed, and no weapons from this run.
     // It was N, but N sits next to B (bomb) and got hit by accident. Not on the welcome screen
     // and not on game over (the keydown handler in setupInput already handles 9 there).
     if (Globals.keys['Digit9']) {

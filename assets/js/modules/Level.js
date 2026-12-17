@@ -131,6 +131,21 @@ function closeShortcuts(dirs) {
     }));
 }
 
+// A maze's path can wind back past itself. Two gold rooms only get a door between them when one follows the
+// other, or the maze would lead you round in circles through rooms you have already done.
+function closeLoops(dirs) {
+    const map = Globals.levelMap, path = Globals.goldenPath;
+    path.forEach((c, i) => {
+        const [x, y] = c.split(',').map(Number);
+        dirs.forEach(d => {
+            const step = path.indexOf(`${x + d.dx},${y + d.dy}`), door = map[c].roomData.doors[d.name];
+            if (step === -1 || Math.abs(step - i) === 1 || !door) return;
+            door.active = 0;
+            door.unbombable = true;
+        });
+    });
+}
+
 export function generateLevel(length) {
     let path = ["0,0"];
     let cx = 0, cy = 0;
@@ -756,6 +771,7 @@ export function generateLevel(length) {
     }
 
     if (Globals.gameData.noShortcuts) closeShortcuts(dirs);
+    if (isMaze()) closeLoops(dirs);
 
     log("Level Generated upfront with", Object.keys(Globals.levelMap).length, "rooms.");
     log("Golden Path:", Globals.goldenPath);

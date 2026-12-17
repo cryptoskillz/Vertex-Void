@@ -7,7 +7,7 @@ import { introMusic } from './Audio.js';
 // Utils might be needed if logging
 import { log } from './Utils.js';
 import { isStartRoom } from './Level.js';
-import { gunId, bombId, restoreCheckpoint, Save, KEYS, getUnlockedIds, wipeSession } from './Persistence.js';
+import { gunId, bombId, forgetRun, Save, KEYS, getUnlockedIds, wipeSession } from './Persistence.js';
 import { speedGoalFor } from './Rewards.js';
 
 export function updateFloatingTexts() {
@@ -830,8 +830,8 @@ export function showCredits() {
         // Clear SESSION DATA (Level, Inventory) but KEEP UNLOCKS
         wipeSession();
 
-        // The next run starts from the checkpoint loadout, not the weapons from the completed run
-        restoreCheckpoint();
+        // The next run doesn't keep the weapons from the completed one
+        forgetRun();
 
         // Use Global Helper to Reset State & Go to Welcome
         if (Globals.goToWelcome) {

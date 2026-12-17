@@ -6,7 +6,7 @@ import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText } from './Utils.js';
 import { SFX, fadeIn } from './Audio.js';
 import { JSON_PATHS } from './Constants.js';
-import { gunId, bombId, saveLoadout, saveCheckpoint, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks } from './Persistence.js';
+import { gunId, bombId, saveLoadout, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks } from './Persistence.js';
 
 // Tell the player an item can't be taken: sound, a short shake of the item and a label,
 // so it still reads when sound is off.
@@ -253,7 +253,6 @@ export async function pickupItem(item, index) {
             // The gun's id comes from its location, so make sure the config carries one
             if (!config.location && location) config.location = location;
             saveLoadout();
-            saveCheckpoint({ onlyMissing: true }); // first gun of the run becomes the checkpoint
             log(`Equipped Gun: ${config.name} (${gunId()})`);
             spawnFloatingText(Globals.player.x, Globals.player.y - 30, config.name.toUpperCase(), config.colour || "gold");
 
@@ -305,7 +304,7 @@ export async function pickupItem(item, index) {
             Globals.bomb = config;
             // The bomb's id comes from its location, so make sure the config carries one
             if (!config.location && location) config.location = location;
-            saveLoadout(); // current only: picking up a bomb mid-run doesn't move the checkpoint
+            saveLoadout();
             // Grant +3 bombs immediately upon getting a new bomb type so player has ammo to test it
             Globals.player.inventory = Globals.player.inventory || {};
             Globals.player.inventory.bombs = (Globals.player.inventory.bombs || 0) + 3;

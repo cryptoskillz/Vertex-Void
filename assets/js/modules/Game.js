@@ -7,7 +7,7 @@ import { handleGlobalInputs } from './Input.js';
 import { updateUI, updateWelcomeScreen, showLevelTitle, updateFloatingTexts, getGameStats, updateGameStats, loadGameStats, resetSessionStats, saveGameStats } from './UI.js';
 import { renderDebugForm, updateDebugEditor } from './Debug.js';
 import { generateLevel } from './Level.js';
-import { resolveLoadout, applyLoadout, saveLoadout, saveCheckpoint, restoreCheckpoint, gunId, bombId, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, getUpgrades, hardReset } from './Persistence.js';
+import { resolveLoadout, applyLoadout, saveLoadout, forgetRun, startingIds, gunId, bombId, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, getUpgrades, hardReset } from './Persistence.js';
 import { spawnEnemies, updateEnemies, updateBulletsAndShards, spawnRoomRewards, updateBombDropping, updateMovementAndDoors, updateItems, updateRemoteDetonation, updateBombInteraction, updateUse, checkRemoteExplosions, updateBombsPhysics, updateShooting, updateShield, updatePortal, updateGhost } from './Entities.js';
 import { spawnChests, updateChests } from './Chests.js';
 import { spawnSwitches, updateSwitches, onUpgradeSwitch } from './Switches.js';
@@ -710,8 +710,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         }
 
         // Starting weapons for a fresh player: game.json (unlocks) wins over the player template
-        const startGun = Globals.gameData.gunType || Globals.player.gunType || null;
-        const startBomb = Globals.gameData.bombType || Globals.player.bombType || null;
+        const { gun: startGun, bomb: startBomb } = startingIds(Globals.player);
         // The ids are derived from Globals.gun / Globals.bomb from here on
         delete Globals.player.gunType;
         delete Globals.player.bombType;
@@ -746,9 +745,6 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         applyLoadout(await resolveLoadout({ startGun, startBomb, allowStartingItems: !savedPlayerStats }));
         saveLoadout();
         log("Loadout:", gunId(), bombId());
-
-        // First weapons of a run become the checkpoint (what a death resets to)
-        if (!savedPlayerStats && !isRestart) saveCheckpoint({ onlyMissing: true });
 
         // Check for SFX mute and ensure unlock status is respected
         const soundUnlocked = Globals.gameData.soundEffects || getUnlockedIds().includes('soundEffects');
@@ -1161,10 +1157,7 @@ export async function startGame(keepState = false) {
 
         // RE-APPLY GameOverrides (Fixed: startGame was wiping initGame overrides)
         // Starting weapons (only used if nothing is saved): game.json (unlocks) wins over the template
-        Globals.startWeapons = {
-            gun: Globals.gameData.gunType || Globals.player.gunType || null,
-            bomb: Globals.gameData.bombType || Globals.player.bombType || null,
-        };
+        Globals.startWeapons = startingIds(Globals.player);
         delete Globals.player.gunType;
         delete Globals.player.bombType;
 
@@ -1627,11 +1620,6 @@ export function gameMenu() {
     menuBtn.innerText = "Main Menu (M)";
 }
 
-// Helper to reset runtime state to base state (Death/Restart)
-function resetWeaponState() {
-    restoreCheckpoint();
-}
-
 export function updateSFXToggle() {
     // Key 8 to toggle SFX (a debug-ish option, kept off 9/0 which are new run/restart)
     if (Globals.keys['Digit8']) {
@@ -1664,7 +1652,7 @@ export async function restartGame(keepItems = false, targetLevel = null) {
 
     // If restarting game and not explicitly asked to keep items, reset weapons manually.
     if (!keepItems) {
-        resetWeaponState();
+        forgetRun();
     }
 
     // Trigger "Cool Teleport Effect" (Glitch Shake)
@@ -1682,7 +1670,7 @@ Globals.restartGame = restartGame;
 export async function newRun(targetLevel = null, keepWeapons = false) {
     await waitForInit();
     if (!keepWeapons) {
-        resetWeaponState();
+        forgetRun();
     }
 
     log("Starting New Run (Fresh Seed)");
@@ -1710,17 +1698,17 @@ export async function newRun(targetLevel = null, keepWeapons = false) {
 }
 Globals.newRun = newRun;
 
-export function goToWelcome() {
+// keepLoadout: on the way to the next level, rather than back to the menu
+export function goToWelcome(keepLoadout = false) {
     // Cover the canvas straight away so the old room doesn't flash while the welcome level loads
     const loadingEl = document.getElementById('loading');
     if (loadingEl) loadingEl.style.display = 'flex';
 
     saveGameStats();
     Save.remove(KEYS.CURRENT_LEVEL);
-    // Restore weapons from the base checkpoint (e.g. Level 2 earned unlocks)
-    resetWeaponState();
+    if (!keepLoadout) forgetRun();
 
-    // Explicitly wipe runtime weapon objects so initGame(false) reloads them from the checkpoint
+    // Explicitly wipe runtime weapon objects so initGame(false) reloads them from the save
     Globals.gun = {};
     Globals.bomb = {};
 

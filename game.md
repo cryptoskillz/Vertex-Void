@@ -62,7 +62,7 @@ Along the way it slowly becomes clear that the "enemies" you are gunning down ar
 
 **Floor (minutes):** explore a generated floor → find shop / secret / upgrade rooms → beat the boss → step into the portal.
 
-**Run (a session):** clear levels in order → each level grants unlocks → die and restart, keeping permanent unlocks and red shards.
+**Run (a session):** clear levels in order → each level grants unlocks → die and restart, keeping permanent unlocks and red shards. A new run, a restart or a page reload drops the gun, bomb and everything else picked up; a run that starts past Level 2 gets the basic gun and bomb.
 
 **Meta (whole game):** unlock every feature → find the secret rooms → choose an ending (normal, pacifist, ghost realm) → permanence mode for replay.
 
@@ -85,7 +85,7 @@ The game is **Level 0 (prologue) plus 10 levels**. Clearing Level 10 finishes th
 | 3 | It Begins (For Real) | Second boss, more unlocks. | Boss 3 | **[built]** |
 | 4 | Sokath, His Eyes Uncovered | First real enemies, shops, secret rooms, ghost. The real game starts. | Boss 4 | **[built]** |
 | 5 | Oh My God, Level 5 | Full room pool, 10 rooms. | Boss 5 (The Guardian) | **[built]** |
-| 6 | 7-4 (Deja Vu) | Golden-path maze: a wrong door takes you back to the start room; room names end in "deja vu". | Boss 6 | **[built]** |
+| 6 | 7-4 (Deja Vu) | Golden-path maze: a wrong door takes you back to the start room, and gold rooms only open onto the one before and the one after; room names end in "deja vu". | Boss 6 | **[built]** |
 | 7 | Ghost Chase | The ghost follows you through every door, faster as you go. Doors never lock and there is no short route. | none, just the way out | **[built]** |
 | 8 | Crazy Rooms | Every room has a twist (reverse, shrink, grow, rotate). Scroll is still planned. | The Keystone | **[built]** |
 | 9 | Boss Rush | Every boss back to back. | All | **[built]** |

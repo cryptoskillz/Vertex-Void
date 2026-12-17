@@ -3,7 +3,7 @@ import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText, triggerSpeech } from './Utils.js';
 import { SFX } from './Audio.js';
 import { STATES, BOUNDARY, DOOR_SIZE } from './Constants.js';
-import { saveLoadout, saveCheckpoint, restoreCheckpoint, Save, KEYS } from './Persistence.js';
+import { saveLoadout, forgetRun, Save, KEYS } from './Persistence.js';
 import { updateUI, showCredits, saveGameStats } from './UI.js';
 import { pickupItem, calculateShardDrop } from './Pickups.js';
 import { isBlocked as obstacleBlocks } from './Obstacles.js';
@@ -426,13 +426,12 @@ function proceedLevelComplete() {
     // 1. Always go to welcome screen
     if (hasNextLevel && welcomeScreen === true && completedItMate === false) {
         log("Level Complete. Returning to Welcome Screen. Pending Next Level:", nextLevel);
-        // Save the loadout and make it the new checkpoint (the welcome screen resets to the checkpoint)
+        // The loadout carries on past the welcome screen
         saveLoadout();
-        saveCheckpoint();
         Save.set(KEYS.TRANSITION, 'true');
         Save.set(KEYS.CURRENT_LEVEL, nextLevel);
         Save.set(KEYS.PLAYER_STATE, Globals.player);
-        if (Globals.goToWelcome) Globals.goToWelcome();
+        if (Globals.goToWelcome) Globals.goToWelcome(true);
         return;
     }
 
@@ -455,7 +454,7 @@ function proceedLevelComplete() {
 
         // RESTORE BASE WEAPONS ON GAME COMPLETE
         // So a new game inherits standard defaults (e.g. from Level 2) instead of endgame loadouts
-        restoreCheckpoint();
+        forgetRun();
 
         Save.remove(KEYS.PLAYER_STATE);
         Globals.gun = {};
