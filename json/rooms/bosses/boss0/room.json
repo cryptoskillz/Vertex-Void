@@ -47,6 +47,7 @@
     "height": 600,
     "unlocks": [
         "/game/visual/text",
+        "/game/audio/soundeffects",
         "/game/visual/victory",
         "/game/visual/welcome",
         "/game/rooms/rooms",

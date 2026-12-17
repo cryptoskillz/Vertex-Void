@@ -23,6 +23,13 @@ canvas {
     box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
 }
 
+/* A wave room draws its own floor and border, so that they bend (Wave.js) */
+canvas.wave {
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+}
+
 #ui {
     position: absolute;
     top: 20px;

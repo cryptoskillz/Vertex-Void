@@ -3,6 +3,7 @@ import { Globals } from './Globals.js';
 import { log, showBanner, spawnFloatingText } from './Utils.js';
 import { freeSpot, isBlocked, isBoxy } from './Obstacles.js';
 import { speedGoalFor } from './Rewards.js';
+import { setWave, waveAmount } from './Wave.js';
 import { MODIFIERS, modifierDoes, roomModifier } from './RoomModifiers.js';
 
 let room = null;      // the room the state below belongs to
@@ -17,7 +18,7 @@ const SQUEEZE_MIN = 120; // the player dies when the space left is this narrow
 const squeezeTime = () => Math.max(40000, 3 * speedGoalFor(Globals.roomData));
 
 const LARGE_MAX = 45;      // radius: the ring layout's gaps are 100 wide, so the player can always get through
-const LARGE_TIME = 40000;  // ms to get there
+const LARGE_TIME = 15000;  // ms to get there: fast at first, so you see it happen, then slower and slower
 
 // Player size in a large room. The normal size is kept on the player while they are bigger.
 function setSize(size) {
@@ -30,7 +31,8 @@ function setSize(size) {
 
 function updateLarge() {
     const normal = Globals.player.normalSize ?? Globals.player.size;
-    setSize(normal + (LARGE_MAX - normal) * Math.min(1, played / LARGE_TIME));
+    const left = 1 - Math.min(1, played / LARGE_TIME);
+    setSize(normal + (LARGE_MAX - normal) * (1 - left * left));
 }
 
 const TURN_TIME = 45000; // ms for a full turn
@@ -72,6 +74,7 @@ export function endModifier() {
     setSize(0);
     setAngle(0);
     setSway(0);
+    setWave(0);
     if (squeezed) Globals.roomShrinkSize = 0;
     squeezed = false;
     room = null;
@@ -143,6 +146,9 @@ export function updateModifier() {
 
     if (modifier === 'wobble' && active) setSway(Math.min(1, sway + 0.02));
     else if (sway && room.cleared) setSway(Math.max(0, sway - 0.02)); // beaten: it settles down
+
+    if (modifier === 'wave' && active) setWave(waveAmount() + 0.02);
+    else if (waveAmount() && room.cleared) setWave(waveAmount() - 0.02); // beaten: flat again
 
     if (modifier === 'large' && active) updateLarge();
     else if (Globals.player.normalSize !== undefined && room.cleared) setSize(Globals.player.size - 1); // beaten

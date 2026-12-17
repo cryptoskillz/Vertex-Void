@@ -14,6 +14,7 @@ import { drawSwitches } from './Switches.js';
 import { update } from './Game.js';
 import { isRoomLocked } from './Rooms.js';
 import { drawObstacles } from './Obstacles.js';
+import { drawWave } from './Wave.js';
 
 // --- MATRIX RAIN GLOBAL EFFECT ---
 function drawMatrixRain() {
@@ -292,6 +293,7 @@ export async function draw() {
     drawRoomIntro();
     // drawPortal() moved to before drawPlayer
     drawFloatingTexts(); // Draw notification texts on top
+    drawWave(); // Bend the whole picture, in a wave room
 
     // --- SLEEP FADE EFFECT ---
     if (Globals.sleepTimer) {

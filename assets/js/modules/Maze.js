@@ -5,6 +5,7 @@ import { Globals } from './Globals.js';
 import { showBanner } from './Utils.js';
 import { SFX } from './Audio.js';
 import { emit, EVENTS } from './Events.js';
+import { turnOnMusic } from './Unlocks.js';
 
 const MAP_AFTER = 5; // wrong doors before the Keeper gives you the minimap
 
@@ -33,6 +34,17 @@ export function wrongTurn(to) {
 
 // A maze has no minimap until you have been lost often enough. null: not a maze, so the usual rules apply.
 export const mazeMap = () => isMaze() ? Globals.wrongTurns >= MAP_AFTER : null;
+
+// The maze's track is its hint, so the Keeper turns the music on if it is locked or muted. Music that was
+// only muted is turned on once: mute it again and it stays off.
+let musicGiven = false;
+export function giveMusic() {
+    const locked = !Globals.gameData.music;
+    if (!isMaze() || !(locked || (Globals.musicMuted && !musicGiven))) return false;
+    musicGiven = true;
+    turnOnMusic(Globals.levelMusic);
+    return true;
+}
 
 // After a wrong turn the rooms you have beaten fill up again. Their doors stay open (see isRoomLocked), and
 // as they still count as beaten (roomData.cleared) they don't pay their rewards twice.

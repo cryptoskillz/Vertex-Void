@@ -753,6 +753,7 @@ for (const [level, what] of [[6, 'a refilled maze room'], [5, 'a door bombed ope
 test('maze: no minimap until the fifth wrong door, then the Keeper hands it over', async ({ page }) => {
     await openGame(page);
     await page.evaluate(() => localStorage.setItem('game_unlocks', JSON.stringify({ 'game.json': { showMinimap: true } }))); // even if you own it
+    await page.evaluate(() => localStorage.setItem('game_unlocked_ids', JSON.stringify(['music']))); // so the Keeper has less to say
     await playLevel(page, 5);
     await expect(page.locator('#minimapCanvas')).toBeVisible();
     await playLevel(page, 6);

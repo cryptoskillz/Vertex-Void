@@ -2,10 +2,11 @@
 // Moved out of Entities.js unchanged (Dec 2026).
 import { drawSides } from './Glasses.js';
 import { addGunUpgrades } from './Permanence.js';
+import { turnOnMusic, turnOnSound } from './Unlocks.js';
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText } from './Utils.js';
-import { SFX, fadeIn } from './Audio.js';
+import { SFX } from './Audio.js';
 import { JSON_PATHS } from './Constants.js';
 import { gunId, bombId, saveLoadout, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks } from './Persistence.js';
 
@@ -144,35 +145,8 @@ export async function pickupItem(item, index) {
                 saveUnlockedIds(history);
             }
 
-            // SPECIAL: Instant sound effect
-            if (detailID === 'soundEffects') {
-                log("Sound Effect Unlocked via Pickup! key=" + detailID);
-                Globals.gameData.soundEffects = true;
-                Globals.sfxMuted = false;
-                if (SFX && SFX.upgrade) SFX.upgrade();
-                else if (SFX && SFX.coin) SFX.coin();
-            }
-
-            // SPECIAL: Instant Music Play
-            if (detailID === 'music') {
-                log("Music Unlocked via Pickup! key=" + detailID);
-
-                Globals.musicMuted = false;
-                Save.set(KEYS.MUSIC_MUTED, 'false');
-                Globals.gameData.music = true;
-
-                if (Globals.introMusic) {
-                    log("Starting Music Playback...");
-                    if (Globals.introMusic.paused) {
-                        fadeIn(Globals.introMusic, 2000, 0.4);
-                    } else {
-                        // already playing? ensure volume
-                        Globals.introMusic.volume = 0.4;
-                    }
-                } else {
-                    console.error("Globals.introMusic is missing!");
-                }
-            }
+            if (detailID === 'soundEffects') turnOnSound();
+            if (detailID === 'music') turnOnMusic();
         }
 
         if (Globals.audioCtx.state !== 'suspended' && SFX.coin) SFX.coin();

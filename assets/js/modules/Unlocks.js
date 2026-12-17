@@ -5,6 +5,25 @@ import { log } from './Utils.js';
 import { SFX, introMusic, fadeIn } from './Audio.js';
 import { Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks } from './Persistence.js';
 
+// Music and sound effects play from the moment they are unlocked. Both are muted for as long as they are locked.
+// track: switch to this one, if something else is loaded
+export function turnOnMusic(track = null) {
+    const ids = getUnlockedIds();
+    if (!ids.includes('music')) saveUnlockedIds([...ids, 'music']);
+    Globals.gameData.music = true;
+    Globals.musicMuted = false;
+    Save.set(KEYS.MUSIC_MUTED, 'false');
+    const file = src => (src || '').split('/').pop().split('?')[0];
+    if (track && file(introMusic.src) !== file(track)) introMusic.src = track;
+    fadeIn(introMusic, 2000);
+}
+
+export function turnOnSound() {
+    Globals.gameData.soundEffects = true;
+    Globals.sfxMuted = false;
+    SFX.coin();
+}
+
 export async function handleUnlocks(unlockKeys) {
     Globals.handleUnlocks = handleUnlocks; // Expose for Entities
     if (Globals.isUnlocking) return Promise.resolve();
@@ -58,19 +77,6 @@ export async function showNextUnlock() {
                     saveUnlockOverride(data.json, data.attr, data.value);
                 }
 
-                // SPECIAL: Instant Music Play
-                if (key === 'music') {
-                    log("Music Unlocked! Playing immediately...");
-                    Globals.musicMuted = false;
-                    Save.set(KEYS.MUSIC_MUTED, 'false');
-                    // Ensure music is enabled in gameData too so toggle works
-                    Globals.gameData.music = true;
-
-                    if (introMusic) {
-                        if (introMusic.paused) fadeIn(introMusic, 5000);
-                    }
-                }
-
                 // CHECK HISTORY: Skip if already unlocked
                 const history = getUnlockedIds();
                 if (history.includes(key)) {
@@ -82,6 +88,9 @@ export async function showNextUnlock() {
                 // Add to history now (or after OK? better now to prevent loop if crash)
                 history.push(key);
                 saveUnlockedIds(history);
+
+                if (data.unlock === 'music') turnOnMusic();
+                if (data.unlock === 'soundEffects') turnOnSound();
 
                 // Render
                 unlockEl.innerHTML = `

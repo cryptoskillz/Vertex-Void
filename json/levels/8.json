@@ -70,7 +70,8 @@
         "rotate",
         "spiral",
         "dizzy",
-        "wobble"
+        "wobble",
+        "wave"
     ],
     "modifierChance": 1,
     "narration": {

@@ -8,6 +8,7 @@ import { Globals } from './Globals.js';
 import { on, EVENTS } from './Events.js';
 import { STATES } from './Constants.js';
 import { Save, KEYS } from './Storage.js';
+import { giveMusic } from './Maze.js';
 
 let lines = {};           // events.json
 let queue = [];
@@ -109,6 +110,7 @@ const ROOM_LINES = ['trophy', 'home', 'matrix', 'shop'];
 export async function setupNarrator() {
     on(EVENTS.RUN_STARTED, () => {
         quietRooms = 0;
+        if (giveMusic()) say(lines.mazeMusic);
         sayOnce(levelId('intro'), [...keeper(levelLines().intro), { you: levelLines().player?.intro }]);
     });
     on(EVENTS.LEVEL_COMPLETE, () => {

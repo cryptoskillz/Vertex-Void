@@ -75,6 +75,11 @@
             "you": "Where's the fun in that?"
         }
     ],
+    "mazeMusic": [
+        {
+            "keeper": "too quiet. you'll want to hear this one."
+        }
+    ],
     "mazeMap": [
         {
             "keeper": "still lost? here. a map. try not to walk in circles."
