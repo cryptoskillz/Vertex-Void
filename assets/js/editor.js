@@ -54,6 +54,7 @@ let obstacleTool = '';          // '', 'wall', 'crate' or 'pit'
 let drawingObstacle = null;     // rectangle being dragged out
 let draggedObstacle = null;     // obstacle being moved
 let roomLayouts = null;         // presets from the game (assets/js/modules/RoomLayouts.js)
+let enemyConfig = {};            // game.json "enemyConfig": variants, shapes, colours and what they do
 let rewardsLib = null;           // assets/js/modules/Rewards.js, fed game.json so previews match the game
 const OBSTACLE_COLOURS = { wall: '#1f1712', crate: '#7a4e26', pit: '#0b0614' };
 
@@ -99,6 +100,9 @@ window.onload = async function () {
     document.getElementById('selObjMoveType').addEventListener('change', updateSelectedObjectData);
     document.getElementById('selObjRandomStart').addEventListener('change', updateSelectedObjectData);
 
+    document.querySelectorAll('#selEnemyFields select, #selEnemyFields input, #selSpawnerFields select, #selSpawnerFields input')
+        .forEach(el => el.addEventListener('change', () => updateSelectedEnemy(el.id)));
+
     // Obstacles & variety
     document.getElementById('roomHardness').addEventListener('change', updateRoomConfig);
     document.getElementById('roomSizes').addEventListener('change', updateRoomConfig);
@@ -138,6 +142,7 @@ window.onload = async function () {
         const gameJson = await (await fetch('json/game.json')).json();
         const { Globals } = await import('./modules/Globals.js');
         Globals.gameData = gameJson;
+        enemyConfig = gameJson.enemyConfig || {};
         rewardsLib = await import('./modules/Rewards.js');
     } catch (e) {
         console.warn("Could not load reward settings", e);
@@ -218,7 +223,9 @@ function updateSelectedObjectData() {
     selectedPlacedEntity.count = parseInt(document.getElementById('selObjCount').value) || 1;
 
     if (selectedPlacedEntity.moveType) {
-        selectedPlacedEntity.moveType.type = document.getElementById('selObjMoveType').value;
+        // (blank: the entry doesn't say, so the enemy type decides)
+        const type = document.getElementById('selObjMoveType').value;
+        if (type) selectedPlacedEntity.moveType.type = type;
         const isRandom = document.getElementById('selObjRandomStart').checked;
 
         if (isRandom) {
@@ -231,6 +238,121 @@ function updateSelectedObjectData() {
     }
 }
 
+// --- SELECTED ENEMY: everything a room's enemy entry can change about it (see applyEnemyConfig in Enemies.js) ---
+const RANDOM = '*random*';
+const NUMBER_FIELDS = { selEnSize: 'size', selEnHp: 'hp', selEnSpeed: 'speed', selEnDamage: 'damage' };
+
+// The game knows an enemy by its file name alone ("bosses/boss2" is "boss2")
+const gameType = id => String(id).split('/').pop();
+const enemyAsset = en => loadedAssets.enemies.find(a => gameType(a.id) === gameType(en.type)) || { size: 20, color: 'red', shape: 'circle' };
+const isRandomVariant = en => !!(en.randomiseVariant || en.randomise);
+
+// What the type and variant give it, before any overrides
+function enemyDefaults(en) {
+    const asset = enemyAsset(en);
+    const stats = (!isRandomVariant(en) && enemyConfig.variantStats?.[en.variant]) || {};
+    const angry = en.alwaysAngry || asset.alwaysAngry || en.mode === 'angry' ? enemyConfig.modeStats?.angry || {} : {};
+    const times = (k, angrier = angry[k]) => asset[k] === undefined ? undefined : Math.round(asset[k] * (stats[k] || 1) * (angrier || 1) * 100) / 100;
+    return {
+        size: times('size', 1), hp: times('hp'), damage: times('damage'),
+        speed: times('speed', en.variant === 'speedy' ? angry.speedySpeed || angry.speed : angry.speed),
+        color: angry.color || asset.color,
+        shape: !en.randomiseShape && en.shape || asset.shape,
+    };
+}
+
+// How it looks in the game (a random variant, shape or colour shows as the type's own)
+function enemyLook(en) {
+    const base = enemyDefaults(en), mods = en.modifiers || {};
+    return { size: mods.size ?? base.size, color: mods.color ?? base.color, shape: mods.shape ?? base.shape };
+}
+
+// How close to its middle counts as clicking on it: its own size, within reason for tiny and huge ones
+const grabRadius = en => Math.max(15, Math.min(40, enemyLook(en).size));
+
+// Fill a dropdown: [value, label] pairs. A value the list doesn't know (from a hand-written room) is added
+function fillSelect(id, options, value) {
+    const sel = document.getElementById(id);
+    sel.replaceChildren(...options.map(([v, label]) => new Option(label, v)));
+    if (!options.some(([v]) => v === value)) sel.add(new Option(value, value));
+    sel.value = value;
+}
+
+function showSelectedEnemy() {
+    const en = selectedPlacedEntity, isEnemy = roomData.enemies.includes(en);
+    document.getElementById('selEnemyFields').style.display = isEnemy ? 'grid' : 'none';
+    const spawner = isEnemy && enemyAsset(en).spawner;
+    document.getElementById('selSpawnerFields').style.display = spawner ? 'grid' : 'none';
+    if (!isEnemy) return;
+    const mods = en.modifiers || {}, names = list => (list || []).map(n => [n, n]);
+    fillSelect('selEnVariant', [['', 'Default'], [RANDOM, 'Random each time'], ...names(enemyConfig.variants)], isRandomVariant(en) ? RANDOM : en.variant || '');
+    fillSelect('selEnShape', [['', 'Default'], [RANDOM, 'Random each time'], ...names(enemyConfig.shapes)], en.randomiseShape ? RANDOM : en.shape || '');
+    fillSelect('selEnColour', [['', 'Default'], [RANDOM, 'Random each time'], ...names(enemyConfig.colors)], mods.color || (en.randomiseColour ? RANDOM : ''));
+    [...document.getElementById('selEnColour').options].forEach(o => { if (o.value.startsWith('#')) o.style.color = o.value; });
+    fillSelect('selEnMood', [['', 'Normal'], ['angry', 'Angry at first'], ['always', 'Always angry']], en.alwaysAngry ? 'always' : en.mode === 'angry' ? 'angry' : '');
+    fillSelect('selEnGun', [['', 'Default'], [RANDOM, 'None'], ...loadedAssets.weapons.guns_enemy.map(g => [g.file, g.id])], mods.gun === undefined ? '' : mods.gun || RANDOM);
+    const base = enemyDefaults(en);
+    Object.entries(NUMBER_FIELDS).forEach(([id, key]) => {
+        const el = document.getElementById(id);
+        el.value = mods[key] ?? '';
+        el.placeholder = base[key] ?? '';
+    });
+    if (spawner) {
+        const own = mods.spawner || {};
+        document.getElementById('selSpInterval').value = own.spawnInterval ?? '';
+        document.getElementById('selSpInterval').placeholder = spawner.spawnInterval ?? '';
+        document.getElementById('selSpMax').value = own.maxMinions ?? '';
+        document.getElementById('selSpMax').placeholder = spawner.maxMinions ?? '';
+        const makes = own.spawns?.map(s => typeof s === 'string' ? s : s.type).join(', ') || '';
+        fillSelect('selSpType', [['', `Default (${(spawner.spawns || []).join(', ')})`], ...names(loadedAssets.enemies.filter(a => !a.special && !a.spawner).map(a => a.id))], makes);
+    }
+}
+
+// Write one changed field to the room. Blank (Default) takes it out again; the rest of the entry is left alone
+function updateSelectedEnemy(id) {
+    const en = selectedPlacedEntity;
+    if (!en) return;
+    const value = document.getElementById(id).value;
+    const mods = { ...en.modifiers };
+    const set = (obj, key, v) => { if (v === undefined || v === '') delete obj[key]; else obj[key] = v; };
+    const pick = (key, ...flags) => {
+        flags.forEach(f => delete en[f]);
+        if (value === RANDOM) { delete en[key]; en[flags[0]] = true; } else set(en, key, value);
+    };
+    if (id === 'selEnVariant') {
+        pick('variant', 'randomiseVariant', 'randomise');
+        // A variant that stands still (turret) needs the move type to say so too
+        const move = enemyConfig.variantStats?.[value]?.moveType;
+        if (move) en.moveType = { ...en.moveType, type: move, x: en.x, y: en.y };
+    } else if (id === 'selEnShape') pick('shape', 'randomiseShape');
+    else if (id === 'selEnColour') {
+        delete en.randomiseColour;
+        if (value === RANDOM) en.randomiseColour = true;
+        set(mods, 'color', value === RANDOM ? '' : value);
+    } else if (id === 'selEnMood') {
+        delete en.alwaysAngry;
+        delete en.mode;
+        if (value === 'always') en.alwaysAngry = true;
+        else if (value) en.mode = value;
+    } else if (id === 'selEnGun') {
+        if (value === RANDOM) mods.gun = ''; else set(mods, 'gun', value);
+    } else if (NUMBER_FIELDS[id]) {
+        const n = parseFloat(value), min = parseFloat(document.getElementById(id).min);
+        set(mods, NUMBER_FIELDS[id], isNaN(n) ? '' : Math.max(min, n));
+    } else {
+        // The game takes "spawner" whole, so anything not set here is copied from the type
+        const typed = { spawnInterval: parseInt(document.getElementById('selSpInterval').value), maxMinions: parseInt(document.getElementById('selSpMax').value) };
+        const base = enemyAsset(en).spawner, own = { ...base, ...mods.spawner };
+        if (id === 'selSpInterval') own.spawnInterval = typed.spawnInterval > 0 ? Math.max(100, typed.spawnInterval) : base.spawnInterval;
+        if (id === 'selSpMax') own.maxMinions = typed.maxMinions > 0 ? typed.maxMinions : base.maxMinions;
+        if (id === 'selSpType') own.spawns = value ? [value] : base.spawns;
+        if (JSON.stringify(own) === JSON.stringify(base)) delete mods.spawner; else mods.spawner = own;
+    }
+    if (Object.keys(mods).length) en.modifiers = mods; else delete en.modifiers;
+    updateSelectPanel();
+    draw();
+}
+
 function updateSelectPanel() {
     const panel = document.getElementById('selectedObjectPanel');
     if (!selectedPlacedEntity) {
@@ -240,6 +362,8 @@ function updateSelectPanel() {
     panel.style.display = 'block';
     document.getElementById('selObjType').innerText = selectedPlacedEntity.type;
     document.getElementById('selObjCoords').innerText = `${selectedPlacedEntity.x}, ${selectedPlacedEntity.y}`;
+
+    showSelectedEnemy();
 
     if (selectedPlacedEntity.count !== undefined) {
         document.getElementById('selObjCount').parentElement.style.display = 'block';
@@ -251,12 +375,12 @@ function updateSelectPanel() {
     if (selectedPlacedEntity.moveType) {
         document.getElementById('selObjMoveType').parentElement.parentNode.style.display = 'grid'; // Ensure grid is visible
         document.getElementById('selObjMoveType').parentElement.style.display = 'block';
-        document.getElementById('selObjMoveType').value = selectedPlacedEntity.moveType.type;
+        document.getElementById('selObjMoveType').value = selectedPlacedEntity.moveType.type || '';
         document.getElementById('selObjRandomStart').parentElement.parentElement.style.display = 'block';
 
         // Determine Random Start State from data
         // If x=0 and y=0, we assume Random Start is ON (unless user explicitly placed at 0,0, but that's edge case)
-        const isRandom = selectedPlacedEntity.moveType.x === 0 && selectedPlacedEntity.moveType.y === 0;
+        const isRandom = !selectedPlacedEntity.moveType.x && !selectedPlacedEntity.moveType.y;
         document.getElementById('selObjRandomStart').checked = isRandom;
 
     } else {
@@ -286,6 +410,8 @@ async function loadAssetManifests() {
                     size: data.size || 15,
                     color: data.color || 'red',
                     shape: data.shape || 'circle',
+                    hp: data.hp, speed: data.speed, damage: data.damage,
+                    alwaysAngry: data.alwaysAngry, special: data.special, spawner: data.spawner,
                     defaultMoveType: data.moveType ? data.moveType.type : 'static'
                 };
             } catch (err) {
@@ -457,8 +583,7 @@ function handleCanvasClick(e) {
         // Check enemies
         for (let i = roomData.enemies.length - 1; i >= 0; i--) {
             const en = roomData.enemies[i];
-            const size = 30; // Approx hit box
-            if (x >= en.x - size / 2 && x <= en.x + size / 2 && y >= en.y - size / 2 && y <= en.y + size / 2) {
+            if (Math.hypot(en.x - x, en.y - y) <= grabRadius(en)) {
                 hit = en;
                 break;
             }
@@ -511,7 +636,7 @@ function handleCanvasClick(e) {
             const isStatic = defType === 'static';
 
             const newEnemy = {
-                type: selectedEntity.id,
+                type: gameType(selectedEntity.id),
                 count: 1,
                 x: finalX,
                 y: finalY,
@@ -539,7 +664,7 @@ function handleCanvasClick(e) {
         }
     } else if (e.button === 2) { // Right Click: menu for whatever is under the mouse
         const near = p => Math.hypot(p.x - x, p.y - y) <= 20;
-        const placed = roomData.enemies.findLast(near) || (roomData.items || []).findLast(near);
+        const placed = roomData.enemies.findLast(en => Math.hypot(en.x - x, en.y - y) <= Math.max(20, grabRadius(en))) || (roomData.items || []).findLast(near);
         const target = placed || obstacleAt(x, y);
         if (target) openContextMenu(e.clientX, e.clientY, target);
         return;
@@ -966,27 +1091,25 @@ function draw() {
     // 5. Enemies
     roomData.enemies.forEach(en => {
         // Look up asset data for visuals
-        const asset = loadedAssets.enemies.find(a => a.id === en.type);
-        const size = asset ? asset.size : 20;
-        const color = asset ? asset.color : 'red';
-        const shape = asset ? asset.shape : 'circle';
-
-        drawShape(ctx, en.x, en.y, size, shape, color);
+        const { size, shape, color } = enemyLook(en);
+        drawShape(ctx, en.x, en.y, size * 2, shape, color); // (the game's sizes are a radius)
 
         ctx.fillStyle = 'white';
         ctx.font = '10px monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(en.type, en.x, en.y - size / 2 - 5);
+        const variant = isRandomVariant(en) ? 'random' : en.variant;
+        ctx.fillText(variant ? `${en.type} (${variant})` : en.type, en.x, Math.max(10, en.y - size - 5));
     });
 
     // Draw Selection Box
     if (selectedPlacedEntity) {
         ctx.strokeStyle = '#f39c12';
         ctx.lineWidth = 2;
-        ctx.strokeRect(selectedPlacedEntity.x - 20, selectedPlacedEntity.y - 20, 40, 40);
+        const r = roomData.enemies.includes(selectedPlacedEntity) ? Math.max(20, enemyLook(selectedPlacedEntity).size + 3) : 20;
+        ctx.strokeRect(selectedPlacedEntity.x - r, selectedPlacedEntity.y - r, r * 2, r * 2);
         ctx.font = "10px monospace";
         ctx.fillStyle = "#f39c12";
-        ctx.fillText("SEL", selectedPlacedEntity.x, selectedPlacedEntity.y - 25);
+        ctx.fillText("SEL", selectedPlacedEntity.x, selectedPlacedEntity.y + r + 10);
     }
 }
 

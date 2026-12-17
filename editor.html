@@ -427,6 +427,22 @@
                                 <label style="display:inline; cursor:pointer;"><input type="checkbox"
                                         id="selObjRandomStart" style="width:auto;">Random Start </label>
                             </div>
+                        </div>
+                        <div class="config-grid" id="selEnemyFields" style="margin-top:6px;">
+                            <div><label title="Changes size, health, speed and so on together">Variant</label><select id="selEnVariant"></select></div>
+                            <div><label>Shape</label><select id="selEnShape"></select></div>
+                            <div><label>Colour</label><select id="selEnColour"></select></div>
+                            <div><label title="Angry enemies are faster and hit harder">Mood</label><select id="selEnMood"></select></div>
+                            <div><label title="Radius in pixels. Blank = from the type and variant">Size</label><input type="number" id="selEnSize" min="1"></div>
+                            <div><label title="Blank = from the type and variant">Health</label><input type="number" id="selEnHp" min="1"></div>
+                            <div><label title="Blank = from the type and variant">Speed</label><input type="number" id="selEnSpeed" min="0" step="0.1"></div>
+                            <div><label title="Blank = from the type and variant">Damage</label><input type="number" id="selEnDamage" min="0" step="0.5"></div>
+                            <div class="full-width"><label>Gun</label><select id="selEnGun"></select></div>
+                        </div>
+                        <div class="config-grid" id="selSpawnerFields" style="margin-top:6px;">
+                            <div><label title="Time between spawns. Blank = the type's own">Spawns every (ms)</label><input type="number" id="selSpInterval" min="100" step="100"></div>
+                            <div><label title="How many can be alive at once. Blank = the type's own">Most at once</label><input type="number" id="selSpMax" min="1"></div>
+                            <div class="full-width"><label>Makes</label><select id="selSpType"></select></div>
                         </div><small style="color:#777; font-size:9px;">Coords: <span id="selObjCoords">0,
                                 0</span></small>
                     </div>
@@ -451,7 +467,7 @@
                 </details>
             </div>
             <div style="text-align: center; color: #555; font-size: 10px; padding: 10px;">Left
-                Click: Place | Drag: Move | Right Click: Delete<br>Shift+Click: Multi-Place
+                Click: Place | Drag: Move | Right Click: Menu<br>Shift+Click: Multi-Place
                 (Planned) </div>
         </div>
     </div>

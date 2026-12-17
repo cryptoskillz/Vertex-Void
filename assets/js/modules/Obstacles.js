@@ -293,6 +293,7 @@ export function biggestEnemy(room) {
     const config = Globals.gameData?.enemyConfig || {};
     const scale = v => config.variantStats?.[v]?.size || 1;
     return Math.max(0, ...enemyEntries(room).map(g => {
+        if (g.modifiers?.size) return g.modifiers.size;
         const base = Globals.enemyTemplates?.[g.type]?.size || 25;
         const random = g.randomise || g.randomiseVariant;
         return base * (random ? Math.max(1, ...(config.variants || []).map(scale)) : scale(g.variant));

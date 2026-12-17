@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { openGame, playLevel } = require('./helpers');
 
 test('the room editor lists every room folder and draws obstacles into the JSON', async ({ page }) => {
     const errors = [];
@@ -158,4 +159,100 @@ test('the right-click menu duplicates, retypes and deletes obstacles and enemies
     await menu.getByText('Delete').click();
     expect((await room()).enemies.length).toBe(1);
     expect(errors).toEqual([]);
+});
+
+test('the selected enemy panel sets its variant, look and stats, and the game spawns it that way', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto('/editor.html');
+    await expect.poll(() => page.locator('#entity-list > *').count()).toBeGreaterThan(5);
+    await page.evaluate(() => { navigator.clipboard.writeText = async () => { }; });
+    const gameJson = await (await page.request.get('/json/game.json')).json();
+    const box = await page.locator('#editorCanvas').boundingBox();
+    const enemies = async () => {
+        await page.evaluate(() => window.exportJSON());
+        return JSON.parse(await page.locator('#jsonOutput').inputValue()).enemies;
+    };
+    const place = async (name, x, y) => {
+        await page.selectOption('#entityTypeSelector', 'enemy');
+        await page.locator('#entity-list > *', { hasText: name }).first().click();
+        await page.mouse.click(box.x + x, box.y + y);
+    };
+    const number = async (id, v) => { await page.fill(id, v); await page.dispatchEvent(id, 'change'); };
+    const drawnAt = (x, y) => page.locator('#editorCanvas').evaluate((c, [x, y]) => [...c.getContext('2d').getImageData(x, y, 1, 1).data].slice(0, 3), [x, y]);
+
+    // The lists come from the game's own data
+    await place('grunt', 200, 200);
+    const values = id => page.locator(id + ' option').evaluateAll(os => os.map(o => o.value));
+    expect((await values('#selEnVariant')).slice(2)).toEqual(gameJson.enemyConfig.variants);
+    expect((await values('#selEnShape')).slice(2)).toEqual(gameJson.enemyConfig.shapes);
+    // Untouched, nothing is added to the entry
+    expect(await enemies()).toEqual([{ type: 'grunt', count: 1, moveType: { type: 'track', x: 0, y: 0 } }]);
+
+    // Variant and shape; blank numbers show what the variant gives
+    await page.selectOption('#selEnVariant', 'large');
+    await page.selectOption('#selEnShape', 'hexagon');
+    await expect(page.locator('#selEnSize')).toHaveAttribute('placeholder', '37.5');
+    await expect(page.locator('#selEnHp')).toHaveAttribute('placeholder', '3');
+    // Size, health, speed, colour, mood
+    await number('#selEnSize', '60');
+    await number('#selEnHp', '9');
+    await number('#selEnSpeed', '0.5');
+    await page.selectOption('#selEnColour', '#3498db');
+    await page.selectOption('#selEnMood', 'always');
+    expect((await enemies())[0]).toEqual({
+        type: 'grunt', count: 1, moveType: { type: 'track', x: 0, y: 0 }, variant: 'large', shape: 'hexagon', alwaysAngry: true,
+        modifiers: { size: 60, hp: 9, speed: 0.5, color: '#3498db' },
+    });
+    // It is drawn that big and in that colour (60 is the radius)
+    expect(await drawnAt(250, 210)).toEqual([52, 152, 219]);
+
+    // Blank puts a field back to the default and takes it out of the JSON
+    await number('#selEnSpeed', '');
+    expect((await enemies())[0].modifiers).toEqual({ size: 60, hp: 9, color: '#3498db' });
+
+    // A turret stands where it was put; random variants; a gauntlet's own settings; a boss the game can find
+    await place('tank', 400, 400);
+    await page.selectOption('#selEnVariant', 'turret');
+    await place('grunt', 500, 200);
+    await page.selectOption('#selEnVariant', '*random*');
+    await page.selectOption('#selEnShape', '*random*');
+    await place('gauntlet', 600, 400);
+    await number('#selSpInterval', '1500');
+    await page.selectOption('#selSpType', 'tank');
+    await place('boss5', 650, 150);
+    const list = await enemies();
+    expect(list[1]).toEqual({ type: 'tank', count: 1, variant: 'turret', moveType: { type: 'static', x: 400, y: 400 } });
+    expect(list[2]).toMatchObject({ randomiseVariant: true, randomiseShape: true });
+    expect(list[3].modifiers).toEqual({ spawner: { spawnInterval: 1500, maxMinions: 6, spawns: ['tank'] } });
+    expect(list[4].type).toBe('boss5');
+
+    // Read back from JSON, selecting it shows the same values, and editing one leaves the rest alone
+    // (only the two that stand still: the others get a random spot when loaded, maybe on top of them)
+    const json = JSON.stringify({ ...JSON.parse(await page.locator('#jsonOutput').inputValue()), enemies: [list[1], list[3]] });
+    await page.evaluate(json => { navigator.clipboard.readText = async () => json; return window.loadFromClipboard(); }, json);
+    await page.mouse.click(box.x + 400, box.y + 400);
+    await expect(page.locator('#selEnVariant')).toHaveValue('turret');
+    await page.mouse.click(box.x + 600, box.y + 400);
+    await expect(page.locator('#selSpType')).toHaveValue('tank');
+    await number('#selEnHp', '20');
+    expect((await enemies())[1].modifiers).toEqual({ hp: 20, spawner: { spawnInterval: 1500, maxMinions: 6, spawns: ['tank'] } });
+    expect(errors).toEqual([]);
+
+    // The game makes exactly that
+    await openGame(page);
+    await playLevel(page, 5);
+    const made = await page.evaluate(async (list) => {
+        const E = await import('/assets/js/modules/Enemies.js');
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        Globals.enemies = [];
+        const out = list.map(g => E.spawnGroup(g, 0)[0]);
+        Globals.enemies = [];
+        const still = JSON.parse(JSON.stringify(out));
+        return still.map(e => e && { id: e.templateId, variant: e.variant, size: e.size, hp: e.hp, color: e.color, shape: e.shape, mode: e.mode, move: e.moveType?.type ?? e.moveType, every: e.spawner?.spawnInterval, base: e.baseStats?.size });
+    }, list);
+    expect(made[0]).toMatchObject({ id: 'grunt', variant: 'large', size: 60, hp: 9, color: '#3498db', shape: 'hexagon', mode: 'angry', base: 60 });
+    expect(made[1]).toMatchObject({ variant: 'turret', size: 35 });
+    expect(made[3].every).toBe(1500);
+    expect(made[4].id).toBe('boss5');
 });

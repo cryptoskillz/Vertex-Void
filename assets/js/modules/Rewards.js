@@ -128,7 +128,7 @@ export function setAutoSpeedGoal(room = Globals.roomData, enemies = Globals.enem
     const goal = waveHp => (cfg.base ?? 4000) + (cfg.perHp ?? 150) * waveHp;
     // Later waves of a rush haven't spawned yet, so go by their entries, plus the wait before each
     const later = rushWaves(room).slice(1).reduce((ms, wave) => ms + (room.rush.delay ?? 1500) + goal(wave.reduce((sum, g) =>
-        sum + (g.count ?? 1) * (templateHp(g.type, g.variant, g.mode) + minionHp(g.modifiers?.spawner || Globals.enemyTemplates?.[g.type]?.spawner)), 0)), 0);
+        sum + (g.count ?? 1) * ((g.modifiers?.hp ?? templateHp(g.type, g.variant, g.mode)) + minionHp(g.modifiers?.spawner || Globals.enemyTemplates?.[g.type]?.spawner)), 0)), 0);
     const round = cfg.roundTo || 1000;
     room._speedGoal = Math.round((goal(hp) + later) / round) * round;
 }

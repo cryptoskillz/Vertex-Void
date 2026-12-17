@@ -196,6 +196,8 @@ export function applyEnemyConfig(inst, group) {
     // 5. Apply Modifiers (Overrides)
     if (group.modifiers) {
         Object.assign(inst, group.modifiers);
+        // (these are what it goes back to when it stops being angry)
+        Object.keys(inst.baseStats).forEach(k => { if (group.modifiers[k] !== undefined) inst.baseStats[k] = group.modifiers[k]; });
     }
 }
 
