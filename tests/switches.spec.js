@@ -32,13 +32,14 @@ test('an upgrade switch only takes shards when Space is pressed, and keeps takin
     // One tap, one payment
     await page.keyboard.press('Space', { delay: 60 });
     await page.waitForTimeout(600);
-    expect(await shards(page)).toBe(350);
+    expect(await shards(page)).toBe(395);
 
     // Holding keeps paying, until the shards run out
     await page.keyboard.down('Space');
-    await expect.poll(() => shards(page)).toBeLessThanOrEqual(200);
+    await expect.poll(() => shards(page)).toBeLessThanOrEqual(380);
     await page.keyboard.up('Space');
     const left = await shards(page);
+    expect(left % 5).toBe(0);
     await page.waitForTimeout(500);
     expect(await shards(page)).toBe(left);
 
@@ -50,6 +51,30 @@ test('an upgrade switch only takes shards when Space is pressed, and keeps takin
     await page.waitForTimeout(500);
     await page.keyboard.up('Space');
     expect(await shards(page)).toBe(left);
+});
+
+test('an upgrade payment is never more than you have or more than is left to pay', async ({ page }) => {
+    await enterUpgradeRoom(page);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const S = await import('/assets/js/modules/Switches.js');
+        Globals.gameState = -1; // stop the game loop: step by hand
+        const s = Globals.switches[0], inv = Globals.player.inventory;
+        Object.assign(Globals.player, { x: s.x, y: s.y });
+        s.item = null;
+        const press = (have, spent) => {
+            inv.redShards = have; s.amountSpent = spent; s.cooldown = 0;
+            Globals.spaceHeld = false; S.updateSwitches();
+            Globals.spaceHeld = true; S.updateSwitches();
+            return [inv.redShards, s.amountSpent];
+        };
+        const normal = press(100, 20);
+        // Held: the next one comes 15 frames later
+        let frames = 0;
+        while (inv.redShards === 95 && frames < 100) { S.updateSwitches(); frames++; }
+        return { normal, frames, held: inv.redShards, poor: press(3, 20), broke: press(0, 20), nearlyDone: press(100, s.defaultCost - 2) };
+    });
+    expect(r).toEqual({ normal: [95, 25], frames: 15, held: 90, poor: [0, 23], broke: [0, 20], nearlyDone: [98, 0] });
 });
 
 test('the home door says No House Key, even while a ghost is talking', async ({ page }) => {

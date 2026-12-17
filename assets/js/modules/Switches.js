@@ -3,6 +3,8 @@ import { Save, KEYS, getUpgrades, saveUpgrades } from './Persistence.js';
 import { log, spawnFloatingText } from './Utils.js';
 import { SFX } from './Audio.js';
 
+const UPGRADE_PAYMENT = 5; // shards per Space press, and per tick while Space is held
+
 export function spawnSwitches(roomData) {
     Globals.switches = [];
     if (!roomData.switches) return;
@@ -265,13 +267,10 @@ function handleUpgradeSwitch(s) {
         }
     }
 
-    // 2. Define payment (10% of your max shard capacity)
+    // 2. Define payment
     const shardType = s.shard || 'red';
     const inventoryKey = shardType === 'red' ? 'redShards' : 'greenShards';
-    const maxKey = shardType === 'red' ? 'maxRedShards' : 'maxGreenShards';
-    const maxShards = Globals.player.inventory[maxKey] || 500;
-
-    let payment = Math.max(1, Math.ceil(maxShards * 0.10));
+    let payment = UPGRADE_PAYMENT;
     let currentShards = Globals.player.inventory[inventoryKey] || 0;
 
     // Cap payment by how much they actually HAVE and what's left to pay
