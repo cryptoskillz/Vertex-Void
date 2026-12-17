@@ -69,8 +69,8 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 - [ ] Shop room can spawn a locked door as the only way to the boss. There should always be a keyless route; otherwise spawn a key in the start room as a hint.
 - [ ] Generate levels from `maxRooms` (plus player modifiers) instead of a static room list. (`minHardness`/`maxHardness` filtering is built.)
 - [ ] Max special rooms per level (attribute).
+- [x] Gauntlet enemy: a spawn pad that makes enemies on a timer until you destroy it (`json/enemies/gauntlet.json`). Goes in any room.
 - [ ] Special rooms:
-  - [x] Gauntlet: enemies keep spawning. Built as an enemy type (`json/enemies/gauntlet.json`): a spawn pad on the floor that makes minions until it is destroyed.
   - [x] Rush room: waves of enemies, doors locked until the last wave is dead (room JSON `rush`, see `RushWaves.js`).
   - [ ] Scroll: extra-large room you scroll through.
   - [ ] Large: grows every tick until you can't move.
