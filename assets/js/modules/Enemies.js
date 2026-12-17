@@ -312,9 +312,6 @@ export function spawnGroup(group, freezeUntil) {
     return spawned;
 }
 
-// Trophies are the size they are in a fight, up to this (a mega one would fill half the room)
-const TROPHY_MAX = 85;
-
 export function spawnEnemies() {
     Globals.enemies = [];
 
@@ -339,7 +336,6 @@ export function spawnEnemies() {
         const gap = 8; // clear space between one trophy's kill count and the next one's name
         const compact = (cellH - fontSize * 3 - 11 - gap) / 2 < 8;
         const lines = compact ? 2 : 3;
-        const maxRadius = Math.max(4, Math.min(cellW * 0.3, (cellH - fontSize * lines - 11 - gap) / 2));
 
         collected.forEach((species, i) => {
             const tmpl = templates[species.templateKey] || { type: species.type, size: 25, color: '#95a5a6', speed: 1, hp: 1 };
@@ -367,8 +363,8 @@ export function spawnEnemies() {
             en.y = en.homeY = cells[i].y + (lines - 2) * fontSize / 2 + 1.5;
             en.labelFont = fontSize;
             en.labelWidth = cellW - 4;
-            // In a crowd they all shrink together. (en.size has its variant's size in it already)
-            en.size = Math.max(6, Math.min(TROPHY_MAX, en.size || 25) * Math.min(1, maxRadius / 25));
+            // Always the size you fought it at, however crowded it gets. (en.size has its variant's size in it already)
+            en.size = en.size || 25;
             // Wander about from there, keeping clear of the header and the room's edges (see updateEnemies)
             en.topEdge = 106 + en.size + 6 + fontSize * (lines - 1);
             en.bottomEdge = h - (en.size + fontSize + 6);
@@ -1762,6 +1758,8 @@ export function drawEnemies() {
 
     // Spawn pads are on the floor, under everyone else
     const drawOrder = [...Globals.enemies].sort((a, b) => !!b.spawner - !!a.spawner || (a.isStatDisplay && b.isStatDisplay ? b.size - a.size : 0)); // (big trophies behind small ones)
+    // A packed trophy room: without the glow you can tell them apart, and it runs smoothly
+    const packed = drawOrder.filter(en => en.isStatDisplay).length > 30;
     drawOrder.forEach(en => {
         Globals.ctx.save();
 
@@ -1812,11 +1810,13 @@ export function drawEnemies() {
             // Translucency (Base 0.8 for better visibility)
             const baseAlpha = 0.8;
             Globals.ctx.globalAlpha = en.isDead ? (en.deathTimer / 30) * baseAlpha : baseAlpha;
-            Globals.ctx.globalCompositeOperation = "screen"; // Additive glow
+            if (!packed) {
+                Globals.ctx.globalCompositeOperation = "screen"; // Additive glow
 
-            // Ghostly Glow/Shadow
-            Globals.ctx.shadowBlur = 35;
-            Globals.ctx.shadowColor = en.color || "white";
+                // Ghostly Glow/Shadow
+                Globals.ctx.shadowBlur = 35;
+                Globals.ctx.shadowColor = en.color || "white";
+            }
         } else {
             // Standard Death Fade
             if (en.isDead) Globals.ctx.globalAlpha = en.deathTimer / 30;
@@ -1908,7 +1908,7 @@ export function drawEnemies() {
             Globals.ctx.textAlign = "center";
             Globals.ctx.font = "bold 14px monospace";
             Globals.ctx.shadowColor = "black";
-            Globals.ctx.shadowBlur = 2;
+            Globals.ctx.shadowBlur = packed ? 0 : 2;
 
             // Name and variant above, kills below, shrunk to fit the trophy's grid cell
             const fs = en.labelFont || 10;

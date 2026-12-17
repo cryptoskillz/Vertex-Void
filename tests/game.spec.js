@@ -192,7 +192,7 @@ test('game moments are announced on the event bus', async ({ page }) => {
         const E = await import('/assets/js/modules/Entities.js');
         // Walk into a neighbouring room
         const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-        const [dx, dy] = dirs.find(([dx, dy]) => Globals.levelMap[`${dx},${dy}`]);
+        const [dx, dy] = dirs.find(([dx, dy]) => { const r = Globals.levelMap[`${dx},${dy}`]; return r && !r.roomData.isSecret; }); // (nothing hurts you in the trophy room)
         G.changeRoom(dx, dy);
         Globals.player.invulnUntil = 0;
         E.takeDamage(1);

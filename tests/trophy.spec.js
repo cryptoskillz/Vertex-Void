@@ -90,8 +90,8 @@ test('a full collection starts spread out inside the room, each with its own cou
 function checkLayout(trophies, poster) {
 
     // Each trophy's box: body plus two label lines above and the kill count below
-    // (as a medium one: the big variants spill out of their cell, and they all wander off anyway)
-    const body = Math.max(...trophies.filter(t => /^grunt.* medium/.test(`${t.info} ${t.detail}`)).map(t => t.size));
+    // (as a tiny one: at full size they spill out of their cells and fill the room, which is the idea)
+    const body = 6;
     const boxes = trophies.map(t => ({
         x0: t.x - t.w / 2, x1: t.x + t.w / 2,
         y0: t.y - body - 7 - (t.detail ? 2 : 1) * t.font, y1: t.y + body + t.font + 4,
@@ -112,10 +112,6 @@ function checkLayout(trophies, poster) {
             expect(overlap, `trophies ${i} and ${j} overlap`).toBe(false);
         }
     }
-    // Mega enemies are big, but not room-filling
-    expect(Math.max(...trophies.map(t => t.size))).toBeLessThanOrEqual(85);
-    // ...and big enough to see
-    expect(Math.min(...trophies.map(t => t.size))).toBeGreaterThanOrEqual(6);
 }
 
 test('trophies wander about, run from the player and stay in the room', async ({ page }) => {
@@ -170,8 +166,18 @@ test('every variant has its own trophy, at its own size, with its own counter', 
     const sizes = ['small', 'speedy', 'medium', 'large', 'massive', 'mega'].map(v => by[v].size);
     expect(sizes).toEqual([...sizes].sort((a, b) => a - b));
     expect(new Set(sizes).size).toBe(6);
-    // With room to spare they are the size you fought them at, but for the mega one
-    expect(sizes).toEqual([12.5, 18.75, 25, 37.5, 50, 85]);
+    // They are the size you fought them at, the mega one too...
+    expect(sizes).toEqual([12.5, 18.75, 25, 37.5, 50, 150]);
+    // ...and stay that size when the room is packed
+    const all = await page.evaluate(async () => {
+        const T = await import('/assets/js/modules/Trophies.js');
+        return Object.fromEntries(T.buildTrophyCatalog().map(s => [s.kind === 'normal' ? s.id : `${s.id}_normal_${s.shape}`, 3]));
+    });
+    const packed = (await enterTrophyRoom(page, all, { ghost: 1 })).trophies;
+    expect(packed.length).toBeGreaterThan(100);
+    const grunts = packed.filter(t => t.info.startsWith('grunt') && / ?mega/.test(`${t.info} ${t.detail}`));
+    expect(grunts.length).toBeGreaterThan(0);
+    expect(grunts.every(t => t.size === 150)).toBe(true);
 });
 
 test('nothing hurts you in the trophy room: boss trophies only wander, and the ghost and bombs do nothing', async ({ page }) => {
