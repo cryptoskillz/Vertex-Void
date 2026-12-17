@@ -117,14 +117,16 @@ export function avoidance(x, y, r, range = 30, box = false) {
 
 // Find a free spot near (x, y) for something of radius r (spawns, drops)
 export function freeSpot(x, y, r, kind = 'enemy', box = false) {
-    if (!isBlocked(x, y, r, kind, box)) return { x, y };
     const w = Globals.canvas?.width || 800, h = Globals.canvas?.height || 600;
+    const m = Math.max(BOUNDARY, Globals.roomShrinkSize || 0) + r; // the walls may have moved in
+    const inRoom = (px, py) => px >= m && py >= m && px <= w - m && py <= h - m;
+    if (!isBlocked(x, y, r, kind, box) && (!Globals.roomShrinkSize || inRoom(x, y))) return { x, y };
     for (let ring = 1; ring < 40; ring++) {
         const dist = ring * 15;
         for (let a = 0; a < 16; a++) {
             const ang = (a / 16) * Math.PI * 2;
             const nx = x + Math.cos(ang) * dist, ny = y + Math.sin(ang) * dist;
-            if (nx < BOUNDARY + r || ny < BOUNDARY + r || nx > w - BOUNDARY - r || ny > h - BOUNDARY - r) continue;
+            if (!inRoom(nx, ny)) continue;
             if (!isBlocked(nx, ny, r, kind, box)) return { x: nx, y: ny };
         }
     }
@@ -172,7 +174,8 @@ export function updateObstacles() {
     // Pits: falling in hurts and puts you back where you last stood
     const pit = obstacles.find(o => o.type === 'pit' && o.x <= p.x && p.x <= o.x + o.w && o.y <= p.y && p.y <= o.y + o.h);
     if (pit) {
-        const safe = p.lastSafe || freeSpot(p.x, p.y, p.size || 20, 'enemy');
+        // (freeSpot: the last safe spot may be behind the walls of a squeeze room by now)
+        const safe = p.lastSafe ? freeSpot(p.lastSafe.x, p.lastSafe.y, (p.size || 20) * 0.6, 'enemy') : freeSpot(p.x, p.y, p.size || 20, 'enemy');
         p.x = safe.x; p.y = safe.y;
         p.vx = 0; p.vy = 0;
         takeDamage(1); // takeDamage skips it while invulnerable

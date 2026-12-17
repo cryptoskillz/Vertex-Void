@@ -1,21 +1,84 @@
 // What room modifiers do while you play (the list of them is in RoomModifiers.js)
 import { Globals } from './Globals.js';
-import { showBanner } from './Utils.js';
+import { log, showBanner, spawnFloatingText } from './Utils.js';
+import { freeSpot, isBlocked, isBoxy } from './Obstacles.js';
+import { speedGoalFor } from './Rewards.js';
 import { MODIFIERS, roomModifier } from './RoomModifiers.js';
 
 let room = null;      // the room the state below belongs to
 let banner = null;    // waiting to be shown
+let played = 0;       // ms played in it since the freeze ended (pausing doesn't count)
+let lastFrame = 0;
+let squeezed = false; // the walls are in because of a squeeze room, not the ghost
+
+const SQUEEZE_MIN = 120; // the player dies when the space left is this narrow
+
+// How long a squeeze room takes to close: three times its speedy goal, at least 40 seconds
+const squeezeTime = () => Math.max(40000, 3 * speedGoalFor(Globals.roomData));
+
+// Put everything back to normal when leaving a room
+export function endModifier() {
+    if (squeezed) Globals.roomShrinkSize = 0;
+    squeezed = false;
+    room = null;
+}
+
+function updateSqueeze() {
+    const most = (Math.min(Globals.canvas.width, Globals.canvas.height) - SQUEEZE_MIN) / 2;
+    squeezed = true;
+    // (the ghost closes the walls too: whichever is further in wins)
+    Globals.roomShrinkSize = Math.max(Globals.roomShrinkSize || 0, most * Math.min(1, played / squeezeTime()));
+    pushInside();
+    if (Globals.roomShrinkSize >= most && Globals.player.hp > 0 && !Globals.player.invuln && !Globals.gameData.debug?.godMode) {
+        log("Crushed by the walls");
+        spawnFloatingText(Globals.player.x, Globals.player.y - 40, "CRUSHED!", "#e74c3c");
+        Globals.player.hp = 0; // the update loop takes it from here
+    }
+}
+
+// Keep the player and the enemies between the moving walls. Obstacles stay put and are swallowed, so
+// anything caught between one and a wall hops to the nearest free spot.
+function pushInside() {
+    const s = Globals.roomShrinkSize, w = Globals.canvas.width, h = Globals.canvas.height;
+    const inside = (v, r, size) => size - 2 * (s + r) < 0 ? size / 2 : Math.max(s + r, Math.min(size - s - r, v));
+    [Globals.player, ...Globals.enemies].forEach(o => {
+        if (o.isDead || o.type === 'ghost') return;
+        const r = o.size || 15, box = o !== Globals.player && isBoxy(o), kind = o === Globals.player ? 'player' : 'enemy';
+        const x = inside(o.x, r, w), y = inside(o.y, r, h);
+        if (x === o.x && y === o.y) return;
+        o.x = x; o.y = y;
+        // (for the player too, the free spot is off the pits and spikes)
+        if (isBlocked(x, y, r, kind, box)) Object.assign(o, freeSpot(x, y, r, 'enemy', box));
+    });
+}
 
 // Each frame, after everything has moved
 export function updateModifier() {
     const modifier = roomModifier();
+    const now = Date.now();
     if (room !== Globals.roomData) {
+        endModifier();
         room = Globals.roomData;
-        banner = modifier ? MODIFIERS[modifier].banner : null;
+        played = 0;
+        // Cleared rooms are back to normal, except that the controls stay reversed
+        banner = modifier && (modifier === 'backwards' || !room.cleared) ? MODIFIERS[modifier].banner : null;
     }
     // Wait for any other banner (a key bonus) to finish
     if (banner && Globals.elements.perfect?.style.display !== 'block') {
         showBanner(banner);
         banner = null;
     }
+
+    const active = !room.cleared && now >= (Globals.roomFreezeUntil || 0);
+    if (active) played += Math.min(100, now - lastFrame);
+    lastFrame = now;
+
+    if (modifier === 'squeeze' && active) updateSqueeze();
+    else if (squeezed) {
+        // Beaten: the walls slide back
+        Globals.roomShrinkSize = Math.max(0, Globals.roomShrinkSize - 4);
+        if (!Globals.roomShrinkSize) squeezed = false;
+    }
 }
+
+export const isSqueezing = () => squeezed;

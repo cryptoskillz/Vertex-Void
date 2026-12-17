@@ -48,6 +48,70 @@ test('a backwards room reverses moving but not aiming, and says so', async ({ pa
     expect(errors).toEqual([]);
 });
 
+test('a squeeze room closes in, keeps everyone inside, and opens again when cleared', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    // A wall right where the corner enemy gets pushed, and 4000 ms of speed goal (so 40 s to close)
+    await enterRoom(page, { modifier: 'squeeze', _speedGoal: 4000, obstacles: [{ type: 'wall', x: 125, y: 125, w: 60, h: 60 }] });
+    await expect.poll(async () => (await look(page)).banner).toBe('THE WALLS CLOSE IN');
+    await page.waitForTimeout(1000);
+    const a = await look(page);
+    expect(a.shrink).toBeGreaterThan(2);
+    expect(a.shrink).toBeLessThan(15);
+    // Jump ahead: the ghost's walls and these share a size, and the furthest in wins
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const O = await import('/assets/js/modules/Obstacles.js');
+        const p = Globals.player;
+        const frames = n => new Promise(res => { const f = () => n-- ? requestAnimationFrame(f) : res(); f(); });
+        const out = [];
+        for (const s of [60, 110, 160, 220]) {
+            p.x = 40; p.y = 300;
+            Globals.roomShrinkSize = s;
+            await frames(8);
+            const now = Globals.roomShrinkSize;
+            const ok = (o, kind) => o.x - o.size >= now - 1 && o.y - o.size >= now - 1 && o.x + o.size <= 801 - now && o.y + o.size <= 601 - now && !O.isBlocked(o.x, o.y, o.size - 1, kind);
+            out.push(ok(p, 'player') && Globals.enemies.filter(e => !e.isDead).every(e => ok(e, 'enemy')));
+        }
+        const before = { hp: p.hp, shrink: Globals.roomShrinkSize };
+        Globals.enemies.forEach(e => { e.hp = 0; });
+        return { out, before };
+    });
+    expect(r.out).toEqual([true, true, true, true]);
+    expect(r.before.hp).toBeGreaterThan(0);
+    await expect.poll(async () => { const l = await look(page); return [l.cleared, l.shrink]; }, { timeout: 8000 }).toEqual([true, 0]);
+    expect((await look(page)).hp).toBe(r.before.hp);
+    expect(errors).toEqual([]);
+});
+
+test('a squeeze room crushes you if the walls get there first, and the next room is full size', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    await enterRoom(page, { modifier: 'squeeze', width: 600, height: 450 });
+    await page.waitForTimeout(300);
+    const shrink = (s) => page.evaluate(async (s) => { (await import('/assets/js/modules/Globals.js')).Globals.roomShrinkSize = s; }, s);
+    await shrink(150);
+    await page.waitForTimeout(200);
+    expect((await look(page)).state).toBe(1); // 450 - 2 * 150 = 150 left: still alive
+    // Leaving through a blown-open door puts the walls back at once
+    const left = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const R = await import('/assets/js/modules/Rooms.js');
+        Globals.player.roomX = 0; Globals.player.roomY = 0;
+        const [x, y] = Globals.goldenPath[1].split(',').map(Number);
+        R.changeRoom(x, y);
+        return Globals.roomShrinkSize;
+    });
+    expect(left).toBe(0);
+    await enterRoom(page, { modifier: 'squeeze', width: 600, height: 450 });
+    await page.waitForTimeout(300);
+    await shrink(165);
+    await expect.poll(async () => (await look(page)).state).toBe(2); // game over
+    expect(errors).toEqual([]);
+});
+
 test('levels hand modifiers out to normal rooms only, and they add 1 to the hardness', async ({ page }) => {
     await openGame(page);
     await loadLevel(page, 5);

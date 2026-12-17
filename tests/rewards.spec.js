@@ -114,7 +114,7 @@ test('a key bonus that drops shows its banner, and the room behind the locked do
         const { Globals } = await import('/assets/js/modules/Globals.js');
         const R = await import('/assets/js/modules/Rooms.js');
         const sides = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
-        const [side, [dx, dy]] = Object.entries(sides).find(([, [x, y]]) => Globals.levelMap[`${x},${y}`]);
+        const [side, [dx, dy]] = Object.entries(sides).find(([, [x, y]]) => Globals.goldenPath[1] === `${x},${y}`); // always a normal room
         const next = Globals.levelMap[`${dx},${dy}`];
         Object.assign(next.roomData, { hardness: 5, keyBonus: 1, rush: undefined, enemyCount: undefined, enemies: [{ type: 'grunt', count: 2 }] });
         next.cleared = false;
@@ -124,7 +124,7 @@ test('a key bonus that drops shows its banner, and the room behind the locked do
         Globals.roomData.doors[side] = { ...(Globals.roomData.doors[side] || {}), active: 1, locked: 0, unlockedByKey: true };
         let error = null;
         try { R.changeRoom(dx, dy); } catch (e) { error = e.message; }
-        return { error, bonus: !!next.bonusAwarded, banner: document.getElementById('perfect').innerText.toUpperCase(), enemies: Globals.enemies.filter(e => e.templateId === 'grunt').length }; // (the neighbour can be the boss room, which adds its boss)
+        return { error, bonus: !!next.bonusAwarded, banner: document.getElementById('perfect').innerText.toUpperCase(), enemies: Globals.enemies.filter(e => e.templateId === 'grunt').length };
     });
     expect(r).toEqual({ error: null, bonus: true, banner: 'KEY BONUS!', enemies: 2 });
 });

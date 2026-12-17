@@ -14,6 +14,7 @@ import { spawnBullet, spawnBulletShards } from './Weapons.js';
 import { trophyCollection, layoutTrophyGrid, maxKillsFor, wantedPosterShown } from './Trophies.js';
 import { isBlocked as obstacleBlocks, avoidance as obstacleAvoidance, isBoxy, relocateOutOfObstacles } from './Obstacles.js';
 import { rushWaves, rushPending } from './RushWaves.js';
+import { isSqueezing } from './ModifierEffects.js';
 
 // Functions will be appended below
 
@@ -1469,8 +1470,8 @@ export function updateGhost() {
             }
         }
     } else {
-        // Reset if ghost is gone
-        if (Globals.roomShrinkSize > 0) {
+        // Reset if ghost is gone (a squeeze room looks after its own walls)
+        if (Globals.roomShrinkSize > 0 && !isSqueezing()) {
             Globals.roomShrinkSize -= 2.0; // Fast expand
             if (Globals.roomShrinkSize < 0) Globals.roomShrinkSize = 0;
         }

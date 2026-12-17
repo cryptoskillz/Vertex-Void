@@ -14,6 +14,7 @@ import { relocateOutOfObstacles } from './Obstacles.js';
 import { updateRush } from './Enemies.js';
 import { enemyEntries, rushPending } from './RushWaves.js';
 import { moveKey } from './RoomModifiers.js';
+import { endModifier } from './ModifierEffects.js';
 import { roomClearDrops, bonusDrops, keyBonusDrops, roomHardness, streakHardness, speedGoalFor, setAutoSpeedGoal } from './Rewards.js';
 
 // Position player on opposite side of door (exactly on the boundary and centered on the DOOR)
@@ -167,6 +168,7 @@ export function changeRoom(dx, dy) {
     }
 
     // Reset Room Specific Flags
+    endModifier();
     Globals.player.tookDamageInRoom = false;
 
     // Check if door was locked or recently unlocked by a key
