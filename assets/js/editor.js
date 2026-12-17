@@ -49,6 +49,7 @@ let tileSize = 50; // Grid size
 
 // Dragging & Selection
 let isDragging = false;
+let resizingObstacle = null;    // obstacle being resized by its corner
 let draggedEntity = null; // Reference to object in roomData
 let dragOffset = { x: 0, y: 0 };
 let selectedPlacedEntity = null; // The object on the canvas we are editing
@@ -416,6 +417,10 @@ function handleCanvasClick(e) {
     }
 
     if (e.button === 0) { // Left Click
+        // Grab an obstacle's corner square to resize it
+        resizingObstacle = obstacleCornerAt(x, y);
+        if (resizingObstacle) return;
+
         // 1. Check for collision with existing entities (Reverse order to pick top-most)
         let hit = null;
         // Check enemies
@@ -501,27 +506,12 @@ function handleCanvasClick(e) {
             selectedPlacedEntity = newItem;
             updateSelectPanel();
         }
-    } else if (e.button === 2) { // Right Click: Delete
-        const obstacle = obstacleAt(x, y);
-        if (obstacle) {
-            roomData.obstacles = roomData.obstacles.filter(o => o !== obstacle);
-            draw();
-            return;
-        }
-        roomData.enemies = roomData.enemies.filter(en => {
-            const dist = Math.hypot(en.x - x, en.y - y);
-            return dist > 20;
-        });
-        if (roomData.items) {
-            roomData.items = roomData.items.filter(it => Math.hypot(it.x - x, it.y - y) > 20);
-        }
-        // Deselect if deleted
-        if (selectedPlacedEntity &&
-            !roomData.enemies.includes(selectedPlacedEntity) &&
-            (!roomData.items || !roomData.items.includes(selectedPlacedEntity))) {
-            selectedPlacedEntity = null;
-            updateSelectPanel();
-        }
+    } else if (e.button === 2) { // Right Click: menu for whatever is under the mouse
+        const near = p => Math.hypot(p.x - x, p.y - y) <= 20;
+        const placed = roomData.enemies.findLast(near) || (roomData.items || []).findLast(near);
+        const target = placed || obstacleAt(x, y);
+        if (target) openContextMenu(e.clientX, e.clientY, target);
+        return;
     }
 
     draw();
@@ -537,11 +527,18 @@ function handleCanvasMove(e) {
         drawingObstacle.x1 = snapValue(x);
         drawingObstacle.y1 = snapValue(y);
         draw();
+    } else if (resizingObstacle) {
+        const o = resizingObstacle;
+        o.w = Math.max(10, Math.min(snapValue(x), canvas.width) - o.x);
+        o.h = Math.max(10, Math.min(snapValue(y), canvas.height) - o.y);
+        draw();
     } else if (draggedObstacle) {
         draggedObstacle.x = Math.round(snapValue(x - dragOffset.x));
         draggedObstacle.y = Math.round(snapValue(y - dragOffset.y));
         draw();
     }
+
+    canvas.style.cursor = resizingObstacle || (!obstacleTool && !draggedObstacle && !isDragging && obstacleCornerAt(x, y)) ? 'nwse-resize' : '';
 
     // Update Drag
     if (isDragging && draggedEntity) {
@@ -598,6 +595,7 @@ function handleCanvasUp(e) {
     isDragging = false;
     draggedEntity = null;
     draggedObstacle = null;
+    resizingObstacle = null;
     if (drawingObstacle) {
         const d = drawingObstacle;
         drawingObstacle = null;
@@ -624,6 +622,77 @@ function obstacleAt(x, y) {
     return null;
 }
 
+// --- RIGHT-CLICK MENU ---
+let contextMenu = null;
+
+function closeContextMenu() {
+    contextMenu?.remove();
+    contextMenu = null;
+}
+
+// The roomData list that holds a placed thing
+function listOf(target) {
+    return ['enemies', 'items', 'obstacles'].find(k => (roomData[k] || []).includes(target));
+}
+
+function openContextMenu(clientX, clientY, target) {
+    closeContextMenu();
+    const menu = contextMenu = document.createElement('div');
+    menu.id = 'contextMenu';
+    menu.style.cssText = 'position:fixed; z-index:1000; min-width:120px; padding:4px; background:#222; border:1px solid #555; border-radius:6px; display:grid; gap:3px;';
+    const add = (label, action, current = false) => {
+        const btn = document.createElement('button');
+        btn.innerText = label;
+        if (current) btn.className = 'primary';
+        btn.onclick = () => { closeContextMenu(); action(); draw(); };
+        menu.appendChild(btn);
+    };
+    add('Duplicate', () => duplicatePlaced(target));
+    add('Delete', () => deletePlaced(target));
+    if (listOf(target) === 'obstacles') {
+        [['wall', 'Wall'], ['crate', 'Crate'], ['pit', 'Pit'], ['spike', 'Spikes']].forEach(([type, label]) =>
+            add(label, () => { target.type = type; }, target.type === type));
+    }
+    document.body.appendChild(menu);
+    // Keep it on screen
+    menu.style.left = Math.max(0, Math.min(clientX, window.innerWidth - menu.offsetWidth)) + 'px';
+    menu.style.top = Math.max(0, Math.min(clientY, window.innerHeight - menu.offsetHeight)) + 'px';
+}
+
+// Esc or a click anywhere else closes the menu (that click does nothing else)
+window.addEventListener('keydown', e => { if (e.key === 'Escape') closeContextMenu(); });
+window.addEventListener('mousedown', e => {
+    if (!contextMenu || contextMenu.contains(e.target)) return;
+    closeContextMenu();
+    if (e.button === 0 && e.target === canvas) e.stopPropagation();
+}, true);
+
+// Copy something one grid step down and right (or up/left at the edge), on top and ready to drag
+function duplicatePlaced(target) {
+    const step = document.getElementById('snapToggle').checked ? 25 : 20;
+    const list = listOf(target);
+    const copy = JSON.parse(JSON.stringify(target));
+    const shift = (v, size, max) => v + step + size <= max ? v + step : Math.max(0, v - step);
+    copy.x = shift(target.x, target.w || 0, canvas.width);
+    copy.y = shift(target.y, target.h || 0, canvas.height);
+    if (copy.moveType && (copy.moveType.x !== 0 || copy.moveType.y !== 0)) { // 0,0 means a random start
+        copy.moveType.x = copy.x;
+        copy.moveType.y = copy.y;
+    }
+    roomData[list].push(copy);
+    if (list === 'obstacles') document.querySelector('#obstacleTools button[data-tool=""]').click(); // drawing off, so a drag moves it
+    else { selectedPlacedEntity = copy; updateSelectPanel(); }
+}
+
+function deletePlaced(target) {
+    const list = listOf(target);
+    roomData[list] = roomData[list].filter(o => o !== target);
+    if (selectedPlacedEntity === target) {
+        selectedPlacedEntity = null;
+        updateSelectPanel();
+    }
+}
+
 // "600x450, 900x600" -> [[600, 450], [900, 600]]
 function parseSizes(text) {
     return (text || '').split(',').map(t => t.trim().toLowerCase().split('x').map(n => parseInt(n))).filter(([w, h]) => w > 0 && h > 0);
@@ -643,6 +712,29 @@ window.clearObstacles = function () {
 };
 
 function drawObstacle(o, preview = false) {
+    drawObstacleBody(o, preview);
+    if (preview) return;
+    // Corner square: drag it to resize
+    ctx.save();
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 1;
+    ctx.fillRect(o.x + o.w - 4, o.y + o.h - 4, 8, 8);
+    ctx.strokeRect(o.x + o.w - 4, o.y + o.h - 4, 8, 8);
+    ctx.restore();
+}
+
+// The obstacle whose bottom-right corner is within 8px of (x, y)
+function obstacleCornerAt(x, y) {
+    const list = roomData.obstacles || [];
+    for (let i = list.length - 1; i >= 0; i--) {
+        const o = list[i];
+        if (Math.abs(x - (o.x + o.w)) <= 8 && Math.abs(y - (o.y + o.h)) <= 8) return o;
+    }
+    return null;
+}
+
+function drawObstacleBody(o, preview) {
     ctx.save();
     ctx.globalAlpha = preview ? 0.6 : 1;
     ctx.fillStyle = o.type === 'spike' ? '#2a2d33' : OBSTACLE_COLOURS[o.type] || OBSTACLE_COLOURS.wall;
