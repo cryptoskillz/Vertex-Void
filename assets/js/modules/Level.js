@@ -437,6 +437,7 @@ export function generateLevel(length) {
             // Find candidates: Any room that is NOT Start, NOT Boss, NOT Shop
             let candidates = fullMapCoords.filter(c => {
                 if (c === "0,0" || c === Globals.bossCoord || c === shopCoord || c === upgradeCoord) return false;
+                if (Globals.secretRooms[c]) return false; // home and matrix walls can't be bombed, so it could be unreachable
 
                 const [x, y] = c.split(',').map(Number);
 

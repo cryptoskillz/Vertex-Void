@@ -31,7 +31,9 @@
     "specialrooms": [
         ""
     ],
-    "secretrooms": [],
+    "secretrooms": [
+        "json/rooms/secret/stash/room.json"
+    ],
     "roomSizes": [
         [600, 450],
         [600, 600],
