@@ -233,6 +233,7 @@ export async function pickupItem(item, index) {
                 });
             }
 
+            config = carryGunMods(Globals.gun, config);
             Globals.gun = addGunUpgrades(config);
 
             // REFRESH AMMO STATS
@@ -339,6 +340,7 @@ export async function pickupItem(item, index) {
                 const applied = applyModifierToGun(Globals.gun, data);
                 log(`Gun modifier applied result: ${applied}`);
                 if (applied) {
+                    (Globals.gun.mods ||= []).push(data.modifiers); // so the next gun gets it too
                     spawnFloatingText(Globals.player.x, Globals.player.y - 40, "+GUN MOD", "#9b59b6");
                     // PERSIST CHANGE
                     saveLoadout();
@@ -472,6 +474,18 @@ async function giveUnlockedItem(item, details) {
     } catch (e) {
         console.error("Failed to hand over the unlocked item:", e);
     }
+}
+
+// The bullet modifiers you have picked up this run come with you to the next gun. Each gun lists the ones it
+// has (gun.mods, oldest first), so a gun you dropped and pick up again only gets those it missed.
+export function carryGunMods(from, to) {
+    const gun = JSON.parse(JSON.stringify(to)); // not the shared item template
+    const had = (gun.mods ||= []).length;
+    (from?.mods || []).slice(had).forEach(modifiers => {
+        applyModifierToGun(gun, { modifiers });
+        gun.mods.push(modifiers);
+    });
+    return gun;
 }
 
 export function applyModifierToGun(gunObj, modConfig) {

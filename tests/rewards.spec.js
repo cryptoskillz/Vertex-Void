@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { openGame, loadLevel, playLevel } = require('./helpers');
+const { openGame, loadLevel, playLevel, pickUp } = require('./helpers');
 
 test('room rewards follow hardness, and bonuses pay more in harder rooms', async ({ page }) => {
     await openGame(page);
@@ -170,4 +170,49 @@ test('every unlock a boss can drop does something as soon as it is picked up', a
         const { Globals } = await import('/assets/js/modules/Globals.js');
         return Object.values(Globals.levelMap).some(m => (m.roomData._type || m.roomData.type) === 'upgrade');
     })).toBe(true);
+});
+
+test('bullet modifiers come with you to the next gun, and are never added twice', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    const gun = id => pickUp(page, `rewards/items/guns/player/${id}.json`), mod = id => pickUp(page, `rewards/items/modifiers/bullets/${id}.json`);
+    const look = () => page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); const { name, Bullet: b } = Globals.gun; return [name, !!b.homing, b.damage, !!b.pierce]; });
+    await gun('geometry');
+    const [geometry, , geoDamage] = await look();
+    await gun('peashooter');
+    const [pea, , peaDamage] = await look();
+    await mod('homing');
+    await mod('damage');
+    expect(await look()).toEqual([pea, true, peaDamage + 1, false]);
+    await gun('geometry');
+    expect(await look()).toEqual([geometry, true, geoDamage + 1, false]);
+    // The bullets really turn: fired right, with the only enemy straight below
+    const turned = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js'), W = await import('/assets/js/modules/Weapons.js');
+        const enemy = { x: 400, y: 5000, size: 10, hp: 5 };
+        Object.assign(Globals.player, { x: 200, y: 200 });
+        Globals.bullets = [];
+        W.fireBullet(0, 8, 8, 0, 0);
+        const before = Globals.bullets[0].vy;
+        for (let i = 0; i < 10; i++) W.updateBulletsAndShards([enemy]);
+        return [before, Globals.bullets[0].vy > 2];
+    });
+    expect(turned).toEqual([0, true]);
+    // The dropped peashooter still has its two, and only gets the new one
+    await mod('pierce');
+    const dropped = await page.evaluate(async (pea) => {
+        const { Globals } = await import('/assets/js/modules/Globals.js'), E = await import('/assets/js/modules/Entities.js');
+        const item = Globals.groundItems.filter(i => i.data.savedConfig && i.data.name === pea).pop();
+        Object.assign(Globals.player, { x: item.x, y: item.y });
+        await E.pickupItem(item, 0);
+        return !!item;
+    }, pea);
+    expect(dropped).toBe(true);
+    expect(await look()).toEqual([pea, true, peaDamage + 1, true]);
+    // A new run starts clean, and so does a fresh copy of the gun
+    await page.evaluate(async () => { (await import('/assets/js/modules/Persistence.js')).forgetRun(); (await import('/assets/js/modules/Globals.js')).Globals.gun = {}; });
+    await gun('geometry');
+    expect(await look()).toEqual([geometry, false, geoDamage, false]);
+    expect(errors).toEqual([]);
 });

@@ -109,8 +109,7 @@ Rooms are weighted by `hardness` along the level (optional `minHardness` / `maxH
 Data-driven JSON: speed, damage, range, fire rate, spread, ammo type (reload / recharge / finite), explode, homing, pierce, wall-bounce, curve, crits, freeze, multi-direction. **[built]**
 - Player guns: peashooter, 2-way, 4-way, 360, shotgun, geometry, ghost, pacifier. **[built]**
 - Planned guns: critical, freeze, angry, cosine, shard gun (push 50 items into portals).
-- Bullet modifiers are picked up as items and stack onto the current gun. **[built]**
-- Rule to settle: modifiers persist through a level transition and stay on a gun you drop. (Currently inconsistent, see fixes.)
+- Bullet modifiers are picked up as items and stack for the rest of the run: they come with you to every gun you pick up, and through level transitions. A gun you drop keeps the ones it had, and only gets the ones it missed if you pick it up again. **[built]**
 
 ### 5.3 Bombs
 Normal, red, golden, remote, ghost. Damage, timer, radius, can open locked/red doors, can be kicked. **[built]**
