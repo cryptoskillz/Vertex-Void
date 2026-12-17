@@ -33,7 +33,7 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 - Level 3: It Begins (For Real), second boss ✅
 - Level 4: Sokath, His Eyes Uncovered (first enemies, real start of the game), third boss ✅
 - Level 5: Oh My God, Level 5, fourth boss ✅
-- [x] Level 6: golden-path maze ("7-4"). A wrong door repeats the room, the minimap trail stays yellow while you are right, the start resets it, and a perfect path pays a bonus. Music: `74.mp3`, rendered from `74.IT`.
+- [x] Level 6: golden-path maze ("7-4"). A wrong door repeats the room, and from then on every way forward loops until you go back to the start, so only the perfect path reaches the boss. The minimap trail stays yellow while you are right, and the end pays a bonus. Music: `74.mp3`, rendered from `74.IT`.
 - [x] Level 7: Ghost chase. She follows you through every door and gets faster; no boss, and no short route to the exit.
 - [x] Level 8: Crazy rooms: every room has a twist (backwards, squeeze, large, rotate).
 - [ ] Level 8: scroll rooms (left out for now).

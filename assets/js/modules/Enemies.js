@@ -1863,15 +1863,16 @@ export function drawEnemies() {
             Globals.ctx.restore();
         }
 
-        // Draw Name (After Fill to avoid color bleed)
-        if (Globals.gameData.showEnemyNames !== false && en.lore && en.lore.displayName && !en.isDead) {
+        Globals.ctx.restore(); // the body is done: names, bars and speech start clean
+
+        // Draw Name, once that is unlocked
+        if (Globals.gameData.showEnemyName && !en.isStatDisplay && en.lore && en.lore.displayName && !en.isDead) {
             Globals.ctx.save(); // Isolate text styles
             Globals.ctx.textAlign = "center";
             Globals.ctx.textBaseline = "bottom";
             Globals.ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
             Globals.ctx.font = "10px monospace";
             Globals.ctx.fillText(en.lore.displayName, en.x, en.y - en.size - 5);
-            Globals.ctx.restore();
             Globals.ctx.restore();
         }
 
@@ -1976,7 +1977,6 @@ export function drawEnemies() {
             Globals.ctx.fillText(text, bX, bY - h / 2);
 
             en.speech.timer--;
-            Globals.ctx.restore();
             Globals.ctx.restore();
         }
 

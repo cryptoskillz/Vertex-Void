@@ -41,6 +41,9 @@ test('maze: a wrong door repeats the room, the start resets it, and the right wa
             T.go(wrongFrom(i));
             out.repeated = T.here() === path[i];
             out.failed = Globals.goldenPathFailed;
+            // Now the right door loops too, however often it is tried
+            for (let n = 0; n < 5; n++) T.go(path[i + 1]);
+            out.looped = T.here() === path[i];
             for (let n = i - 1; n >= 0; n--) T.go(path[n]);
             out.home = T.here();
             out.reset = !Globals.goldenPathFailed && Globals.goldenPathIndex === 0;
@@ -50,7 +53,7 @@ test('maze: a wrong door repeats the room, the start resets it, and the right wa
         out.stillPerfect = !Globals.goldenPathFailed;
         return out;
     });
-    expect(r).toEqual({ music: 'assets/music/74.mp3', names: true, hasWrong: true, reached: true, repeated: true, failed: true, home: '0,0', reset: true, atBoss: true, stillPerfect: true });
+    expect(r).toEqual({ music: 'assets/music/74.mp3', names: true, hasWrong: true, reached: true, repeated: true, failed: true, looped: true, home: '0,0', reset: true, atBoss: true, stillPerfect: true });
     expect((await page.request.get('/assets/music/74.mp3')).ok()).toBe(true);
     expect(errors).toEqual([]);
 });
@@ -114,7 +117,7 @@ test('ghost chase: she follows through every door, the doors stay open, and the 
     expect(await ghost()).toBeNull(); // not in the start room
     let last = 0;
     for (const n of [1, 2, 3, 4]) {
-        await page.evaluate(n => { T.safe(); T.Globals.player.invuln = true; T.go(T.Globals.goldenPath[n]); }, n);
+        await page.evaluate(n => { T.safe(); T.Globals.player.invuln = true; T.go(T.Globals.goldenPath[n]); T.Globals.enemies.forEach(e => { e.hp = 1e6; }); }, n); // (bumping into you would kill the small ones)
         await expect.poll(ghost, { timeout: 6000 }).not.toBeNull();
         const g = await ghost();
         expect(g.locked).toBe(false);
@@ -354,4 +357,47 @@ test('every level has narration, and every event line has text', () => {
     const { death, ...events } = read('json/narration/events.json');
     expect(death.every(l => typeof l === 'string')).toBe(true);
     Object.entries(events).forEach(([k, list]) => expect(list.every(l => l.keeper || l.you), k).toBe(true));
+});
+
+test('maze: no mix of wrong and right doors reaches the boss without the perfect path', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 6);
+    await tools(page);
+    const r = await page.evaluate(() => {
+        const { Globals } = T;
+        T.safe();
+        // Wander at random for a long time
+        let reached = 0, imperfect = 0, loops = 0;
+        for (let i = 0; i < 4000; i++) {
+            const [x, y] = T.here().split(',').map(Number);
+            const near = [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([a, b]) => `${x + a},${y + b}`).filter(c => Globals.levelMap[c]);
+            const from = T.here();
+            T.go(near[Math.floor(Math.random() * near.length)]);
+            if (T.here() === from) loops++;
+            if (T.here() === Globals.bossCoord) { reached++; if (Globals.goldenPathFailed) imperfect++; }
+        }
+        return { imperfect, looped: loops > 0 };
+    });
+    expect(r).toEqual({ imperfect: 0, looped: true });
+});
+
+test('enemy names only show once they are unlocked', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await tools(page);
+    const names = (unlocked) => page.evaluate((unlocked) => {
+        const { Globals } = T, drawn = [];
+        Globals.gameData.showEnemyName = unlocked;
+        Globals.enemies = [];
+        T.E.finishSpawn(T.E.spawnGroup({ type: 'grunt', count: 1, x: 200, y: 200 }, 0));
+        Globals.enemies[0].lore = { displayName: 'Bob' };
+        const ctx = Globals.ctx, fill = ctx.fillText;
+        ctx.fillText = function (t, ...a) { drawn.push(t); return fill.call(this, t, ...a); };
+        T.E.drawEnemies();
+        ctx.fillText = fill;
+        return drawn.includes('Bob');
+    }, unlocked);
+    expect(await page.evaluate(() => T.Globals.gameData.showEnemyName)).toBe(false); // a new game
+    expect(await names(false)).toBe(false);
+    expect(await names(true)).toBe(true);
 });
