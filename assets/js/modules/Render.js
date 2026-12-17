@@ -1,5 +1,6 @@
 // Render.js - Render: the main draw() pass plus portals, switches, doors, room objects, screen shake and the ghost border.
 // Moved out of Game.js unchanged (Dec 2026).
+import { boxSides, drawDoorSides, drawRoomWalls, drawSides } from './Glasses.js';
 import { drawPlayerLine } from './Narrator.js';
 import { wantedPosterShown } from './Trophies.js';
 import { Globals } from './Globals.js';
@@ -211,6 +212,7 @@ export async function draw() {
     }
 
     drawShake()
+    drawRoomWalls()
     drawDoors()
     drawObstacles() // Walls, crates and pits sit on the floor under everything else
     drawBossSwitch() // Draw switch underneath entities
@@ -395,6 +397,7 @@ export function drawSwitch(cx = Globals.canvas.width / 2, cy = Globals.canvas.he
 
 
     Globals.ctx.save();
+    boxSides(Globals.ctx, cx - size / 2, cy - size / 2, size, size, "#9b59b6", 10);
     Globals.ctx.fillStyle = "#9b59b6"; // Purple
     Globals.ctx.fillRect(cx - size / 2, cy - size / 2, size, size);
 
@@ -429,6 +432,12 @@ export function drawHomeRoomObjects() {
     if (Globals.roomData.type !== 'home' && Globals.roomData._type !== 'home') return;
 
     Globals.ctx.save();
+
+    // With the 3D glasses on, the furniture has sides
+    boxSides(Globals.ctx, 50, 50, 80, 140, "#34495e");
+    drawSides(Globals.ctx, c => c.arc(300, 200, 45, 0, Math.PI * 2), "#8e44ad");
+    boxSides(Globals.ctx, 260, -20, 120, 60, "#34495e");
+    drawSides(Globals.ctx, c => c.ellipse(100, 320, 25, 20, 0, 0, Math.PI * 2), "#ffb6c1");
 
     // Draw Bed (Top Left)
     Globals.ctx.fillStyle = "#34495e"; // Bed Frame
@@ -587,6 +596,9 @@ export function drawDoors() {
         const s = Globals.roomShrinkSize || 0;
 
         if (!isHidden) {
+            const left = dir === 'left' ? s : dir === 'right' ? Globals.canvas.width - DOOR_THICKNESS - s : dx - DOOR_SIZE / 2;
+            const top = dir === 'top' ? s : dir === 'bottom' ? Globals.canvas.height - DOOR_THICKNESS - s : dy - DOOR_SIZE / 2;
+            drawDoorSides(dir, left, top, color, color === "#222");
             Globals.ctx.fillStyle = color;
             if (dir === 'top') Globals.ctx.fillRect(dx - DOOR_SIZE / 2, 0 + s, DOOR_SIZE, DOOR_THICKNESS);
             if (dir === 'bottom') Globals.ctx.fillRect(dx - DOOR_SIZE / 2, Globals.canvas.height - DOOR_THICKNESS - s, DOOR_SIZE, DOOR_THICKNESS);

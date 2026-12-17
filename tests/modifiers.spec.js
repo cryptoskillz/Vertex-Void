@@ -244,3 +244,25 @@ for (const modifier of ['rotate', 'spiral', 'dizzy']) test(`a ${modifier} room: 
     }
     expect(errors).toEqual([]);
 });
+
+test('a wobble room sways a little, leaves the controls alone, and settles when it is beaten', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    await enterRoom(page, { modifier: 'wobble' });
+    const look = () => page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const [, deg] = /rotate\((.+?)deg\)/.exec(Globals.canvas.style.transform) || [0, null];
+        return { deg: deg === null ? null : Number(deg), turn: Globals.roomTurn };
+    });
+    await expect.poll(async () => Math.abs((await look()).deg || 0), { timeout: 8000 }).toBeGreaterThan(1);
+    for (let i = 0; i < 10; i++) {
+        const { deg, turn } = await look();
+        expect(Math.abs(deg)).toBeLessThanOrEqual(1.8);
+        expect(turn).toBe(0);
+        await page.waitForTimeout(100);
+    }
+    await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); Globals.enemies = []; Globals.roomData.cleared = true; });
+    await expect.poll(async () => (await look()).deg, { timeout: 4000 }).toBe(null);
+    expect(errors).toEqual([]);
+});

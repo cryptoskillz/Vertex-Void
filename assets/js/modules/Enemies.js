@@ -1,5 +1,6 @@
 // Enemies.js - Enemies: spawning, enemy config, the enemy update/draw loop and the ghost.
 // Moved out of Entities.js unchanged (Dec 2026).
+import { drawSides, glassesOn } from './Glasses.js';
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { log, showBanner, spawnFloatingText, triggerSpeech } from './Utils.js';
@@ -1729,8 +1730,7 @@ export function drawEnemies() {
         }
     };
 
-// 3D glasses are worn for this run only, so they are on the player and not in the saved unlocks
-    const isGlobal3D = Globals.player["3dGlasses"] || Globals.player["3dglasses"];
+    const isGlobal3D = glassesOn();
 
     // Spawn pads are on the floor, under everyone else
     const drawOrder = [...Globals.enemies].sort((a, b) => !!b.spawner - !!a.spawner);
@@ -1813,17 +1813,7 @@ export function drawEnemies() {
 
         // 3D Effect (Extrusion)
         if (!en.spawner && (en["3d"] || isGlobal3D)) {
-            Globals.ctx.save();
-            // Darker shade for sides (not ctx.filter, which Safari doesn't have). The canvas gives colours back as #rrggbb.
-            const rgb = /^#(..)(..)(..)$/.exec(Globals.ctx.fillStyle);
-            if (rgb) Globals.ctx.fillStyle = `rgb(${rgb.slice(1).map(v => Math.round(parseInt(v, 16) * 0.7)).join(',')})`;
-            const depth = 20; // Internal steps
-            for (let d = depth; d > 0; d -= 2) {
-                // More X offset, Less Y offset (Squashed height)
-                drawEnemyShape(Globals.ctx, en, en.x + (d * 0.5), currentY + (d * 0.5), size);
-                Globals.ctx.fill();
-            }
-            Globals.ctx.restore();
+            drawSides(Globals.ctx, c => drawEnemyShape(c, en, en.x, currentY, size), Globals.ctx.fillStyle, 20, { on: true });
         }
 
         // Main Shape

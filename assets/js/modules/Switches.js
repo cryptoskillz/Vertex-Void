@@ -1,3 +1,4 @@
+import { boxSides } from './Glasses.js';
 import { Globals } from './Globals.js';
 import { Save, KEYS, getUpgrades, saveUpgrades } from './Persistence.js';
 import { log, spawnFloatingText } from './Utils.js';
@@ -400,6 +401,7 @@ export function drawSwitches() {
         const btnColor = isActive ? '#27ae60' : (s.colour || s.color || '#c0392b');
 
         // Fill
+        boxSides(ctx, x - size / 2, y - size / 2 + offset, size, size, btnColor, isDepressed ? 4 : 12);
         ctx.fillStyle = btnColor;
         ctx.fillRect(x - size / 2, y - size / 2 + offset, size, size);
 

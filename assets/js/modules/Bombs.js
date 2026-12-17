@@ -1,5 +1,6 @@
 // Bombs.js - Bombs: dropping, physics, remote detonation, interaction and drawing.
 // Moved out of Entities.js unchanged (Dec 2026).
+import { drawSides } from './Glasses.js';
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 import { SFX } from './Audio.js';
@@ -653,6 +654,7 @@ export function drawBombs(doors) {
 
             // Draw Body (Geometric Sphere)
             const mainColor = b.colour || b.color || "#333";
+            drawSides(ctx, c => c.arc(0, 0, b.baseR, 0, Math.PI * 2), mainColor, 14);
             ctx.fillStyle = mainColor;
             ctx.beginPath();
             ctx.arc(0, 0, b.baseR, 0, Math.PI * 2);

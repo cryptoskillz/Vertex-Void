@@ -808,3 +808,41 @@ test('maze: always the full length, with wrong doors along the way and every sec
     });
     expect(r).toEqual([]);
 });
+
+test('3D glasses: walls, obstacles, shut doors, items and the player get sides, and only with the glasses on', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await tools(page);
+    const r = await page.evaluate(async () => {
+        const at = p => import(`/assets/js/modules/${p}.js`);
+        const { Globals } = T, c = Globals.ctx, G = await at('Glasses'), R = await at('Render'), O = await at('Obstacles'), P = await at('Pickups'), E = await at('Entities');
+        // Draw only this, and look at one pixel of it
+        const pixel = (draw, x, y) => {
+            c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+            c.clearRect(0, 0, Globals.canvas.width, Globals.canvas.height);
+            draw();
+            const p = c.getImageData(x, y, 1, 1).data;
+            c.restore();
+            return p[3] > 0;
+        };
+        Globals.roomData = { doors: { left: { active: 1, locked: 1, forcedOpen: true } }, obstacles: [] };
+        Globals.enemies = [];
+        const look = () => {
+            const obstacle = type => { Globals.roomData.obstacles = [{ type, x: 200, y: 200, w: 60, h: 60 }]; return pixel(O.drawObstacles, 263, 230); };
+            const out = { room: pixel(G.drawRoomWalls, 12, 100), wall: obstacle('wall'), crate: obstacle('crate'), pit: obstacle('pit') };
+            out.door = pixel(R.drawDoors, 18, Math.round(Globals.canvas.height / 2) + 10);
+            Globals.groundItems = [{ x: 300, y: 300, data: { type: 'gun', name: '' } }];
+            out.item = pixel(P.drawItems, 310, 304);
+            Object.assign(Globals.player, { x: 300, y: 300, size: 20, lastMoveX: -1, lastMoveY: 0 });
+            out.player = pixel(E.drawPlayer, 318, 318);
+            return out;
+        };
+        Globals.player['3dglasses'] = false;
+        const off = look();
+        Globals.player['3dglasses'] = true;
+        return { off, on: look() };
+    });
+    const all = v => ({ room: v, wall: v, crate: v, pit: false, door: v, item: v, player: v });
+    expect(r).toEqual({ off: all(false), on: all(true) });
+    expect(errors).toEqual([]);
+});

@@ -35,7 +35,7 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 - Level 5: Oh My God, Level 5, fourth boss ✅
 - [x] Level 6: golden-path maze ("7-4"). A wrong door takes you back to the start room, so only the perfect path reaches the boss. The minimap trail stays yellow while you are right, and the end pays a bonus. Music: `74.mp3`, rendered from `74.IT`.
 - [x] Level 7: Ghost chase. She follows you through every door and gets faster; no boss, and no short route to the exit.
-- [x] Level 8: Crazy rooms: every room has a twist (backwards, squeeze, large, rotate, spiral, dizzy).
+- [x] Level 8: Crazy rooms: every room has a twist (backwards, squeeze, large, rotate, spiral, dizzy, wobble).
 - [ ] Level 8: scroll rooms (moved to Phase 2).
 - [x] Level 9: Boss rush: every boss in turn. `bossKilled` waits for the last one.
 - [x] Level 10: a few hard rooms, then the final boss. Clearing it unlocks Permanence Mode.
@@ -60,7 +60,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Two possible bosses per level, picked by the seed.
 - [ ] Boss rush (Level 9) uses the new versions, with a check that it is still beatable in one go.
 
-**2. More special rooms.** Built so far: backwards, squeeze, large, rotate, spiral, dizzy, rush.
+**2. More special rooms.** Built so far: backwards, squeeze, large, rotate, spiral, dizzy, wobble, rush.
 - [ ] Dark: you only see a circle around you; shots light the way.
 - [ ] Ice: you keep sliding.
 - [ ] Wind: everything, bullets included, drifts one way.
@@ -126,6 +126,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
   - [x] Squeeze (same as Small, room JSON `modifier`): the room shrinks the longer you stay; if you don't kill everything before it reaches nothing, you die.
   - [x] Rotate: rotates while you're inside (room JSON `modifier`).
   - [x] Spiral: the room turns while the walls close in (room JSON `modifier`).
+  - [x] Wobble: the room sways slightly (Levels 5, 6, 8 and 10).
   - [x] Dizzy: the room turns and the controls turn with it. In the other turning rooms the controls match the screen.
   - [x] Backwards: reversed controls (room JSON `modifier`, see `RoomModifiers.js`).
   - [x] Secret: random, hidden behind walls, not on the golden path (a level's `secretrooms`; `json/rooms/secret/stash`). A bomb shows the door, a key opens it.

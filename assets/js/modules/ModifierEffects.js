@@ -53,10 +53,25 @@ function updateRotate() {
     setAngle(calm ? Math.sin(played / 4000) * 8 || 0.01 : (played / TURN_TIME) * 360 % 360 || 0.01, Math.min(1, played / 1500));
 }
 
+let sway = 0; // how much the room wobbles, 0 to 1
+
+// Sway the whole room on screen, a couple of degrees at most. That is too little to matter to the controls,
+// so unlike a turning room it leaves Globals.roomTurn alone. Much less of it for people who ask for less motion.
+function setSway(amount) {
+    sway = amount;
+    const canvas = Globals.canvas;
+    if (!canvas?.style) return;
+    if (!sway) { canvas.style.transform = ''; return; }
+    const t = Date.now() / 1000, much = sway * (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.25 : 1);
+    const part = (size, speed) => (Math.sin(t * speed) * size * much).toFixed(2);
+    canvas.style.transform = `translate(${part(5, 1.7)}px, ${part(4, 2.3)}px) rotate(${part(1.8, 1.3)}deg) skew(${part(1.2, 2.1)}deg) scale(${(1 - 0.03 * sway).toFixed(3)})`;
+}
+
 // Put everything back to normal when leaving a room
 export function endModifier() {
     setSize(0);
     setAngle(0);
+    setSway(0);
     if (squeezed) Globals.roomShrinkSize = 0;
     squeezed = false;
     room = null;
@@ -125,6 +140,9 @@ export function updateModifier() {
         const left = angle > 180 ? angle - 360 : angle;
         setAngle(Math.abs(left) <= 4 ? 0 : left - Math.sign(left) * 4, Math.min(1, Math.abs(left) / 45));
     }
+
+    if (modifier === 'wobble' && active) setSway(Math.min(1, sway + 0.02));
+    else if (sway && room.cleared) setSway(Math.max(0, sway - 0.02)); // beaten: it settles down
 
     if (modifier === 'large' && active) updateLarge();
     else if (Globals.player.normalSize !== undefined && room.cleared) setSize(Globals.player.size - 1); // beaten

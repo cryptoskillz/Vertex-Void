@@ -67,9 +67,10 @@
     "modifiers": [
         "backwards",
         "squeeze",
-        "large"
+        "large",
+        "wobble"
     ],
-    "modifierChance": 0.15,
+    "modifierChance": 0.2,
     "narration": {
         "intro": [
             "you've been here before.",

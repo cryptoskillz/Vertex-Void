@@ -60,9 +60,10 @@
     "modifiers": [
         "backwards",
         "squeeze",
-        "large"
+        "large",
+        "wobble"
     ],
-    "modifierChance": 0.2,
+    "modifierChance": 0.27,
     "narration": {
         "intro": [
             "this is purgatory.",

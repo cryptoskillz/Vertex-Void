@@ -1,3 +1,4 @@
+import { boxSides } from './Glasses.js';
 import { Globals } from './Globals.js';
 import { Save, KEYS } from './Persistence.js';
 import { log, spawnFloatingText } from './Utils.js';
@@ -633,6 +634,9 @@ export function drawChests() {
         // Shadow/Base
         ctx.fillStyle = '#2c3e50';
         ctx.fillRect(x + 2, y + h - 5, w - 4, 5);
+
+        if (chest.state === 'closed') boxSides(ctx, x, y, w, h, baseColor);
+        else boxSides(ctx, x, y + 10, w, h - 10, baseColor);
 
         if (chest.state === 'closed') {
             // Main Box

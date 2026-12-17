@@ -69,7 +69,8 @@
         "large",
         "rotate",
         "spiral",
-        "dizzy"
+        "dizzy",
+        "wobble"
     ],
     "modifierChance": 1,
     "narration": {

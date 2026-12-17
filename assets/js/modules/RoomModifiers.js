@@ -12,6 +12,7 @@ export const MODIFIERS = {
     rotate: { label: 'Rotate (the room turns)', banner: 'THE ROOM IS TURNING' },
     spiral: { label: 'Spiral (the room turns and the walls close in)', banner: 'DOWN THE DRAIN', does: ['rotate', 'squeeze'] },
     dizzy: { label: 'Dizzy (the room turns, and your controls turn with it)', banner: 'WHICH WAY IS UP?', does: ['rotate'], controlsTurn: true },
+    wobble: { label: 'Wobble (the room sways a little)', banner: 'STEADY NOW' },
     large: { label: 'Large (you grow)', banner: 'YOU ARE GROWING' },
 };
 

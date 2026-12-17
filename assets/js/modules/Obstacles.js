@@ -9,6 +9,7 @@
 //   spike - metal floor spikes: enemies walk around them, bullets and bombs pass over them, bombs
 //           can't break them, and the player can cross them but takes 1 damage (again each second)
 // The obstacle list lives on the room instance in Globals.levelMap, so broken crates stay broken.
+import { boxSides, drawPitSides, glassesOn, WALL_TOP } from './Glasses.js';
 import { Globals } from './Globals.js';
 import { BOUNDARY } from './Constants.js';
 import { takeDamage } from './Entities.js';
@@ -232,6 +233,11 @@ export function drawObstacles() {
     if (!ctx || !obstacles.length) return;
     const t = Date.now() / 1000;
     ctx.save();
+    const solid = glassesOn(); // the 3D glasses
+    const wallTop = solid ? WALL_TOP : '#1f1712'; // (too dark to see its sides otherwise)
+    // All the sides first, so a wall's side never covers the top of the next one
+    const SIDES = { crate: ['#7a4e26', 20], spike: ['#2a2d33', 8], wall: ['#3c2d21', 20] };
+    obstacles.forEach(o => { if (o.type !== 'pit') boxSides(ctx, o.x, o.y, o.w, o.h, ...(SIDES[o.type] || SIDES.wall)); });
     for (const o of obstacles) {
         if (o.type === 'pit') {
             const g = ctx.createRadialGradient(o.x + o.w / 2, o.y + o.h / 2, 2, o.x + o.w / 2, o.y + o.h / 2, Math.max(o.w, o.h) / 1.4);
@@ -240,6 +246,7 @@ export function drawObstacles() {
             g.addColorStop(1, `rgba(120, 60, 200, ${0.35 + 0.15 * Math.sin(t * 2)})`);
             ctx.fillStyle = g;
             ctx.fillRect(o.x, o.y, o.w, o.h);
+            drawPitSides(ctx, o);
             ctx.strokeStyle = 'rgba(160, 100, 255, 0.5)';
             ctx.lineWidth = 2;
             ctx.strokeRect(o.x + 1, o.y + 1, o.w - 2, o.h - 2);
@@ -256,7 +263,7 @@ export function drawObstacles() {
             ctx.moveTo(o.x + o.w - 4, o.y + 4); ctx.lineTo(o.x + 4, o.y + o.h - 4);
             ctx.stroke();
         } else {
-            ctx.fillStyle = '#1f1712';
+            ctx.fillStyle = wallTop;
             ctx.fillRect(o.x, o.y, o.w, o.h);
             ctx.strokeStyle = '#7a6250';
             ctx.lineWidth = 2;

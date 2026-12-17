@@ -1,5 +1,6 @@
 // Pickups.js - Pickups: ground items, picking them up, gun modifiers, unlock drops, room rewards and currency shards.
 // Moved out of Entities.js unchanged (Dec 2026).
+import { drawSides } from './Glasses.js';
 import { addGunUpgrades } from './Permanence.js';
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
@@ -1198,6 +1199,20 @@ export function drawItems() {
         const itemType = item.type || (item.data && item.data.type);
 
         // Draw Item Base
+        const itemColor = itemType === 'gun' || itemType === 'health' || itemType === 'heart' ? '#e74c3c'
+            : itemType === 'bomb' ? (item.data?.colour || item.data?.color || '#f1c40f')
+                : itemType === 'ammo' ? '#2ecc71' : itemType === 'unlock' ? '#f1c40f'
+                    : getItemTypeColor(itemType, item.data) || item.color || '#95a5a6';
+        drawSides(Globals.ctx, c => {
+            if (itemType === 'bomb') c.arc(0, 0, size / 2, 0, Math.PI * 2);
+            else if (itemType === 'health' || itemType === 'heart') {
+                c.moveTo(0, size / 3);
+                c.arc(-size / 4, -size / 6, size / 4, Math.PI, 0);
+                c.arc(size / 4, -size / 6, size / 4, Math.PI, 0);
+                c.lineTo(0, size / 2);
+            } else if (itemType === 'ammo') c.rect(-size / 3, -size / 2, size / 1.5, size);
+            else c.rect(-size / 2, -size / 2, size, size);
+        }, itemColor, 10);
         if (itemType === 'gun') {
             Globals.ctx.fillStyle = '#e74c3c'; // Redish
             Globals.ctx.fillRect(-size / 2, -size / 2, size, size);
