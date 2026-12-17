@@ -168,8 +168,9 @@ Planned: respawns fully healed if you get far away; won't enter rooms with an in
 | Interact / pick up / kick | Space |
 | Drop bomb | B |
 | Pause | P |
-| Music / SFX toggle | 0 / 9 |
-| Restart / main menu (game over) | R / M |
+| Music / SFX toggle | 7 / 8 |
+| New run / restart | 9 / 0 (kept off the letter keys so they can't be hit mid-fight) |
+| Main menu (game over) | M |
 | New game (factory reset) | N, then D |
 | **Planned:** inventory / full map / stats | I / M / S |
 

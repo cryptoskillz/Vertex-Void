@@ -209,9 +209,9 @@ export function updateUse() {
 }
 
 export function updateRestart() {
-    // --- 1. RESTART (Key R) ---
+    // --- 1. RESTART (Key 0) ---
     // User requested 'r' to restart (keep items if in debug mode)
-    if (Globals.keys['KeyR']) {
+    if (Globals.keys['Digit0']) {
         // Debounce? initGame handles debounce via isInitializing
         // check debug mode
         // Is DEBUG_WINDOW_ENABLED global or in Globals?
@@ -230,12 +230,12 @@ export function updateRestart() {
             const ghost = Globals.enemies.find(e => e.type === 'ghost');
             if (ghost) {
                 //pick the ghost lore from ghost restart
-                if (Globals.keys['KeyN']) {
+                if (Globals.keys['Digit9']) {
                     const ghostLore = Globals.speechData.types?.ghost_restart || ["You cannot escape me!!"];
                     const ghostLine = ghostLore[Math.floor(Math.random() * ghostLore.length)];
                     triggerSpeech(ghost, "ghost_restart", ghostLine, true);
                 }
-                if (Globals.keys['KeyR']) {
+                if (Globals.keys['Digit0']) {
                     const ghostLore = Globals.speechData.types?.ghost_newgame || ["Now New world for you!"];
                     const ghostLine = ghostLore[Math.floor(Math.random() * ghostLore.length)];
                     triggerSpeech(ghost, "ghost_newgame", ghostLine, true);
@@ -251,7 +251,7 @@ export function updateRestart() {
             SFX.restart();
 
         }
-        Globals.keys['KeyR'] = false; // consume key
+        Globals.keys['Digit0'] = false; // consume key
     }
 
     // Check for Space Bar interaction (Key Unlock)

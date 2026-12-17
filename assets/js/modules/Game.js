@@ -314,7 +314,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
                 const url = `${JSON_PATHS.ROOT}${normalized}`;
                 const levelRes = await fetch(`${url}?t=${Date.now()}`);
                 if (levelRes.ok) {
-                    // Update Persistence so Restart (R) uses this level
+                    // Update Persistence so Restart (0) uses this level
                     Save.set(KEYS.CURRENT_LEVEL, levelFile);
 
 
@@ -1363,7 +1363,7 @@ export function update() {
     //if (Globals.ghostSpawned && !window.DEBUG_WINDOW_ENABLED) {
     //trapped by ghsot no escape, pause or new run
     //trapped by ghsot no escape, pause or new run
-    if ((Globals.keys["KeyP"] || Globals.keys["KeyN"] || Globals.keys["KeyR"]) && Globals.gameData.pause !== false) {
+    if ((Globals.keys["KeyP"] || Globals.keys["Digit9"] || Globals.keys["Digit0"]) && Globals.gameData.pause !== false) {
 
         if (Globals.ghostSpawned) {
             // Find the ghost entity
@@ -1371,8 +1371,8 @@ export function update() {
             if (ghost) {
                 // Determine Speech Key based on Input
                 let speechKey = "ghost_pause";
-                if (Globals.keys["KeyR"]) speechKey = "ghost_restart";
-                if (Globals.keys["KeyN"]) speechKey = "ghost_newgame";
+                if (Globals.keys["Digit0"]) speechKey = "ghost_restart";
+                if (Globals.keys["Digit9"]) speechKey = "ghost_newgame";
 
                 const ghostLore = Globals.speechData.types?.[speechKey] || ["You cannot escape me!!"];
                 //pick a random line from the ghost lore
@@ -1381,8 +1381,8 @@ export function update() {
                 triggerSpeech(ghost, speechKey, ghostLine, true);
 
                 Globals.keys['KeyP'] = false; // consume key
-                Globals.keys['KeyN'] = false; // consume key
-                Globals.keys['KeyR'] = false; // consume key
+                Globals.keys['Digit9'] = false; // consume key
+                Globals.keys['Digit0'] = false; // consume key
             }
         }
         else {
@@ -1392,9 +1392,9 @@ export function update() {
                 gameMenu();
                 return;
             }
-            // If N/R reached here (unlikely if !ghostSpawned, as Input.js handles them), consume
-            if (Globals.keys["KeyN"]) Globals.keys["KeyN"] = false;
-            if (Globals.keys["KeyR"]) Globals.keys["KeyR"] = false;
+            // If 9/0 reached here (unlikely if !ghostSpawned, as Input.js handles them), consume
+            if (Globals.keys["Digit9"]) Globals.keys["Digit9"] = false;
+            if (Globals.keys["Digit0"]) Globals.keys["Digit0"] = false;
         }
     }
 
@@ -1480,8 +1480,8 @@ export function updateMusicToggle() {
         return;
     }
 
-    if (Globals.keys['Digit0']) {
-        Globals.keys['Digit0'] = false; // consume key
+    if (Globals.keys['Digit7']) {
+        Globals.keys['Digit7'] = false; // consume key
         Globals.musicMuted = !Globals.musicMuted;
         if (Globals.musicMuted) {
             log("Music Muted");
@@ -1611,7 +1611,7 @@ export function gameMenu() {
     const newRunBtn = overlayEl.querySelector('#newRunBtn');
     if (newRunBtn) {
         newRunBtn.style.display = '';
-        newRunBtn.innerText = "New Run (N)";
+        newRunBtn.innerText = "New Run (9)";
     }
 
     // Show Main Menu Button
@@ -1626,8 +1626,8 @@ function resetWeaponState() {
 }
 
 export function updateSFXToggle() {
-    // Key 9 to toggle SFX
-    if (Globals.keys['Digit9']) {
+    // Key 8 to toggle SFX (a debug-ish option, kept off 9/0 which are new run/restart)
+    if (Globals.keys['Digit8']) {
         const now = Date.now();
         // 300ms cooldown
         if (now - (Globals.lastSFXToggle || 0) > 300) {

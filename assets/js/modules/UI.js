@@ -162,8 +162,8 @@ export function updateWelcomeScreen() {
 
     // Conditional Instructions
     let instructions = "";
-    if (Globals.gameData.music || hasUnlock('music')) instructions += `<div>Press <span class="key-badge">0</span> to toggle music</div>`;
-    if (Globals.gameData.soundEffects || hasUnlock('soundeffects')) instructions += `<div>Press <span class="key-badge">9</span> to toggle SFX</div>`;
+    if (Globals.gameData.music || hasUnlock('music')) instructions += `<div>Press <span class="key-badge">7</span> to toggle music</div>`;
+    if (Globals.gameData.soundEffects || hasUnlock('soundeffects')) instructions += `<div>Press <span class="key-badge">8</span> to toggle SFX</div>`;
 
     if (Globals.gameData.showSeed) {
         instructions += `<div style="margin-top: 10px; pointer-events: auto;">Seed: <input type="text" id="seedInput" value="${Globals.seed || ''}" style="width: 100px; text-align: center; background: #333; color: white; border: 1px solid #555; font-family: inherit;"></div>`;
@@ -447,16 +447,16 @@ export function drawTutorial() {
         const actions = [];
         if (Globals.gameData.itemPickup) actions.push({ label: "ITEM", key: "⎵" });
         if (Globals.gameData.pause !== false) actions.push({ label: "PAUSE", key: "P" });
-        if (Globals.gameData.music) actions.push({ label: "MUSIC", key: "0" });
-        if (Globals.gameData.soundEffects) actions.push({ label: "SFX", key: "9" });
+        if (Globals.gameData.music) actions.push({ label: "MUSIC", key: "7" });
+        if (Globals.gameData.soundEffects) actions.push({ label: "SFX", key: "8" });
 
         if (bombId()) {
             actions.push({ label: "BOMB", key: "B" });
         }
 
-        actions.push({ label: "NEW RUN", key: "N" });
+        actions.push({ label: "NEW RUN", key: "9" });
 
-        actions.push({ label: "RESTART", key: "R" });
+        actions.push({ label: "RESTART", key: "0" });
 
 
         actions.forEach(action => {

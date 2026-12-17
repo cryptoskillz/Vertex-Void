@@ -101,7 +101,7 @@ test.describe('Game', () => {
     });
 });
 
-test('N on the game over screen starts a new run', async ({ page }) => {
+test('9 on the game over screen starts a new run', async ({ page }) => {
     await openGame(page);
     await page.evaluate(async () => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
@@ -111,7 +111,7 @@ test('N on the game over screen starts a new run', async ({ page }) => {
     });
     await expect(page.locator('#overlay')).toBeVisible();
     const seedBefore = await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.seed);
-    await page.keyboard.press('KeyN');
+    await page.keyboard.press('Digit9');
     await expect.poll(() => page.evaluate(async () => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
         return Globals.gameState === 1 && !Globals.isInitializing && Globals.player.hp > 0;
@@ -324,18 +324,25 @@ test('pass-through bullets go through the player instead of pushing them', async
     expect(r).toEqual({ flag: true, stillThere: true, pushed: false });
 });
 
-test('N during play starts a new run, and the controls hint says N', async ({ page }) => {
+test('9 during play starts a new run, N no longer does, and the hints say 9 and 0', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 4);
     await page.waitForTimeout(300);
     const seedBefore = await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.seed);
+    // N (next to B for bomb) must not start a new run any more
     await page.keyboard.down('KeyN');
     await page.waitForTimeout(100);
     await page.keyboard.up('KeyN');
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.seed)).toBe(seedBefore);
+    await page.keyboard.down('Digit9');
+    await page.waitForTimeout(100);
+    await page.keyboard.up('Digit9');
     await expect.poll(() => page.evaluate(async (before) => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
         return !Globals.isInitializing && Globals.gameState === 1 && Globals.seed !== before;
     }, seedBefore)).toBe(true);
     const src = await (await page.request.get('/assets/js/modules/UI.js')).text();
-    expect(src).toContain('{ label: "NEW RUN", key: "N" }');
+    expect(src).toContain('{ label: "NEW RUN", key: "9" }');
+    expect(src).toContain('{ label: "RESTART", key: "0" }');
 });
