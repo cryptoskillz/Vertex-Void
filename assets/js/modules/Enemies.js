@@ -1362,7 +1362,8 @@ export function updateGhost() {
     const aliveEnemies = Globals.enemies.filter(en => !en.isDead);
     const combatMock = aliveEnemies.filter(en => en.type !== 'ghost');
 
-    if (!Globals.ghostEntry && combatMock.length > 0) {
+    // (Nor in a chase: holding the timer also holds the doors, which only open half a second into the room.)
+    if (!Globals.ghostEntry && combatMock.length > 0 && !isChase()) {
         Globals.roomStartTime = now;
         return;
     }

@@ -76,14 +76,13 @@ export function spawnPlayer(dx, dy, data) {
 }
 
 export function changeRoom(dx, dy) {
-    // Maze levels: a wrong door only leads back into the same room
+    // Maze levels: a wrong door leads back to the start room
     const { roomX, roomY } = Globals.player;
-    if (isWrongTurn(`${roomX},${roomY}`, `${roomX + dx},${roomY + dy}`)) {
+    const lost = isWrongTurn(`${roomX},${roomY}`, `${roomX + dx},${roomY + dy}`);
+    if (lost) {
         wrongTurn();
-        spawnPlayer(dx, dy, Globals.roomData);
-        relocateOutOfObstacles([Globals.player]);
-        updateUI();
-        return;
+        dx = -roomX;
+        dy = -roomY;
     }
 
     // Speech bubbles and "can't pick up" labels belong to the room you're leaving
@@ -192,7 +191,7 @@ export function changeRoom(dx, dy) {
     if (dy === -1) doorUsed = "top";
 
     let keyWasUsedForThisRoom = false;
-    if (doorUsed && Globals.roomData.doors && Globals.roomData.doors[doorUsed]) {
+    if (!lost && doorUsed && Globals.roomData.doors && Globals.roomData.doors[doorUsed]) {
         if (Globals.roomData.doors[doorUsed].unlockedByKey) {
             keyWasUsedForThisRoom = true;
         }
@@ -409,6 +408,7 @@ export function changeRoom(dx, dy) {
         Globals.canvas.height = Globals.roomData.height || 600;
 
         spawnPlayer(dx, dy, Globals.roomData);
+        if (lost) Object.assign(Globals.player, { x: Globals.canvas.width / 2, y: Globals.canvas.height / 2 }); // not through a door
 
         // REMOVE OLD FREEZE LOGIC
         // let freezeDelay = (player.roomX === 0 && player.roomY === 0) ? 0 : 1000;

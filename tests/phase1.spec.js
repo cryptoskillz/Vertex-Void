@@ -5,7 +5,8 @@ const { openGame, loadLevel, playLevel } = require('./helpers');
 
 // Everything the tests need, on window
 async function tools(page) {
-    await page.waitForTimeout(500); // startGame finishes loading in the background
+    // startGame carries on loading in the background, then spawns the room's enemies again
+    await page.waitForFunction(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); return Globals.gameState === 1 && !Globals.isGameStarting; });
     await page.evaluate(async () => {
         const at = p => import(`/assets/js/modules/${p}.js`);
         const { Globals } = await at('Globals');
@@ -19,7 +20,7 @@ async function tools(page) {
     });
 }
 
-test('maze: a wrong door repeats the room, the start resets it, and the right way pays at the end', async ({ page }) => {
+test('maze: a wrong door takes you back to the start, and the right way gets you to the boss', async ({ page }) => {
     const errors = await openGame(page);
     await playLevel(page, 6);
     await tools(page);
@@ -39,21 +40,18 @@ test('maze: a wrong door repeats the room, the start resets it, and the right wa
             path.slice(1, i + 1).forEach(T.go);
             out.reached = T.here() === path[i];
             T.go(wrongFrom(i));
-            out.repeated = T.here() === path[i];
-            out.failed = Globals.goldenPathFailed;
-            // Now the right door loops too, however often it is tried
-            for (let n = 0; n < 5; n++) T.go(path[i + 1]);
-            out.looped = T.here() === path[i];
-            for (let n = i - 1; n >= 0; n--) T.go(path[n]);
             out.home = T.here();
+            out.centred = Globals.player.x === Globals.canvas.width / 2 && Globals.player.y === Globals.canvas.height / 2;
+            out.banner = document.getElementById('perfect').innerText;
             out.reset = !Globals.goldenPathFailed && Globals.goldenPathIndex === 0;
+            out.startClear = Globals.enemies.length === 0;
         }
         path.slice(1).forEach(T.go);
         out.atBoss = T.here() === path[path.length - 1];
         out.stillPerfect = !Globals.goldenPathFailed;
         return out;
     });
-    expect(r).toEqual({ music: 'assets/music/74.mp3', names: true, hasWrong: true, reached: true, repeated: true, failed: true, looped: true, home: '0,0', reset: true, atBoss: true, stillPerfect: true });
+    expect(r).toEqual({ music: 'assets/music/74.mp3', names: true, hasWrong: true, reached: true, home: '0,0', centred: true, banner: 'DEJA VU', reset: true, startClear: true, atBoss: true, stillPerfect: true });
     expect((await page.request.get('/assets/music/74.mp3')).ok()).toBe(true);
     expect(errors).toEqual([]);
 });
@@ -155,7 +153,8 @@ test('crazy rooms: every normal room has a twist, and a turning room swings back
     });
     const turn = () => page.evaluate(() => T.Globals.canvas.style.transform);
     await expect.poll(turn, { timeout: 8000 }).toMatch(/rotate\((?!0\.)\d/);
-    await page.waitForFunction(() => T.Globals.enemies.every(e => !e.frozen));
+    // (anything that dies in a room's first second is brought back to life, see updateRoomLock)
+    await page.waitForFunction(() => Date.now() > T.Globals.roomFreezeUntil + 1200 && T.Globals.enemies.every(e => !e.frozen));
     // All of it stays on screen
     const box = await page.evaluate(() => { const b = T.Globals.canvas.getBoundingClientRect(); return b.width <= innerWidth + 1 && b.height <= innerHeight + 1; });
     expect(box).toBe(true);
@@ -367,18 +366,20 @@ test('maze: no mix of wrong and right doors reaches the boss without the perfect
         const { Globals } = T;
         T.safe();
         // Wander at random for a long time
-        let reached = 0, imperfect = 0, loops = 0;
+        let imperfect = 0, lost = 0, inOrder = 0; // inOrder: how far along the path, tracked here
         for (let i = 0; i < 4000; i++) {
             const [x, y] = T.here().split(',').map(Number);
             const near = [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([a, b]) => `${x + a},${y + b}`).filter(c => Globals.levelMap[c]);
             const from = T.here();
             T.go(near[Math.floor(Math.random() * near.length)]);
-            if (T.here() === from) loops++;
-            if (T.here() === Globals.bossCoord) { reached++; if (Globals.goldenPathFailed) imperfect++; }
+            const now = T.here(), step = Globals.goldenPath.indexOf(now);
+            if (now === '0,0') { if (inOrder && from !== Globals.goldenPath[1]) lost++; inOrder = 0; }
+            else if (step === inOrder + 1) inOrder = step;
+            else if (step > inOrder + 1) imperfect++; // skipped some of it
         }
-        return { imperfect, looped: loops > 0 };
+        return { imperfect, lost: lost > 0 };
     });
-    expect(r).toEqual({ imperfect: 0, looped: true });
+    expect(r).toEqual({ imperfect: 0, lost: true });
 });
 
 test('enemy names only show once they are unlocked', async ({ page }) => {
@@ -400,4 +401,27 @@ test('enemy names only show once they are unlocked', async ({ page }) => {
     expect(await page.evaluate(() => T.Globals.gameData.showEnemyName)).toBe(false); // a new game
     expect(await names(false)).toBe(false);
     expect(await names(true)).toBe(true);
+});
+
+test('ghost chase: you can walk back out of a room with enemies and the ghost in it', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 7);
+    await tools(page);
+    for (const [from, to] of [[2, 1], [1, 2], [2, 3]]) {
+        await page.evaluate((from) => {
+            T.safe(); T.Globals.player.invuln = true;
+            if (T.here() === '0,0') [1, 2].forEach(n => T.go(T.Globals.goldenPath[n]));
+            T.Globals.enemies.forEach(e => { e.hp = 1e6; e.speed = 0; });
+        }, from);
+        await page.waitForFunction(() => T.Globals.enemies.some(e => e.type === 'ghost'), null, { timeout: 6000 });
+        const key = await page.evaluate(([from, to]) => {
+            const { Globals } = T, p = Globals.goldenPath, [dx, dy] = T.step(p[from], p[to]);
+            const w = Globals.canvas.width, h = Globals.canvas.height;
+            Object.assign(Globals.player, { x: dx ? (dx > 0 ? w - 60 : 60) : w / 2, y: dy ? (dy > 0 ? h - 60 : 60) : h / 2 });
+            return dx > 0 ? 'd' : dx < 0 ? 'a' : dy > 0 ? 's' : 'w';
+        }, [from, to]);
+        await page.keyboard.down(key);
+        await expect.poll(() => page.evaluate(() => T.here()), { timeout: 3000 }).toBe(await page.evaluate(to => T.Globals.goldenPath[to], to));
+        await page.keyboard.up(key);
+    }
 });
