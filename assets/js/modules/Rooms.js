@@ -121,27 +121,10 @@ export function changeRoom(dx, dy) {
 
         // SAVE BOMBS
         // Only save unexploded bombs. We save absolute 'explodeAt' so time passes while away.
-        const activeBombs = Globals.bombs.filter(b => !b.exploded && b.explodeAt > Date.now());
+        // The whole bomb, so it is the same one when you come back (remote control, solid, who it hurts, ...)
+        const activeBombs = Globals.bombs.filter(b => !b.exploding && b.explodeAt > Date.now());
         if (activeBombs.length > 0) {
-            Globals.levelMap[currentCoord].savedBombs = activeBombs.map(b => ({
-                x: b.x, y: b.y,
-                explodeAt: b.explodeAt, // Save Absolute Time
-                maxTimer: b.maxTimer,
-                damage: b.damage, radius: b.radius,
-                color: b.color,
-                ownerType: b.ownerType,
-                vx: b.vx || 0, vy: b.vy || 0,
-                // Visual Properties
-                type: b.type,
-                timerShow: b.timerShow,
-                image: b.image, // If it has an image
-                canInteract: b.canInteract,
-                openLockedDoors: b.openLockedDoors,
-                openRedDoors: b.openRedDoors,
-                openSecretRooms: b.openSecretRooms,
-                baseR: b.baseR, maxR: b.maxR,
-                explosionDuration: b.explosionDuration
-            }));
+            Globals.levelMap[currentCoord].savedBombs = activeBombs.map(b => ({ ...b }));
             log(`Saved ${activeBombs.length} bombs in ${currentCoord}`);
         } else {
             Globals.levelMap[currentCoord].savedBombs = null;
@@ -278,26 +261,7 @@ export function changeRoom(dx, dy) {
                 return;
             }
 
-            Globals.bombs.push({
-                x: sb.x, y: sb.y,
-                explodeAt: sb.explodeAt, // Restore absolute
-                maxTimer: sb.maxTimer,
-                damage: sb.damage, radius: sb.radius,
-                color: sb.color,
-                ownerType: sb.ownerType,
-                vx: sb.vx, vy: sb.vy,
-                exploded: false,
-                // Restore Visuals & Props
-                type: sb.type,
-                timerShow: sb.timerShow,
-                image: sb.image,
-                canInteract: sb.canInteract,
-                openLockedDoors: sb.openLockedDoors,
-                openRedDoors: sb.openRedDoors,
-                openSecretRooms: sb.openSecretRooms,
-                baseR: sb.baseR || 15, maxR: sb.maxR || 100,
-                explosionDuration: sb.explosionDuration || 300
-            });
+            Globals.bombs.push({ ...sb });
         });
         log(`Restored ${Globals.bombs.length} bombs in ${nextCoord}`);
     }

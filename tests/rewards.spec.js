@@ -216,3 +216,30 @@ test('bullet modifiers come with you to the next gun, and are never added twice'
     expect(await look()).toEqual([geometry, false, geoDamage, false]);
     expect(errors).toEqual([]);
 });
+
+test('a remote bomb still goes off with Space after you leave the room and come back', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    await pickUp(page, 'rewards/items/bombs/remote.json');
+    const r = await page.evaluate(async () => {
+        const at = p => import(`/assets/js/modules/${p}.js`);
+        const { Globals } = await at('Globals'), B = await at('Bombs'), R = await at('Rooms');
+        Globals.player.invuln = true;
+        const [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([x, y]) => Globals.levelMap[`${x},${y}`]);
+        Globals.bombs = [];
+        Object.assign(Globals.player, { x: Globals.canvas.width / 2, y: Globals.canvas.height / 2, lastBomb: 0 });
+        const dropped = await B.dropBomb();
+        const before = JSON.stringify(Globals.bombs[0]);
+        R.changeRoom(dx, dy);
+        const away = Globals.bombs.length;
+        R.changeRoom(-dx, -dy);
+        const same = JSON.stringify(Globals.bombs[0]) === before;
+        return { dropped, away, same };
+    });
+    expect(r).toEqual({ dropped: true, away: 0, same: true });
+    await page.keyboard.down('Space');
+    await page.waitForFunction(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); return !Globals.bombs.length || Globals.bombs[0].exploding; }, null, { timeout: 4000 });
+    await page.keyboard.up('Space');
+    expect(errors).toEqual([]);
+});
