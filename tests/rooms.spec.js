@@ -196,3 +196,45 @@ test('walking the golden path of Level 6 with layouts: no errors, nobody stuck i
     expect(stuck).toEqual([]);
     expect(errors).toEqual([]);
 });
+
+test('square enemies keep their corners out of walls', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    await page.waitForTimeout(2300); // room freeze
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const E = await import('/assets/js/modules/Enemies.js');
+        const wall = { type: 'wall', x: 400, y: 100, w: 100, h: 150 };
+        Globals.roomData.obstacles = [wall];
+        Globals.enemies = [];
+        Globals.bombs = [];
+        E.spawnEnemyAt('grunt', 300, 330, { shape: 'square', size: 60, speed: 3, hp: 1000 });
+        const en = Globals.enemies[0];
+        const p = Globals.player;
+        p.hp = 99;
+        let worst = 0, travelled = 0;
+        const end = Date.now() + 2500;
+        while (Date.now() < end) {
+            // Keep the player on the far side of the corner, so the enemy rubs along the wall
+            p.x = 560; p.y = 150; p.invulnUntil = Date.now() + 1000;
+            await new Promise(res => requestAnimationFrame(res));
+            const ox = Math.min(en.x + en.size, wall.x + wall.w) - Math.max(en.x - en.size, wall.x);
+            const oy = Math.min(en.y + en.size, wall.y + wall.h) - Math.max(en.y - en.size, wall.y);
+            worst = Math.max(worst, Math.min(ox, oy));
+            travelled = Math.max(travelled, Math.hypot(en.x - 300, en.y - 330));
+        }
+        return { worst, travelled };
+    });
+    expect(r.travelled).toBeGreaterThan(50);
+    expect(r.worst).toBeLessThanOrEqual(0.01);
+});
+
+test('rooms with an enemy too big for the gaps stay open', async ({ page }) => {
+    await openGame(page);
+    await loadLevel(page, 5);
+    const { rooms } = await sampleRooms(page, 100);
+    const big = rooms.filter(r => /big_enemy/.test(r.id));
+    expect(big.length).toBeGreaterThan(10);
+    expect(big.filter(r => r.obstacles.length)).toEqual([]);
+    expect(rooms.some(r => r.obstacles.length)).toBe(true);
+});

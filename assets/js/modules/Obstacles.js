@@ -10,7 +10,7 @@
 import { Globals } from './Globals.js';
 import { BOUNDARY } from './Constants.js';
 import { takeDamage } from './Entities.js';
-import { LAYOUTS } from './RoomLayouts.js';
+import { LAYOUTS, LANE } from './RoomLayouts.js';
 
 export { LAYOUTS };
 
@@ -32,43 +32,57 @@ function circleHits(o, x, y, r) {
     return (x - cx) ** 2 + (y - cy) ** 2 < r * r;
 }
 
-// Would a circle at (x, y) with radius r overlap an obstacle?
+// A square that reaches r either side of (x, y)
+function boxHits(o, x, y, r) {
+    return x + r > o.x && x - r < o.x + o.w && y + r > o.y && y - r < o.y + o.h;
+}
+
+// Squares and triangles are drawn right out to their corners, so a circle of the same size would
+// let the corners poke into walls. They use a box against obstacles; other shapes fit in the circle.
+export function isBoxy(en) {
+    return en?.shape === 'square' || en?.shape === 'triangle';
+}
+
+// Would a circle (or a box, if box is true) at (x, y) with radius r overlap an obstacle?
 // kind: 'player' (walls, crates), 'enemy' (walls, crates, pits), 'shot' (walls, crates)
-export function obstacleAt(x, y, r, kind = 'player') {
+export function obstacleAt(x, y, r, kind = 'player', box = false) {
+    const hits = box ? boxHits : circleHits;
     for (const o of getObstacles()) {
         if (kind === 'shot' && !blocksShots(o)) continue;
         if (kind === 'player' && o.type === 'pit') continue;
         if (kind === 'enemy' && !blocksMovers(o)) continue;
-        if (circleHits(o, x, y, r)) return o;
+        if (hits(o, x, y, r)) return o;
     }
     return null;
 }
 
-export function isBlocked(x, y, r, kind = 'player') {
-    return !!obstacleAt(x, y, r, kind);
+export function isBlocked(x, y, r, kind = 'player', box = false) {
+    return !!obstacleAt(x, y, r, kind, box);
 }
 
-// Push a circle out of any obstacle it overlaps. Returns true if it moved.
-export function pushOut(obj, r, kind = 'player') {
+// Push a circle (or box) out of any obstacle it overlaps. Returns true if it moved.
+export function pushOut(obj, r, kind = 'player', box = false) {
     let moved = false;
     for (let pass = 0; pass < 3; pass++) {
-        const o = obstacleAt(obj.x, obj.y, r, kind);
+        const o = obstacleAt(obj.x, obj.y, r, kind, box);
         if (!o) break;
         const [cx, cy] = closest(o, obj.x, obj.y);
         let dx = obj.x - cx, dy = obj.y - cy;
         let d = Math.hypot(dx, dy);
-        if (d < 0.001) {
-            // Centre is inside the rectangle: leave by the nearest side
+        if (box || d < 0.001) {
+            // A box, or a centre inside the rectangle: leave by the nearest side
             // (only by a side that opens into the room, not one against the room's wall)
             const W = Globals.canvas?.width || 800, H = Globals.canvas?.height || 600;
+            // Enemies may lean half their size into the room's own walls (see clampX in Enemies.js)
+            const m = box ? r / 2 : 0;
             const exits = [
-                { d: obj.x - o.x, ok: o.x - r > BOUNDARY, go: () => { obj.x = o.x - r; } },
-                { d: o.x + o.w - obj.x, ok: o.x + o.w + r < W - BOUNDARY, go: () => { obj.x = o.x + o.w + r; } },
-                { d: obj.y - o.y, ok: o.y - r > BOUNDARY, go: () => { obj.y = o.y - r; } },
-                { d: o.y + o.h - obj.y, ok: o.y + o.h + r < H - BOUNDARY, go: () => { obj.y = o.y + o.h + r; } },
+                { d: obj.x - o.x, ok: o.x - r - m > BOUNDARY, go: () => { obj.x = o.x - r; } },
+                { d: o.x + o.w - obj.x, ok: o.x + o.w + r + m < W - BOUNDARY, go: () => { obj.x = o.x + o.w + r; } },
+                { d: obj.y - o.y, ok: o.y - r - m > BOUNDARY, go: () => { obj.y = o.y - r; } },
+                { d: o.y + o.h - obj.y, ok: o.y + o.h + r + m < H - BOUNDARY, go: () => { obj.y = o.y + o.h + r; } },
             ].filter(e => e.ok).sort((a, b) => a.d - b.d);
             if (exits.length) exits[0].go();
-            else { const p = freeSpot(obj.x, obj.y, r, kind); obj.x = p.x; obj.y = p.y; }
+            else { const p = freeSpot(obj.x, obj.y, r, kind, box); obj.x = p.x; obj.y = p.y; }
         } else {
             obj.x = cx + (dx / d) * (r + 0.5);
             obj.y = cy + (dy / d) * (r + 0.5);
@@ -79,13 +93,13 @@ export function pushOut(obj, r, kind = 'player') {
 }
 
 // Steering push away from nearby obstacles (for enemy movement), like the room-wall push
-export function avoidance(x, y, r, range = 30) {
+export function avoidance(x, y, r, range = 30, box = false) {
     let ax = 0, ay = 0;
     for (const o of getObstacles()) {
         if (!blocksMovers(o)) continue;
         const [cx, cy] = closest(o, x, y);
         const dx = x - cx, dy = y - cy;
-        const d = Math.hypot(dx, dy) - r;
+        const d = (box ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy)) - r;
         if (d < range && d > -r) {
             const push = (range - Math.max(0, d)) / range;
             const len = Math.hypot(dx, dy) || 1;
@@ -97,8 +111,8 @@ export function avoidance(x, y, r, range = 30) {
 }
 
 // Find a free spot near (x, y) for something of radius r (spawns, drops)
-export function freeSpot(x, y, r, kind = 'enemy') {
-    if (!isBlocked(x, y, r, kind)) return { x, y };
+export function freeSpot(x, y, r, kind = 'enemy', box = false) {
+    if (!isBlocked(x, y, r, kind, box)) return { x, y };
     const w = Globals.canvas?.width || 800, h = Globals.canvas?.height || 600;
     for (let ring = 1; ring < 40; ring++) {
         const dist = ring * 15;
@@ -106,7 +120,7 @@ export function freeSpot(x, y, r, kind = 'enemy') {
             const ang = (a / 16) * Math.PI * 2;
             const nx = x + Math.cos(ang) * dist, ny = y + Math.sin(ang) * dist;
             if (nx < BOUNDARY + r || ny < BOUNDARY + r || nx > w - BOUNDARY - r || ny > h - BOUNDARY - r) continue;
-            if (!isBlocked(nx, ny, r, kind)) return { x: nx, y: ny };
+            if (!isBlocked(nx, ny, r, kind, box)) return { x: nx, y: ny };
         }
     }
     return { x, y };
@@ -118,7 +132,7 @@ export function relocateOutOfObstacles(list, kind = 'enemy') {
     (list || []).forEach(e => {
         if (!e || e.type === 'ghost' || e.type === 'ghost_trophy') return;
         const r = (e.size || 15);
-        const p = freeSpot(e.x, e.y, r, kind);
+        const p = freeSpot(e.x, e.y, r, kind, isBoxy(e));
         e.x = p.x; e.y = p.y;
     });
 }
@@ -163,7 +177,7 @@ export function updateObstacles() {
 
     (Globals.enemies || []).forEach(en => {
         if (en.isDead || en.type === 'ghost' || en.type === 'ghost_trophy' || en.flying) return;
-        pushOut(en, en.size || 15, 'enemy');
+        pushOut(en, en.size || 15, 'enemy', isBoxy(en));
     });
     (Globals.groundItems || []).forEach(it => pushOut(it, 12, 'enemy'));
     (Globals.bombs || []).forEach(b => {
@@ -233,10 +247,22 @@ export function drawObstacles() {
     ctx.restore();
 }
 
+// Half-width of the biggest enemy a room can spawn
+export function biggestEnemy(room) {
+    const config = Globals.gameData?.enemyConfig || {};
+    const scale = v => config.variantStats?.[v]?.size || 1;
+    return Math.max(0, ...(room.enemies || []).map(g => {
+        const base = Globals.enemyTemplates?.[g.type]?.size || 25;
+        const random = g.randomise || g.randomiseVariant;
+        return base * (random ? Math.max(1, ...(config.variants || []).map(scale)) : scale(g.variant));
+    }));
+}
+
 // Give a generated room a random layout from the level's "layouts" list.
 // "layoutChance" (default 0.6) is the chance a room gets one at all.
 export function applyLayout(room, level = Globals.gameData, rnd = () => Globals.random()) {
     if (!room || Array.isArray(room.obstacles) || room.noLayout) return room;
+    if (biggestEnemy(room) > LANE) return room; // too big to get past the walls: keep the room open
     const names = (level?.layouts || []).filter(n => LAYOUTS[n]);
     if (!names.length) return room;
     const chance = level.layoutChance ?? 0.6;
