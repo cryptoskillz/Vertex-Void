@@ -7,13 +7,16 @@
 //                      chances above common are multiplied by 1 + (hardness - pivot) * perPoint, clamped to [min, max]
 //   bonuses          - per-room bonuses { speedy|perfect|noDamage|shooter: { mult, maxDrop } } built from roomClear.tiers
 //   key              - key bonus table; a room's "keyBonus" multiplies its chances
-//   speedGoal        - when a room sets no speedGoal (or 0): base + perHp * the room's total enemy hp (ms)
+//   speedGoal        - when a room sets no speedGoal (or 0): base + perHp * the room's total enemy hp (ms).
+//                      A gauntlet counts its full set of minions; a rush room adds up all its waves and delays
 import { Globals } from './Globals.js';
+import { rushWaves, effectiveHardness } from './RushWaves.js';
 
 const RARITIES = ['common', 'uncommon', 'rare', 'legendary'];
 
 const rewardsConfig = () => Globals.gameData?.rewards || {};
-export const roomHardness = (room = Globals.roomData) => Number(room?.hardness) || 0;
+// A rush room counts as harder than its JSON says (see RushWaves.js)
+export const roomHardness = (room = Globals.roomData) => effectiveHardness(room);
 
 // The drop table for clearing a room
 export function roomClearDrops(room = Globals.roomData) {
@@ -94,13 +97,32 @@ export function speedGoalFor(room = Globals.roomData) {
     return room._speedGoal || 0;
 }
 
+// Health of an enemy type, before it spawns
+function templateHp(type, variant, mode) {
+    const cfg = Globals.gameData?.enemyConfig || {};
+    const hp = Globals.enemyTemplates?.[type]?.hp || 0;
+    return hp * (cfg.variantStats?.[variant]?.hp || 1) * (mode === 'angry' ? cfg.modeStats?.angry?.hp || 1 : 1);
+}
+
+// The minions a gauntlet can have out at once have to be beaten too
+function minionHp(spawner) {
+    if (!spawner) return 0;
+    const list = (spawner.spawns || []).map(s => typeof s === 'string' ? { type: s } : s);
+    const each = list.length ? list.reduce((sum, s) => sum + templateHp(s.type, s.variant, s.mode), 0) / list.length : templateHp('grunt');
+    return (spawner.maxMinions ?? 6) * each;
+}
+
 // Work out a room's speed goal from the enemies that just spawned (only if it sets none itself)
 export function setAutoSpeedGoal(room = Globals.roomData, enemies = Globals.enemies) {
     const cfg = rewardsConfig().speedGoal;
     if (!room || room.speedGoal > 0 || room._speedGoal !== undefined || !cfg) return;
     const hp = (enemies || []).filter(e => e && !e.isDead && e.type !== 'ghost')
-        .reduce((sum, e) => sum + (e.maxHp || e.hp || 0), 0);
+        .reduce((sum, e) => sum + (e.maxHp || e.hp || 0) + minionHp(e.spawner), 0);
     if (hp <= 0) return;
+    const goal = waveHp => (cfg.base ?? 4000) + (cfg.perHp ?? 150) * waveHp;
+    // Later waves of a rush haven't spawned yet, so go by their entries, plus the wait before each
+    const later = rushWaves(room).slice(1).reduce((ms, wave) => ms + (room.rush.delay ?? 1500) + goal(wave.reduce((sum, g) =>
+        sum + (g.count ?? 1) * (templateHp(g.type, g.variant, g.mode) + minionHp(g.modifiers?.spawner || Globals.enemyTemplates?.[g.type]?.spawner)), 0)), 0);
     const round = cfg.roundTo || 1000;
-    room._speedGoal = Math.round(((cfg.base ?? 4000) + (cfg.perHp ?? 150) * hp) / round) * round;
+    room._speedGoal = Math.round((goal(hp) + later) / round) * round;
 }

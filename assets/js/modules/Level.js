@@ -1,3 +1,4 @@
+import { enemyEntries } from './RushWaves.js';
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 import { applyLayout } from './Obstacles.js';
@@ -60,7 +61,7 @@ export function pickNormalTemplate(pool, depth = 0, uses = new Map()) {
 
 // Does the room place anything at fixed x/y? Those rooms keep their authored size unless they list sizes
 function hasFixedPositions(room) {
-    return JSON.stringify([room.enemies || [], room.switches || [], room.chests || [], room.obstacles || []]).includes('"x"');
+    return JSON.stringify([enemyEntries(room), room.switches || [], room.chests || [], room.obstacles || []]).includes('"x"');
 }
 
 // Give a room instance one of its size variants: its own "sizes" list, or the level's
@@ -86,7 +87,7 @@ export function applySizeVariant(room, template = room) {
         if (typeof o.y === 'number') o.y = Math.round(o.y * sy);
         Object.keys(o).forEach(k => { if (o[k] && typeof o[k] === 'object') scale(o[k]); });
     };
-    [room.enemies, room.switches, room.chests].forEach(scale);
+    [room.enemies, room.switches, room.chests, room.rush?.waves].forEach(scale);
     // Authored obstacles stretch with the room
     (room.obstacles || []).forEach(o => {
         o.x = Math.round(o.x * sx); o.y = Math.round(o.y * sy);

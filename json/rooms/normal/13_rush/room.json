@@ -1,0 +1,82 @@
+{
+    "name": "Rush",
+    "description": "Three waves. Clear them all.",
+    "hardness": 5,
+    "keyBonus": 1.0,
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 800,
+    "height": 600,
+    "enemies": [],
+    "rush": {
+        "delay": 1500,
+        "waves": [
+            [
+                {
+                    "type": "grunt",
+                    "variant": "medium",
+                    "shape": "circle",
+                    "count": 3,
+                    "moveType": {}
+                }
+            ],
+            [
+                {
+                    "type": "gauntlet",
+                    "count": 1,
+                    "x": 400,
+                    "y": 170,
+                    "moveType": {
+                        "type": "static"
+                    }
+                },
+                {
+                    "type": "grunt",
+                    "variant": "speedy",
+                    "shape": "triangle",
+                    "count": 1,
+                    "moveType": {}
+                }
+            ],
+            [
+                {
+                    "type": "grunt",
+                    "variant": "large",
+                    "shape": "square",
+                    "count": 2,
+                    "moveType": {}
+                },
+                {
+                    "type": "grunt",
+                    "variant": "speedy",
+                    "shape": "triangle",
+                    "count": 2,
+                    "moveType": {}
+                },
+                {
+                    "type": "grunt",
+                    "variant": "gunner",
+                    "shape": "square",
+                    "count": 1,
+                    "moveType": {}
+                }
+            ]
+        ]
+    }
+}

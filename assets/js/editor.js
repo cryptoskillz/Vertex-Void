@@ -103,6 +103,8 @@ window.onload = async function () {
     document.getElementById('roomHardness').addEventListener('change', updateRoomConfig);
     document.getElementById('roomSizes').addEventListener('change', updateRoomConfig);
     document.getElementById('roomNoLayout').addEventListener('change', updateRoomConfig);
+    document.getElementById('rushWaves').addEventListener('change', updateRoomConfig);
+    document.getElementById('rushDelay').addEventListener('change', updateRoomConfig);
     document.querySelectorAll('#obstacleTools button').forEach(btn => {
         btn.addEventListener('click', () => {
             obstacleTool = btn.dataset.tool;
@@ -152,6 +154,11 @@ function updateRoomConfig() {
     const sizes = parseSizes(document.getElementById('roomSizes').value);
     if (sizes.length) roomData.sizes = sizes; else delete roomData.sizes;
     if (document.getElementById('roomNoLayout').checked) roomData.noLayout = true; else delete roomData.noLayout;
+    // Rush: a number of waves, or wave lists written in the JSON (kept as they are)
+    const custom = Array.isArray(roomData.rush?.waves) ? roomData.rush.waves : null;
+    const waves = custom || parseInt(document.getElementById('rushWaves').value) || 0;
+    const delay = parseInt(document.getElementById('rushDelay').value);
+    if (custom || waves > 1) roomData.rush = { delay: delay >= 0 ? delay : 1500, waves }; else delete roomData.rush;
     if (!roomData.speedGoal) delete roomData.speedGoal; // 0 = worked out from the enemies in game
 
     // Room-clear drops come from hardness unless the room has its own table
@@ -638,11 +645,11 @@ function renderRewardPreview() {
         if (!parts.length) return 'nothing';
         return parts.join(', ') + (t.maxDrop ? ` (max ${t.maxDrop})` : '');
     };
-    const h = Number(roomData.hardness) || 0;
-    const room = { ...roomData, hardness: h };
+    const room = { ...roomData, hardness: Number(roomData.hardness) || 0 };
+    const h = rewardsLib.roomHardness(room);
     if (!custom) delete room.item;
     el.innerHTML = [
-        `<b>Hardness ${h}</b>${custom ? ' (custom drops)' : ''}`,
+        `<b>Hardness ${h}</b>${h !== room.hardness ? ` (${room.hardness} + rush waves)` : ''}${custom ? ' (custom drops)' : ''}`,
         `Clear: ${fmt(rewardsLib.roomClearDrops(room))}`,
         `Speedy: ${fmt(rewardsLib.bonusDrops('speedy', room))}; time ${roomData.speedGoal > 0 ? (roomData.speedGoal / 1000) + 's' : 'auto from enemy health'}`,
         `Streaks of rooms this hard:`,
@@ -1108,6 +1115,11 @@ function processLoadedRoom(data) {
     document.getElementById('roomHardness').value = roomData.hardness ?? 1;
     document.getElementById('roomSizes').value = (roomData.sizes || []).map(([w, h]) => `${w}x${h}`).join(', ');
     document.getElementById('roomNoLayout').checked = !!roomData.noLayout;
+    const customWaves = Array.isArray(roomData.rush?.waves);
+    document.getElementById('rushWaves').value = customWaves ? roomData.rush.waves.length : (roomData.rush?.waves || 0);
+    document.getElementById('rushWaves').disabled = customWaves;
+    document.getElementById('rushDelay').value = roomData.rush?.delay ?? 1500;
+    document.getElementById('rushNote').innerText = customWaves ? `${roomData.rush.waves.length} custom waves (edit in JSON)` : '';
     const hasOwnDrops = !!roomData.item && ['common', 'uncommon', 'rare', 'legendary'].some(r => (roomData.item[r]?.dropChance || 0) > 0);
     document.getElementById('roomCustomDrops').checked = hasOwnDrops;
     renderRewardPreview();

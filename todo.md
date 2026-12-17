@@ -36,7 +36,7 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 - [ ] Level 6: golden-path maze ("7-4"); room names end in "deja vu". `levels/6.json` has `"type": "maze"`, but nothing reads it yet.
 - [ ] Level 7: Ghost chase.
 - [ ] Level 8: Crazy rooms (see special rooms).
-- [ ] Level 9: Boss rush.
+- [ ] Level 9: Boss rush. (Boss rush = a rush room whose waves are bosses. First: killing a boss turns on `bossKilled`, which doubles every later enemy's stats and resets the other rooms; that has to wait for the last wave.)
 - [ ] Level 10: final level. Clearing it unlocks Permanence Mode (sweet modifiers, but the whole game gets harder).
 - [ ] Move the ending: boss6 is currently the final boss (`completedItMate: true`, `nextLevel` points at 4.json) and `levelCount` is 6.
 - [ ] Final boss: Transformer (square, circle, 4 rectangles; shoot off the limbs).
@@ -62,7 +62,7 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 - [ ] Finish the game without killing anyone → Pacifist Gun.
 
 ## Rooms & level generation
-- [x] Room variety (Dec 2026): hardness-weighted picks that ramp with depth and avoid repeats, size variants (`sizes` / level `roomSizes`), obstacles (wall, crate, pit) with layout presets (level `layouts`, `layoutChance`), and the room editor draws obstacles and loads every room folder. Levels 1–3 left plain.
+- [x] Room variety (Dec 2026): hardness-weighted picks that ramp with depth and avoid repeats, size variants (`sizes` / level `roomSizes`), obstacles (wall, crate, pit, spike) with layout presets (level `layouts`, `layoutChance`), and the room editor draws obstacles and loads every room folder. Levels 1–3 left plain.
 - [x] Rewards fair for hardness (Dec 2026): hardness ladder for room-clear drops, bonuses sized by the streak's hardness, speedy timer from enemy health, key bonus fixed (read the wrong key), editor reward preview. Room hardness re-rated from enemy stats.
 - [ ] Puzzle rooms: switches + push blocks onto plates (needs obstacles, now built). Feeds the pacifist route.
 - [ ] Dark rooms (light radius around the player) and room modifiers mixed into normal rooms (dark, reversed, fast bullets).
@@ -71,6 +71,7 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 - [ ] Max special rooms per level (attribute).
 - [ ] Special rooms:
   - [x] Gauntlet: enemies keep spawning. Built as an enemy type (`json/enemies/gauntlet.json`): a spawn pad on the floor that makes minions until it is destroyed.
+  - [x] Rush room: waves of enemies, doors locked until the last wave is dead (room JSON `rush`, see `RushWaves.js`).
   - [ ] Scroll: extra-large room you scroll through.
   - [ ] Large: grows every tick until you can't move.
   - [ ] Small: shrinks; if you don't kill everything before it reaches nothing, you die.

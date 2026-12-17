@@ -13,6 +13,7 @@ import { Globals } from './Globals.js';
 import { BOUNDARY } from './Constants.js';
 import { takeDamage } from './Entities.js';
 import { LAYOUTS, LANE } from './RoomLayouts.js';
+import { enemyEntries } from './RushWaves.js';
 
 export { LAYOUTS };
 
@@ -288,7 +289,7 @@ function drawSpikes(ctx, o, t) {
 export function biggestEnemy(room) {
     const config = Globals.gameData?.enemyConfig || {};
     const scale = v => config.variantStats?.[v]?.size || 1;
-    return Math.max(0, ...(room.enemies || []).map(g => {
+    return Math.max(0, ...enemyEntries(room).map(g => {
         const base = Globals.enemyTemplates?.[g.type]?.size || 25;
         const random = g.randomise || g.randomiseVariant;
         return base * (random ? Math.max(1, ...(config.variants || []).map(scale)) : scale(g.variant));

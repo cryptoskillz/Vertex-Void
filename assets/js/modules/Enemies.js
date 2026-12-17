@@ -13,6 +13,7 @@ import { spawnUnlockItem, spawnRoomRewards, spawnCurrencyShard, calculateShardDr
 import { spawnBullet, spawnBulletShards } from './Weapons.js';
 import { trophyCollection, layoutTrophyGrid, maxKillsFor, wantedPosterShown } from './Trophies.js';
 import { isBlocked as obstacleBlocks, avoidance as obstacleAvoidance, isBoxy, relocateOutOfObstacles } from './Obstacles.js';
+import { rushWaves, rushPending } from './RushWaves.js';
 
 // Functions will be appended below
 
@@ -544,9 +545,13 @@ export function spawnEnemies() {
     }
 
     // Use roomData.enemies if defined (array of {type, count}), otherwise fallback
-    if (Globals.roomData.enemies && Array.isArray(Globals.roomData.enemies)) {
-        log(`Spawning enemies for room: ${Globals.roomData.name}`, Globals.roomData.enemies);
-        Globals.roomData.enemies.forEach(group => spawnGroup(group, freezeUntil));
+    // A rush room starts with its first wave
+    const waves = rushWaves(Globals.roomData);
+    if (waves.length) Globals.roomData._rush = { wave: 1 };
+    const entries = waves[0] || Globals.roomData.enemies;
+    if (entries && Array.isArray(entries)) {
+        log(`Spawning enemies for room: ${Globals.roomData.name}`, entries);
+        entries.forEach(group => spawnGroup(group, freezeUntil));
     } else {
         // Fallback: Random Grunts
         // FILTER: Don't spawn special enemies (Boss, Ghost) as randoms
@@ -612,6 +617,47 @@ export function finishSpawn(list) {
             }
         }
     });
+}
+
+// --- RUSH ROOMS: start the next wave a moment after the last one is dead ---
+export function updateRush(now = Date.now()) {
+    const room = Globals.roomData;
+    if (!rushPending(room) || now < (Globals.roomFreezeUntil || 0)) return;
+    if (Globals.enemies.some(en => !en.isDead && !en.indestructible && en.type !== 'ghost')) return;
+
+    const rush = room._rush, waves = rushWaves(room);
+    if (!rush.nextAt) {
+        rush.nextAt = now + (room.rush.delay ?? 1500);
+        const el = Globals.elements.perfect;
+        if (el) {
+            el.innerText = `WAVE ${rush.wave + 1}/${waves.length}`;
+            el.style.display = 'block';
+            el.style.animation = 'none';
+            el.offsetHeight; /* trigger reflow */
+            el.style.animation = null;
+            setTimeout(() => el.style.display = 'none', 2000);
+        }
+        return;
+    }
+    if (now < rush.nextAt) return;
+
+    rush.nextAt = null;
+    const p = Globals.player;
+    const wave = waves[rush.wave++].flatMap(group => {
+        const fixed = [group, group.moveType || {}].some(o => o.x || o.y);
+        const spawned = spawnGroup(group, now + 700); // frozen (drawn white) for a moment: the spawn flash
+        // Nobody appears on top of the player
+        if (!fixed) spawned.forEach(en => {
+            for (let i = 0; i < 20 && Math.hypot(en.x - p.x, en.y - p.y) < en.size + 120; i++) {
+                en.x = Math.random() * (Globals.canvas.width - 60) + 30;
+                en.y = Math.random() * (Globals.canvas.height - 60) + 30;
+            }
+        });
+        return spawned;
+    });
+    finishSpawn(wave);
+    relocateOutOfObstacles(wave);
+    log(`Rush wave ${rush.wave}/${waves.length}: ${wave.length} enemies`);
 }
 
 // --- GAUNTLET: a spawn pad on the floor that makes enemies until it is destroyed ---
@@ -1252,7 +1298,7 @@ export function updateEnemies() {
 
     const isMatrixRoom = Globals.roomData._type === 'matrix' || Globals.roomData.name === "Guns Lots of Guns";
 
-    if (Globals.roomData.isBoss && activeThreats.length === 0 && !Globals.portal.active && !isMatrixRoom) {
+    if (Globals.roomData.isBoss && activeThreats.length === 0 && !rushPending(Globals.roomData) && !Globals.portal.active && !isMatrixRoom) {
         Globals.portal.active = true;
         Globals.portal.scrapping = false; // Reset flags
         Globals.portal.finished = false;

@@ -11,7 +11,9 @@ import { spawnEnemies, spawnRoomRewards } from './Entities.js';
 import { spawnChests } from './Chests.js';
 import { spawnSwitches } from './Switches.js';
 import { relocateOutOfObstacles } from './Obstacles.js';
-import { roomClearDrops, bonusDrops, keyBonusDrops, streakHardness, speedGoalFor, setAutoSpeedGoal } from './Rewards.js';
+import { updateRush } from './Enemies.js';
+import { enemyEntries, rushPending } from './RushWaves.js';
+import { roomClearDrops, bonusDrops, keyBonusDrops, roomHardness, streakHardness, speedGoalFor, setAutoSpeedGoal } from './Rewards.js';
 
 // Position player on opposite side of door (exactly on the boundary and centered on the DOOR)
 export function spawnPlayer(dx, dy, data) {
@@ -648,6 +650,8 @@ export function isRoomLocked() {
         return false;
     }
 
+    if (rushPending(Globals.roomData)) return true; // more waves to come
+
     const aliveEnemies = Globals.enemies.filter(en => !en.isDead && !en.indestructible);
 
     // 1. Any normal enemy -> LOCK
@@ -664,6 +668,8 @@ export function isRoomLocked() {
 Globals.isRoomLocked = isRoomLocked;
 
 export function updateRoomLock() {
+    updateRush();
+
     // --- 2. ROOM & LOCK STATUS ---
     const roomLocked = isRoomLocked();
 
@@ -792,7 +798,7 @@ export function updateRoomLock() {
 
         // --- PERFECT BONUS (STREAK) ---
         // Check if no damage taken in this room AND room had enemies
-        const hasCombat = Globals.roomData.enemies && Globals.roomData.enemies.some(e => (e.count || 0) > 0);
+        const hasCombat = enemyEntries(Globals.roomData).some(e => (e.count ?? 1) > 0);
 
         // Accuracy Check: No Missed Shots (hits >= bullets)
         // Note: Using >= to allow for piercing/explosions counting > 100% which is fine.
@@ -801,7 +807,7 @@ export function updateRoomLock() {
         // --- PERFECT STREAK ---
         // Each streak remembers the hardness of the rooms in it; its bonus is sized by their average
         const streakRooms = Globals.streakHardness || (Globals.streakHardness = { perfect: [], noDamage: [], shooter: [] });
-        const roomH = Number(Globals.roomData.hardness) || 0;
+        const roomH = roomHardness(Globals.roomData);
         if (!Globals.player.tookDamageInRoom && hasCombat && perfectAccuracy) {
             Globals.perfectRoomCount++;
             Globals.perfectRoomSessionCount++;
