@@ -82,9 +82,8 @@ export function spawnFloatingText(x, y, text, color = "white", type = "normal", 
 
     // throttle: if text exists, don't spawn another immediately 
     // (unless we want stacking? For now, keep existing logic to prevent spam)
-    if (Globals.floatingTexts.length > 0) {
-        // Optional: if different text, maybe replace?
-        // For now, strict throttling.
+    // Speech bubbles don't hold back game messages, or chatty ghosts would hide "No House Key!"
+    if (Globals.floatingTexts.some(ft => isSpeech || ft.type !== 'speech')) {
         return;
     }
 
@@ -99,7 +98,7 @@ export function spawnFloatingText(x, y, text, color = "white", type = "normal", 
         type: actualType,
         life: life,
         decay: isSpeech ? 1 / (speechSeconds * 60) : 0.02,
-        vy: isSpeech ? -0.5 : -1, // Speech floats slower
+        vy: isSpeech ? -0.5 : (typeof type === 'number' ? 0 : -1), // Speech floats slower; timed prompts stay put to be read
         target: target // Store target for following
     });
 }

@@ -67,6 +67,12 @@ export function spawnSwitches(roomData) {
     });
 }
 
+// Is the player standing on a switch that Space buys from?
+export function onUpgradeSwitch() {
+    const p = Globals.player;
+    return !!p && Globals.switches.some(s => s.action === 'upgrade' && Math.hypot(p.x - s.x, p.y - s.y) < s.size);
+}
+
 export function updateSwitches() {
     Globals.switches.forEach(s => {
         if (s.cooldown > 0) s.cooldown--;
@@ -79,6 +85,16 @@ export function updateSwitches() {
 
         // Visual Press State (Down if player is on it)
         s.isPressed = (dist < s.size);
+
+        // Upgrades: standing on one only selects it. Space pays, and holding Space keeps paying.
+        // Space must go down while on the switch, so walking over with it held spends nothing.
+        if (s.action === 'upgrade') {
+            if (!Globals.spaceHeld) s.ready = s.isPressed;
+            else if (!s.isPressed) s.ready = false;
+            else if (s.ready && s.cooldown <= 0 && !handleUpgradeSwitch(s)) s.ready = false; // couldn't pay: wait for a new press
+            if (!s.isPressed) s.state = 'idle';
+            return;
+        }
 
         // Activation Distance (Step on)
         if (s.isPressed && s.state === 'idle' && s.cooldown <= 0) {
@@ -93,11 +109,6 @@ export function updateSwitches() {
 }
 
 function activateSwitch(s) {
-    if (s.action === 'upgrade') {
-        handleUpgradeSwitch(s);
-        return;
-    }
-
     // Check Cost
     if (s.rerollCost > 0) {
         const cost = s.rerollCost;
@@ -228,6 +239,7 @@ function rerollShop(s) {
     }
 }
 
+// One payment towards an upgrade. Returns false if nothing was paid.
 function handleUpgradeSwitch(s) {
     // 1. Check if maxed
     if (s.modify && s.modify.attr) {
@@ -249,7 +261,7 @@ function handleUpgradeSwitch(s) {
             spawnFloatingText(s.x, s.y - 20, "MAX LEVEL REACHED", "#95a5a6");
             s.cooldown = 60;
             if (SFX && SFX.cantDoIt) SFX.cantDoIt();
-            return;
+            return false;
         }
     }
 
@@ -274,7 +286,7 @@ function handleUpgradeSwitch(s) {
         spawnFloatingText(s.x, s.y, `Need ${shardType.toUpperCase()} Shards!`, "#e74c3c");
         s.cooldown = 60;
         if (SFX && SFX.cantDoIt) SFX.cantDoIt();
-        return;
+        return false;
     }
 
     // Deduct
@@ -296,7 +308,7 @@ function handleUpgradeSwitch(s) {
     }
 
     s.state = 'active';
-    s.cooldown = 15; // Fast tick when stepping
+    s.cooldown = 15; // Time between payments while Space is held
     if (SFX && SFX.doorUnlocked) SFX.doorUnlocked();
 
     // 3. Check if condition met to drop item
@@ -354,6 +366,7 @@ function handleUpgradeSwitch(s) {
         // Apply visual cooldown so it doesn't instantly retrigger while they pick it up
         s.cooldown = 120;
     }
+    return true;
 }
 
 export function drawSwitches() {
@@ -419,11 +432,20 @@ export function drawSwitches() {
             label += ` (${s.rerollCost} Shards)`;
         }
 
+        // Slide a label sideways if it would run off the edge of the room
+        const drawLabel = (text, ly) => {
+            const half = ctx.measureText(text).width / 2 + 5;
+            ctx.fillText(text, Math.max(half, Math.min(Globals.canvas.width - half, x)), ly);
+        };
         if (isUpgrade && !isMaxed) {
-            ctx.fillText(label, x, y + size / 2 + 12);
-            ctx.fillText(`${s.amountSpent}/${s.defaultCost}`, x, y + size / 2 + 24);
+            drawLabel(label, y + size / 2 + 12);
+            drawLabel(`${s.amountSpent}/${s.defaultCost}`, y + size / 2 + 24);
+            if (s.isPressed) {
+                ctx.fillStyle = '#f1c40f';
+                drawLabel('Press SPACE', y - size / 2 - 8);
+            }
         } else {
-            ctx.fillText(label, x, y + size / 2 + 18);
+            drawLabel(label, y + size / 2 + 18);
         }
     });
     ctx.restore();

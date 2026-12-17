@@ -97,7 +97,8 @@ export function changeRoom(dx, dy) {
                 isMinion: en.isMinion, // made by a gauntlet
                 minionOf: en.minionOf,
                 spawnerId: en.spawnerId,
-                // Add other necessary props if dynamic (e.g. specialized gun config? usually static)
+                // Everything else that makes it this enemy: variant, shape, size, colour, speed, gun, mood, name
+                state: { ...en, gunLoading: undefined, nextSpawnAt: undefined, hitTimer: 0 },
             }));
             Globals.levelMap[currentCoord].cleared = false;
         } else {
@@ -509,6 +510,14 @@ export function changeRoom(dx, dy) {
         } else {
             Globals.enemies = [];
         }
+
+        // The ghost only follows into empty rooms (the trophies don't count as enemies)
+        const occupied = rushPending(Globals.roomData) || Globals.enemies.some(en => !en.isDead && en.type !== 'ghost' && en.type !== 'ghost_trophy');
+        if (Globals.ghostEntry && occupied) {
+            log("The Ghost stays behind: there are enemies in here.");
+            Globals.ghostEntry = null;
+            Globals.roomStartTime = Globals.roomFreezeUntil; // back to the normal ghost timer
+        }
         updateUI();
         renderDebugForm(); // Refresh form for new room
     } else {
@@ -579,7 +588,7 @@ export function updateRoomTransitions(doors, roomLocked) {
         let promptX = Globals.player.x;
 
         // Adjust for edges so text doesn't overlap boundary
-        if (dy === -1) promptY = Globals.player.y + 60; // Top door -> shift text below
+        if (dy === -1) promptY = shrink + 57; // Top door -> just below the player, above the trophy room's header
         if (dx === -1) promptX = Globals.player.x + 120; // Left door -> shift text right
         if (dx === 1) promptX = Globals.player.x - 120; // Right door -> shift text left
 
@@ -590,7 +599,7 @@ export function updateRoomTransitions(doors, roomLocked) {
                 spawnFloatingText(promptX, promptY, "Press SPACE to open Home Room", "#fff", 2);
 
             } else {
-                spawnFloatingText(promptX, promptY, "Need House Key!", "#ff0000", 2);
+                spawnFloatingText(promptX, promptY, "No House Key!", "#ff0000", 2);
             }
         } else if (lockVal === 3) { // Matrix Key
             if (Globals.player.inventory.matrixKey) {
@@ -598,7 +607,7 @@ export function updateRoomTransitions(doors, roomLocked) {
 
 
             } else {
-                spawnFloatingText(promptX, promptY, "Need Matrix Key!", "#ff0000", 2);
+                spawnFloatingText(promptX, promptY, "No Matrix Key!", "#ff0000", 2);
             }
         } else if (lockVal === 1) { // Standard Key
             // Interaction Required (Unified Logic)

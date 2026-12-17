@@ -302,6 +302,17 @@ export function updateBombsPhysics() {
     Globals.bombs.forEach(b => {
         if (b.exploding) return; // Don't move exploding bombs
 
+        // The walls, which move in when the room shrinks
+        const r = b.baseR || 15;
+        const shrink = Globals.roomShrinkSize || 0;
+        const { width: w, height: h } = Globals.canvas;
+        const minX = Math.min(BOUNDARY + shrink + r, w / 2), maxX = w - minX;
+        const minY = Math.min(BOUNDARY + shrink + r, h / 2), maxY = h - minY;
+        if (shrink > 0) { // closing walls push resting bombs along
+            b.x = Math.max(minX, Math.min(maxX, b.x));
+            b.y = Math.max(minY, Math.min(maxY, b.y));
+        }
+
         // Apply Velocity
         if (Math.abs(b.vx) > 0.1 || Math.abs(b.vy) > 0.1) {
             b.x += b.vx;
@@ -317,12 +328,11 @@ export function updateBombsPhysics() {
             if (Math.abs(b.vy) < 0.1) b.vy = 0;
 
             // Wall Collisions (Bounce/Stop)
-            const r = b.baseR || 15;
             const res = -(b.physics?.restitution ?? 0.5);
-            if (b.x < BOUNDARY + r) { b.x = BOUNDARY + r; b.vx *= res; }
-            if (b.x > Globals.canvas.width - BOUNDARY - r) { b.x = Globals.canvas.width - BOUNDARY - r; b.vx *= res; }
-            if (b.y < BOUNDARY + r) { b.y = BOUNDARY + r; b.vy *= res; }
-            if (b.y > Globals.canvas.height - BOUNDARY - r) { b.y = Globals.canvas.height - BOUNDARY - r; b.vy *= res; }
+            if (b.x < minX) { b.x = minX; b.vx *= res; }
+            if (b.x > maxX) { b.x = maxX; b.vx *= res; }
+            if (b.y < minY) { b.y = minY; b.vy *= res; }
+            if (b.y > maxY) { b.y = maxY; b.vy *= res; }
 
             // Bomb vs Enemy Collision (Explode OR Bounce)
             if (b.canInteract?.explodeOnImpact || Math.abs(b.vx) > 0.5 || Math.abs(b.vy) > 0.5) {
@@ -449,8 +459,9 @@ export function drawBombs(doors) {
                 b.didDoorCheck = true;
                 Object.entries(doors).forEach(([dir, door]) => {
                     let dX = door.x ?? Globals.canvas.width / 2, dY = door.y ?? Globals.canvas.height / 2;
-                    if (dir === 'top') dY = 0; if (dir === 'bottom') dY = Globals.canvas.height;
-                    if (dir === 'left') dX = 0; if (dir === 'right') dX = Globals.canvas.width;
+                    const s = Globals.roomShrinkSize || 0; // doors move in with the walls
+                    if (dir === 'top') dY = s; if (dir === 'bottom') dY = Globals.canvas.height - s;
+                    if (dir === 'left') dX = s; if (dir === 'right') dX = Globals.canvas.width - s;
 
                     // If bomb blast hits the door
                     const distCheck = Math.hypot(b.x - dX, b.y - dY);

@@ -308,6 +308,9 @@ export function spawnGroup(group, freezeUntil) {
     return spawned;
 }
 
+// Trophy sizes by variant, next to a medium one
+const TROPHY_SIZE = { small: 0.6, speedy: 0.8, medium: 1, gunner: 1, turret: 1, large: 1.25, massive: 1.5, mega: 1.9 };
+
 export function spawnEnemies() {
     Globals.enemies = [];
 
@@ -355,17 +358,18 @@ export function spawnEnemies() {
             en.maxKills = maxKillsFor(species.kind);
             en.trophyKind = species.kind;
 
-            // Stand in its cell, drawn no bigger than the cell allows (mega enemies are huge)
+            // Start in its cell of the grid
             en.x = en.homeX = cells[i].x;
             en.y = en.homeY = cells[i].y + (lines - 2) * fontSize / 2 + 1.5;
-            en.bobPhase = Math.random() * Math.PI * 2;
             en.labelFont = fontSize;
             en.labelWidth = cellW - 4;
-            en.size = Math.min(en.size || 25, maxRadius);
-            // Bob only as far as the spare room in the cell allows
-            en.bobAmp = Math.max(0, Math.min(3, (cellH - (en.size * 2 + fontSize * lines + 11) - gap) / 2));
+            // Every variant at its own size: small is small, mega is huge (but not room-filling)
+            en.size = Math.max(6, Math.min(25, maxRadius) * (TROPHY_SIZE[species.variant] || 1));
+            // Wander about from there, keeping clear of the header and the room's edges (see updateEnemies)
+            en.topEdge = 106 + en.size + 6 + fontSize * (lines - 1);
+            en.bottomEdge = h - (en.size + fontSize + 6);
 
-            en.moveType = 'static';
+            en.moveType = 'wander';
             en.hostile = false;
             en.gun = null;
             en.gunConfig = null;
@@ -398,7 +402,7 @@ export function spawnEnemies() {
         Globals.levelMap[currentCoord].savedEnemies.forEach(saved => {
             const typeKey = saved.templateId || saved.type;
             const template = Globals.enemyTemplates[typeKey] || { hp: 1, speed: 1, size: 25 }; // fallback
-            const inst = JSON.parse(JSON.stringify(template));
+            const inst = { ...JSON.parse(JSON.stringify(template)), ...saved.state };
 
             // Re-attach templateId for next save
             inst.templateId = typeKey;
@@ -723,17 +727,8 @@ export function updateEnemies() {
         // GHOST SPEECH - Idle Chatter
         if (en.type === 'ghost' || en.type === 'ghost_trophy') triggerSpeech(en, 'idle');
 
-        // Trophies stay in their grid cell and bob gently
-        if (en.isStatDisplay && en.homeX !== undefined) {
-            const t = Date.now() * 0.002 + en.bobPhase;
-            const amp = en.bobAmp ?? 3;
-            en.x = en.homeX + Math.cos(t * 0.7) * amp * 0.6;
-            en.y = en.homeY + Math.sin(t) * amp;
-            return;
-        }
-
         // ROOM FREEZE OVERRIDE
-        if (isRoomFrozen) {
+        if (isRoomFrozen && !en.isStatDisplay) {
             en.frozen = true;
             en.invulnerable = true;
         } else {
@@ -872,8 +867,10 @@ export function updateEnemies() {
 
                 if (en.x < BOUNDARY + WALL_DETECT_DIST) dirX += WALL_PUSH_WEIGHT * ((BOUNDARY + WALL_DETECT_DIST - en.x) / WALL_DETECT_DIST);
                 if (en.x > Globals.canvas.width - BOUNDARY - WALL_DETECT_DIST) dirX -= WALL_PUSH_WEIGHT * ((en.x - (Globals.canvas.width - BOUNDARY - WALL_DETECT_DIST)) / WALL_DETECT_DIST);
-                if (en.y < BOUNDARY + WALL_DETECT_DIST) dirY += WALL_PUSH_WEIGHT * ((BOUNDARY + WALL_DETECT_DIST - en.y) / WALL_DETECT_DIST);
-                if (en.y > Globals.canvas.height - BOUNDARY - WALL_DETECT_DIST) dirY -= WALL_PUSH_WEIGHT * ((en.y - (Globals.canvas.height - BOUNDARY - WALL_DETECT_DIST)) / WALL_DETECT_DIST);
+                const topEdge = en.topEdge ?? BOUNDARY;
+                const bottomEdge = en.bottomEdge ?? Globals.canvas.height - BOUNDARY;
+                if (en.y < topEdge + WALL_DETECT_DIST) dirY += WALL_PUSH_WEIGHT * ((topEdge + WALL_DETECT_DIST - en.y) / WALL_DETECT_DIST);
+                if (en.y > bottomEdge - WALL_DETECT_DIST) dirY -= WALL_PUSH_WEIGHT * ((en.y - (bottomEdge - WALL_DETECT_DIST)) / WALL_DETECT_DIST);
 
                 // 2.6 Avoid room obstacles (walls, crates, pits)
                 const ghostly = en.type === 'ghost' || en.type === 'ghost_trophy' || en.flying;
@@ -916,8 +913,10 @@ export function updateEnemies() {
                 // 4. Move
                 const finalMag = Math.hypot(dirX, dirY);
                 if (finalMag > 0) {
-                    const vx = (dirX / finalMag) * en.speed;
-                    const vy = (dirY / finalMag) * en.speed;
+                    // Scared trophies hurry, even the slow ones
+                    const speed = isFleeingTrophy && en.isStatDisplay ? Math.max(en.speed, 1) * 1.5 : en.speed;
+                    const vx = (dirX / finalMag) * speed;
+                    const vy = (dirY / finalMag) * speed;
 
                     // Collision Check
                     const isBlocked = (tx, ty) => {
@@ -939,7 +938,8 @@ export function updateEnemies() {
 
                     // Helper to clamp
                     const clampX = (v) => Math.max(BOUNDARY + en.size / 2, Math.min(Globals.canvas.width - BOUNDARY - en.size / 2, v));
-                    const clampY = (v) => Math.max(BOUNDARY + en.size / 2, Math.min(Globals.canvas.height - BOUNDARY - en.size / 2, v));
+                    const clampY = (v) => en.topEdge !== undefined ? Math.max(topEdge, Math.min(bottomEdge, v))
+                        : Math.max(BOUNDARY + en.size / 2, Math.min(Globals.canvas.height - BOUNDARY - en.size / 2, v));
 
                     if (!isBlocked(nextX, nextY)) {
                         en.x = clampX(nextX);
@@ -1312,6 +1312,13 @@ function isGhostFreeRoom(room) {
     return GHOST_FREE_ROOM_TYPES.includes(room.type) || GHOST_FREE_ROOM_TYPES.includes(room._type);
 }
 
+// The walls slide back out once the ghost is gone (a squeeze room looks after its own walls)
+function openWalls() {
+    if (Globals.roomShrinkSize > 0 && !isSqueezing()) {
+        Globals.roomShrinkSize = Math.max(0, Globals.roomShrinkSize - 2); // Fast expand
+    }
+}
+
 export function updateGhost() {
     if (Globals.gameState !== STATES.PLAY) return;
 
@@ -1323,6 +1330,7 @@ export function updateGhost() {
             Globals.ghostSpawned = false;
             Globals.ghostEntry = null; // Clear entry point
         }
+        openWalls();
         return;
     }
 
@@ -1472,11 +1480,7 @@ export function updateGhost() {
             }
         }
     } else {
-        // Reset if ghost is gone (a squeeze room looks after its own walls)
-        if (Globals.roomShrinkSize > 0 && !isSqueezing()) {
-            Globals.roomShrinkSize -= 2.0; // Fast expand
-            if (Globals.roomShrinkSize < 0) Globals.roomShrinkSize = 0;
-        }
+        openWalls();
     }
 }
 
@@ -1869,20 +1873,25 @@ export function drawEnemies() {
                 while (t.length > 3 && Globals.ctx.measureText(t).width > maxW) t = t.slice(0, -2) + '…';
                 return t;
             };
+            // Slide a label sideways if it would run off the edge of the room
+            const label = (text, ly) => {
+                const half = Globals.ctx.measureText(text).width / 2 + 4;
+                Globals.ctx.fillText(text, Math.max(half, Math.min(Globals.canvas.width - half, en.x)), ly);
+            };
             if (en.displayInfo) {
                 const name = fit(en.displayInfo, `bold ${fs}px monospace`);
-                Globals.ctx.fillText(name, en.x, en.y - en.size - 6 - (en.displayDetail ? fs + 1 : 0));
+                label(name, en.y - en.size - 6 - (en.displayDetail ? fs + 1 : 0));
             }
             if (en.displayDetail) {
                 Globals.ctx.fillStyle = "#bdc3c7";
                 const detail = fit(en.displayDetail, `${fs}px monospace`);
-                Globals.ctx.fillText(detail, en.x, en.y - en.size - 6);
+                label(detail, en.y - en.size - 6);
                 Globals.ctx.fillStyle = "#f1c40f";
             }
 
             const maxKills = en.maxKills ?? maxKillsFor('normal');
             const kills = fit(`${en.killCount} / ${maxKills}`, `bold ${fs}px monospace`);
-            Globals.ctx.fillText(kills, en.x, en.y + en.size + fs + 2);
+            label(kills, en.y + en.size + fs + 2);
             Globals.ctx.restore();
             // Skip Health Bar
         } else if (Globals.gameData.showEnemyHealth !== false && !en.isDead && en.maxHp > 0 && en.hp <= en.maxHp) {

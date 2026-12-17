@@ -185,7 +185,7 @@ export function updateUse() {
             SFX.doorUnlocked();
         } else {
             log("Door is locked - no keys");
-            spawnFloatingText(Globals.player.x, Globals.player.y - 40, "Locked (Need Key)", "red");
+            spawnFloatingText(Globals.player.x, Globals.player.y - 40, "No House Key!", "red");
             SFX.doorLocked();
         }
         return;
@@ -199,7 +199,7 @@ export function updateUse() {
             SFX.doorUnlocked();
         } else {
             log("Door is locked - no keys");
-            spawnFloatingText(Globals.player.x, Globals.player.y - 40, "Locked (Need Key)", "red");
+            spawnFloatingText(Globals.player.x, Globals.player.y - 40, "No Matrix Key!", "red");
             SFX.doorLocked();
         }
         return;

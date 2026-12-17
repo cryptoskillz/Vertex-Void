@@ -10,12 +10,12 @@ import { generateLevel } from './Level.js';
 import { resolveLoadout, applyLoadout, saveLoadout, saveCheckpoint, restoreCheckpoint, gunId, bombId, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, getUpgrades, hardReset } from './Persistence.js';
 import { spawnEnemies, updateEnemies, updateBulletsAndShards, spawnRoomRewards, updateBombDropping, updateMovementAndDoors, updateItems, updateRemoteDetonation, updateBombInteraction, updateUse, checkRemoteExplosions, updateBombsPhysics, updateShooting, updateShield, updatePortal, updateGhost } from './Entities.js';
 import { spawnChests, updateChests } from './Chests.js';
-import { spawnSwitches, updateSwitches } from './Switches.js';
+import { spawnSwitches, updateSwitches, onUpgradeSwitch } from './Switches.js';
 import { draw } from './Render.js';
 import { updateRoomTransitions, isRoomLocked, updateRoomLock } from './Rooms.js';
 import { handleUnlocks, saveUnlockOverride } from './Unlocks.js';
 import { updateObstacles } from './Obstacles.js';
-import { updateModifier } from './ModifierEffects.js';
+import { updateModifier, endModifier } from './ModifierEffects.js';
 
 // Placeholders for functions to be appended
 // Prevent accidental tab closure
@@ -227,6 +227,9 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
     Globals.ghostKilled = false;
     Globals.foundUnlocks = []; // Reset found unlocks
     Globals.ghostEntry = null;    // Reset Ghost Entry State
+    endModifier();                // Player size, squeeze room walls
+    Globals.roomShrinkSize = 0;   // Walls the ghost closed in go back out
+    Globals.floatingTexts = [];
     Globals.roomFreezeUntil = 0;  // Reset Freeze Timer
     Globals.bossKilled = false;   // Reset Boss Kill State
     Globals.visitedRooms = {};
@@ -1360,43 +1363,19 @@ export function update() {
     updateSFXToggle();
     updateRemoteDetonation(); // Remote Bombs - Check BEFORE Use consumes space
     updateBombInteraction(); // Kick/Interact with Bombs
-    if (Globals.keys["Space"]) updateUse();
-    //if (Globals.ghostSpawned && !window.DEBUG_WINDOW_ENABLED) {
-    //trapped by ghsot no escape, pause or new run
-    //trapped by ghsot no escape, pause or new run
-    if ((Globals.keys["KeyP"] || Globals.keys["Digit9"] || Globals.keys["Digit0"]) && Globals.gameData.pause !== false) {
-
-        if (Globals.ghostSpawned) {
-            // Find the ghost entity
-            const ghost = Globals.enemies.find(e => e.type === 'ghost');
-            if (ghost) {
-                // Determine Speech Key based on Input
-                let speechKey = "ghost_pause";
-                if (Globals.keys["Digit0"]) speechKey = "ghost_restart";
-                if (Globals.keys["Digit9"]) speechKey = "ghost_newgame";
-
-                const ghostLore = Globals.speechData.types?.[speechKey] || ["You cannot escape me!!"];
-                //pick a random line from the ghost lore
-                const ghostLine = ghostLore[Math.floor(Math.random() * ghostLore.length)];
-
-                triggerSpeech(ghost, speechKey, ghostLine, true);
-
-                Globals.keys['KeyP'] = false; // consume key
-                Globals.keys['Digit9'] = false; // consume key
-                Globals.keys['Digit0'] = false; // consume key
-            }
+    if (Globals.keys["Space"] && !onUpgradeSwitch()) updateUse(); // on an upgrade switch, Space buys instead
+    // Trapped by the ghost: no pause, restart or new run, she just laughs at you
+    if (Globals.ghostSpawned) {
+        ghostTaunt();
+    } else if (Globals.gameData.pause !== false) {
+        if (Globals.keys["KeyP"]) {
+            Globals.keys["KeyP"] = false; // Prevent repeated triggers
+            gameMenu();
+            return;
         }
-        else {
-            // Normal Pause (Only P reaches here for Pause Menu)
-            if (Globals.keys["KeyP"]) {
-                Globals.keys["KeyP"] = false; // Prevent repeated triggers
-                gameMenu();
-                return;
-            }
-            // If 9/0 reached here (unlikely if !ghostSpawned, as Input.js handles them), consume
-            if (Globals.keys["Digit9"]) Globals.keys["Digit9"] = false;
-            if (Globals.keys["Digit0"]) Globals.keys["Digit0"] = false;
-        }
+        // If 9/0 reached here (unlikely, as Input.js handles them), consume
+        if (Globals.keys["Digit9"]) Globals.keys["Digit9"] = false;
+        if (Globals.keys["Digit0"]) Globals.keys["Digit0"] = false;
     }
 
     // 2. World Logic
@@ -1449,6 +1428,29 @@ export function update() {
 
     updatePortal();
     updateGhost(); // Check for ghost spawn
+}
+
+// What the ghost says to each key. R and N were restart and new run before they moved to 0 and 9.
+const GHOST_TAUNTS = {
+    KeyP: 'ghost_pause',
+    KeyR: 'ghost_restart', Digit0: 'ghost_restart',
+    KeyN: 'ghost_newgame', Digit9: 'ghost_newgame',
+};
+
+export function ghostTaunt() {
+    const pressed = Object.keys(GHOST_TAUNTS).filter(k => Globals.keys[k]);
+    if (!pressed.length) return;
+    pressed.forEach(k => { Globals.keys[k] = false; }); // consume
+
+    const ghost = Globals.enemies.find(e => e.type === 'ghost' && !e.isDead);
+    const now = Date.now();
+    if (!ghost || now - (ghost.lastTaunt || 0) < 1000) return; // a held key doesn't make her stutter
+    ghost.lastTaunt = now;
+
+    const key = GHOST_TAUNTS[pressed[0]];
+    const lines = Globals.speechData?.types?.[key] || ["You cannot escape me!!"];
+    Globals.floatingTexts = []; // she talks over everything
+    triggerSpeech(ghost, key, lines[Math.floor(Math.random() * lines.length)], true);
 }
 
 export function updateReload() {

@@ -18,6 +18,7 @@ export function setupInput(callbacks) {
 
         // Update Key State
         Globals.keys[e.code] = true;
+        if (e.code === 'Space') Globals.spaceHeld = true;
 
         // Debug Log for key input
         if (e.code === 'Space') {
@@ -138,10 +139,12 @@ export function setupInput(callbacks) {
     window.addEventListener('keyup', e => {
         // ALWAYS CLEAR (Prevent sticking even if focus changed)
         Globals.keys[e.code] = false;
+        if (e.code === 'Space') Globals.spaceHeld = false;
     });
 
     window.addEventListener('blur', () => {
         Globals.keys = {};
+        Globals.spaceHeld = false;
     });
 }
 

@@ -85,6 +85,7 @@ export const Globals = {
     groundItems: [],
     chests: [],
     floatingTexts: [],
+    spaceHeld: false, // Space is physically down (keys.Space is cleared by whatever uses it)
     debugLogs: [],
 
     // Weapon Configs (Runtime)

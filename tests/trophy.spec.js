@@ -1,6 +1,6 @@
 // Trophy room: collection total, kill caps, old save keys and a layout with no overlaps
 const { test, expect } = require('@playwright/test');
-const { openGame, loadLevel } = require('./helpers');
+const { openGame, loadLevel, playLevel } = require('./helpers');
 
 // Fill the save with kills, put the player in the trophy room and spawn its trophies
 async function enterTrophyRoom(page, combos, types = {}) {
@@ -15,7 +15,7 @@ async function enterTrophyRoom(page, combos, types = {}) {
         E.spawnEnemies();
         return {
             counts: Globals.trophyCounts,
-            trophies: Globals.enemies.map(e => ({ x: e.homeX, y: e.homeY, size: e.size, info: e.displayInfo, detail: e.displayDetail, kills: e.killCount, max: e.maxKills, font: e.labelFont, w: e.labelWidth, bob: e.bobAmp })),
+            trophies: Globals.enemies.map(e => ({ x: e.homeX, y: e.homeY, size: e.size, info: e.displayInfo, detail: e.displayDetail, kills: e.killCount, max: e.maxKills, font: e.labelFont, w: e.labelWidth })),
         };
     }, { combos, types });
 }
@@ -67,7 +67,7 @@ test('kills, caps and old save keys add up', async ({ page }) => {
     expect(find('grunt', 'speedy star').max).toBe(1000);
 });
 
-test('a full collection fits the room with no overlaps', async ({ page }) => {
+test('a full collection starts spread out inside the room, each with its own counter', async ({ page }) => {
     await openGame(page);
     await loadLevel(page, 4);
     const combos = await page.evaluate(async () => {
@@ -90,9 +90,11 @@ test('a full collection fits the room with no overlaps', async ({ page }) => {
 function checkLayout(trophies, poster) {
 
     // Each trophy's box: body plus two label lines above and the kill count below
+    // (as a medium one: the big variants spill out of their cell, and they all wander off anyway)
+    const body = Math.max(...trophies.filter(t => / medium|^medium/.test(`${t.info} ${t.detail}`)).map(t => t.size));
     const boxes = trophies.map(t => ({
         x0: t.x - t.w / 2, x1: t.x + t.w / 2,
-        y0: t.y - t.size - 7 - (t.detail ? 2 : 1) * t.font - t.bob, y1: t.y + t.size + t.font + 4 + t.bob,
+        y0: t.y - body - 7 - (t.detail ? 2 : 1) * t.font, y1: t.y + body + t.font + 4,
     }));
     for (const b of boxes) {
         expect(b.x0).toBeGreaterThanOrEqual(0);
@@ -110,8 +112,62 @@ function checkLayout(trophies, poster) {
             expect(overlap, `trophies ${i} and ${j} overlap`).toBe(false);
         }
     }
-    // Mega enemies are drawn small enough to fit their cell
+    // Mega enemies are big, but not room-filling
     expect(Math.max(...trophies.map(t => t.size))).toBeLessThan(40);
     // ...and big enough to see
     expect(Math.min(...trophies.map(t => t.size))).toBeGreaterThanOrEqual(6);
 }
+
+test('trophies wander about, run from the player and stay in the room', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    await enterTrophyRoom(page, {
+        'grunt circle_medium_circle': 3, 'grunt circle_speedy_star': 4, 'grunt circle_mega_square': 2,
+        'tank_turret_square': 2, 'boss2_normal_circle': 1,
+    });
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const E = await import('/assets/js/modules/Enemies.js');
+        Globals.gameState = -1; // stop the game loop: step by hand
+        Globals.bombs = [];
+        const p = Globals.player;
+        const dist = e => Math.hypot(e.x - p.x, e.y - p.y);
+        const list = Globals.enemies.slice();
+
+        // Nobody near: they all wander
+        p.x = -1000; p.y = -1000;
+        const from = list.map(e => [e.x, e.y]);
+        for (let i = 0; i < 120; i++) E.updateEnemies();
+        const still = list.filter((e, i) => Math.hypot(e.x - from[i][0], e.y - from[i][1]) < 2).length;
+
+        // Right next to each one, in the open: it gets away
+        const caught = [];
+        for (const e of list) {
+            e.x = 400; e.y = 300; p.x = 380; p.y = 300;
+            for (let i = 0; i < 60; i++) E.updateEnemies();
+            if (dist(e) < 80) caught.push(e.displayInfo);
+        }
+
+        // However long they run, they stay below the header and inside the room
+        let out = 0;
+        for (let i = 0; i < 3000; i++) {
+            p.x = 400 + Math.cos(i / 50) * 350; p.y = 300 + Math.sin(i / 70) * 250;
+            E.updateEnemies();
+            out += list.filter(e => e.x < 20 || e.x > 780 || e.y < e.topEdge || e.y > e.bottomEdge).length;
+        }
+        return { count: list.length, still, caught, out };
+    });
+    expect(r).toEqual({ count: 5, still: 0, caught: [], out: 0 });
+});
+
+test('every variant has its own trophy, at its own size, with its own counter', async ({ page }) => {
+    await openGame(page);
+    await loadLevel(page, 4);
+    const variants = ['small', 'speedy', 'medium', 'gunner', 'turret', 'large', 'massive', 'mega'];
+    const { trophies } = await enterTrophyRoom(page, Object.fromEntries(variants.map((v, i) => [`grunt circle_${v}_square`, i + 1])));
+    const by = Object.fromEntries(trophies.map(t => [t.detail.split(' ')[0], t]));
+    expect(variants.map(v => by[v].kills)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    const sizes = ['small', 'speedy', 'medium', 'large', 'massive', 'mega'].map(v => by[v].size);
+    expect(sizes).toEqual([...sizes].sort((a, b) => a - b));
+    expect(new Set(sizes).size).toBe(6);
+});
