@@ -60,5 +60,9 @@
         "spikes",
         "bunker"
     ],
-    "layoutChance": 0.7
+    "layoutChance": 0.7,
+    "modifiers": [
+        "backwards"
+    ],
+    "modifierChance": 0.15
 }

@@ -76,7 +76,7 @@ Spec: `game.md` · Status: [ ] to do · [x] done
   - [ ] Large: grows every tick until you can't move.
   - [ ] Squeeze (same as Small): the room shrinks the longer you stay; if you don't kill everything before it reaches nothing, you die.
   - [ ] Rotate: rotates while you're inside.
-  - [ ] Backwards: reversed controls.
+  - [x] Backwards: reversed controls (room JSON `modifier`, see `RoomModifiers.js`).
   - [ ] Secret: random, hidden behind walls, not on the golden path.
 - [ ] Maybe require Space to enter special rooms.
 

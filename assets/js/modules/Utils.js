@@ -251,3 +251,17 @@ export function triggerSpeech(enemy, type, forceText = null, bypassCooldown = fa
         enemy.lastSpeechTime = now;
     }
 }
+
+// Big text at the top of the screen for a couple of seconds
+let bannerTimer = null;
+export function showBanner(text, ms = 2000) {
+    const el = Globals.elements.perfect;
+    if (!el) return;
+    el.innerText = text;
+    el.style.display = 'block';
+    el.style.animation = 'none';
+    el.offsetHeight; /* trigger reflow */
+    el.style.animation = null;
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => el.style.display = 'none', ms);
+}

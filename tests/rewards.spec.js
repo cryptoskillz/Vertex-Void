@@ -116,7 +116,7 @@ test('a key bonus that drops shows its banner, and the room behind the locked do
         const sides = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
         const [side, [dx, dy]] = Object.entries(sides).find(([, [x, y]]) => Globals.levelMap[`${x},${y}`]);
         const next = Globals.levelMap[`${dx},${dy}`];
-        Object.assign(next.roomData, { hardness: 5, keyBonus: 1, enemies: [{ type: 'grunt', count: 2 }] });
+        Object.assign(next.roomData, { hardness: 5, keyBonus: 1, rush: undefined, enemyCount: undefined, enemies: [{ type: 'grunt', count: 2 }] });
         next.cleared = false;
         Globals.gameData.rewards.key = { common: { count: 1, dropChance: 1 } }; // always drops
         Globals.player.inventory.keys = 1;

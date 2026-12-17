@@ -3,7 +3,7 @@
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { BOUNDARY } from './Constants.js';
-import { log, generateLore, spawnFloatingText } from './Utils.js';
+import { log, generateLore, showBanner, spawnFloatingText } from './Utils.js';
 import { introMusic } from './Audio.js';
 import { updateUI } from './UI.js';
 import { renderDebugForm } from './Debug.js';
@@ -13,6 +13,7 @@ import { spawnSwitches } from './Switches.js';
 import { relocateOutOfObstacles } from './Obstacles.js';
 import { updateRush } from './Enemies.js';
 import { enemyEntries, rushPending } from './RushWaves.js';
+import { moveKey } from './RoomModifiers.js';
 import { roomClearDrops, bonusDrops, keyBonusDrops, roomHardness, streakHardness, speedGoalFor, setAutoSpeedGoal } from './Rewards.js';
 
 // Position player on opposite side of door (exactly on the boundary and centered on the DOOR)
@@ -455,12 +456,7 @@ export function changeRoom(dx, dy) {
 
                 if (dropped) {
                     Globals.levelMap[nextCoord].bonusAwarded = true; // Mark bonus as awarded
-                    Globals.elements.perfect.innerText = "KEY BONUS!"; // Renamed from Room Bonus
-                    Globals.elements.perfect.style.display = 'block';
-                    Globals.elements.perfect.style.animation = 'none';
-                    Globals.elements.perfect.offsetHeight; /* trigger reflow */
-                    Globals.elements.perfect.style.animation = null;
-                    setTimeout(() => Globals.elements.perfect.style.display = 'none', 2000);
+                    showBanner("KEY BONUS!");
                 }
             }
         }
@@ -562,10 +558,10 @@ export function updateRoomTransitions(doors, roomLocked) {
 
         // 3. Input Check (Directional)
         let hasKeyInput = false;
-        if (dx === -1) hasKeyInput = (Globals.keys['KeyA'] || Globals.keys['ArrowLeft']);
-        if (dx === 1) hasKeyInput = (Globals.keys['KeyD'] || Globals.keys['ArrowRight']);
-        if (dy === -1) hasKeyInput = (Globals.keys['KeyW'] || Globals.keys['ArrowUp']);
-        if (dy === 1) hasKeyInput = (Globals.keys['KeyS'] || Globals.keys['ArrowDown']);
+        if (dx === -1) hasKeyInput = (moveKey('KeyA') || Globals.keys['ArrowLeft']);
+        if (dx === 1) hasKeyInput = (moveKey('KeyD') || Globals.keys['ArrowRight']);
+        if (dy === -1) hasKeyInput = (moveKey('KeyW') || Globals.keys['ArrowUp']);
+        if (dy === 1) hasKeyInput = (moveKey('KeyS') || Globals.keys['ArrowDown']);
 
         if (!hasKeyInput) return;
 

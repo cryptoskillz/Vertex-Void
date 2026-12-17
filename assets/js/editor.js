@@ -103,6 +103,7 @@ window.onload = async function () {
     document.getElementById('roomHardness').addEventListener('change', updateRoomConfig);
     document.getElementById('roomSizes').addEventListener('change', updateRoomConfig);
     document.getElementById('roomNoLayout').addEventListener('change', updateRoomConfig);
+    document.getElementById('roomModifier').addEventListener('change', updateRoomConfig);
     document.getElementById('rushWaves').addEventListener('change', updateRoomConfig);
     document.getElementById('rushDelay').addEventListener('change', updateRoomConfig);
     document.querySelectorAll('#obstacleTools button').forEach(btn => {
@@ -123,6 +124,13 @@ window.onload = async function () {
         });
     } catch (e) {
         console.warn("Could not load layout presets", e);
+    }
+
+    try {
+        const { MODIFIERS } = await import('./modules/RoomModifiers.js');
+        Object.entries(MODIFIERS).forEach(([name, m]) => document.getElementById('roomModifier').add(new Option(m.label, name)));
+    } catch (e) {
+        console.warn("Could not load room modifiers", e);
     }
 
     // Rewards preview (uses the game's own reward code and game.json)
@@ -154,6 +162,8 @@ function updateRoomConfig() {
     const sizes = parseSizes(document.getElementById('roomSizes').value);
     if (sizes.length) roomData.sizes = sizes; else delete roomData.sizes;
     if (document.getElementById('roomNoLayout').checked) roomData.noLayout = true; else delete roomData.noLayout;
+    const modifier = document.getElementById('roomModifier').value;
+    if (modifier) roomData.modifier = modifier; else delete roomData.modifier;
     // Rush: a number of waves, or wave lists written in the JSON (kept as they are)
     const custom = Array.isArray(roomData.rush?.waves) ? roomData.rush.waves : null;
     const waves = custom || parseInt(document.getElementById('rushWaves').value) || 0;
@@ -649,7 +659,7 @@ function renderRewardPreview() {
     const h = rewardsLib.roomHardness(room);
     if (!custom) delete room.item;
     el.innerHTML = [
-        `<b>Hardness ${h}</b>${h !== room.hardness ? ` (${room.hardness} + rush waves)` : ''}${custom ? ' (custom drops)' : ''}`,
+        `<b>Hardness ${h}</b>${h !== room.hardness ? ` (${room.hardness} + rush waves or modifier)` : ''}${custom ? ' (custom drops)' : ''}`,
         `Clear: ${fmt(rewardsLib.roomClearDrops(room))}`,
         `Speedy: ${fmt(rewardsLib.bonusDrops('speedy', room))}; time ${roomData.speedGoal > 0 ? (roomData.speedGoal / 1000) + 's' : 'auto from enemy health'}`,
         `Streaks of rooms this hard:`,
@@ -1115,6 +1125,7 @@ function processLoadedRoom(data) {
     document.getElementById('roomHardness').value = roomData.hardness ?? 1;
     document.getElementById('roomSizes').value = (roomData.sizes || []).map(([w, h]) => `${w}x${h}`).join(', ');
     document.getElementById('roomNoLayout').checked = !!roomData.noLayout;
+    document.getElementById('roomModifier').value = roomData.modifier || '';
     const customWaves = Array.isArray(roomData.rush?.waves);
     document.getElementById('rushWaves').value = customWaves ? roomData.rush.waves.length : (roomData.rush?.waves || 0);
     document.getElementById('rushWaves').disabled = customWaves;

@@ -2,6 +2,7 @@ import { enemyEntries } from './RushWaves.js';
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 import { applyLayout } from './Obstacles.js';
+import { applyModifier } from './RoomModifiers.js';
 
 // The start room is only ever the first room (0,0) of a level, and never a boss room
 export function isStartRoom(room = Globals.roomData, roomX = Globals.player?.roomX, roomY = Globals.player?.roomY) {
@@ -547,6 +548,7 @@ export function generateLevel(length) {
         if (!roomInstance._type || roomInstance._type === 'normal') {
             applySizeVariant(roomInstance, template);
             applyLayout(roomInstance);
+            applyModifier(roomInstance);
         }
         // Force Boss Flag on designate Boss Coord
         if (coord === Globals.bossCoord) {

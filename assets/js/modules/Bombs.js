@@ -7,6 +7,7 @@ import { BOUNDARY } from './Constants.js';
 import { bombId } from './Persistence.js';
 import { takeDamage } from './Entities.js';
 import { blastObstacles } from './Obstacles.js';
+import { moveKey } from './RoomModifiers.js';
 
 export async function dropBomb() {
     if (!bombId()) return false;
@@ -55,10 +56,10 @@ export async function dropBomb() {
 
     if (isMoving) {
         // Use Movement Direction
-        if (Globals.keys['KeyW']) dirY = -1;
-        if (Globals.keys['KeyS']) dirY = 1;
-        if (Globals.keys['KeyA']) dirX = -1;
-        if (Globals.keys['KeyD']) dirX = 1;
+        if (moveKey('KeyW')) dirY = -1;
+        if (moveKey('KeyS')) dirY = 1;
+        if (moveKey('KeyA')) dirX = -1;
+        if (moveKey('KeyD')) dirX = 1;
     } else if (isShooting) {
         // Use Shooting Direction
         if (Globals.keys['ArrowUp']) dirY = -1;

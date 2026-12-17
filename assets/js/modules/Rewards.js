@@ -10,13 +10,19 @@
 //   speedGoal        - when a room sets no speedGoal (or 0): base + perHp * the room's total enemy hp (ms).
 //                      A gauntlet counts its full set of minions; a rush room adds up all its waves and delays
 import { Globals } from './Globals.js';
-import { rushWaves, effectiveHardness } from './RushWaves.js';
+import { rushWaves } from './RushWaves.js';
+import { roomModifier } from './RoomModifiers.js';
 
 const RARITIES = ['common', 'uncommon', 'rare', 'legendary'];
 
 const rewardsConfig = () => Globals.gameData?.rewards || {};
-// A rush room counts as harder than its JSON says (see RushWaves.js)
-export const roomHardness = (room = Globals.roomData) => effectiveHardness(room);
+// A room counts as harder than its JSON says if it has a twist: +1 for each extra rush wave and
+// +1 for a modifier, up to 10
+export function roomHardness(room = Globals.roomData) {
+    const hardness = Number(room?.hardness) || 0;
+    const extra = Math.max(0, rushWaves(room).length - 1) + (roomModifier(room) ? 1 : 0);
+    return Math.max(hardness, Math.min(10, hardness + extra));
+}
 
 // The drop table for clearing a room
 export function roomClearDrops(room = Globals.roomData) {

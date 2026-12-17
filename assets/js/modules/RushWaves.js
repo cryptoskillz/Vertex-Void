@@ -35,9 +35,3 @@ export function enemyEntries(room) {
 export function rushPending(room) {
     return !!room?._rush && !room.cleared && room._rush.wave < rushWaves(room).length;
 }
-
-// A rush is worth more than its enemies one wave at a time: +1 hardness per extra wave, up to 10
-export function effectiveHardness(room) {
-    const hardness = Number(room?.hardness) || 0;
-    return Math.max(hardness, Math.min(10, hardness + Math.max(0, rushWaves(room).length - 1)));
-}

@@ -15,6 +15,7 @@ import { draw } from './Render.js';
 import { updateRoomTransitions, isRoomLocked, updateRoomLock } from './Rooms.js';
 import { handleUnlocks, saveUnlockOverride } from './Unlocks.js';
 import { updateObstacles } from './Obstacles.js';
+import { updateModifier } from './ModifierEffects.js';
 
 // Placeholders for functions to be appended
 // Prevent accidental tab closure
@@ -1421,6 +1422,7 @@ export function update() {
     updateBulletsAndShards(aliveEnemies); // Pass enemies for homing check
     updateEnemies(); // Enemy movement + player collision handled inside
     updateObstacles(); // Pits, and push anything stuck in a wall back out
+    updateModifier(); // The room's twist, if it has one
 
     // Update Run Timer
     if (Globals.runStartTime > 0) {

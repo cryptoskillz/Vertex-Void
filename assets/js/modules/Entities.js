@@ -7,6 +7,7 @@ import { saveLoadout, saveCheckpoint, restoreCheckpoint, Save, KEYS } from './Pe
 import { updateUI, showCredits, saveGameStats } from './UI.js';
 import { pickupItem, calculateShardDrop } from './Pickups.js';
 import { isBlocked as obstacleBlocks } from './Obstacles.js';
+import { moveKey } from './RoomModifiers.js';
 
 
 // Entities.js used to hold everything below as well. Those parts now live in their own
@@ -670,10 +671,10 @@ export function updateMovementAndDoors(doors, roomLocked) {
     // TRACK INPUT VECTOR for Diagonals
     let inputDx = 0;
     let inputDy = 0;
-    if (Globals.keys['KeyW']) inputDy -= 1;
-    if (Globals.keys['KeyS']) inputDy += 1;
-    if (Globals.keys['KeyA']) inputDx -= 1;
-    if (Globals.keys['KeyD']) inputDx += 1;
+    if (moveKey('KeyW')) inputDy -= 1;
+    if (moveKey('KeyS')) inputDy += 1;
+    if (moveKey('KeyA')) inputDx -= 1;
+    if (moveKey('KeyD')) inputDx += 1;
 
     // Update last move only if there is input
     if (inputDx !== 0 || inputDy !== 0) {
@@ -682,7 +683,7 @@ export function updateMovementAndDoors(doors, roomLocked) {
     }
 
     for (let [key, [dx, dy, dir]] of Object.entries(moveKeys)) {
-        if (Globals.keys[key]) {
+        if (moveKey(key)) {
             // player.lastMoveX = dx; player.lastMoveY = dy; // REMOVED: Managed by vector above
             const door = doors[dir] || { active: 0, locked: 0, hidden: 0 };
 

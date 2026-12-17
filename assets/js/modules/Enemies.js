@@ -2,7 +2,7 @@
 // Moved out of Entities.js unchanged (Dec 2026).
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
-import { log, spawnFloatingText, triggerSpeech } from './Utils.js';
+import { log, showBanner, spawnFloatingText, triggerSpeech } from './Utils.js';
 import { SFX } from './Audio.js';
 import { generateLore } from './Utils.js';
 import { STATES, BOUNDARY } from './Constants.js';
@@ -628,15 +628,7 @@ export function updateRush(now = Date.now()) {
     const rush = room._rush, waves = rushWaves(room);
     if (!rush.nextAt) {
         rush.nextAt = now + (room.rush.delay ?? 1500);
-        const el = Globals.elements.perfect;
-        if (el) {
-            el.innerText = `WAVE ${rush.wave + 1}/${waves.length}`;
-            el.style.display = 'block';
-            el.style.animation = 'none';
-            el.offsetHeight; /* trigger reflow */
-            el.style.animation = null;
-            setTimeout(() => el.style.display = 'none', 2000);
-        }
+        showBanner(`WAVE ${rush.wave + 1}/${waves.length}`);
         return;
     }
     if (now < rush.nextAt) return;
