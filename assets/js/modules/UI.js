@@ -551,6 +551,7 @@ export function drawMinimap() {
             if (rx === 0 && ry === 0) color = "#f1c40f"; // Yellow for Start
             if (entry.roomData.isBoss) color = "#c0392b"; // Dark Red for Boss
             const rData = entry.roomData;
+            if (rData._type === 'miniboss' && !isCleared) color = "#c0392b"; // and a mini boss, until it is beaten
             if (rData.type === 'shop' || rData._type === 'shop' || rData.name?.toLowerCase().includes("shop")) color = "#9b59b6"; // Purple for Shop
             if (rData.type === 'trophy' || rData._type === 'trophy' || rData.type === 'matrix' || rData._type === 'matrix' || rData.type === 'home' || rData._type === 'home' || rData.name?.toLowerCase().includes("trophy")) color = "#e67e22"; // Orange/Gold for Trophy Room
 
@@ -879,7 +880,7 @@ function trackEnemyKill(en) {
     let type = en.type || 'unknown';
     const variant = en.variant || 'normal';
 
-    if (type === 'boss' && en.templateId) {
+    if ((type === 'boss' || type === 'miniboss') && en.templateId) {
         type = en.templateId;
     }
     // Trophy species keep the enemy a gunner or turret was on (a gunner grunt isn't a gunner tank)

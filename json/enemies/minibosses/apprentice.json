@@ -1,0 +1,60 @@
+{
+    "type": "miniboss",
+    "hp": 18,
+    "alwaysAngry": false,
+    "angryAfterHit": 0,
+    "damage": 1,
+    "knockback": 100,
+    "shake": 2,
+    "speed": 0.8,
+    "size": 26,
+    "hitColor": "#ffffff",
+    "deathType": "fadeaway",
+    "deathDuration": 30,
+    "gun": "",
+    "solid": true,
+    "moveType": {
+        "type": "track",
+        "x": 0,
+        "y": 0
+    },
+    "special": true,
+    "name": "The Apprentice",
+    "description": "Its gun is still growing.",
+    "shape": "star",
+    "color": "#af7ac5",
+    "rest": 1100,
+    "limbs": [
+        {
+            "part": "gun",
+            "shape": "cannon",
+            "x": 0,
+            "y": 0,
+            "reach": 46,
+            "w": 70,
+            "h": 26,
+            "size": 18,
+            "hp": 8,
+            "color": "#95a5a6",
+            "damage": 1
+        }
+    ],
+    "moves": [
+        {
+            "type": "bigGun",
+            "needs": "gun",
+            "windup": 1200,
+            "radius": 60,
+            "size": 15,
+            "shards": 4,
+            "damage": 1
+        },
+        {
+            "type": "charge",
+            "without": "gun",
+            "windup": 800,
+            "speed": 10,
+            "stun": 1300
+        }
+    ]
+}

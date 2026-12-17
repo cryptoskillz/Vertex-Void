@@ -895,6 +895,9 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             roomProtos.push(loadRoomFile(Globals.gameData.shop.room, 'shop'));
         }
 
+        // Mini boss room
+        if (Globals.gameData.miniBoss?.room) roomProtos.push(loadRoomFile(Globals.gameData.miniBoss.room, 'miniboss'));
+
         // D. Upgrade Room
         if (Globals.isUpgradeUnlocked && Globals.gameData.upgradeRoom && typeof Globals.gameData.upgradeRoom === 'object' && Globals.gameData.upgradeRoom.room) {
 

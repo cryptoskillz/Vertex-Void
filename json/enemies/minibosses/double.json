@@ -1,0 +1,41 @@
+{
+    "type": "miniboss",
+    "hp": 24,
+    "alwaysAngry": false,
+    "angryAfterHit": 0,
+    "damage": 1,
+    "knockback": 100,
+    "shake": 2,
+    "speed": 1,
+    "size": 34,
+    "hitColor": "#ffffff",
+    "deathType": "fadeaway",
+    "deathDuration": 30,
+    "gun": "",
+    "solid": true,
+    "moveType": {
+        "type": "track",
+        "x": 0,
+        "y": 0
+    },
+    "special": true,
+    "name": "Double Trouble",
+    "description": "Try not to make it worse.",
+    "shape": "square",
+    "color": "#e67e22",
+    "rest": 1000,
+    "split": {
+        "at": 0.6,
+        "into": 2,
+        "times": 1,
+        "scale": 0.75
+    },
+    "moves": [
+        {
+            "type": "charge",
+            "windup": 850,
+            "speed": 10,
+            "stun": 1300
+        }
+    ]
+}

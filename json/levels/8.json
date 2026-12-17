@@ -24,6 +24,10 @@
     "upgradeRoom": {
         "room": "json/rooms/special/upgrade/room.json"
     },
+    "miniBoss": {
+        "room": "json/rooms/special/miniboss/room.json",
+        "bosses": ["apprentice", "hopper"]
+    },
     "availablerooms": [
         "json/rooms/normal/1_angry_tank/room.json",
         "json/rooms/normal/2_gun_room_1/room.json",

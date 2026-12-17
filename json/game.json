@@ -84,6 +84,7 @@
         "maxKillCount": {
             "normal": 1000,
             "boss": 100,
+            "mini boss": 100,
             "ghost": 1
         }
     },
@@ -109,6 +110,7 @@
     "maxKillCount": {
         "normal": 1000,
         "boss": 100,
+        "mini boss": 100,
         "ghost": 1
     },
     "secretRooms": true,

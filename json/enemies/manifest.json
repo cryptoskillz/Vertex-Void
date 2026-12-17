@@ -10,6 +10,10 @@
         "bosses/boss6",
         "bosses/boss8",
         "bosses/boss10",
+        "minibosses/apprentice",
+        "minibosses/hopper",
+        "minibosses/double",
+        "minibosses/prickles",
         "special/ghost"
     ]
 }

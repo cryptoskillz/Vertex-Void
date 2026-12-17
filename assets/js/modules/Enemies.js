@@ -1194,7 +1194,9 @@ export function updateEnemies() {
             log(`Enemy died: ${en.type}`);
 
             // DROP GREEN SHARDS (Difficulty Based)
-            if (en.type !== 'boss') { // Bosses drop Red Shards separately
+            if (en.type === 'miniboss' && familyLeft(en)) {
+                SFX.explode(0.3); // half of it: the other half fights on
+            } else if (en.type !== 'boss') { // Bosses drop Red Shards separately
                 const amount = calculateShardDrop('green', 'killEnemy', en);
                 //update kill enemy global counter
                 if (!en.partOf) updateGameStats('kill', en); // a limb isn't a creature
@@ -1941,7 +1943,7 @@ export function drawEnemies() {
         } else if (Globals.gameData.showEnemyHealth !== false && !en.isDead && en.maxHp > 0 && en.hp <= en.maxHp) {
             let skipDraw = false;
 
-            if (en.decoy || (en.type === 'boss' && en.hideHealth)) skipDraw = true;
+            if (en.decoy || (en.type !== 'ghost' && en.hideHealth)) skipDraw = true;
 
             // Ghost specific logic
             if (en.type === 'ghost') {

@@ -135,7 +135,7 @@ Unlocks are permanent until a factory reset. Picking up a boss's unlock for a gu
 - Rush rooms: fought in waves with the doors locked until the last one is dead. A room's `rush` is either a number of waves (its own enemies again, one more each time, at most double) or a list of exact waves, which can hold any enemy including gauntlets and bosses. Each extra wave adds 1 to the hardness used for rewards (max 10). **[built]**
 - Room modifiers: a normal room can have a twist, set by the room's `modifier` or handed out at random by the level (`modifiers`, `modifierChance`). A banner says which on the way in, and it adds 1 to the hardness used for rewards. **Backwards**: the movement keys are reversed, aiming isn't. **Squeeze**: the walls close in until the room is cleared; let them get down to a 120px gap and you're crushed. They take three times the room's speedy goal (at least 40 seconds), and swallow obstacles as they go. **Large**: you grow to a bit over double size in 15 seconds, fastest at the start, which makes you easier to hit, and shrink back when the room is cleared. **Rotate**: the room turns until it is cleared (a gentle tilt if your system asks for less motion), and the controls keep matching the screen. **Spiral**: rotate and squeeze at once. **Dizzy**: rotate, and the controls turn with the room. **Wobble**: the room sways a little until it is cleared. **Wave**: the whole picture ripples along a moving cosine until it is cleared (much gentler if your system asks for less motion). **[built]**
 - More special rooms: dark, ice, wind, wrap-around, mirror and scrolling. **[planned]**, Phase 2
-- Layouts designed together with their enemies on a tile grid, new room shapes (corridor, tall, wide, double, L) and new types (challenge, item, mini-boss, sacrifice). **[planned]**, Phase 2
+- Layouts designed together with their enemies on a tile grid, new room shapes (corridor, tall, wide, double, L) and new types (challenge, item, sacrifice). **[planned]**, Phase 2
 - Secret rooms: each room in a level's `secretrooms` is put next to a random room off the golden path, behind a hidden door. A bomb by the wall shows the door, and a key (or a bomb that opens locks) opens it. Levels 4 to 6 hide a **Hidden Stash**, a small room with no enemies and good drops. **[built]**
 
 ### 5.8 Enemies
@@ -148,7 +148,7 @@ Bosses: every attack has a warning first, and after the big ones the boss is daz
 - Boss 10, the Transformer, has limbs to shoot off and a second phase.
 - All of it is set in the boss's JSON (`moves`, `phases`, `ring`, `split`, `poop`, `limbs`; see the top of `Bosses.js`).
 
-More than one possible boss per level. **[planned]**, Phase 2
+Mini bosses: Levels 8 and 10 have one room with a mini boss, red on the minimap until it is beaten, with better drops. Each level has two possible ones (level JSON `miniBoss`), and the seed picks which one you get and where. Level 8: the Apprentice (a small version of the BIG GUN) or Hopper (three leaps, then dazed). Level 10: Double Trouble (charges, splits in two) or Prickles (a spinning ring of shields). They don't set off the curse. **[built]**
 Planned: turrets as a proper type with staggered fire and line of sight; swarm enemies; moods (happy, dazed, confused); "WITNESS ME" enemies who flee and regroup at the boss; enemies who steal your items; hit/death sounds in JSON; speech shown under the enemy.
 
 ### 5.9 The Ghost

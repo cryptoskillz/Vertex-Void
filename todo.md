@@ -57,7 +57,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [x] Boss 5 (The Guardian): shield pieces circle it; break a gap to hurt it.
 - [x] Boss 6 (Deja Vu): runs along the path you just took, then leaves copies of itself and only one is real.
 - [x] Boss 8 (The Keystone): has a BIG GUN whose shells blow holes in the floor, more of them as it weakens. Shoot the gun off and it leaps and charges instead.
-- [ ] Two possible bosses per level, picked by the seed.
+- [x] Mini bosses on later levels (8 and 10): each level has two possible ones, and the seed picks which one you get and which room it is in.
 - [x] Boss rush (Level 9) uses the new versions, with a check that it is still beatable in one go.
 
 **2. More special rooms.** Built so far: backwards, squeeze, large, rotate, spiral, dizzy, wobble, wave, rush.
@@ -77,7 +77,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Many small hand-made rooms per difficulty, each mirrored or flipped for variety. First target: 30.
 - [ ] New room shapes: narrow corridor, tall, wide, double-size, L.
 - [ ] Things to find in a room: a pickup behind crates or across a pit, worth a bomb or a risk.
-- [ ] New room types: challenge room (optional, better loot), item room (one choice of two), mini-boss room, sacrifice room (health for loot).
+- [ ] New room types: challenge room (optional, better loot), item room (one choice of two), sacrifice room (health for loot).
 - [ ] Every layout is checked by a test: each door can reach every other door, and no enemy starts inside an obstacle.
 - [ ] Room editor: snap to grid, mirror and flip.
 

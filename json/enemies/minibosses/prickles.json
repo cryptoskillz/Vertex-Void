@@ -1,0 +1,44 @@
+{
+    "type": "miniboss",
+    "hp": 18,
+    "alwaysAngry": false,
+    "angryAfterHit": 0,
+    "damage": 1,
+    "knockback": 100,
+    "shake": 2,
+    "speed": 1.2,
+    "size": 24,
+    "hitColor": "#ffffff",
+    "deathType": "fadeaway",
+    "deathDuration": 30,
+    "gun": "",
+    "solid": true,
+    "moveType": {
+        "type": "track",
+        "x": 0,
+        "y": 0
+    },
+    "special": true,
+    "name": "Prickles",
+    "description": "Do not hug.",
+    "shape": "hexagon",
+    "color": "#16a085",
+    "rest": 1300,
+    "ring": {
+        "count": 5,
+        "radius": 62,
+        "spin": 0.03,
+        "size": 18,
+        "hp": 3,
+        "color": "#1abc9c",
+        "shape": "diamond"
+    },
+    "moves": [
+        {
+            "type": "ring",
+            "count": 8,
+            "windup": 800,
+            "speed": 4
+        }
+    ]
+}

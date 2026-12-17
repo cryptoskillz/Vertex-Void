@@ -581,8 +581,8 @@ export function drawBombs(doors) {
                         if (en.type === 'ghost') Globals.ghostHP = en.hp; // Sync Persistence
                         en.hitTimer = 10; // Visual flash
                         // Death Logic
-                        // (a boss is left to updateEnemies, which gives its rewards and ends the fight)
-                        if (en.hp <= 0 && !en.isDead && en.type !== 'boss') {
+                        // (a boss, mini or not, is left to updateEnemies, which gives its rewards and ends the fight)
+                        if (en.hp <= 0 && !en.isDead && en.type !== 'boss' && en.type !== 'miniboss') {
                             en.isDead = true;
                             en.deathTimer = 30; // Matches bullet logic
                             log(`Enemy killed by bomb! Type: ${en.type}`);
