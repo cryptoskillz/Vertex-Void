@@ -10,7 +10,7 @@
     "knockback": 100,
     "shake": 2,
     "speed": 0.5,
-    "size": 50,
+    "size": 40,
     "color": "rgba(192, 57, 43, 0.9)",
     "hitColor": "#ffffff",
     "deathType": "fadeaway",
@@ -23,5 +23,51 @@
         "x": 0,
         "y": 0
     },
-    "special": true
+    "special": true,
+    "ring": {
+        "count": 8,
+        "radius": 88,
+        "spin": 0.012,
+        "size": 28,
+        "hp": 3,
+        "color": "#f39c12"
+    },
+    "rest": 2200,
+    "moves": [
+        {
+            "type": "ring",
+            "count": 10,
+            "windup": 900
+        }
+    ],
+    "phases": [
+        {
+            "below": 0.5,
+            "banner": "SHIELDS UP",
+            "regrow": true,
+            "color": "#d35400",
+            "ring": {
+                "count": 8,
+                "radius": 88,
+                "spin": -0.022,
+                "size": 28,
+                "hp": 3,
+                "color": "#e74c3c"
+            },
+            "rest": 1500,
+            "moves": [
+                {
+                    "type": "ring",
+                    "count": 14,
+                    "windup": 800
+                },
+                {
+                    "type": "charge",
+                    "windup": 900,
+                    "speed": 8,
+                    "stun": 1500
+                }
+            ]
+        }
+    ]
 }

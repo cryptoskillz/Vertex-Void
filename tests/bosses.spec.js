@@ -1,0 +1,172 @@
+// The bosses' moves, parts, phases and bombs (Bosses.js)
+const { test, expect } = require('@playwright/test');
+const { openGame, playLevel } = require('./helpers');
+
+// Walk to the level's boss and wait until the fight is on
+async function fight(page, level, id) {
+    const errors = await openGame(page);
+    await playLevel(page, level);
+    await page.waitForFunction(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); return Globals.gameState === 1 && !Globals.isGameStarting; });
+    await page.evaluate(async id => {
+        const at = p => import(`/assets/js/modules/${p}.js`);
+        const { Globals: G } = await at('Globals'), R = await at('Rooms');
+        G.player.invuln = true;
+        G.goldenPath.slice(1).forEach(to => { const [x, y] = to.split(',').map(Number); R.changeRoom(x - G.player.roomX, y - G.player.roomY); });
+        Object.assign(G.player, { x: 200, y: 450 });
+        G.player.hp = G.player.maxHp = 1000;
+        window.B = {
+            G, Bosses: await at('Bosses'),
+            boss: () => G.enemies.find(e => e.templateId === id && e.type === 'boss' && !e.isDead),
+            all: () => G.enemies.filter(e => e.type === 'boss' && !e.isDead),
+            parts: p => G.enemies.filter(e => e.part === p && !e.isDead),
+            doing: (type, step) => { const a = B.boss()?.act; return a?.step === step && (!type || a.move?.type === type); },
+        };
+    }, id);
+    await page.waitForFunction(() => B.boss() && !B.boss().frozen && Date.now() > B.G.bossIntroEndTime, null, { timeout: 10000 });
+    return errors;
+}
+
+test('Boss 2 marks a spot, lands there, and is dazed: shoving it then is safe and beats it without a gun', async ({ page }) => {
+    test.setTimeout(60000);
+    const errors = await fight(page, 2, 'boss2');
+    await page.waitForFunction(() => B.doing('leap', 'windup'), null, { timeout: 8000 });
+    const mark = await page.evaluate(() => { const a = B.boss().act; B.G.player.x = 600; return { x: a.x, y: a.y }; });
+    expect(Math.abs(mark.x - 200)).toBeLessThan(60);
+    await page.waitForFunction(() => B.doing(null, 'stun'), null, { timeout: 5000 });
+    expect(await page.evaluate(() => [B.boss().x, B.boss().y])).toEqual([mark.x, mark.y]);
+    // Stand on it: it gets hurt, you don't
+    const r = await page.evaluate(async () => {
+        const p = B.G.player, b = B.boss(), hp = p.hp, was = b.hp;
+        p.invuln = false; p.invulnUntil = 0;
+        Object.assign(p, { x: b.x + 30, y: b.y });
+        await new Promise(r => setTimeout(r, 700));
+        p.invuln = true;
+        return { lost: hp - p.hp, dealt: was - b.hp };
+    });
+    expect(r.lost).toBe(0);
+    expect(r.dealt).toBeGreaterThan(1);
+    expect(errors).toEqual([]);
+});
+
+test('Boss 3 charges until it hits the wall, and that dazes it', async ({ page }) => {
+    const errors = await fight(page, 3, 'boss3');
+    await page.waitForFunction(() => B.doing('charge', 'go'), null, { timeout: 10000 });
+    await page.waitForFunction(() => B.doing(null, 'stun'), null, { timeout: 5000 });
+    const gap = await page.evaluate(() => { const b = B.boss(), c = B.G.canvas; return Math.min(b.x, b.y, c.width - b.x, c.height - b.y) - b.size; });
+    expect(gap).toBeLessThan(25);
+    expect(errors).toEqual([]);
+});
+
+test('Boss 4 poops bombs that only hurt it when you set them off, splits twice, and is beaten with its last piece', async ({ page }) => {
+    test.setTimeout(60000);
+    const errors = await fight(page, 4, 'boss4');
+    await page.waitForFunction(() => B.G.bombs.some(b => b.fromBoss), null, { timeout: 5000 });
+    const blast = setOff => page.evaluate(async setOff => {
+        const b = B.boss(), hp = b.hp;
+        B.G.bombs = B.G.bombs.filter(x => x.fromBoss).slice(0, 1);
+        const bomb = B.G.bombs[0];
+        Object.assign(bomb, { x: b.x, y: b.y });
+        if (setOff) B.G.bullets.push({ x: b.x, y: b.y, vx: 0, vy: 0, size: 5, damage: 0.001, life: 10, ownerType: 'player' });
+        else bomb.explodeAt = 0;
+        await new Promise(r => setTimeout(r, 300));
+        return hp - b.hp;
+    }, setOff);
+    expect(await blast(false)).toBe(0);
+    await page.waitForFunction(() => B.G.bombs.some(b => b.fromBoss && !b.exploding), null, { timeout: 5000 });
+    expect(await blast(true)).toBeGreaterThan(0.9);
+
+    for (const n of [2, 4]) {
+        await page.evaluate(() => B.all().forEach(b => { b.hp = b.maxHp * 0.4; }));
+        await expect.poll(() => page.evaluate(() => B.all().length)).toBe(n);
+        await page.waitForFunction(() => B.all().every(b => !b.frozen));
+    }
+    const kills = await page.evaluate(() => { B.all().slice(1).forEach(b => { b.hp = 0; }); return B.G.bossKilled; });
+    expect(kills).toBe(false);
+    await expect.poll(() => page.evaluate(() => B.all().length)).toBe(1);
+    expect(await page.evaluate(() => [B.G.bossKilled, B.G.portal.active])).toEqual([false, false]);
+    await page.evaluate(() => { B.all()[0].hp = 0; });
+    await expect.poll(() => page.evaluate(() => [B.G.bossKilled, B.G.portal.active])).toEqual([true, true]);
+    expect(errors).toEqual([]);
+});
+
+test('a boss killed by a bomb still counts as beaten', async ({ page }) => {
+    const errors = await fight(page, 3, 'boss3');
+    await page.evaluate(() => {
+        const b = B.boss();
+        b.hp = 1;
+        B.G.bombs.push({ x: b.x, y: b.y, vx: 0, vy: 0, baseR: 15, maxR: 100, damage: 5, explodeAt: 0, explosionDuration: 300, color: 'white', explosionColour: 'red' });
+    });
+    await expect.poll(() => page.evaluate(() => [B.G.bossKilled, B.G.portal.active])).toEqual([true, true]);
+    expect(errors).toEqual([]);
+});
+
+test('the Guardian: shields stop bullets, grow back once at half health, and go when it does', async ({ page }) => {
+    const errors = await fight(page, 5, 'boss5');
+    expect(await page.evaluate(() => B.parts('shield').length)).toBe(8);
+    // Shots from outside, all the way round
+    const hp = await page.evaluate(async () => {
+        const b = B.boss();
+        for (let i = 0; i < 24; i++) {
+            const a = i * Math.PI / 12;
+            B.G.bullets.push({ x: b.x + Math.cos(a) * 160, y: b.y + Math.sin(a) * 160, vx: -Math.cos(a) * 5, vy: -Math.sin(a) * 5, size: 10, damage: 0.01, life: 60, ownerType: 'player', hasLeftPlayer: true, passThroughPlayer: true });
+        }
+        await new Promise(r => setTimeout(r, 900));
+        return b.hp / b.maxHp;
+    });
+    expect(hp).toBe(1);
+    await page.evaluate(() => { B.parts('shield').slice(0, 5).forEach(s => { s.hp = 0; }); });
+    await expect.poll(() => page.evaluate(() => B.parts('shield').length)).toBe(3);
+    await page.evaluate(() => { B.boss().hp = B.boss().maxHp * 0.4; });
+    await expect.poll(() => page.evaluate(() => B.parts('shield').length)).toBe(8);
+    await page.evaluate(() => { B.boss().hp = 0; });
+    await expect.poll(() => page.evaluate(() => [B.parts('shield').length, B.G.portal.active])).toEqual([0, true]);
+    expect(errors).toEqual([]);
+});
+
+test('Deja Vu runs along your path, then hides among fakes that vanish with it', async ({ page }) => {
+    test.setTimeout(60000);
+    const errors = await fight(page, 6, 'boss6');
+    await page.evaluate(() => { let d = 4; window.walk = setInterval(() => { const p = B.G.player; p.x += d; if (p.x > 600 || p.x < 150) d = -d; }, 16); });
+    await page.waitForFunction(() => B.doing('echo', 'windup'), null, { timeout: 8000 });
+    const path = await page.evaluate(() => { const a = B.boss().act; return { n: a.path.length, end: a.path.at(-1) }; });
+    expect(path.n).toBeGreaterThan(20);
+    await page.waitForFunction(() => B.doing(null, 'stun'), null, { timeout: 8000 });
+    expect(await page.evaluate(() => [B.boss().x, B.boss().y])).toEqual([path.end.x, path.end.y]);
+    await page.evaluate(() => { clearInterval(walk); B.boss().hp = B.boss().maxHp * 0.5; });
+    const fakes = () => page.evaluate(() => B.G.enemies.filter(e => e.decoy && !e.isDead).length);
+    await page.waitForFunction(() => B.G.enemies.filter(e => e.decoy && !e.isDead).length === 3, null, { timeout: 8000 }); // (they pop when they touch you)
+    expect(await page.evaluate(() => B.all().length)).toBe(1);
+    await page.evaluate(() => { B.boss().hp = 0; });
+    await expect.poll(async () => [await fakes(), await page.evaluate(() => B.G.portal.active)]).toEqual([0, true]);
+    expect(errors).toEqual([]);
+});
+
+test('the Keystone: the BIG GUN locks on, hurts and blows a hole in the floor; shot off, it fights without it', async ({ page }) => {
+    test.setTimeout(60000);
+    const errors = await fight(page, 8, 'boss8');
+    await page.waitForFunction(() => B.doing('bigGun', 'windup') && B.boss().act.lock, null, { timeout: 8000 });
+    const before = await page.evaluate(() => { const p = B.G.player; p.invuln = false; p.invulnUntil = 0; p.shield && (p.shield.active = false); return p.hp; });
+    await expect.poll(() => page.evaluate(() => B.G.player.hp), { timeout: 4000 }).toBeLessThanOrEqual(before - 2);
+    await page.evaluate(() => { B.G.player.invuln = true; });
+    await expect.poll(() => page.evaluate(() => (B.G.roomData.obstacles || []).filter(o => o.boss).length)).toBe(1);
+
+    // Holes never block a door, the portal or each other, however many it tries to make
+    const holes = await page.evaluate(() => {
+        for (let i = 0; i < 500; i++) B.Bosses.makePit(Math.random() * B.G.canvas.width, Math.random() * B.G.canvas.height, 80, 6);
+        return B.G.roomData.obstacles.map(o => [o.x, o.y, o.w]);
+    });
+    expect(holes.length).toBeLessThanOrEqual(6);
+    holes.forEach(([x, y, w], i) => {
+        expect(Math.max(Math.abs(x + w / 2 - 400), Math.abs(y + w / 2 - 300))).toBeGreaterThan(w / 2 + 50);
+        holes.slice(i + 1).forEach(([x2, y2]) => expect(Math.max(Math.abs(x - x2), Math.abs(y - y2))).toBeGreaterThanOrEqual(w + 50));
+    });
+
+    await page.evaluate(() => B.parts('gun').forEach(g => { g.hp = 0; }));
+    await page.waitForFunction(() => B.doing('leap', 'windup'), null, { timeout: 8000 });
+    expect(await page.evaluate(() => B.parts('gun').length)).toBe(0);
+
+    // A new go at the level has its floor back
+    await playLevel(page, 8);
+    expect(await page.evaluate(() => Object.values(B.G.levelMap).flatMap(r => r.roomData?.obstacles || []).filter(o => o.boss).length)).toBe(0);
+    expect(errors).toEqual([]);
+});

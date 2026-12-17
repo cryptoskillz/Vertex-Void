@@ -416,6 +416,7 @@ export function updateBulletsAndShards(aliveEnemies) {
                 if (bomb.canShoot) {
                     // Detonate
                     bomb.exploding = true;
+                    if (b.ownerType !== 'enemy') bomb.setOff = true;
                     bomb.explosionStartAt = Date.now();
                     SFX.explode(0.3);
                     Globals.hitsInRoom++; // Count hit on bomb

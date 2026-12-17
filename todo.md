@@ -50,15 +50,15 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 Comes before the ghost and the secret ending. The ideas below are a starting list, to be picked from.
 
 **1. More varied bosses.** The Transformer sets the bar: parts to shoot off, then a second phase. Bosses 2 to 6 are still one shape that follows you or runs away.
-- [ ] Shared boss tools in JSON: phases at set health, attack patterns with a warning before each one, and parts (reuse the Transformer's limbs).
-- [ ] Boss 2 (first boss): stays easy, but learns one clear attack so it teaches reading a warning.
-- [ ] Boss 3 (the brother): charges, and is stunned when it hits a wall.
-- [ ] Boss 4: splits into smaller copies as it loses health.
-- [ ] Boss 5 (The Guardian): shield pieces circle it; break a gap to hurt it.
-- [ ] Boss 6 (Deja Vu): repeats the moves you just made, or leaves copies of itself and only one is real.
-- [ ] Boss 8 (The Keystone): knocks out parts of the room as it weakens.
+- [x] Shared boss tools in JSON (`Bosses.js`): phases at set health, attack patterns with a warning before each one, and parts (reuse the Transformer's limbs).
+- [x] Boss 2 (first boss): leaps at a marked spot, then is dazed and safe to shove.
+- [x] Boss 3 (the brother): charges, and is stunned when it hits a wall.
+- [x] Boss 4: splits into smaller copies as it loses health, and poops bombs. Shoot one to set it off under them.
+- [x] Boss 5 (The Guardian): shield pieces circle it; break a gap to hurt it.
+- [x] Boss 6 (Deja Vu): runs along the path you just took, then leaves copies of itself and only one is real.
+- [x] Boss 8 (The Keystone): has a BIG GUN whose shells blow holes in the floor, more of them as it weakens. Shoot the gun off and it leaps and charges instead.
 - [ ] Two possible bosses per level, picked by the seed.
-- [ ] Boss rush (Level 9) uses the new versions, with a check that it is still beatable in one go.
+- [x] Boss rush (Level 9) uses the new versions, with a check that it is still beatable in one go.
 
 **2. More special rooms.** Built so far: backwards, squeeze, large, rotate, spiral, dizzy, wobble, wave, rush.
 - [ ] Make % of rooms in a level special: I am seeing too many reverse controls. (Set the share per level, and spread the types so one doesn't keep coming up. Today `modifierChance` rolls for each room on its own.)

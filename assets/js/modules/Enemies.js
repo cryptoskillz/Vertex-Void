@@ -18,6 +18,7 @@ import { isSqueezing } from './ModifierEffects.js';
 import { isChase, chaseSpeed } from './Chase.js';
 import { assemble, updateTransformers } from './Transformer.js';
 import { toughen } from './Permanence.js';
+import { updateBosses, isHolding, isStunned, familyLeft } from './Bosses.js';
 
 // Functions will be appended below
 
@@ -778,7 +779,7 @@ export function updateEnemies() {
         // 2. Frozen/Movement Logic
         if (!en.frozen) {
             // --- STATIC MOVEMENT CHECK ---
-            let isStatic = false;
+            let isStatic = isHolding(en); // busy with a boss move
             if (en.moveType) {
                 if (en.moveType === 'static') isStatic = true;
                 if (typeof en.moveType === 'object' && en.moveType.type === 'static') isStatic = true;
@@ -789,7 +790,7 @@ export function updateEnemies() {
                 // --- STEERING BEHAVIORS ---
                 // Determine Move Strategy
                 const isRunAway = en.moveType === 'runAway' || (typeof en.moveType === 'object' && en.moveType.type === 'runAway');
-                const isWander = en.moveType === 'wander';
+                const isWander = en.moveType === 'wander' || en.moveType?.type === 'wander';
 
                 // 1. Seek (or Flee) Player
                 let dx = Globals.player.x - en.x;
@@ -815,6 +816,7 @@ export function updateEnemies() {
                 } else if (isWander) {
                     if (en.wanderAngle === undefined) en.wanderAngle = Math.random() * Math.PI * 2;
                     en.wanderAngle += (Math.random() - 0.5) * 0.5; // Turn slightly
+                    if (distToPlayer < (en.flees || 0)) en.wanderAngle = Math.atan2(-dy, -dx); // too close: off it goes
                     dirX = Math.cos(en.wanderAngle);
                     dirY = Math.sin(en.wanderAngle);
                 }
@@ -1007,14 +1009,22 @@ export function updateEnemies() {
             if (distToPlayer < en.size + Globals.player.size) {
                 const baseDmg = Globals.gun.Bullet?.damage || 1;
                 const thornsDmg = baseDmg / 2;
-                if (thornsDmg > 0 && !en.frozen && !en.invulnerable && !en.indestructible) {
+                if (en.moves) {
+                    // A boss lands on you and stays there, so count a shove four times a second, not every frame.
+                    // Dazed, it hurts it more (and doesn't hurt you)
+                    if (now >= (en.nextShove || 0) && !en.frozen && !en.invulnerable && !en.indestructible) {
+                        en.nextShove = now + 250;
+                        en.hp -= thornsDmg * (isStunned(en) ? 2 : 1);
+                        en.hitTimer = 5;
+                    }
+                } else if (thornsDmg > 0 && !en.frozen && !en.invulnerable && !en.indestructible) {
                     en.hp -= thornsDmg;
                     en.hitTimer = 5;
                     if (en.hp <= 0 && !en.isDead) { // Kill check handled by shared block below? No, separate logs usually.
                         // But shared block is safer. Let's rely on falling through.
                     }
                 }
-                playerHit(en, true, true, true);
+                if (!isStunned(en)) playerHit(en, true, true, true);
             }
         }
 
@@ -1036,7 +1046,7 @@ export function updateEnemies() {
                 Globals.hitsInRoom++;
                 b.hasHit = true;
 
-                let finalDamage = b.damage || 1;
+                let finalDamage = (b.damage || 1) * (isStunned(en) ? 2 : 1);
                 const isCrit = Math.random() < (Globals.gun.Bullet?.critChance || 0);
                 if (en.type !== 'ghost' && isCrit) {
                     finalDamage *= (Globals.gun.Bullet?.critDamage || 2);
@@ -1202,7 +1212,9 @@ export function updateEnemies() {
                 }
             }
 
-            if (en.type === 'boss') {
+            if (en.type === 'boss' && familyLeft(en)) {
+                SFX.explode(0.3); // one piece of it: the rest fight on
+            } else if (en.type === 'boss') {
                 log("BOSS DEFEATED! The Curse Strengthens... Resetting Rooms!");
                 SFX.explode(0.5);
 
@@ -1300,6 +1312,7 @@ export function updateEnemies() {
     });
 
     updateTransformers(now);
+    updateBosses(now);
 
     // SPAWN PORTAL IF BOSS IS DEAD     AND NO ENEMIES LEFT
     // Only spawn portal in the BOSS ROOM
@@ -1710,6 +1723,12 @@ export function drawEnemies() {
         } else if (shape === "rectangle") {
             const w = en.w || size, h = en.h || size * 2;
             ctx.rect(x - w / 2, y - h / 2, w, h);
+        } else if (shape === "cannon") {
+            // A barrel pointing along en.aim, with a fat muzzle
+            const l = en.w / 2, t = en.h / 2, c = Math.cos(en.aim || 0), s = Math.sin(en.aim || 0);
+            [[-l, -t], [l * 0.6, -t], [l * 0.6, -t * 1.5], [l, -t * 1.5], [l, t * 1.5], [l * 0.6, t * 1.5], [l * 0.6, t], [-l, t]]
+                .forEach(([px, py]) => ctx.lineTo(x + px * c - py * s, y + px * s + py * c));
+            ctx.closePath();
         } else if (en.type === 'ghost' || en.type === 'ghost_trophy' || (isGhost && (shape === 'circle' || !shape))) {
             const r = size;
             const h = r * 0.8;
@@ -1792,6 +1811,7 @@ export function drawEnemies() {
         } else {
             // Standard Death Fade
             if (en.isDead) Globals.ctx.globalAlpha = en.deathTimer / 30;
+            else if (en.decoy) Globals.ctx.globalAlpha = 0.75; // look closely
         }
 
         // Visual Feedback: White for hit, Blue for frozen, Red for normal
@@ -1914,6 +1934,8 @@ export function drawEnemies() {
         } else if (Globals.gameData.showEnemyHealth !== false && !en.isDead && en.maxHp > 0 && en.hp <= en.maxHp) {
             let skipDraw = false;
 
+            if (en.decoy || (en.type === 'boss' && en.hideHealth)) skipDraw = true;
+
             // Ghost specific logic
             if (en.type === 'ghost') {
                 // If globally disabled OR locally hidden (by lock)
@@ -1983,7 +2005,7 @@ export function drawEnemies() {
         Globals.ctx.font = `bold ${Math.max(10, en.size * 0.8)}px sans-serif`;
 
         // SKIP TEXT EYES ON GHOST (It has its own eyes) and on a gauntlet (it's a portal)
-        if (!en.spawner && en.type !== 'ghost' && en.type !== 'ghost_trophy' && en.shape !== 'rectangle') {
+        if (!en.spawner && en.type !== 'ghost' && en.type !== 'ghost_trophy' && en.shape !== 'rectangle' && en.shape !== 'cannon') {
 
             // Ensure eye color contrasts with body
             // Simple check: if body is white/very light, use black eyes? 
@@ -1996,6 +2018,8 @@ export function drawEnemies() {
 
             if (en.frozen || (en.invulnerable && en.freezeEnd && Date.now() < en.freezeEnd)) {
                 eyes = "* *";
+            } else if (isStunned(en)) {
+                eyes = "@ @";
             } else if (en.hitTimer > 0) {
                 if (en.lastHitCritical) {
                     eyes = "* !"; // Manga Style

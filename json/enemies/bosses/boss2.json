@@ -2,15 +2,15 @@
     "type": "boss",
     "name": "The First Boss",
     "description": "He doesn't like it up him!",
-    "hp": 2,
+    "hp": 8,
     "alwaysAngry": false,
     "angryAfterHit": 0.1,
     "angryTime": 5000,
     "damage": 1,
     "knockback": 100,
     "shake": 2,
-    "speed": 0.5,
-    "size": 20,
+    "speed": 0.8,
+    "size": 24,
     "color": "rgba(192, 57, 43, 0.9)",
     "hitColor": "#ffffff",
     "deathType": "fadeaway",
@@ -23,5 +23,14 @@
         "x": 0,
         "y": 0
     },
-    "special": true
+    "special": true,
+    "rest": 1600,
+    "moves": [
+        {
+            "type": "leap",
+            "windup": 1300,
+            "radius": 75,
+            "stun": 1800
+        }
+    ]
 }

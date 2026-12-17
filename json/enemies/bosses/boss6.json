@@ -10,8 +10,8 @@
     "knockback": 100,
     "shake": 2,
     "speed": 0.5,
-    "size": 50,
-    "color": "rgba(192, 57, 43, 0.9)",
+    "size": 36,
+    "color": "#2980b9",
     "hitColor": "#ffffff",
     "deathType": "fadeaway",
     "deathDuration": 30,
@@ -23,5 +23,33 @@
         "x": 0,
         "y": 0
     },
-    "special": true
+    "special": true,
+    "rest": 1500,
+    "moves": [
+        {
+            "type": "echo",
+            "windup": 1100,
+            "speed": 10,
+            "stun": 1000
+        }
+    ],
+    "phases": [
+        {
+            "below": 0.6,
+            "banner": "HAVEN'T WE MET?",
+            "color": "#8e44ad",
+            "moves": [
+                {
+                    "type": "decoys",
+                    "count": 3
+                },
+                {
+                    "type": "echo",
+                    "windup": 1000,
+                    "speed": 11,
+                    "stun": 1000
+                }
+            ]
+        }
+    ]
 }

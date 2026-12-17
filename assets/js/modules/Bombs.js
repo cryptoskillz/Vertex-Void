@@ -21,7 +21,7 @@ export async function dropBomb() {
     const bombConf = Globals.bomb || {};
 
     // Check Max Drop Limit
-    if (bombConf.maxDrop && Globals.bombs.length >= bombConf.maxDrop) {
+    if (bombConf.maxDrop && Globals.bombs.filter(b => !b.fromBoss).length >= bombConf.maxDrop) {
         log("Max bombs reached!");
         return false;
     }
@@ -527,6 +527,7 @@ export function drawBombs(doors) {
                 }
 
                 Globals.enemies.forEach(en => {
+                    if (b.fromBoss && !b.setOff) return; // a boss's bomb only hurts them if you set it off
                     const distEn = Math.hypot(b.x - en.x, b.y - en.y);
                     if (distEn < b.maxR) {
                         // FIX: check invulnerability AND Boss Intro
@@ -580,7 +581,8 @@ export function drawBombs(doors) {
                         if (en.type === 'ghost') Globals.ghostHP = en.hp; // Sync Persistence
                         en.hitTimer = 10; // Visual flash
                         // Death Logic
-                        if (en.hp <= 0 && !en.isDead) {
+                        // (a boss is left to updateEnemies, which gives its rewards and ends the fight)
+                        if (en.hp <= 0 && !en.isDead && en.type !== 'boss') {
                             en.isDead = true;
                             en.deathTimer = 30; // Matches bullet logic
                             log(`Enemy killed by bomb! Type: ${en.type}`);

@@ -1,7 +1,7 @@
 {
     "type": "boss",
     "name": "The Keystone",
-    "description": "Take it out and it all falls down.",
+    "description": "It has a BIG GUN.",
     "hp": 30,
     "alwaysAngry": false,
     "angryAfterHit": 0.1,
@@ -16,12 +16,69 @@
     "deathType": "fadeaway",
     "deathDuration": 30,
     "shape": "star",
-    "gun": "json/rewards/items/guns/enemy/peashooter.json",
+    "gun": "",
     "solid": true,
     "moveType": {
         "type": "track",
         "x": 0,
         "y": 0
     },
-    "special": true
+    "special": true,
+    "flying": true,
+    "limbs": [
+        {
+            "part": "gun",
+            "shape": "cannon",
+            "x": 0,
+            "y": 0,
+            "reach": 88,
+            "w": 150,
+            "h": 54,
+            "size": 38,
+            "hp": 15,
+            "color": "#7f8c8d",
+            "damage": 1
+        }
+    ],
+    "rest": 1300,
+    "moves": [
+        {
+            "type": "bigGun",
+            "needs": "gun",
+            "windup": 1500,
+            "radius": 90,
+            "shards": 8,
+            "damage": 2,
+            "pit": true,
+            "size": 30
+        },
+        {
+            "type": "leap",
+            "without": "gun",
+            "windup": 1000,
+            "radius": 95,
+            "pit": true,
+            "stun": 1200
+        },
+        {
+            "type": "ring",
+            "without": "gun",
+            "count": 14,
+            "windup": 800
+        },
+        {
+            "type": "charge",
+            "without": "gun",
+            "windup": 900,
+            "speed": 10,
+            "stun": 1500
+        }
+    ],
+    "phases": [
+        {
+            "below": 0.5,
+            "banner": "FALLING DOWN",
+            "rest": 800
+        }
+    ]
 }

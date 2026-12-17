@@ -141,7 +141,14 @@ Unlocks are permanent until a factory reset. Picking up a boss's unlock for a gu
 ### 5.8 Enemies
 Templates (grunt, tank, bosses, ghost) multiplied by variants (speedy, small, large, massive, mega, gunner, turret) and shapes. Angry mode on hit. The room editor sets all of these per enemy, plus size, health, speed, damage, colour and gun overrides (the entry's `modifiers`). Generated names, titles and speech. **[built]**
 Gauntlet: a spawn pad on the floor (never moves or shoots) that makes an enemy every few seconds, up to 6 alive at once, until it is destroyed. Its minions drop nothing. **[built]**
-Bosses: the Transformer has limbs to shoot off and a second phase. **[built]** The others get phases, warned attacks and parts of their own, with more than one possible boss per level. **[planned]**, Phase 2
+Bosses: every attack has a warning first, and after the big ones the boss is dazed: it takes double damage and is safe to touch. **[built]**
+- Boss 2 leaps at a marked spot. Boss 3 charges until it hits a wall. Boss 4 poops bombs (shoot one to set it off under it) and splits in two, twice.
+- Boss 5, the Guardian, has a ring of shields that grows back once at half health. Boss 6, Deja Vu, runs along the path you just took, then hides among fakes (they are slightly see-through).
+- Boss 8, the Keystone, has a BIG GUN: a laser follows you, locks, and the shell leaves a hole in the floor. Shoot the gun off and it leaps and charges instead.
+- Boss 10, the Transformer, has limbs to shoot off and a second phase.
+- All of it is set in the boss's JSON (`moves`, `phases`, `ring`, `split`, `poop`, `limbs`; see the top of `Bosses.js`).
+
+More than one possible boss per level. **[planned]**, Phase 2
 Planned: turrets as a proper type with staggered fire and line of sight; swarm enemies; moods (happy, dazed, confused); "WITNESS ME" enemies who flee and regroup at the boss; enemies who steal your items; hit/death sounds in JSON; speech shown under the enemy.
 
 ### 5.9 The Ghost
