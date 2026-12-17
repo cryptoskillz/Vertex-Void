@@ -87,7 +87,7 @@ The game is **Level 0 (prologue) plus 10 levels**. Clearing Level 10 finishes th
 | 5 | Oh My God, Level 5 | Full room pool, 10 rooms. | Boss 5 (The Guardian) | **[built]** |
 | 6 | 7-4 (Deja Vu) | Golden-path maze: wrong turns loop you back; room names end in "deja vu". | Boss 6 | **[partial]** level file exists, maze logic not built; currently ends the game |
 | 7 | Ghost Chase | The ghost hunts you from the first room. Keep moving. | TBD | **[planned]** |
-| 8 | Crazy Rooms | Special room types (shrink, grow, rotate, reverse, scroll, gauntlet). | TBD | **[planned]** |
+| 8 | Crazy Rooms | Special room types (shrink, grow, rotate, reverse, scroll). | TBD | **[planned]** |
 | 9 | Boss Rush | Every boss back to back. | All | **[planned]** |
 | 10 | Permanence | Final level. Clearing it unlocks Permanence Mode. Contains the portal for the secret ending. | Final boss | **[planned]** |
 
