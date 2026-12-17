@@ -79,6 +79,18 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Every layout is checked by a test: each door can reach every other door, and no enemy starts inside an obstacle.
 - [ ] Room editor: snap to grid, mirror and flip.
 
+**4. Bigger rooms that fit the screen.** Most rooms are 800x600 and some are 400 wide, so on a large screen the room is a small box in the middle.
+- [ ] Rooms bigger in general, with the size worked out from the screen.
+- [ ] Decide how: scale the picture up, make the room itself larger, or both. A larger room also changes difficulty (enemy speed, bullet range, speedy timer), and a seed should still give the same run on every screen.
+- [ ] Still fits on a small laptop screen, and resizes with the window.
+
+**5. A nicer UI that builds itself.** The screen arranges itself around what you have unlocked.
+- [ ] Only show what you have: no keys, bombs, ammo or shards line until you first get one, and no SPEEDY or GHOST timer until it is in use.
+- [ ] The layout closes up and re-centres as each piece unlocks, with a short "new piece" moment when one arrives.
+- [ ] One look for the stats box, timers, streaks and minimap (today they are different fonts, colours and boxes), sitting next to the room instead of in the far corners.
+- [ ] Icons and bars for health, ammo, keys and bombs instead of lines of text.
+- [ ] Keep the debug menu and buttons apart from the game UI.
+
 ## Phase 3: Ghost & secret ending
 - [ ] Ghost trap: buy it (10k red shards) → catch the ghost (5 seconds) → push it to the Level 10 portal → release it → second portal to the Ghost Realm. Trap timer upgrade. (The item data exists; the behaviour doesn't.)
 - [ ] Alternative: kill the ghost → equip the ghost gun → trophy room → portal to the Ghost Realm.
