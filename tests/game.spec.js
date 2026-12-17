@@ -117,8 +117,8 @@ test('9 on the game over screen starts a new run', async ({ page }) => {
         return Globals.gameState === 1 && !Globals.isInitializing && Globals.player.hp > 0;
     })).toBe(true);
     await expect(page.locator('#overlay')).toBeHidden();
-    const seedAfter = await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.seed);
-    expect(seedAfter).not.toBe(seedBefore);
+    // If a load was still running when 9 was pressed, the new run starts just after it: wait for its seed
+    await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.seed)).not.toBe(seedBefore);
 });
 
 test('an old save (current_/base_ gun keys) is migrated into the new loadout keys', async ({ page }) => {

@@ -105,3 +105,26 @@ test('a streak bonus is sized by the average hardness of the rooms in the streak
     expect(r[1]).toBeCloseTo(24 / 5);
     expect(r[2]).toBe(0);
 });
+
+test('a key bonus that drops shows its banner, and the room behind the locked door still fills up', async ({ page }) => {
+    await openGame(page);
+    await loadLevel(page, 5);
+    await page.evaluate(async () => (await import('/assets/js/modules/Game.js')).startGame(false));
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const R = await import('/assets/js/modules/Rooms.js');
+        const sides = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
+        const [side, [dx, dy]] = Object.entries(sides).find(([, [x, y]]) => Globals.levelMap[`${x},${y}`]);
+        const next = Globals.levelMap[`${dx},${dy}`];
+        Object.assign(next.roomData, { hardness: 5, keyBonus: 1, enemies: [{ type: 'grunt', count: 2 }] });
+        next.cleared = false;
+        Globals.gameData.rewards.key = { common: { count: 1, dropChance: 1 } }; // always drops
+        Globals.player.inventory.keys = 1;
+        Globals.player.roomX = 0; Globals.player.roomY = 0;
+        Globals.roomData.doors[side] = { ...(Globals.roomData.doors[side] || {}), active: 1, locked: 0, unlockedByKey: true };
+        let error = null;
+        try { R.changeRoom(dx, dy); } catch (e) { error = e.message; }
+        return { error, bonus: !!next.bonusAwarded, banner: document.getElementById('perfect').innerText.toUpperCase(), enemies: Globals.enemies.filter(e => e.templateId === 'grunt').length }; // (the neighbour can be the boss room, which adds its boss)
+    });
+    expect(r).toEqual({ error: null, bonus: true, banner: 'KEY BONUS!', enemies: 2 });
+});

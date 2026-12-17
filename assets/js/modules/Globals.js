@@ -199,7 +199,7 @@ export const Globals = {
             this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         }
 
-        const ids = ['welcome', 'overlay'];
+        const ids = ['welcome', 'overlay', 'perfect']; // perfect: the big banner (key bonus, ghost bonus, rush waves)
         /*
                 const ids = ['welcome', 'hp', 'keys', 'room', 'overlay', , 'ui', 'perfect',
                     'stats', 'perfect-count', 'nodamage-count', 'shooter-count',

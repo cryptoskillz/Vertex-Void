@@ -21,13 +21,22 @@ async function openGame(page) {
 // Load a level and start playing it with a fresh player
 async function loadLevel(page, level) {
     // initGame ignores calls made while another init is running, so retry until the level is really loaded
+    // Playwright sometimes loses the promise of a long page.evaluate and reports "Execution context was
+    // destroyed" although the page never reloaded. Retry then, but only if it really is the same page.
+    const mark = `load-${Date.now()}-${Math.random()}`;
+    await page.evaluate(m => { window.__loadMark = m; }, mark);
+    const retryIfSamePage = async (err) => {
+        if (!/Execution context was destroyed/.test(err.message)) throw err;
+        if (await page.evaluate(() => window.__loadMark) !== mark) throw err; // a real reload
+        return false;
+    };
     await expect.poll(() => page.evaluate(async (level) => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
         const G = await import('/assets/js/modules/Game.js');
         if (Globals.isInitializing) return false;
         await G.initGame(true, `json/levels/${level}.json`, false);
         return localStorage.getItem('rogue_current_level') === `json/levels/${level}.json` && !Globals.isInitializing;
-    }, level)).toBe(true);
+    }, level).catch(retryIfSamePage)).toBe(true);
 }
 
 async function playLevel(page, level) {
