@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { openGame, playLevel } = require('./helpers');
+const { openGame, loadLevel, playLevel } = require('./helpers');
 
 test('a gauntlet keeps spawning up to its cap, stops when destroyed, and the room then clears', async ({ page }) => {
     const errors = await openGame(page);
