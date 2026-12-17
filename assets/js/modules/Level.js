@@ -146,7 +146,7 @@ function closeLoops(dirs) {
     });
 }
 
-export function generateLevel(length) {
+export function generateLevel(length, attempt = 0) {
     let path = ["0,0"];
     let cx = 0, cy = 0;
     const dirs = [
@@ -539,6 +539,10 @@ export function generateLevel(length) {
             }
         });
     }
+
+    // A maze's path can be so tangled that its secret rooms don't fit beside it: draw another one
+    const wanted = secretRoomTemplates.length + ['trophyRoom', 'homeRoom', 'matrixRoom'].filter(r => Globals.gameData.trophyRoom?.active && Globals.gameData[r]?.active).length;
+    if (isMaze() && Object.keys(Globals.secretRooms).length < wanted && attempt < 20) return generateLevel(length, attempt + 1);
 
     // How far each room is from the start (in rooms), so harder rooms can sit deeper in the level
     const distances = roomDistances(fullMapCoords, dirs);

@@ -67,7 +67,8 @@
         "backwards",
         "squeeze",
         "large",
-        "rotate"
+        "rotate",
+        "spiral"
     ],
     "modifierChance": 1,
     "narration": {

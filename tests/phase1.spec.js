@@ -137,7 +137,7 @@ test('ghost chase: she follows through every door, the doors stay open, and the 
     expect(errors).toEqual([]);
 });
 
-test('crazy rooms: every normal room has a twist, and a turning room swings back when beaten', async ({ page }) => {
+for (const modifier of ['rotate', 'spiral']) test(`crazy rooms: every normal room has a twist, and a ${modifier} room swings back when beaten`, async ({ page }) => {
     const errors = await openGame(page);
     await playLevel(page, 8);
     await tools(page);
@@ -145,12 +145,12 @@ test('crazy rooms: every normal room has a twist, and a turning room swings back
     expect(mods.length).toBeGreaterThan(5);
     expect(mods).not.toContain(null);
 
-    await page.evaluate(() => {
+    await page.evaluate((modifier) => {
         T.safe();
         const path = T.Globals.goldenPath, room = T.Globals.levelMap[path[1]].roomData;
-        Object.assign(room, { modifier: 'rotate', rush: undefined, enemies: [{ type: 'grunt', count: 1, x: 100, y: 100 }] });
+        Object.assign(room, { modifier, rush: undefined, enemies: [{ type: 'grunt', count: 1, x: 100, y: 100 }] });
         T.go(path[1]);
-    });
+    }, modifier);
     const turn = () => page.evaluate(() => T.Globals.canvas.style.transform);
     await expect.poll(turn, { timeout: 8000 }).toMatch(/rotate\((?!0\.)\d/);
     // (anything that dies in a room's first second is brought back to life, see updateRoomLock)
@@ -158,8 +158,12 @@ test('crazy rooms: every normal room has a twist, and a turning room swings back
     // All of it stays on screen
     const box = await page.evaluate(() => { const b = T.Globals.canvas.getBoundingClientRect(); return b.width <= innerWidth + 1 && b.height <= innerHeight + 1; });
     expect(box).toBe(true);
+    const walls = () => page.evaluate(() => T.Globals.roomShrinkSize);
+    if (modifier === 'spiral') await expect.poll(walls).toBeGreaterThan(1);
+    else expect(await walls()).toBe(0);
     await page.evaluate(() => T.Globals.enemies.forEach(e => { e.hp = 0; }));
     await expect.poll(turn, { timeout: 8000 }).toBe('');
+    await expect.poll(walls).toBe(0);
     expect(errors).toEqual([]);
 });
 
@@ -744,7 +748,7 @@ test('maze: no minimap until the fifth wrong door, then the Keeper hands it over
     await expect(map).toBeHidden();
 });
 
-test('maze: always the full length, with wrong doors along the way', async ({ page }) => {
+test('maze: always the full length, with wrong doors along the way and every secret room', async ({ page }) => {
     await openGame(page);
     await loadLevel(page, 6);
     await tools(page);
@@ -764,7 +768,8 @@ test('maze: always the full length, with wrong doors along the way', async ({ pa
                     if (Globals.levelMap[n] && door?.active && !door.hidden && isWrongTurn(c, n)) wrong++;
                 }
             });
-            if (path.length !== 16 || wrong < 1) bad.push([s, path.length, wrong]);
+            const secrets = Globals.trophyCoord && Globals.homeCoord && Globals.matrixCoord && Object.values(Globals.levelMap).some(m => m.roomData.name === 'Hidden Stash');
+            if (path.length !== 16 || wrong < 1 || !secrets) bad.push([s, path.length, wrong]);
         }
         return bad;
     });

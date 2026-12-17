@@ -3,7 +3,7 @@ import { Globals } from './Globals.js';
 import { log, showBanner, spawnFloatingText } from './Utils.js';
 import { freeSpot, isBlocked, isBoxy } from './Obstacles.js';
 import { speedGoalFor } from './Rewards.js';
-import { MODIFIERS, roomModifier } from './RoomModifiers.js';
+import { MODIFIERS, modifierDoes, roomModifier } from './RoomModifiers.js';
 
 let room = null;      // the room the state below belongs to
 let banner = null;    // waiting to be shown
@@ -111,14 +111,14 @@ export function updateModifier() {
     if (active) played += Math.max(0, Math.min(100, now - lastFrame));
     lastFrame = now;
 
-    if (modifier === 'squeeze' && active) updateSqueeze();
+    if (modifierDoes('squeeze', modifier) && active) updateSqueeze();
     else if (squeezed) {
         // Beaten: the walls slide back
         Globals.roomShrinkSize = Math.max(0, Globals.roomShrinkSize - 4);
         if (!Globals.roomShrinkSize) squeezed = false;
     }
 
-    if (modifier === 'rotate' && active) updateRotate();
+    if (modifierDoes('rotate', modifier) && active) updateRotate();
     else if (angle && room.cleared) {
         // Beaten: it swings back upright, whichever way is shorter
         const left = angle > 180 ? angle - 360 : angle;

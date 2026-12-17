@@ -10,6 +10,7 @@ export const MODIFIERS = {
     backwards: { label: 'Backwards (controls reversed)', banner: 'CONTROLS REVERSED' },
     squeeze: { label: 'Squeeze (the walls close in)', banner: 'THE WALLS CLOSE IN' },
     rotate: { label: 'Rotate (the room turns)', banner: 'THE ROOM IS TURNING' },
+    spiral: { label: 'Spiral (the room turns and the walls close in)', banner: 'DOWN THE DRAIN', does: ['rotate', 'squeeze'] },
     large: { label: 'Large (you grow)', banner: 'YOU ARE GROWING' },
 };
 
@@ -19,6 +20,9 @@ export function roomModifier(room = Globals.roomData) {
     const type = room._type || room.type || 'normal';
     return type === 'normal' ? room.modifier : null;
 }
+
+// Does the room do this? (Some modifiers are two others at once.)
+export const modifierDoes = (what, name = roomModifier()) => name === what || !!MODIFIERS[name]?.does?.includes(what);
 
 // Give a generated room a random modifier from the level's list
 export function applyModifier(room, level = Globals.gameData, rnd = () => Globals.random()) {
