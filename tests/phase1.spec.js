@@ -642,3 +642,19 @@ test('a reload with a later start level unlocked gives the basic gun, not the on
     });
     await expect.poll(gun).toEqual(['Level 4', 'peashooter', 'normal']);
 });
+
+test('the letter on a pickup stays small, whatever text was drawn before it', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    const fonts = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js'), { drawItems } = await import('/assets/js/modules/Pickups.js');
+        const ctx = Globals.ctx, fill = ctx.fillText, fonts = {};
+        Globals.groundItems = ['unlock', 'gun'].map((type, i) => ({ x: 200 + i * 100, y: 200, data: { type, name: '5 Keys' } }));
+        ctx.font = 'bold 120px monospace';
+        ctx.fillText = function (t, ...a) { fonts[t] = ctx.font; return fill.call(this, t, ...a); };
+        drawItems();
+        ctx.fillText = fill;
+        return [fonts.U, fonts.G];
+    });
+    expect(fonts).toEqual(['10px monospace', '10px monospace']);
+});

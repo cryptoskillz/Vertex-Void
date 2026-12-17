@@ -1216,6 +1216,7 @@ export function drawItems() {
             Globals.ctx.lineWidth = 2;
             Globals.ctx.strokeRect(-size / 2, -size / 2, size, size);
             Globals.ctx.fillStyle = 'black';
+            Globals.ctx.font = '10px monospace'; // or it takes the size of whatever text was drawn last
             Globals.ctx.textAlign = 'center';
             Globals.ctx.fillText("U", 0, 4);
         } else {
