@@ -4,6 +4,7 @@ import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 import { SFX } from './Audio.js';
 import { takeDamage } from './Entities.js';
+import { bulletHitsObstacle } from './Obstacles.js';
 
 // Global Helper for spawning bullets (Player OR Enemy)
 export function spawnBullet(x, y, vx, vy, weaponSource, ownerType = "player", owner = null) {
@@ -386,6 +387,19 @@ export function updateBulletsAndShards(aliveEnemies) {
                 Globals.bullets.splice(i, 1);
                 return; // Use return to skip further processing for this bullet
             }
+        }
+
+        // --- Room obstacles (walls, crates) ---
+        const bounces = b.ownerType !== 'enemy' && !!Globals.gun.Bullet?.wallBounce;
+        const hitObstacle = bulletHitsObstacle(b, bounces);
+        if (hitObstacle === true) {
+            if (Globals.gun.Bullet?.Explode?.active && Globals.gun.Bullet.Explode.wallExplode && !b.isShard && b.ownerType !== 'enemy') spawnBulletShards(b);
+            if (!b.isShard && b.ownerType !== 'enemy' && !b.hasHit) {
+                Globals.perfectStreak = 0; // Missed Shot (Hit an obstacle)
+                Globals.shooterStreak = 0;
+            }
+            Globals.bullets.splice(i, 1);
+            return;
         }
 
         // --- Bomb Collision (Shootable Bombs) ---

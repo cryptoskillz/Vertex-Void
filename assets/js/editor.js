@@ -53,6 +53,13 @@ let draggedEntity = null; // Reference to object in roomData
 let dragOffset = { x: 0, y: 0 };
 let selectedPlacedEntity = null; // The object on the canvas we are editing
 
+// Obstacles (walls, crates, pits) and layout presets
+let obstacleTool = '';          // '', 'wall', 'crate' or 'pit'
+let drawingObstacle = null;     // rectangle being dragged out
+let draggedObstacle = null;     // obstacle being moved
+let roomLayouts = null;         // presets from the game (assets/js/modules/RoomLayouts.js)
+const OBSTACLE_COLOURS = { wall: '#1f1712', crate: '#7a4e26', pit: '#0b0614' };
+
 // --- INITIALIZATION ---
 window.onload = async function () {
     console.log("Initializing Room Editor...");
@@ -95,6 +102,30 @@ window.onload = async function () {
     document.getElementById('selObjMoveType').addEventListener('change', updateSelectedObjectData);
     document.getElementById('selObjRandomStart').addEventListener('change', updateSelectedObjectData);
 
+    // Obstacles & variety
+    document.getElementById('roomHardness').addEventListener('change', updateRoomConfig);
+    document.getElementById('roomSizes').addEventListener('change', updateRoomConfig);
+    document.getElementById('roomNoLayout').addEventListener('change', updateRoomConfig);
+    document.querySelectorAll('#obstacleTools button').forEach(btn => {
+        btn.addEventListener('click', () => {
+            obstacleTool = btn.dataset.tool;
+            document.querySelectorAll('#obstacleTools button').forEach(b => b.classList.toggle('primary', b === btn));
+            document.getElementById('currentTool').innerText = obstacleTool ? `Draw ${obstacleTool}` : (selectedEntity ? selectedEntity.id : 'Select Asset');
+            draw();
+        });
+    });
+    try {
+        roomLayouts = await import('./modules/RoomLayouts.js');
+        const sel = document.getElementById('layoutPreset');
+        Object.keys(roomLayouts.LAYOUTS).forEach(name => {
+            const opt = document.createElement('option');
+            opt.value = name; opt.innerText = name;
+            sel.appendChild(opt);
+        });
+    } catch (e) {
+        console.warn("Could not load layout presets", e);
+    }
+
     // Initial Render
     draw();
 
@@ -108,6 +139,10 @@ function updateRoomConfig() {
     roomData.keyBonus = parseFloat(document.getElementById('roomKeyBonus').value) || 1.0;
     roomData.speedGoal = parseInt(document.getElementById('roomSpeedGoal').value) || 0;
     roomData.allDoorsUnlocked = document.getElementById('roomAllDoorsUnlocked').checked ? 1 : 0;
+    roomData.hardness = parseInt(document.getElementById('roomHardness').value) || 0;
+    const sizes = parseSizes(document.getElementById('roomSizes').value);
+    if (sizes.length) roomData.sizes = sizes; else delete roomData.sizes;
+    if (document.getElementById('roomNoLayout').checked) roomData.noLayout = true; else delete roomData.noLayout;
 
     // Update Item Drops
     const dropTypes = ['Common', 'Uncommon', 'Rare', 'Legendary'];
@@ -244,14 +279,19 @@ async function loadAssetManifests() {
 
         // Load Room Manifest
         try {
-            const resRooms = await fetch('json/rooms/normal/manifest.json');
-            const manifestRooms = await resRooms.json();
-            // Manifest is just IDs: ["1", "2", "testit"]
-            loadedAssets.rooms = manifestRooms.rooms.map(r => ({
-                id: r,
-                file: `json/rooms/${r}/room.json`, // Path structure based on user context
-                type: 'room'
-            }));
+            // Every room folder: normal, special, shops, secret, bosses
+            loadedAssets.rooms = [];
+            for (const folder of ['normal', 'special', 'shops', 'secret', 'bosses']) {
+                try {
+                    const m = await (await fetch(`json/rooms/${folder}/manifest.json`)).json();
+                    (m.rooms || m.items || []).forEach(r => {
+                        const id = r.includes('/') ? r : `${folder}/${r}`;
+                        loadedAssets.rooms.push({ id, file: `json/rooms/${id}/room.json`, type: 'room' });
+                    });
+                } catch (err) {
+                    console.warn(`Failed to load ${folder} room manifest`, err);
+                }
+            }
         } catch (err) {
             console.warn("Failed to load room manifest", err);
         }
@@ -357,110 +397,6 @@ function renderAssetList() {
     });
 }
 
-async function loadRoomAsset(asset) {
-    if (!confirm(`Load room "${asset.id}"? Unsaved changes will be lost.`)) return;
-
-    try {
-        const res = await fetch(asset.file);
-        if (!res.ok) throw new Error("File not found");
-        const data = await res.json();
-
-        // Use existing load logic (but we need to adapt it since loadFromClipboard expects clipboard)
-        // Let's refactor loadFromClipboard to reuse a common parsing function 'loadRoomData(data)'?
-        // OR just simulate it.
-        // Actually, we can just update roomData and UI directly, effectively what loadFromClipboard does.
-        // Or extract the logic.
-        // I'll extract a helper: processLoadedRoom(data)
-        processLoadedRoom(data);
-        showToast(`Room "${asset.id}" loaded!`, "success");
-
-    } catch (e) {
-        console.error(e);
-        showToast("Failed to load room: " + e.message, "error");
-    }
-}
-
-// Helper to share logic with loadFromClipboard
-function processLoadedRoom(data) {
-    // Basic Validation
-    if (!data.width || !data.height) throw new Error("Invalid Room JSON");
-
-    // Hydrate Data: Restore top-level x,y for Editor if missing (from MoveType)
-    if (data.enemies) {
-        const explodedEnemies = [];
-        data.enemies.forEach(en => {
-            // Determine Count
-            const count = en.count || 1;
-
-            // Explode based on count
-            for (let i = 0; i < count; i++) {
-                const newEn = JSON.parse(JSON.stringify(en)); // Deep copy
-                newEn.count = 1; // Reset count for individual entity
-
-                // 1. Try to get from moveType (Base coord)
-                if (newEn.x === undefined && newEn.moveType && newEn.moveType.x !== undefined) newEn.x = newEn.moveType.x;
-                if (newEn.y === undefined && newEn.moveType && newEn.moveType.y !== undefined) newEn.y = newEn.moveType.y;
-
-                // 2. Fallback: Random placement if missing or 0,0
-                if (newEn.x === undefined || (newEn.moveType && newEn.moveType.x === 0)) {
-                    if (newEn.x === undefined || newEn.x === 0) {
-                        newEn.x = Math.floor(Math.random() * (data.width - 100)) + 50;
-                    }
-                }
-                if (newEn.y === undefined || (newEn.moveType && newEn.moveType.y === 0)) {
-                    if (newEn.y === undefined || newEn.y === 0) {
-                        newEn.y = Math.floor(Math.random() * (data.height - 100)) + 50;
-                    }
-                }
-
-                explodedEnemies.push(newEn);
-            }
-        });
-        data.enemies = explodedEnemies;
-    }
-
-    roomData = data;
-
-    // Update UI inputs
-    // (We need to ensure document.getElementById calls work. They should.)
-    if (document.getElementById('roomName')) document.getElementById('roomName').value = roomData.name || "Unnamed";
-    if (document.getElementById('roomDescription')) document.getElementById('roomDescription').value = roomData.description || "";
-    if (document.getElementById('roomKeyBonus')) document.getElementById('roomKeyBonus').value = roomData.keyBonus !== undefined ? roomData.keyBonus : 1.0;
-    if (document.getElementById('roomSpeedGoal')) document.getElementById('roomSpeedGoal').value = roomData.speedGoal !== undefined ? roomData.speedGoal : 0;
-    if (document.getElementById('roomAllDoorsUnlocked')) document.getElementById('roomAllDoorsUnlocked').checked = !!roomData.allDoorsUnlocked;
-
-    // Populate Drop Inputs
-    const dropTypes = ['Common', 'Uncommon', 'Rare', 'Legendary'];
-    dropTypes.forEach(type => {
-        const key = type.toLowerCase();
-        const d = roomData.item && roomData.item[key] ? roomData.item[key] : { count: 0, dropChance: 0 };
-        const elCount = document.getElementById(`drop${type}Count`);
-        const elChance = document.getElementById(`drop${type}Chance`);
-        if (elCount) elCount.value = d.count;
-        if (elChance) elChance.value = d.dropChance;
-    });
-
-    if (document.getElementById('roomWidth')) document.getElementById('roomWidth').value = roomData.width;
-    if (document.getElementById('roomHeight')) document.getElementById('roomHeight').value = roomData.height;
-
-    // Doors
-    const bindDoor = (dir) => {
-        const d = roomData.doors[dir];
-        const elActive = document.getElementById(`door${dir.charAt(0).toUpperCase() + dir.slice(1)}Active`);
-        const elLocked = document.getElementById(`door${dir.charAt(0).toUpperCase() + dir.slice(1)}Locked`);
-        const elSecret = document.getElementById(`door${dir.charAt(0).toUpperCase() + dir.slice(1)}Secret`);
-        if (elActive) elActive.checked = !!d?.active;
-        if (elLocked) elLocked.checked = !!d?.locked;
-        if (elSecret) elSecret.checked = !!d?.secret;
-    };
-    bindDoor('top');
-    bindDoor('bottom');
-    bindDoor('left');
-    bindDoor('right');
-
-    draw();
-}
-
 function selectTool(asset) {
     selectedEntity = asset;
     document.getElementById('currentTool').innerText = asset.id;
@@ -473,6 +409,11 @@ function handleCanvasClick(e) {
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
+
+    if (e.button === 0 && obstacleTool) { // Drawing an obstacle
+        drawingObstacle = { type: obstacleTool, x0: snapValue(x), y0: snapValue(y), x1: snapValue(x), y1: snapValue(y) };
+        return;
+    }
 
     if (e.button === 0) { // Left Click
         // 1. Check for collision with existing entities (Reverse order to pick top-most)
@@ -507,6 +448,15 @@ function handleCanvasClick(e) {
             updateSelectPanel();
             draw();
             return; // Don't place new entity
+        }
+
+        // Grab an obstacle to move it
+        const obstacle = obstacleAt(x, y);
+        if (obstacle) {
+            draggedObstacle = obstacle;
+            dragOffset.x = x - obstacle.x;
+            dragOffset.y = y - obstacle.y;
+            return;
         }
 
         // Deselect
@@ -552,6 +502,12 @@ function handleCanvasClick(e) {
             updateSelectPanel();
         }
     } else if (e.button === 2) { // Right Click: Delete
+        const obstacle = obstacleAt(x, y);
+        if (obstacle) {
+            roomData.obstacles = roomData.obstacles.filter(o => o !== obstacle);
+            draw();
+            return;
+        }
         roomData.enemies = roomData.enemies.filter(en => {
             const dist = Math.hypot(en.x - x, en.y - y);
             return dist > 20;
@@ -575,6 +531,17 @@ function handleCanvasMove(e) {
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
+
+    // Obstacle being drawn or moved
+    if (drawingObstacle) {
+        drawingObstacle.x1 = snapValue(x);
+        drawingObstacle.y1 = snapValue(y);
+        draw();
+    } else if (draggedObstacle) {
+        draggedObstacle.x = Math.round(snapValue(x - dragOffset.x));
+        draggedObstacle.y = Math.round(snapValue(y - dragOffset.y));
+        draw();
+    }
 
     // Update Drag
     if (isDragging && draggedEntity) {
@@ -630,6 +597,83 @@ function handleCanvasMove(e) {
 function handleCanvasUp(e) {
     isDragging = false;
     draggedEntity = null;
+    draggedObstacle = null;
+    if (drawingObstacle) {
+        const d = drawingObstacle;
+        drawingObstacle = null;
+        const o = { type: d.type, x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0) };
+        if (o.w >= 10 && o.h >= 10) {
+            if (!roomData.obstacles) roomData.obstacles = [];
+            roomData.obstacles.push(o);
+        }
+        draw();
+    }
+}
+
+// --- OBSTACLES ---
+function snapValue(v) {
+    return document.getElementById('snapToggle').checked ? Math.round(v / 25) * 25 : Math.round(v);
+}
+
+function obstacleAt(x, y) {
+    const list = roomData.obstacles || [];
+    for (let i = list.length - 1; i >= 0; i--) {
+        const o = list[i];
+        if (x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h) return o;
+    }
+    return null;
+}
+
+// "600x450, 900x600" -> [[600, 450], [900, 600]]
+function parseSizes(text) {
+    return (text || '').split(',').map(t => t.trim().toLowerCase().split('x').map(n => parseInt(n))).filter(([w, h]) => w > 0 && h > 0);
+}
+
+window.applyLayoutPreset = function () {
+    if (!roomLayouts) return showToast("Layout presets didn't load", "error");
+    const name = document.getElementById('layoutPreset').value;
+    roomData.obstacles = roomLayouts.LAYOUTS[name](roomData.width, roomData.height, Math.random);
+    showToast(`Applied "${name}" (apply again for a new roll)`, "success");
+    draw();
+};
+
+window.clearObstacles = function () {
+    roomData.obstacles = [];
+    draw();
+};
+
+function drawObstacle(o, preview = false) {
+    ctx.save();
+    ctx.globalAlpha = preview ? 0.6 : 1;
+    ctx.fillStyle = OBSTACLE_COLOURS[o.type] || OBSTACLE_COLOURS.wall;
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.strokeStyle = o.type === 'pit' ? '#a064ff' : o.type === 'crate' ? '#c58a4a' : '#7a6250';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(o.x + 1, o.y + 1, o.w - 2, o.h - 2);
+    if (o.type === 'crate') {
+        ctx.beginPath();
+        ctx.moveTo(o.x + 4, o.y + 4); ctx.lineTo(o.x + o.w - 4, o.y + o.h - 4);
+        ctx.moveTo(o.x + o.w - 4, o.y + 4); ctx.lineTo(o.x + 4, o.y + o.h - 4);
+        ctx.stroke();
+    }
+    ctx.fillStyle = '#ccc';
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'center';
+    if (o.w > 30 && o.h > 14) ctx.fillText(o.type, o.x + o.w / 2, o.y + o.h / 2 + 3);
+    ctx.restore();
+}
+
+function drawDoorLanes() {
+    const lane = roomLayouts?.LANE || 70, depth = roomLayouts?.DOOR_DEPTH || 130;
+    const w = canvas.width, h = canvas.height;
+    ctx.save();
+    ctx.fillStyle = 'rgba(46, 204, 113, 0.08)';
+    ctx.fillRect(w / 2 - lane, 0, lane * 2, depth);
+    ctx.fillRect(w / 2 - lane, h - depth, lane * 2, depth);
+    ctx.fillRect(0, h / 2 - lane, depth, lane * 2);
+    ctx.fillRect(w - depth, h / 2 - lane, depth, lane * 2);
+    ctx.fillRect(w / 2 - 50, h / 2 - 50, 100, 100);
+    ctx.restore();
 }
 
 // --- VISUAL UTILS ---
@@ -732,6 +776,14 @@ function draw() {
     const cRight = getDoorColor(roomData.doors.right);
     if (cRight) { ctx.fillStyle = cRight; ctx.fillRect(canvas.width - 20, canvas.height / 2 - 50, 20, 100); }
 
+    // 3.5 Door lanes and obstacles
+    drawDoorLanes();
+    (roomData.obstacles || []).forEach(o => drawObstacle(o));
+    if (drawingObstacle) {
+        const d = drawingObstacle;
+        drawObstacle({ type: d.type, x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0) }, true);
+    }
+
     // 4. Items (Draw first so enemies are on top)
     if (roomData.items) {
         roomData.items.forEach(it => {
@@ -779,6 +831,8 @@ window.exportJSON = function () {
     try {
         // Deep copy to clean up for export
         const cleanData = JSON.parse(JSON.stringify(roomData));
+        // An empty list would stop the game giving this room a random layout
+        if (Array.isArray(cleanData.obstacles) && cleanData.obstacles.length === 0) delete cleanData.obstacles;
 
         if (cleanData.enemies) {
             cleanData.enemies.forEach(en => {
@@ -900,6 +954,13 @@ function processLoadedRoom(data) {
 
     if (document.getElementById('roomWidth')) document.getElementById('roomWidth').value = roomData.width;
     if (document.getElementById('roomHeight')) document.getElementById('roomHeight').value = roomData.height;
+    canvas.width = roomData.width;
+    canvas.height = roomData.height;
+    if (!roomData.doors) roomData.doors = {};
+    if (!roomData.enemies) roomData.enemies = [];
+    document.getElementById('roomHardness').value = roomData.hardness ?? 1;
+    document.getElementById('roomSizes').value = (roomData.sizes || []).map(([w, h]) => `${w}x${h}`).join(', ');
+    document.getElementById('roomNoLayout').checked = !!roomData.noLayout;
 
     // Doors
     const bindDoor = (dir) => {

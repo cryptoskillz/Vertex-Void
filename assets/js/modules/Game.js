@@ -14,6 +14,7 @@ import { spawnSwitches, updateSwitches } from './Switches.js';
 import { draw } from './Render.js';
 import { updateRoomTransitions, isRoomLocked, updateRoomLock } from './Rooms.js';
 import { handleUnlocks, saveUnlockOverride } from './Unlocks.js';
+import { updateObstacles } from './Obstacles.js';
 
 // Placeholders for functions to be appended
 // Prevent accidental tab closure
@@ -1419,6 +1420,7 @@ export function update() {
     updateReload(); // Add reload state check
     updateBulletsAndShards(aliveEnemies); // Pass enemies for homing check
     updateEnemies(); // Enemy movement + player collision handled inside
+    updateObstacles(); // Pits, and push anything stuck in a wall back out
 
     // Update Run Timer
     if (Globals.runStartTime > 0) {

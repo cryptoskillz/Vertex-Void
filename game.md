@@ -92,7 +92,8 @@ The game is **Level 0 (prologue) plus 10 levels**. Clearing Level 10 finishes th
 | 10 | Permanence | Final level. Clearing it unlocks Permanence Mode. Contains the portal for the secret ending. | Final boss | **[planned]** |
 
 **Floor generation [built]:** start room, `NoRooms` normal rooms from the level's pool, a boss room at the end of the golden path, plus optional shop, upgrade, trophy, home and matrix rooms. Seeded, so runs can be shared.
-**Planned:** pick rooms by `maxHardness` / `maxRooms` and player modifiers instead of fixed per-level lists; always guarantee a keyless route to the boss.
+Rooms are weighted by `hardness` along the level (optional `minHardness` / `maxHardness` per level). **[built]**
+**Planned:** pick rooms by `maxRooms` and player modifiers instead of fixed per-level lists; always guarantee a keyless route to the boss.
 
 ---
 
@@ -130,6 +131,7 @@ Unlocks are permanent until a factory reset.
 ### 5.7 Rooms
 - **Normal**, **boss**, **start**, **shop**, **upgrade** (permanent stat buys), **trophy** (every enemy type you have killed, on display), **home** (bomb into it; secret), **matrix** (the debug room, part of the world). **[built]**
 - Doors: open, key-locked (yellow), enemy-locked (red, can be bombed). **[built]**
+- Variety (Level 4 up): rooms are picked by `hardness`, getting harder deeper into the level and rarely repeating; a room can come in several sizes (its own `sizes`, or the level's `roomSizes`); and rooms get **obstacles**: walls (block everything), crates (bombs break them) and void pits (hurt the player, enemies walk around). Obstacles are authored in the room editor or come from random layout presets (pillars, L-shape, cross, ring, crates, pits, bunker) listed in the level's `layouts`. Levels 1–3 stay plain on purpose (intro levels). **[built]**
 - Special room types for Level 8: gauntlet, scroll, growing, shrinking, squeeze, rotate, backwards controls; secret rooms behind walls. **[planned]**
 
 ### 5.8 Enemies

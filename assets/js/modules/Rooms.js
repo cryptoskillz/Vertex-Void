@@ -10,6 +10,7 @@ import { renderDebugForm } from './Debug.js';
 import { spawnEnemies, spawnRoomRewards } from './Entities.js';
 import { spawnChests } from './Chests.js';
 import { spawnSwitches } from './Switches.js';
+import { relocateOutOfObstacles } from './Obstacles.js';
 
 // Position player on opposite side of door (exactly on the boundary and centered on the DOOR)
 export function spawnPlayer(dx, dy, data) {
@@ -498,6 +499,7 @@ export function changeRoom(dx, dy) {
 
         if (!nextEntry.cleared) {
             spawnEnemies();
+            relocateOutOfObstacles(Globals.enemies);
         } else {
             Globals.enemies = [];
         }

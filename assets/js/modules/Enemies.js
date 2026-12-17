@@ -11,6 +11,7 @@ import { updateGameStats } from './UI.js';
 import { playerHit } from './Entities.js';
 import { spawnUnlockItem, spawnRoomRewards, spawnCurrencyShard, calculateShardDrop } from './Pickups.js';
 import { spawnBullet, spawnBulletShards } from './Weapons.js';
+import { isBlocked as obstacleBlocks, avoidance as obstacleAvoidance } from './Obstacles.js';
 
 // Functions will be appended below
 
@@ -799,6 +800,14 @@ export function updateEnemies() {
                 if (en.y < BOUNDARY + WALL_DETECT_DIST) dirY += WALL_PUSH_WEIGHT * ((BOUNDARY + WALL_DETECT_DIST - en.y) / WALL_DETECT_DIST);
                 if (en.y > Globals.canvas.height - BOUNDARY - WALL_DETECT_DIST) dirY -= WALL_PUSH_WEIGHT * ((en.y - (Globals.canvas.height - BOUNDARY - WALL_DETECT_DIST)) / WALL_DETECT_DIST);
 
+                // 2.6 Avoid room obstacles (walls, crates, pits)
+                const ghostly = en.type === 'ghost' || en.type === 'ghost_trophy' || en.flying;
+                if (!ghostly) {
+                    const av = obstacleAvoidance(en.x, en.y, en.size || 15, WALL_DETECT_DIST);
+                    dirX += av.x * WALL_PUSH_WEIGHT * 2;
+                    dirY += av.y * WALL_PUSH_WEIGHT * 2;
+                }
+
                 // 3. Separation
                 const SEP_WEIGHT = 6.0; // Increased for stronger push
                 Globals.enemies.forEach((other, oi) => {
@@ -837,6 +846,8 @@ export function updateEnemies() {
 
                     // Collision Check
                     const isBlocked = (tx, ty) => {
+                        // Room obstacles (ghosts drift through them)
+                        if (!ghostly && obstacleBlocks(tx, ty, en.size || 15, 'enemy')) return true;
                         // Check Bombs
                         for (const b of Globals.bombs) {
                             if (b.solid && !b.exploding && Math.hypot(tx - b.x, ty - b.y) < en.size + (b.baseR || 15)) return true;

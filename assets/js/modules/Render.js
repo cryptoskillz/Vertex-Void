@@ -10,6 +10,7 @@ import { drawChests } from './Chests.js';
 import { drawSwitches } from './Switches.js';
 import { update } from './Game.js';
 import { isRoomLocked } from './Rooms.js';
+import { drawObstacles } from './Obstacles.js';
 
 // --- MATRIX RAIN GLOBAL EFFECT ---
 function drawMatrixRain() {
@@ -211,6 +212,7 @@ export async function draw() {
 
     drawShake()
     drawDoors()
+    drawObstacles() // Walls, crates and pits sit on the floor under everything else
     drawBossSwitch() // Draw switch underneath entities
     drawStartRoomObjects(); // New: Draw start room specific floor items
     drawHomeRoomObjects();

@@ -1,5 +1,6 @@
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
+import { applyLayout } from './Obstacles.js';
 
 // The start room is only ever the first room (0,0) of a level, and never a boss room
 export function isStartRoom(room = Globals.roomData, roomX = Globals.player?.roomX, roomY = Globals.player?.roomY) {
@@ -9,6 +10,92 @@ export function isStartRoom(room = Globals.roomData, roomX = Globals.player?.roo
 // Plain room used when a level has no room pool (e.g. levels 2 and 3)
 function makeEmptyRoom(width = 800, height = 600) {
     return { name: "", description: "", hardness: 0, enemies: [], enemyCount: 0, doors: {}, width, height };
+}
+
+// Breadth-first distance (in rooms) from the start room to every room in the map
+export function roomDistances(coords, dirs) {
+    const all = new Set(coords);
+    const dist = { "0,0": 0 };
+    const queue = ["0,0"];
+    while (queue.length) {
+        const c = queue.shift();
+        const [x, y] = c.split(',').map(Number);
+        for (const d of dirs) {
+            const n = `${x + d.dx},${y + d.dy}`;
+            if (all.has(n) && dist[n] === undefined) { dist[n] = dist[c] + 1; queue.push(n); }
+        }
+    }
+    coords.forEach(c => { if (dist[c] === undefined) dist[c] = 0; });
+    return dist;
+}
+
+// Pick a normal room for a spot `depth` of the way (0..1) from the start to the furthest room.
+// Rooms whose hardness is close to the target for that depth are likelier, the target
+// ramps from the level's minHardness to maxHardness (defaults: the pool's own range),
+// and rooms already used in this level are less likely, so a level doesn't repeat itself.
+export function pickNormalTemplate(pool, depth = 0, uses = new Map()) {
+    const level = Globals.gameData || {};
+    const hard = t => Number(t.hardness) || 0;
+    let candidates = pool;
+    if (level.minHardness !== undefined || level.maxHardness !== undefined) {
+        const lo = level.minHardness ?? -Infinity, hi = level.maxHardness ?? Infinity;
+        const inRange = pool.filter(t => hard(t) >= lo && hard(t) <= hi);
+        if (inRange.length) candidates = inRange;
+    }
+    if (!candidates.length) return null;
+    const hs = candidates.map(hard);
+    const lo = level.minHardness ?? Math.min(...hs), hi = level.maxHardness ?? Math.max(...hs);
+    const target = lo + (hi - lo) * Math.max(0, Math.min(1, depth || 0));
+    const weights = candidates.map(t => (1 / (1 + Math.abs(hard(t) - target))) * Math.pow(0.35, uses.get(t) || 0));
+    const total = weights.reduce((a, b) => a + b, 0);
+    let r = Globals.random() * total;
+    let chosen = candidates[candidates.length - 1];
+    for (let i = 0; i < candidates.length; i++) {
+        r -= weights[i];
+        if (r < 0) { chosen = candidates[i]; break; }
+    }
+    uses.set(chosen, (uses.get(chosen) || 0) + 1);
+    return chosen;
+}
+
+// Does the room place anything at fixed x/y? Those rooms keep their authored size unless they list sizes
+function hasFixedPositions(room) {
+    return JSON.stringify([room.enemies || [], room.switches || [], room.chests || [], room.obstacles || []]).includes('"x"');
+}
+
+// Give a room instance one of its size variants: its own "sizes" list, or the level's
+// "roomSizes" list for rooms that don't place things at fixed positions. Fixed positions
+// are scaled with the room so turrets etc. keep their layout.
+export function applySizeVariant(room, template = room) {
+    const level = Globals.gameData || {};
+    let options = Array.isArray(template.sizes) && template.sizes.length ? template.sizes : null;
+    if (!options && Array.isArray(level.roomSizes) && level.roomSizes.length && !template.fixedSize && !hasFixedPositions(template)) {
+        options = level.roomSizes;
+    }
+    if (!options) return room;
+    const baseW = template.width || 800, baseH = template.height || 600;
+    const all = [[baseW, baseH], ...options.map(s => Array.isArray(s) ? s : [s.width, s.height])]
+        .filter(([w, h]) => w > 0 && h > 0);
+    const [w, h] = all[Math.floor(Globals.random() * all.length)];
+    if (w === baseW && h === baseH) return room;
+    const sx = w / baseW, sy = h / baseH;
+    const scale = o => {
+        if (!o || typeof o !== 'object') return;
+        if (Array.isArray(o)) { o.forEach(scale); return; }
+        if (typeof o.x === 'number') o.x = Math.round(o.x * sx);
+        if (typeof o.y === 'number') o.y = Math.round(o.y * sy);
+        Object.keys(o).forEach(k => { if (o[k] && typeof o[k] === 'object') scale(o[k]); });
+    };
+    [room.enemies, room.switches, room.chests].forEach(scale);
+    // Authored obstacles stretch with the room
+    (room.obstacles || []).forEach(o => {
+        o.x = Math.round(o.x * sx); o.y = Math.round(o.y * sy);
+        o.w = Math.round(o.w * sx); o.h = Math.round(o.h * sy);
+    });
+    if (room.doors) Object.values(room.doors).forEach(d => { if (!d) return; delete d.x; delete d.y; });
+    room.width = w;
+    room.height = h;
+    return room;
 }
 
 export function generateLevel(length) {
@@ -388,6 +475,11 @@ export function generateLevel(length) {
         });
     }
 
+    // How far each room is from the start (in rooms), so harder rooms can sit deeper in the level
+    const distances = roomDistances(fullMapCoords, dirs);
+    const maxDistance = Math.max(1, ...Object.values(distances));
+    const uses = new Map(); // template -> times used, so the same room doesn't keep repeating
+
     fullMapCoords.forEach(coord => {
         let template;
         if (coord === "0,0") {
@@ -426,20 +518,12 @@ export function generateLevel(length) {
                 if (tmpl === shopTmpl) { log("Filter Skip:", k, "Matches Shop"); return false; }
                 if (upgradeTmpl && tmpl === upgradeTmpl) { log("Filter Skip:", k, "Matches Upgrade"); return false; }
                 if (tmpl._type && tmpl._type !== 'normal') { log("Filter Skip:", k, "Non-Normal Type:", tmpl._type); return false; } // Strict: Only undefined or 'normal'
-                log("Filter Keep:", k);
                 return true;
             });
 
             if (keys.length > 0) {
-                const rnd = Globals.random();
-                const idx = Math.floor(rnd * keys.length);
-                const randomKey = keys[idx];
-                template = templates[randomKey];
-
-                if (!template) {
-                    console.error(`CRITICAL: Template Selection Failed! Rnd: ${rnd}, Idx: ${idx}/${keys.length}, Key: ${randomKey}, Template: ${template}`);
-                    log("Keys Available:", keys);
-                }
+                template = pickNormalTemplate(keys.map(k => templates[k]), distances[coord] / maxDistance, uses);
+                if (!template) console.error(`CRITICAL: Template Selection Failed for ${coord}`, keys);
             } else {
                 // No room pool for this level: use an empty room, never a copy of the start room
                 template = makeEmptyRoom(startTmpl?.width, startTmpl?.height);
@@ -459,6 +543,10 @@ export function generateLevel(length) {
 
         // Deep copy template
         const roomInstance = JSON.parse(JSON.stringify(template));
+        if (!roomInstance._type || roomInstance._type === 'normal') {
+            applySizeVariant(roomInstance, template);
+            applyLayout(roomInstance);
+        }
         // Force Boss Flag on designate Boss Coord
         if (coord === Globals.bossCoord) {
             roomInstance.isBoss = true;

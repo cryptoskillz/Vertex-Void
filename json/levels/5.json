@@ -39,5 +39,22 @@
     ],
     "specialrooms": [
         ""
-    ]
+    ],
+    "roomSizes": [
+        [600, 450],
+        [600, 600],
+        [700, 500],
+        [900, 600],
+        [900, 700]
+    ],
+    "layouts": [
+        "pillars",
+        "crates",
+        "lshape",
+        "cross",
+        "ring",
+        "pits",
+        "bunker"
+    ],
+    "layoutChance": 0.6
 }

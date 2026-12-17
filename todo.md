@@ -62,8 +62,11 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 - [ ] Finish the game without killing anyone → Pacifist Gun.
 
 ## Rooms & level generation
+- [x] Room variety (Dec 2026): hardness-weighted picks that ramp with depth and avoid repeats, size variants (`sizes` / level `roomSizes`), obstacles (wall, crate, pit) with layout presets (level `layouts`, `layoutChance`), and the room editor draws obstacles and loads every room folder. Levels 1–3 left plain.
+- [ ] Puzzle rooms: switches + push blocks onto plates (needs obstacles, now built). Feeds the pacifist route.
+- [ ] Dark rooms (light radius around the player) and room modifiers mixed into normal rooms (dark, reversed, fast bullets).
 - [ ] Shop room can spawn a locked door as the only way to the boss. There should always be a keyless route; otherwise spawn a key in the start room as a hint.
-- [ ] Generate levels from `maxHardness` and `maxRooms` (plus player modifiers) instead of a static room list.
+- [ ] Generate levels from `maxRooms` (plus player modifiers) instead of a static room list. (`minHardness`/`maxHardness` filtering is built.)
 - [ ] Max special rooms per level (attribute).
 - [ ] Special rooms:
   - [ ] Gauntlet: enemies keep spawning.

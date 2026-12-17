@@ -6,6 +6,7 @@ import { STATES, BOUNDARY, DOOR_SIZE } from './Constants.js';
 import { saveLoadout, saveCheckpoint, restoreCheckpoint, Save, KEYS } from './Persistence.js';
 import { updateUI, showCredits, saveGameStats } from './UI.js';
 import { pickupItem, calculateShardDrop } from './Pickups.js';
+import { isBlocked as obstacleBlocks } from './Obstacles.js';
 
 
 // Entities.js used to hold everything below as well. Those parts now live in their own
@@ -725,6 +726,9 @@ export function updateMovementAndDoors(doors, roomLocked) {
                     }
                 }
 
+                // Room obstacles (walls, crates)
+                if (obstacleBlocks(nextX, Globals.player.y, Globals.player.size, 'player')) collided = true;
+
                 Globals.bombs.forEach(b => {
                     if (b.solid && !b.exploding) {
                         const dist = Math.hypot(nextX - b.x, Globals.player.y - b.y);
@@ -779,6 +783,9 @@ export function updateMovementAndDoors(doors, roomLocked) {
                         collided = true;
                     }
                 }
+
+                // Room obstacles (walls, crates)
+                if (obstacleBlocks(Globals.player.x, nextY, Globals.player.size, 'player')) collided = true;
 
                 // Bomb Collision (Vertical)
                 Globals.bombs.forEach(b => {

@@ -6,6 +6,7 @@ import { SFX } from './Audio.js';
 import { BOUNDARY } from './Constants.js';
 import { bombId } from './Persistence.js';
 import { takeDamage } from './Entities.js';
+import { blastObstacles } from './Obstacles.js';
 
 export async function dropBomb() {
     if (!bombId()) return false;
@@ -505,6 +506,9 @@ export function drawBombs(doors) {
 
             if (!b.didDamage) {
                 b.didDamage = true;
+
+                // Blasts break crates
+                blastObstacles(b.x, b.y, b.maxR);
 
                 // --- PLAYER DAMAGE ---
                 if (b.canDamagePlayer) {
