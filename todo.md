@@ -61,6 +61,8 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Boss rush (Level 9) uses the new versions, with a check that it is still beatable in one go.
 
 **2. More special rooms.** Built so far: backwards, squeeze, large, rotate, spiral, dizzy, wobble, rush.
+- [ ] Make % of rooms in a level special: I am seeing too many reverse controls. (Set the share per level, and spread the types so one doesn't keep coming up. Today `modifierChance` rolls for each room on its own.)
+- [ ] Make sure at least one special room is on each level. The rotating ones are really cool, so favour those (rotate, spiral, dizzy; today they are only on Level 8).
 - [ ] Dark: you only see a circle around you; shots light the way.
 - [ ] Ice: you keep sliding.
 - [ ] Wind: everything, bullets included, drifts one way.
