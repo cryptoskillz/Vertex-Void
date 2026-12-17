@@ -69,7 +69,7 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 - [ ] Generate levels from `maxRooms` (plus player modifiers) instead of a static room list. (`minHardness`/`maxHardness` filtering is built.)
 - [ ] Max special rooms per level (attribute).
 - [ ] Special rooms:
-  - [ ] Gauntlet: enemies keep spawning.
+  - [x] Gauntlet: enemies keep spawning. Built as an enemy type (`json/enemies/gauntlet.json`): a spawn pad on the floor that makes minions until it is destroyed.
   - [ ] Scroll: extra-large room you scroll through.
   - [ ] Large: grows every tick until you can't move.
   - [ ] Small: shrinks; if you don't kill everything before it reaches nothing, you die.

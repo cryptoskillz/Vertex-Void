@@ -2,6 +2,7 @@
     "enemies": [
         "grunt",
         "tank",
+        "gauntlet",
         "bosses/boss2",
         "bosses/boss3",
         "bosses/boss4",

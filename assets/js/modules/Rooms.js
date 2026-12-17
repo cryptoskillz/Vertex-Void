@@ -89,6 +89,9 @@ export function changeRoom(dx, dy) {
                 moveType: en.moveType,
                 solid: en.solid,
                 indestructible: en.indestructible,
+                isMinion: en.isMinion, // made by a gauntlet
+                minionOf: en.minionOf,
+                spawnerId: en.spawnerId,
                 // Add other necessary props if dynamic (e.g. specialized gun config? usually static)
             }));
             Globals.levelMap[currentCoord].cleared = false;

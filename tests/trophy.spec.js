@@ -29,7 +29,7 @@ test('collection total counts every species that can spawn', async ({ page }) =>
         const tmpl = Globals.enemyTemplates;
         const cfg = Globals.gameData.enemyConfig;
         const normals = Object.values(tmpl).filter(t => !t.special).length;
-        const specials = Object.values(tmpl).filter(t => t.special).length;
+        const specials = Object.values(tmpl).filter(t => t.special && !t.spawner).length; // a spawn pad isn't a creature
         return {
             total: T.buildTrophyCatalog().length,
             expected: normals * cfg.variants.length * cfg.shapes.length + specials,

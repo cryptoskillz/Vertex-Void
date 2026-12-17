@@ -39,6 +39,7 @@ export function buildTrophyCatalog(templates = Globals.enemyTemplates || {}) {
     const specials = [];
     Object.keys(templates).sort().forEach(key => {
         const t = templates[key] || {};
+        if (t.spawner) return; // a spawn pad isn't a creature
         if (t.special) {
             const kind = t.type === 'ghost' ? 'ghost' : 'boss';
             specials.push({ id: key, templateKey: key, kind, name: t.name || t.displayName || key, variant: null, shape: t.shape || 'circle' });

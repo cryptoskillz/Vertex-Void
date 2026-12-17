@@ -615,7 +615,7 @@ export function drawBossIntro() {
         }
         // 2. Priority: Actual Spawned Boss
         else {
-            const activeBoss = Globals.enemies.find(e => e.type === 'boss' || e.isBoss || e.special);
+            const activeBoss = Globals.enemies.find(e => e.type === 'boss' || e.isBoss || (e.special && !e.spawner));
             if (activeBoss) {
                 bossName = activeBoss.name || bossName;
                 bossDesc = activeBoss.description || bossDesc;

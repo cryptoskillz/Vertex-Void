@@ -189,7 +189,7 @@ export function updateObstacles() {
     }
 
     (Globals.enemies || []).forEach(en => {
-        if (en.isDead || en.type === 'ghost' || en.type === 'ghost_trophy' || en.flying) return;
+        if (en.isDead || en.type === 'ghost' || en.type === 'ghost_trophy' || en.flying || en.spawner) return; // spawn pads never move
         pushOut(en, en.size || 15, 'enemy', isBoxy(en));
     });
     (Globals.groundItems || []).forEach(it => pushOut(it, 12, 'enemy'));

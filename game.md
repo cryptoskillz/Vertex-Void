@@ -136,6 +136,7 @@ Unlocks are permanent until a factory reset.
 
 ### 5.8 Enemies
 Templates (grunt, tank, bosses, ghost) multiplied by variants (speedy, small, large, massive, mega, gunner, turret) and shapes. Angry mode on hit. Generated names, titles and speech. **[built]**
+Gauntlet: a spawn pad on the floor (never moves or shoots) that makes an enemy every few seconds, up to 6 alive at once, until it is destroyed. Its minions drop nothing. **[built]**
 Planned: turrets as a proper type with staggered fire and line of sight; swarm enemies; moods (happy, dazed, confused); "WITNESS ME" enemies who flee and regroup at the boss; enemies who steal your items; hit/death sounds in JSON; speech shown under the enemy.
 
 ### 5.9 The Ghost
