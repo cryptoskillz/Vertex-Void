@@ -74,8 +74,7 @@ Spec: `game.md` · Status: [ ] to do · [x] done
   - [x] Rush room: waves of enemies, doors locked until the last wave is dead (room JSON `rush`, see `RushWaves.js`).
   - [ ] Scroll: extra-large room you scroll through.
   - [ ] Large: grows every tick until you can't move.
-  - [ ] Small: shrinks; if you don't kill everything before it reaches nothing, you die.
-  - [ ] Squeeze: gets smaller the longer you stay.
+  - [ ] Squeeze (same as Small): the room shrinks the longer you stay; if you don't kill everything before it reaches nothing, you die.
   - [ ] Rotate: rotates while you're inside.
   - [ ] Backwards: reversed controls.
   - [ ] Secret: random, hidden behind walls, not on the golden path.
