@@ -13,7 +13,7 @@ import { spawnSwitches } from './Switches.js';
 import { relocateOutOfObstacles } from './Obstacles.js';
 import { updateRush } from './Enemies.js';
 import { enemyEntries, rushPending } from './RushWaves.js';
-import { moveKey } from './RoomModifiers.js';
+import { aimVector, moveVector } from './RoomModifiers.js';
 import { endModifier } from './ModifierEffects.js';
 import { isMaze, isWrongTurn, wrongTurn, refillRooms } from './Maze.js';
 import { isChase } from './Chase.js';
@@ -589,11 +589,8 @@ export function updateRoomTransitions(doors, roomLocked) {
         if (!inRange) return;
 
         // 3. Input Check (Directional)
-        let hasKeyInput = false;
-        if (dx === -1) hasKeyInput = (moveKey('KeyA') || Globals.keys['ArrowLeft']);
-        if (dx === 1) hasKeyInput = (moveKey('KeyD') || Globals.keys['ArrowRight']);
-        if (dy === -1) hasKeyInput = (moveKey('KeyW') || Globals.keys['ArrowUp']);
-        if (dy === 1) hasKeyInput = (moveKey('KeyS') || Globals.keys['ArrowDown']);
+        // (more than a nudge: in a turned room a key can point a little way towards the next wall too)
+        const hasKeyInput = [moveVector(), aimVector()].some(([x, y]) => x * dx + y * dy > 0.35);
 
         if (!hasKeyInput) return;
 

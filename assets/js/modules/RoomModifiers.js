@@ -11,6 +11,7 @@ export const MODIFIERS = {
     squeeze: { label: 'Squeeze (the walls close in)', banner: 'THE WALLS CLOSE IN' },
     rotate: { label: 'Rotate (the room turns)', banner: 'THE ROOM IS TURNING' },
     spiral: { label: 'Spiral (the room turns and the walls close in)', banner: 'DOWN THE DRAIN', does: ['rotate', 'squeeze'] },
+    dizzy: { label: 'Dizzy (the room turns, and your controls turn with it)', banner: 'WHICH WAY IS UP?', does: ['rotate'], controlsTurn: true },
     large: { label: 'Large (you grow)', banner: 'YOU ARE GROWING' },
 };
 
@@ -40,3 +41,23 @@ const OPPOSITE = { KeyW: 'KeyS', KeyS: 'KeyW', KeyA: 'KeyD', KeyD: 'KeyA' };
 export function moveKey(code) {
     return !!Globals.keys[roomModifier() === 'backwards' ? OPPOSITE[code] : code];
 }
+
+// A direction on the screen, as a direction in the room. They only differ while the room is turned
+// (Globals.roomTurn, degrees): up stays up on screen, except in a dizzy room, where it turns with the room.
+export function onScreen(x, y) {
+    if (!Globals.roomTurn || MODIFIERS[roomModifier()]?.controlsTurn) return [x, y];
+    const a = -Globals.roomTurn * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+    return [x * cos - y * sin, x * sin + y * cos];
+}
+
+// Which way the player is moving and aiming, in the room
+export const moveVector = () => onScreen(moveKey('KeyD') - moveKey('KeyA'), moveKey('KeyS') - moveKey('KeyW'));
+export const aimVector = () => {
+    const k = code => !!Globals.keys[code];
+    return onScreen(k('ArrowRight') - k('ArrowLeft'), k('ArrowDown') - k('ArrowUp'));
+};
+// One arrow at a time, for shooting: up and down win over left and right
+export const shotVector = () => {
+    const k = code => !!Globals.keys[code];
+    return onScreen(...(k('ArrowUp') ? [0, -1] : k('ArrowDown') ? [0, 1] : k('ArrowLeft') ? [-1, 0] : k('ArrowRight') ? [1, 0] : [0, 0]));
+};

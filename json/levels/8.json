@@ -68,7 +68,8 @@
         "squeeze",
         "large",
         "rotate",
-        "spiral"
+        "spiral",
+        "dizzy"
     ],
     "modifierChance": 1,
     "narration": {

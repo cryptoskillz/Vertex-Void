@@ -210,3 +210,37 @@ test('the room editor sets the modifier', async ({ page }) => {
     await page.selectOption('#roomModifier', '');
     expect((await room()).modifier).toBeUndefined();
 });
+
+for (const modifier of ['rotate', 'spiral', 'dizzy']) test(`a ${modifier} room: ${modifier === 'dizzy' ? 'the controls turn with it' : 'up is always up on screen'}`, async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    await pickUp(page, 'rewards/items/guns/player/peashooter.json');
+    await enterRoom(page, { modifier });
+    await page.waitForFunction(async () => (await import('/assets/js/modules/Globals.js')).Globals.roomTurn > 0);
+    const keys = { w: [0, -1], d: [1, 0], ArrowUp: [0, -1], ArrowRight: [1, 0] };
+    for (const turn of [90, 135, 270]) for (const [key, want] of Object.entries(keys)) {
+        // Hold the room at this angle for a few frames and see which way things go on screen
+        const got = await page.evaluate(async ([turn, key]) => {
+            const { Globals } = await import('/assets/js/modules/Globals.js'), p = Globals.player;
+            const E = await import('/assets/js/modules/Entities.js');
+            Object.assign(p, { x: 400, y: 300, vx: 0, vy: 0, lastShot: 0 });
+            Globals.bullets = [];
+            Globals.roomTurn = turn;
+            const code = key.length === 1 ? 'Key' + key.toUpperCase() : key;
+            Globals.keys[code] = true;
+            let x, y;
+            if (key.length === 1) { E.updateMovementAndDoors({}, true); x = p.x - 400; y = p.y - 300; }
+            else { E.updateShooting(); ({ vx: x, vy: y } = Globals.bullets[0]); }
+            Globals.keys[code] = false;
+            // As it looks: turned with the room
+            const a = turn * Math.PI / 180, len = Math.hypot(x, y);
+            return { screen: [(x * Math.cos(a) - y * Math.sin(a)) / len, (x * Math.sin(a) + y * Math.cos(a)) / len], room: [x / len, y / len], len };
+        }, [turn, key]);
+        const dir = modifier === 'dizzy' ? got.room : got.screen;
+        expect(dir[0], `${key} at ${turn}`).toBeCloseTo(want[0], 5);
+        expect(dir[1], `${key} at ${turn}`).toBeCloseTo(want[1], 5);
+        if (key.length === 1) expect(got.len).toBeCloseTo(await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.player.speed), 5);
+    }
+    expect(errors).toEqual([]);
+});

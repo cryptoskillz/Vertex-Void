@@ -1,5 +1,6 @@
 // Weapons.js - Weapons: firing, bullets, reloading, bullet shards and drawing bullets.
 // Moved out of Entities.js unchanged (Dec 2026).
+import { shotVector } from './RoomModifiers.js';
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 import { SFX } from './Audio.js';
@@ -456,10 +457,7 @@ export function updateShooting() {
         // If not moving (no WASD), aim in the direction of the arrow key
         const isMoving = Globals.keys['KeyW'] || Globals.keys['KeyA'] || Globals.keys['KeyS'] || Globals.keys['KeyD'];
         if (!isMoving) {
-            if (Globals.keys['ArrowUp']) { Globals.player.lastMoveX = 0; Globals.player.lastMoveY = -1; }
-            else if (Globals.keys['ArrowDown']) { Globals.player.lastMoveX = 0; Globals.player.lastMoveY = 1; }
-            else if (Globals.keys['ArrowLeft']) { Globals.player.lastMoveX = -1; Globals.player.lastMoveY = 0; }
-            else if (Globals.keys['ArrowRight']) { Globals.player.lastMoveX = 1; Globals.player.lastMoveY = 0; }
+            [Globals.player.lastMoveX, Globals.player.lastMoveY] = shotVector();
         }
 
         const fireDelay = (Globals.gun.Bullet?.fireRate ?? 0.3) * 1000;
@@ -469,15 +467,6 @@ export function updateShooting() {
             if (hasAmmo && !Globals.gun.Bullet?.NoBullets) SFX.shoot(0.05);
 
             let centerAngle = 0;
-            let dirCode = 0; // Default to mouse? No, this is keyboard logic.
-            // Map Keys to Direction Code
-            // 1=North, 2=East, 3=South, 4=West
-            // fireBullet uses these codes to set base angle.
-            // However, fireBullet also accepts vx/vy for mouse.
-            // If we pass dirCode 1-4, vx/vy are ignored in fireBullet logic I wrote?
-            // Let's check fireBullet: "else if (direction === 1) centerAngle = -Math.PI / 2;"
-            // Yes, it ignores vx/vy.
-
             if (Globals.gun.frontLocked) {
                 // If front locked, aim matches movement?
                 // logic checks lastMoveY/X.
@@ -488,14 +477,13 @@ export function updateShooting() {
                 fireBullet(0, speed, Math.cos(centerAngle) * speed, Math.sin(centerAngle) * speed, centerAngle);
             }
             else {
-                if (Globals.keys['ArrowUp']) { dirCode = 1; Globals.player.lastShootX = 0; Globals.player.lastShootY = -1; }
-                else if (Globals.keys['ArrowDown']) { dirCode = 3; Globals.player.lastShootX = 0; Globals.player.lastShootY = 1; }
-                else if (Globals.keys['ArrowLeft']) { dirCode = 4; Globals.player.lastShootX = -1; Globals.player.lastShootY = 0; }
-                else if (Globals.keys['ArrowRight']) { dirCode = 2; Globals.player.lastShootX = 1; Globals.player.lastShootY = 0; }
+                const [x, y] = shotVector();
+                Globals.player.lastShootX = x;
+                Globals.player.lastShootY = y;
 
-                // Call unified logic
+                // Call unified logic (0: the direction is the vector)
                 const speed = Globals.gun.Bullet?.speed || 7;
-                fireBullet(dirCode, speed, 0, 0, 0);
+                fireBullet(0, speed, x * speed, y * speed, 0);
             }
 
             Globals.player.lastShot = Date.now();

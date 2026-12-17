@@ -108,6 +108,7 @@ export const Globals = {
     goldenPath: [],
     goldenPathIndex: 0,
     goldenPathFailed: false,
+    roomTurn: 0, // degrees the room is turned by on screen
     wrongTurns: 0, // wrong doors taken in this maze
     bossCoord: null,
 

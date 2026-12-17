@@ -7,7 +7,7 @@ import { saveLoadout, forgetRun, Save, KEYS } from './Persistence.js';
 import { updateUI, showCredits, saveGameStats } from './UI.js';
 import { pickupItem, calculateShardDrop } from './Pickups.js';
 import { isBlocked as obstacleBlocks } from './Obstacles.js';
-import { moveKey } from './RoomModifiers.js';
+import { aimVector, moveVector } from './RoomModifiers.js';
 
 
 // Entities.js used to hold everything below as well. Those parts now live in their own
@@ -669,15 +669,8 @@ export function updateMovementAndDoors(doors, roomLocked) {
     }
 
     // --- 4. MOVEMENT & DOOR COLLISION ---
-    const moveKeys = { "KeyW": [0, -1, 'top'], "KeyS": [0, 1, 'bottom'], "KeyA": [-1, 0, 'left'], "KeyD": [1, 0, 'right'] };
-
     // TRACK INPUT VECTOR for Diagonals
-    let inputDx = 0;
-    let inputDy = 0;
-    if (moveKey('KeyW')) inputDy -= 1;
-    if (moveKey('KeyS')) inputDy += 1;
-    if (moveKey('KeyA')) inputDx -= 1;
-    if (moveKey('KeyD')) inputDx += 1;
+    const [inputDx, inputDy] = moveVector();
 
     // Update last move only if there is input
     if (inputDx !== 0 || inputDy !== 0) {
@@ -685,8 +678,9 @@ export function updateMovementAndDoors(doors, roomLocked) {
         Globals.player.lastMoveY = inputDy;
     }
 
-    for (let [key, [dx, dy, dir]] of Object.entries(moveKeys)) {
-        if (moveKey(key)) {
+    // Up or down first, then left or right
+    for (const [dx, dy, dir] of [[0, inputDy, inputDy < 0 ? 'top' : 'bottom'], [inputDx, 0, inputDx < 0 ? 'left' : 'right']]) {
+        if (dx || dy) {
             // player.lastMoveX = dx; player.lastMoveY = dy; // REMOVED: Managed by vector above
             const door = doors[dir] || { active: 0, locked: 0, hidden: 0 };
 
@@ -860,14 +854,8 @@ export function drawPlayer() {
 
         // 1. Main Barrel (Based on Last Shooting Direction, then Movement)
         let aimAngle = 0;
-        let shootX = 0;
-        let shootY = 0;
-
         // Check Input (Real-time override)
-        if (Globals.keys['ArrowUp']) shootY = -1;
-        if (Globals.keys['ArrowDown']) shootY = 1;
-        if (Globals.keys['ArrowLeft']) shootX = -1;
-        if (Globals.keys['ArrowRight']) shootX = 1;
+        const [shootX, shootY] = aimVector();
 
         if (shootX !== 0 || shootY !== 0) {
             aimAngle = Math.atan2(shootY, shootX);

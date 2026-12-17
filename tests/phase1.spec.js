@@ -137,7 +137,7 @@ test('ghost chase: she follows through every door, the doors stay open, and the 
     expect(errors).toEqual([]);
 });
 
-for (const modifier of ['rotate', 'spiral']) test(`crazy rooms: every normal room has a twist, and a ${modifier} room swings back when beaten`, async ({ page }) => {
+for (const modifier of ['rotate', 'spiral', 'dizzy']) test(`crazy rooms: every normal room has a twist, and a ${modifier} room swings back when beaten`, async ({ page }) => {
     const errors = await openGame(page);
     await playLevel(page, 8);
     await tools(page);

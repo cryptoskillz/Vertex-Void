@@ -7,7 +7,7 @@ import { BOUNDARY } from './Constants.js';
 import { bombId } from './Persistence.js';
 import { takeDamage } from './Entities.js';
 import { blastObstacles } from './Obstacles.js';
-import { moveKey } from './RoomModifiers.js';
+import { aimVector, moveVector } from './RoomModifiers.js';
 
 export async function dropBomb() {
     if (!bombId()) return false;
@@ -56,16 +56,10 @@ export async function dropBomb() {
 
     if (isMoving) {
         // Use Movement Direction
-        if (moveKey('KeyW')) dirY = -1;
-        if (moveKey('KeyS')) dirY = 1;
-        if (moveKey('KeyA')) dirX = -1;
-        if (moveKey('KeyD')) dirX = 1;
+        [dirX, dirY] = moveVector();
     } else if (isShooting) {
         // Use Shooting Direction
-        if (Globals.keys['ArrowUp']) dirY = -1;
-        if (Globals.keys['ArrowDown']) dirY = 1;
-        if (Globals.keys['ArrowLeft']) dirX = -1;
-        if (Globals.keys['ArrowRight']) dirX = 1;
+        [dirX, dirY] = aimVector();
     } else {
         // Fallback to Last Moved
         dirX = (Globals.player.lastMoveX === undefined && Globals.player.lastMoveY === undefined) ? 0 : (Globals.player.lastMoveX || 0);

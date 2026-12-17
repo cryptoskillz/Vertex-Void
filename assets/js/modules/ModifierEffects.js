@@ -40,6 +40,7 @@ let angle = 0;           // degrees the room is turned by
 // People who ask their system for less motion get a gentle tilt from side to side instead.
 function setAngle(deg, ease = 1) {
     angle = deg;
+    Globals.roomTurn = deg;
     const canvas = Globals.canvas;
     if (!canvas?.style) return;
     if (!deg) { canvas.style.transform = ''; return; }
