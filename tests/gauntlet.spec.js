@@ -77,3 +77,23 @@ test('the gauntlet room is in the Level 5 and 6 pools and spawns its pad', async
         expect(r).toEqual({ found: true, pad: true, max: 6 });
     }
 });
+
+test('a gauntlet is a portal, so it has no eyes', async ({ page }) => {
+    await openGame(page);
+    await loadLevel(page, 5);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js'), E = await import('/assets/js/modules/Enemies.js');
+        const ctx = Globals.ctx, fill = ctx.fillText, eyes = {};
+        for (const type of ['gauntlet', 'grunt']) {
+            Globals.enemies = [];
+            E.finishSpawn(E.spawnGroup({ type, count: 1, x: 200, y: 200 }, 0));
+            const drawn = [];
+            ctx.fillText = function (t, ...a) { drawn.push(t); return fill.call(this, t, ...a); };
+            E.drawEnemies();
+            ctx.fillText = fill;
+            eyes[type] = [Globals.enemies.length, drawn.some(t => /^\S \S$/.test(t))];
+        }
+        return eyes;
+    });
+    expect(r).toEqual({ gauntlet: [1, false], grunt: [1, true] });
+});

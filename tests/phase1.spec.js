@@ -459,10 +459,128 @@ for (const [what, pick] of [
     });
 }
 
-test('3D glasses: a save that picked them up before they worked has them now', async ({ page }) => {
+for (const how of ['restartGame', 'newRun']) {
+    test(`${how}: what you picked up is gone, the persistent unlocks and upgrades stay`, async ({ page }) => {
+        await openGame(page);
+        await playLevel(page, 5);
+        await tools(page);
+        const settle = () => page.waitForFunction(() => !T.Globals.isInitializing && !T.Globals.isGameStarting && T.Globals.gameState === 1);
+        const state = () => page.evaluate(() => {
+            const { Globals } = T, p = Globals.player;
+            return { glasses: !!p['3dglasses'], shield: p.shield.active, maxHp: p.maxHp, homing: !!Globals.gun.Bullet?.homing, map: Globals.gameData.showMinimap };
+        });
+        // Start the run with the basic gun, and one upgrade bought for good
+        await page.evaluate(async () => {
+            const S = await import('/assets/js/modules/Persistence.js');
+            S.applyLoadout({ gun: await S.fetchItemConfig('gun', 'peashooter') });
+            S.saveLoadout();
+            S.saveCheckpoint();
+            localStorage.setItem('game_upgrades', JSON.stringify([{ type: 'player', attr: 'maxHp', value: 2 }]));
+            await T.Globals.restartGame(false);
+        });
+        await settle();
+        const before = await state();
+        await page.evaluate(async () => {
+            const P = await import('/assets/js/modules/Pickups.js');
+            for (const id of ['modifiers/player/add3dglasses', 'modifiers/player/shield', 'modifiers/player/addMaxhp', 'modifiers/bullets/homing', 'game/visual/minimap']) {
+                const details = await (await fetch(`/json/rewards/unlocks/${id}.json`)).json();
+                await P.pickupItem({ x: 300, y: 300, data: { type: 'unlock', name: details.name, details, unlockId: id } }, 'You');
+            }
+        });
+        expect(await state()).toEqual({ glasses: true, shield: true, maxHp: before.maxHp + 1, homing: true, map: true });
+        expect(await sides(page)).toBe(true);
+        await page.evaluate(how => T.Globals[how](), how);
+        await settle();
+        expect(await state()).toEqual({ ...before, map: true });
+        expect(before).toMatchObject({ glasses: false, shield: false, homing: false });
+        expect(before.maxHp).toBe(12); // 10, and the upgrade
+        expect(await sides(page)).toBe(false);
+    });
+}
+
+test('god mode and 3D glasses stay on through a portal', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 5);
     await tools(page);
-    await page.evaluate(() => localStorage.setItem('game_unlocked_ids', JSON.stringify(['modifiers/player/add3dglasses'])));
-    expect(await sides(page)).toBe(true);
+    await page.evaluate(() => { T.Globals.player['3dglasses'] = true; });
+    await page.getByText('GOD MODE (OFF)').click();
+    await page.evaluate(() => T.Globals.loadRoom(true, 'json/levels/6.json', true));
+    await page.waitForFunction(() => T.Globals.gameData.name === '7-4' && !T.Globals.isInitializing && !T.Globals.isGameStarting && T.Globals.gameState === 1);
+    await expect(page.getByText('GOD MODE (ON)')).toBeVisible();
+    expect(await page.evaluate(async () => {
+        const { takeDamage } = await import('/assets/js/modules/Entities.js'), p = T.Globals.player, hp = p.hp;
+        Object.assign(p, { invuln: false, invulnUntil: 0 });
+        takeDamage(1);
+        return [p.hp === hp, p['3dglasses']];
+    })).toEqual([true, true]);
+});
+
+// Shut the way on from the start room, then see what the Keeper leaves
+for (const [what, shut, kind, gift] of [
+    ['a key door', { locked: 1 }, 'key', 'addkey'],
+    ['a hidden door', { hidden: true }, 'bomb', 'bomb'],
+]) {
+    test(`stuck behind ${what}: the Keeper leaves one ${kind}, and only when you need it`, async ({ page }) => {
+        await openGame(page);
+        await playLevel(page, 5);
+        await tools(page);
+        const gifts = () => page.evaluate(g => T.Globals.groundItems.filter(i => (i.data.location || '').includes(g)).length, gift);
+        await page.evaluate(() => { T.Globals.groundItems = []; T.Globals.player.inventory.keys = T.Globals.player.inventory.bombs = 0; });
+        const enter = () => page.evaluate(async () => (await import('/assets/js/modules/Events.js')).emit('roomEntered', {}));
+        await enter();
+        await page.waitForTimeout(900);
+        expect(await gifts()).toBe(0); // not stuck
+        await page.evaluate(shut => { for (const d of Object.values(T.Globals.roomData.doors)) if (d.active) Object.assign(d, { locked: 0, hidden: false, unbombable: false }, shut); }, shut);
+        await enter();
+        await expect.poll(gifts).toBe(1);
+        await expect(page.locator('#narrator')).toContainText('a gift', { timeout: 15000 });
+        await enter();
+        await page.waitForTimeout(900);
+        expect(await gifts()).toBe(1); // the first one is still there
+    });
+}
+
+test('trying key doors three times without a key earns one key a level', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await tools(page);
+    const keys = await page.evaluate(async () => {
+        const { emit } = await import('/assets/js/modules/Events.js'), count = [];
+        const { Globals } = T, real = Date.now;
+        Globals.groundItems = [];
+        let ahead = 0;
+        Date.now = () => real() + ahead;
+        for (let i = 0; i < 7; i++) {
+            ahead += 3000;
+            for (let f = 0; f < 20; f++) emit('keyNeeded'); // held against the door
+            await new Promise(r => setTimeout(r, 200));
+            count.push(Globals.groundItems.filter(i => i.data.location?.includes('addkey')).length);
+        }
+        Date.now = real;
+        return count;
+    });
+    expect(keys).toEqual([0, 0, 1, 1, 1, 1, 1]);
+});
+
+test('the way to the last room never needs a key or a bomb', async ({ page }) => {
+    test.setTimeout(60000);
+    await openGame(page);
+    for (const level of [4, 5, 6, 7, 8, 10]) {
+        await loadLevel(page, level);
+        expect(await page.evaluate(async () => {
+            const { Globals } = await import('/assets/js/modules/Globals.js'), { generateLevel } = await import('/assets/js/modules/Level.js');
+            const { stuckWithout } = await import('/assets/js/modules/Gift.js');
+            const rooms = Globals.gameData.NoRooms, bad = [];
+            Object.assign(Globals.player, { roomX: 0, roomY: 0 });
+            Globals.visitedRooms = {};
+            Globals.player.inventory.keys = Globals.player.inventory.bombs = 0;
+            Globals.groundItems = [];
+            for (const seed of [973825, ...Array(300).keys()]) {
+                Globals.setSeed(seed);
+                generateLevel(rooms);
+                if (stuckWithout()) bad.push(seed);
+            }
+            return bad;
+        }), `level ${level}`).toEqual([]);
+    }
 });

@@ -75,6 +75,16 @@
             "you": "Where's the fun in that?"
         }
     ],
+    "gift:key": [
+        {
+            "keeper": "locked in? a gift. for you."
+        }
+    ],
+    "gift:bomb": [
+        {
+            "keeper": "no way out? a gift. mind your fingers."
+        }
+    ],
     "ghostTrap": [
         {
             "keeper": "you'd cage her too."

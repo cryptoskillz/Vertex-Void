@@ -483,7 +483,7 @@ export function changeRoom(dx, dy) {
         }
 
         // If you enter a room through a door, it must be open (unlocked)
-        if (Globals.roomData.doors) {
+        if (Globals.roomData.doors && !lost) {
             const entryDoor = dx === 1 ? "left" : (dx === -1 ? "right" : (dy === 1 ? "top" : "bottom"));
             if (Globals.roomData.doors[entryDoor]) {
                 Globals.roomData.doors[entryDoor].locked = 0;
@@ -639,6 +639,7 @@ export function updateRoomTransitions(doors, roomLocked) {
                 allowed = true;
             } else {
                 spawnFloatingText(promptX, promptY, "Key Required!", "#ff0000", 2);
+                emit(EVENTS.KEY_NEEDED);
             }
         } else {
 

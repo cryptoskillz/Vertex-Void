@@ -6,7 +6,6 @@ import { log, showBanner, spawnFloatingText, triggerSpeech } from './Utils.js';
 import { SFX } from './Audio.js';
 import { generateLore } from './Utils.js';
 import { STATES, BOUNDARY } from './Constants.js';
-import { getUnlockedIds } from './Persistence.js';
 import { updateGameStats } from './UI.js';
 import { playerHit } from './Entities.js';
 import { spawnUnlockItem, spawnRoomRewards, spawnCurrencyShard, calculateShardDrop } from './Pickups.js';
@@ -1730,8 +1729,8 @@ export function drawEnemies() {
         }
     };
 
-    const unlockedIds = getUnlockedIds();
-    const isGlobal3D = Globals.gameData["3dGlasses"] || Globals.gameData["3dglasses"] || unlockedIds.some(id => /(^|\/)(add)?3dglasses$/i.test(id)) || Globals.player["3dGlasses"] || Globals.player["3dglasses"];
+// 3D glasses are worn for this run only, so they are on the player and not in the saved unlocks
+    const isGlobal3D = Globals.player["3dGlasses"] || Globals.player["3dglasses"];
 
     // Spawn pads are on the floor, under everyone else
     const drawOrder = [...Globals.enemies].sort((a, b) => !!b.spawner - !!a.spawner);
@@ -1993,8 +1992,8 @@ export function drawEnemies() {
         Globals.ctx.textBaseline = "middle";
         Globals.ctx.font = `bold ${Math.max(10, en.size * 0.8)}px sans-serif`;
 
-        // SKIP TEXT EYES ON GHOST (It has its own eyes)
-        if (en.type !== 'ghost' && en.type !== 'ghost_trophy' && en.shape !== 'rectangle') {
+        // SKIP TEXT EYES ON GHOST (It has its own eyes) and on a gauntlet (it's a portal)
+        if (!en.spawner && en.type !== 'ghost' && en.type !== 'ghost_trophy' && en.shape !== 'rectangle') {
 
             // Ensure eye color contrasts with body
             // Simple check: if body is white/very light, use black eyes? 

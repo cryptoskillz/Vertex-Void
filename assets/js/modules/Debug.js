@@ -111,6 +111,7 @@ export function renderDebugForm() {
             // Sync to Game Data (used in Entities.js)
             if (!Globals.gameData.debug) Globals.gameData.debug = {};
             Globals.gameData.debug.godMode = newVal;
+            Globals.godMode = newVal; // kept when the next level loads its own game data
 
             log("God Mode:", newVal);
             renderDebugForm();

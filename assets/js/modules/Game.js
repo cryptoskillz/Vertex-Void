@@ -373,6 +373,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         if (Globals.gameData.debug) {
             DEBUG_FLAGS.START_BOSS = Globals.gameData.debug.startBoss ?? false;
             DEBUG_FLAGS.PLAYER = Globals.gameData.debug.player ?? true;
+            if (Globals.godMode !== undefined) Globals.gameData.debug.godMode = Globals.godMode; // switched with the button
             DEBUG_FLAGS.GODMODE = Globals.gameData.debug.godMode ?? false;
             DEBUG_FLAGS.WINDOW = Globals.gameData.debug.windowEnabled ?? false;
             DEBUG_FLAGS.LOG = Globals.gameData.debug.log ?? false;

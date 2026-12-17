@@ -138,7 +138,7 @@ test('every unlock a boss can drop does something as soon as it is picked up', a
         const P = await import('/assets/js/modules/Pickups.js'), S = await import('/assets/js/modules/Persistence.js');
         const { fireBullet } = await import('/assets/js/modules/Weapons.js');
         const get = async p => (await fetch(`/json/rewards/${p}.json`)).json();
-        const state = () => JSON.stringify([S.gunId(), Globals.gun, S.bombId(), Globals.player.inventory, Globals.player.maxHp, Globals.player.shield.active, Globals.gameData]);
+        const state = () => JSON.stringify([S.gunId(), Globals.gun, S.bombId(), Globals.player.inventory, Globals.player.maxHp, Globals.player.shield.active, Globals.player['3dglasses'], Globals.gameData]);
         const pick = async (id, details) => {
             const item = { x: 300, y: 300, data: { type: 'unlock', name: details.name, details, unlockId: id } };
             Globals.groundItems.push(item);
