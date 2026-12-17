@@ -901,9 +901,11 @@ export function updateEnemies() {
                 Globals.enemies.forEach((other, oi) => {
                     if (ei === oi || other.isDead) return;
                     if (en.partOf || other.partOf) return; // limbs go where their body goes
+                    if (isFleeingTrophy && en.isStatDisplay) return; // getting away from you comes first
                     const odx = en.x - other.x; const ody = en.y - other.y;
                     const odist = Math.hypot(odx, ody);
-                    const checkDist = (en.size + other.size); // Full size check
+                    // Full size check (big trophies may overlap a bit, or they would pin each other down)
+                    const checkDist = en.isStatDisplay ? Math.min(25, en.size) + Math.min(25, other.size) : en.size + other.size;
                     if (odist < checkDist) {
                         const overlap = checkDist - odist;
                         if (odist === 0) {
