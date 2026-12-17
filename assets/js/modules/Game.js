@@ -12,6 +12,7 @@ import { spawnEnemies, updateEnemies, updateBulletsAndShards, spawnRoomRewards, 
 import { spawnChests, updateChests } from './Chests.js';
 import { spawnSwitches, updateSwitches, onUpgradeSwitch } from './Switches.js';
 import { draw } from './Render.js';
+import { isChase } from './Chase.js';
 import { updateRoomTransitions, isRoomLocked, updateRoomLock } from './Rooms.js';
 import { handleUnlocks, saveUnlockOverride } from './Unlocks.js';
 import { updateObstacles } from './Obstacles.js';
@@ -1365,7 +1366,8 @@ export function update() {
     updateBombInteraction(); // Kick/Interact with Bombs
     if (Globals.keys["Space"] && !onUpgradeSwitch()) updateUse(); // on an upgrade switch, Space buys instead
     // Trapped by the ghost: no pause, restart or new run, she just laughs at you
-    if (Globals.ghostSpawned) {
+    // (not in a chase, where she is there the whole level)
+    if (Globals.ghostSpawned && !isChase()) {
         ghostTaunt();
     } else if (Globals.gameData.pause !== false) {
         if (Globals.keys["KeyP"]) {

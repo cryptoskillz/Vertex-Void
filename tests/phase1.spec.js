@@ -1,0 +1,357 @@
+// Levels 6 to 10: the maze, the ghost chase, crazy rooms, the boss rush, the Transformer, the ending,
+// Permanence Mode and the narrator
+const { test, expect } = require('@playwright/test');
+const { openGame, loadLevel, playLevel } = require('./helpers');
+
+// Everything the tests need, on window
+async function tools(page) {
+    await page.waitForTimeout(500); // startGame finishes loading in the background
+    await page.evaluate(async () => {
+        const at = p => import(`/assets/js/modules/${p}.js`);
+        const { Globals } = await at('Globals');
+        window.T = {
+            Globals, E: await at('Enemies'), L: await at('Level'), R: await at('Rooms'),
+            here: () => `${Globals.player.roomX},${Globals.player.roomY}`,
+            step: (a, b) => { const [ax, ay] = a.split(',').map(Number), [bx, by] = b.split(',').map(Number); return [bx - ax, by - ay]; },
+            go: (to) => { const [dx, dy] = T.step(T.here(), to); T.R.changeRoom(dx, dy); },
+            safe: () => { Globals.player.hp = Globals.player.maxHp = 1e6; },
+        };
+    });
+}
+
+test('maze: a wrong door repeats the room, the start resets it, and the right way pays at the end', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 6);
+    await tools(page);
+    const r = await page.evaluate(() => {
+        T.safe();
+        const { Globals } = T, out = {};
+        const path = Globals.goldenPath;
+        out.music = Globals.levelMusic;
+        // The first golden room with a wrong plain room beside it, going forwards
+        const D = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+        const wrongFrom = i => D.map(([x, y]) => { const [a, b] = path[i].split(',').map(Number); return `${a + x},${b + y}`; })
+            .find(c => Globals.levelMap[c] && !path.includes(c) && (Globals.levelMap[c].roomData._type || 'normal') === 'normal' && !Globals.levelMap[c].roomData.isSecret);
+        const i = path.findIndex((c, n) => n > 0 && n < path.length - 1 && wrongFrom(n));
+        out.names = Object.values(Globals.levelMap).filter(m => !m.roomData.isBoss && !m.roomData.isSecret && (m.roomData._type || 'normal') === 'normal').slice(1).every(m => m.roomData.name.endsWith('deja vu'));
+        out.hasWrong = i > 0;
+        if (i > 0) {
+            path.slice(1, i + 1).forEach(T.go);
+            out.reached = T.here() === path[i];
+            T.go(wrongFrom(i));
+            out.repeated = T.here() === path[i];
+            out.failed = Globals.goldenPathFailed;
+            for (let n = i - 1; n >= 0; n--) T.go(path[n]);
+            out.home = T.here();
+            out.reset = !Globals.goldenPathFailed && Globals.goldenPathIndex === 0;
+        }
+        path.slice(1).forEach(T.go);
+        out.atBoss = T.here() === path[path.length - 1];
+        out.stillPerfect = !Globals.goldenPathFailed;
+        return out;
+    });
+    expect(r).toEqual({ music: 'assets/music/74.mp3', names: true, hasWrong: true, reached: true, repeated: true, failed: true, home: '0,0', reset: true, atBoss: true, stillPerfect: true });
+    expect((await page.request.get('/assets/music/74.mp3')).ok()).toBe(true);
+    expect(errors).toEqual([]);
+});
+
+test('maze: every room off the path can still be reached', async ({ page }) => {
+    await openGame(page);
+    await loadLevel(page, 6);
+    await tools(page);
+    const bad = await page.evaluate(async () => {
+        const { isWrongTurn } = await import('/assets/js/modules/Maze.js');
+        const { Globals } = T, bad = [];
+        for (let s = 0; s < 40; s++) {
+            T.L.generateLevel(15);
+            const path = Globals.goldenPath;
+            Object.keys(Globals.levelMap).forEach(c => {
+                const m = Globals.levelMap[c], type = m.roomData._type;
+                if (path.includes(c) || !['shop', 'trophy', 'secret'].includes(type)) return;
+                const beside = path.filter(p => { const [x, y] = T.step(p, c); return Math.abs(x) + Math.abs(y) === 1; });
+                if (!beside.length || isWrongTurn(beside[0], c)) bad.push(`${s} ${type} ${c}`);
+            });
+        }
+        return bad;
+    });
+    expect(bad).toEqual([]);
+});
+
+test('ghost chase: no shortcuts to the exit, whatever the layout', async ({ page }) => {
+    await openGame(page);
+    await loadLevel(page, 7);
+    await tools(page);
+    const bad = await page.evaluate(() => {
+        const { Globals } = T, bad = [];
+        const D = { top: [0, -1, 'bottom'], bottom: [0, 1, 'top'], left: [-1, 0, 'right'], right: [1, 0, 'left'] };
+        for (let s = 0; s < 60; s++) {
+            T.L.generateLevel(12);
+            const map = Globals.levelMap, path = Globals.goldenPath, boss = path[path.length - 1];
+            const dist = { '0,0': 0 }, q = ['0,0'];
+            while (q.length) {
+                const c = q.shift(), [x, y] = c.split(',').map(Number);
+                for (const d in D) {
+                    const n = `${x + D[d][0]},${y + D[d][1]}`;
+                    if (!map[n] || dist[n] !== undefined || !map[c].roomData.doors[d]?.active || !map[n].roomData.doors[D[d][2]]?.active) continue;
+                    dist[n] = dist[c] + 1; q.push(n);
+                }
+            }
+            if (path.length !== 13) bad.push(`${s}: path ${path.length}`);
+            if (dist[boss] !== path.length - 1) bad.push(`${s}: exit ${dist[boss]} away`);
+            Object.keys(map).forEach(c => { if (dist[c] === undefined) bad.push(`${s}: ${c} cut off`); });
+        }
+        return bad;
+    });
+    expect(bad).toEqual([]);
+});
+
+test('ghost chase: she follows through every door, the doors stay open, and the last room is just a portal', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 7);
+    await tools(page);
+    const ghost = () => page.evaluate(() => { const g = T.Globals.enemies.find(e => e.type === 'ghost' && !e.isDead); return g ? { speed: g.speed, locked: T.R.isRoomLocked(), others: T.Globals.enemies.length - 1, cleared: !!T.Globals.roomData.cleared } : null; });
+    await page.waitForTimeout(3000);
+    expect(await ghost()).toBeNull(); // not in the start room
+    let last = 0;
+    for (const n of [1, 2, 3, 4]) {
+        await page.evaluate(n => { T.safe(); T.Globals.player.invuln = true; T.go(T.Globals.goldenPath[n]); }, n);
+        await expect.poll(ghost, { timeout: 6000 }).not.toBeNull();
+        const g = await ghost();
+        expect(g.locked).toBe(false);
+        expect(g.others).toBeGreaterThan(0); // the room's own enemies are still there
+        expect(g.cleared).toBe(false);
+        expect(g.speed).toBeGreaterThanOrEqual(last);
+        last = g.speed;
+    }
+    expect(last).toBeGreaterThan(1.5);
+    expect(last).toBeLessThan(4);
+    // Pausing still works with her about
+    await page.keyboard.press('p');
+    await expect.poll(() => page.evaluate(() => T.Globals.gameState)).not.toBe(1);
+    await page.keyboard.press('p');
+    await expect.poll(() => page.evaluate(() => T.Globals.gameState)).toBe(1);
+    await page.evaluate(() => { const p = T.Globals.goldenPath; for (let i = 5; i < p.length; i++) T.go(p[i]); });
+    await expect.poll(() => page.evaluate(() => T.Globals.portal.active)).toBe(true);
+    expect(await page.evaluate(() => ({ boss: T.Globals.enemies.length, next: T.Globals.roomData.nextLevel }))).toEqual({ boss: 0, next: 'json/levels/8.json' });
+    expect(errors).toEqual([]);
+});
+
+test('crazy rooms: every normal room has a twist, and a turning room swings back when beaten', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 8);
+    await tools(page);
+    const mods = await page.evaluate(() => Object.entries(T.Globals.levelMap).filter(([c, m]) => c !== '0,0' && (m.roomData._type || 'normal') === 'normal').map(([, m]) => m.roomData.modifier || null));
+    expect(mods.length).toBeGreaterThan(5);
+    expect(mods).not.toContain(null);
+
+    await page.evaluate(() => {
+        T.safe();
+        const path = T.Globals.goldenPath, room = T.Globals.levelMap[path[1]].roomData;
+        Object.assign(room, { modifier: 'rotate', rush: undefined, enemies: [{ type: 'grunt', count: 1, x: 100, y: 100 }] });
+        T.go(path[1]);
+    });
+    const turn = () => page.evaluate(() => T.Globals.canvas.style.transform);
+    await expect.poll(turn, { timeout: 8000 }).toMatch(/rotate\((?!0\.)\d/);
+    await page.waitForFunction(() => T.Globals.enemies.every(e => !e.frozen));
+    // All of it stays on screen
+    const box = await page.evaluate(() => { const b = T.Globals.canvas.getBoundingClientRect(); return b.width <= innerWidth + 1 && b.height <= innerHeight + 1; });
+    expect(box).toBe(true);
+    await page.evaluate(() => T.Globals.enemies.forEach(e => { e.hp = 0; }));
+    await expect.poll(turn, { timeout: 8000 }).toBe('');
+    expect(errors).toEqual([]);
+});
+
+test('boss rush: every boss in turn, and only the last one sets off the curse', async ({ page }) => {
+    test.setTimeout(60000);
+    const errors = await openGame(page);
+    await playLevel(page, 9);
+    await tools(page);
+    await page.evaluate(() => { T.safe(); T.Globals.player.invuln = true; const p = T.Globals.goldenPath; p.slice(1).forEach(T.go); });
+    const seen = [];
+    for (let i = 0; i < 6; i++) {
+        const live = () => page.evaluate(() => T.Globals.enemies.filter(e => e.type === 'boss' && !e.isDead).map(e => e.templateId));
+        await expect.poll(async () => (await live()).length, { timeout: 8000 }).toBe(1);
+        seen.push((await live())[0]);
+        expect(await page.evaluate(() => ({ cursed: T.Globals.bossKilled, portal: T.Globals.portal.active }))).toEqual({ cursed: false, portal: false });
+        await page.evaluate(() => T.Globals.enemies.forEach(e => { e.frozen = false; e.hp = 0; }));
+        await expect.poll(async () => (await live()).includes(seen[i])).toBe(false);
+    }
+    expect(seen).toEqual(['boss2', 'boss3', 'boss4', 'boss5', 'boss6', 'boss8']);
+    await expect.poll(() => page.evaluate(() => [T.Globals.bossKilled, T.Globals.portal.active, T.Globals.roomData.nextLevel])).toEqual([true, true, 'json/levels/10.json']);
+    expect(errors).toEqual([]);
+});
+
+async function toTransformer(page) {
+    await page.evaluate(() => {
+        T.safe(); T.Globals.player.invuln = true;
+        T.Globals.goldenPath.slice(1).forEach(T.go);
+        Object.assign(T.Globals.player, { x: 60, y: 540 });
+    });
+    await page.waitForFunction(() => T.Globals.enemies.some(e => e.templateId === 'boss10' && !e.frozen), null, { timeout: 8000 });
+}
+
+test('the Transformer: shielded until its limbs are off, then it changes and charges; beating it ends the game', async ({ page }) => {
+    test.setTimeout(60000);
+    const errors = await openGame(page);
+    await playLevel(page, 10);
+    await tools(page);
+    await toTransformer(page);
+    const start = await page.evaluate(() => ({ parts: T.Globals.enemies.filter(e => e.partOf).map(e => `${e.part} ${e.shape}`), kills: T.Globals.killEnemyCount }));
+    expect(start.parts).toEqual(['head circle', 'arm rectangle', 'arm rectangle', 'leg rectangle', 'leg rectangle']);
+
+    // Bullets at the body do nothing yet
+    const shootCore = () => page.evaluate(() => { const c = T.Globals.enemies.find(e => e.templateId === 'boss10'); T.Globals.bullets.push({ x: c.x, y: c.y, vx: 0, vy: 0, size: 5, damage: 5, life: 10, ownerType: 'player' }); return c.hp; });
+    const coreHp = () => page.evaluate(() => T.Globals.enemies.find(e => e.templateId === 'boss10')?.hp);
+    await page.waitForFunction(() => Date.now() > T.Globals.bossIntroEndTime);
+    const full = await shootCore();
+    await page.waitForTimeout(200);
+    expect(await coreHp()).toBe(full);
+    expect(await page.evaluate(() => T.Globals.portal.active)).toBe(false);
+
+    await page.evaluate(() => T.Globals.enemies.filter(e => e.partOf).forEach(e => { e.hp = 0; }));
+    await page.waitForFunction(() => T.Globals.enemies.find(e => e.templateId === 'boss10')?.charge);
+    expect(await page.evaluate(() => { const c = T.Globals.enemies.find(e => e.templateId === 'boss10'); return [c.shape, !!c.indestructible, T.Globals.portal.active]; })).toEqual(['diamond', false, false]);
+    await shootCore();
+    await expect.poll(coreHp).toBeLessThan(full);
+    await page.waitForFunction(() => T.Globals.enemies.find(e => e.templateId === 'boss10')?.charge?.step === 'dash', null, { timeout: 5000 });
+    expect(await page.evaluate(() => T.Globals.killEnemyCount)).toBe(start.kills); // limbs aren't kills
+
+    await page.evaluate(() => T.Globals.enemies.forEach(e => { e.hp = 0; }));
+    await expect.poll(() => page.evaluate(() => T.Globals.portal.active)).toBe(true);
+    const beaten = await page.evaluate(() => T.Globals.gameBeatCount);
+    await page.evaluate(async () => { T.Globals.groundItems = []; (await import('/assets/js/modules/Entities.js')).handleLevelComplete(); });
+    await expect(page.locator('#unlock-overlay')).toContainText('Permanence Mode');
+    await page.locator('#unlock-ok-btn').click();
+    for (let i = 0; i < 5 && !(await page.locator('#credits-overlay').isVisible()); i++) { await page.waitForTimeout(300); await page.locator('#unlock-ok-btn').click({ timeout: 500 }).catch(() => {}); }
+    await expect(page.locator('#credits-overlay')).toContainText('THE END');
+    expect(await page.evaluate(() => [T.Globals.gameBeatCount, JSON.parse(localStorage.game_unlocked_ids).includes('game/modes/permanence')])).toEqual([beaten + 1, true]);
+    expect(errors).toEqual([]);
+});
+
+test('the levels lead from 4 to 10, and only the last boss ends the game', () => {
+    const read = p => JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8'));
+    let file = 'json/levels/4.json';
+    const seen = [];
+    for (let i = 0; i < 10; i++) {
+        seen.push(file.match(/\d+/)[0]);
+        const boss = read(read(file).bossRoom);
+        if (boss.completedItMate) break;
+        file = boss.nextLevel;
+    }
+    expect(seen).toEqual(['4', '5', '6', '7', '8', '9', '10']);
+    expect(read('json/game.json').levelCount).toBe(10);
+});
+
+test('Permanence Mode: locked at first, makes enemies tougher, sells gun modifiers, and comes off again', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await tools(page);
+    const r = await page.evaluate(async () => {
+        const P = await import('/assets/js/modules/Permanence.js');
+        const Per = await import('/assets/js/modules/Persistence.js');
+        const S = await import('/assets/js/modules/Switches.js');
+        const { Globals } = T, out = {};
+        const grunt = () => { Globals.enemies = []; Globals.bossKilled = false; const l = T.E.spawnGroup({ type: 'grunt', count: 1, shape: 'circle', variant: 'medium' }, 0); T.E.finishSpawn(l); return [l[0].hp, l[0].damage]; };
+        P.togglePermanence();
+        out.locked = P.permanenceOn();
+        const base = grunt();
+        Per.addUnlockedId('permanence');
+        out.off = P.permanenceOn();
+        P.togglePermanence();
+        out.on = P.permanenceOn();
+        const tough = grunt();
+        out.times = [tough[0] / base[0], tough[1] / base[1]];
+
+        Globals.gun = await Per.fetchItemConfig('gun', 'peashooter');
+        const bullet = Globals.gun.Bullet;
+        out.before = bullet.homing;
+        Per.saveUpgrades([{ type: 'gun', attr: 'homing', value: true }, { type: 'gun', attr: 'Explode.active', value: true }]);
+        P.addGunUpgrades(Globals.gun);
+        out.bought = [bullet.homing, bullet.Explode.active, bullet.pierce];
+        Per.saveLoadout();
+        const saved = Per.loadLoadout().gun;
+        out.saved = [saved.Bullet.homing, saved.Bullet.Explode.active];
+        Per.applyLoadout({ gun: saved });
+        out.reloaded = Globals.gun.Bullet.homing;
+        P.togglePermanence();
+        Per.applyLoadout({ gun: Per.loadLoadout().gun });
+        out.offAgain = [Globals.gun.Bullet.homing, Globals.gun.Bullet.Explode.active];
+        return out;
+    });
+    expect(r).toEqual({ locked: false, off: false, on: true, times: [1.5, 1.5], before: false, bought: [true, true, false], saved: [false, false], reloaded: true, offAgain: [false, false] });
+    expect(errors).toEqual([]);
+});
+
+test('the welcome screen switches Permanence Mode once it is unlocked', async ({ page }) => {
+    await openGame(page);
+    await page.evaluate(() => { localStorage.setItem('game_unlocked_ids', JSON.stringify(['welcome'])); localStorage.setItem('game_unlocks', JSON.stringify({ 'game.json': { showWelcome: true, startLevel: 'json/levels/4.json' } })); });
+    const toggle = page.locator('#permanence-toggle');
+    await page.reload();
+    await expect(page.locator('#welcome')).toContainText('VERTEX VOID');
+    await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.gameState)).toBe(0);
+    await expect(toggle).toHaveCount(0);
+    await page.evaluate(async () => { localStorage.setItem('game_unlocked_ids', JSON.stringify(['welcome', 'permanence'])); (await import('/assets/js/modules/UI.js')).updateWelcomeScreen(); });
+    await expect(toggle).toContainText('OFF');
+    await page.keyboard.press('5');
+    await expect(toggle).toContainText('ON');
+    await expect(page.locator('#welcome')).toBeVisible(); // and the game hasn't started
+    await page.keyboard.press('5');
+    await expect(toggle).toContainText('OFF');
+});
+
+test('the upgrade room only sells gun modifiers in Permanence Mode', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await tools(page);
+    const r = await page.evaluate(async () => {
+        const S = await import('/assets/js/modules/Switches.js');
+        const { Globals } = T;
+        Globals.roomData = await (await fetch('/json/rooms/special/upgrade/room.json')).json();
+        const spawn = () => { Globals.switches = []; S.spawnSwitches(Globals.roomData); return Globals.switches.map(s => s.name); };
+        const off = spawn();
+        localStorage.setItem('game_unlocked_ids', JSON.stringify(['permanence'])); localStorage.setItem('permanence_mode', 'true');
+        const on = spawn();
+        // Buy homing
+        const s = Globals.switches.find(s => s.name === 'Homing Bullets');
+        Globals.canvas.width = 800; Globals.canvas.height = 600;
+        s.amountSpent = 999; Globals.player.inventory.redShards = 50;
+        Globals.gun = await (await fetch('/json/rewards/items/guns/player/peashooter.json')).json();
+        Object.assign(Globals.player, { x: s.x, y: s.y });
+        Globals.spaceHeld = false; S.updateSwitches();
+        Globals.spaceHeld = true; S.updateSwitches(); Globals.spaceHeld = false;
+        return { extra: on.filter(n => !off.includes(n)), homing: Globals.gun.Bullet.homing, left: Globals.player.inventory.redShards };
+    });
+    expect(r).toEqual({ extra: ['Homing Bullets', 'Pierce Bullets', 'Bounce Bullets', 'Explode Bullets'], homing: true, left: 49 });
+});
+
+test('the narrator speaks at the start and end of a level, and you answer', async ({ page }) => {
+    const errors = await openGame(page);
+    const voice = page.locator('#narrator');
+    await expect(voice).toHaveText('go through the portal.', { timeout: 10000 });
+    await playLevel(page, 7);
+    await expect(voice).toHaveText("she's awake.", { timeout: 10000 });
+    await page.evaluate(async () => {
+        const { emit, EVENTS } = await import('/assets/js/modules/Events.js');
+        emit(EVENTS.LEVEL_COMPLETE, {});
+    });
+    await expect(voice).toHaveText("run. or don't. she's patient.");
+    await page.evaluate(async () => {
+        const { emit, EVENTS } = await import('/assets/js/modules/Events.js');
+        emit(EVENTS.PLAYER_DIED);
+    });
+    await expect(voice).toHaveText('not yet.');
+    await expect(voice).toBeHidden({ timeout: 5000 });
+    expect(errors).toEqual([]);
+});
+
+test('every level has narration, and every event line has text', () => {
+    const fs = require('fs'), path = require('path');
+    const read = p => JSON.parse(fs.readFileSync(path.join(__dirname, '..', p), 'utf8'));
+    for (let i = 0; i <= 10; i++) {
+        const n = read(`json/levels/${i}.json`).narration;
+        expect(n.intro.length && n.outro.length, `level ${i}`).toBeTruthy();
+    }
+    const { death, ...events } = read('json/narration/events.json');
+    expect(death.every(l => typeof l === 'string')).toBe(true);
+    Object.entries(events).forEach(([k, list]) => expect(list.every(l => l.keeper || l.you), k).toBe(true));
+});

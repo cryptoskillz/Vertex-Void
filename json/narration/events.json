@@ -1,0 +1,86 @@
+{
+    "firstKill": [
+        {
+            "keeper": "that one had a family."
+        },
+        {
+            "you": "Didn't we all."
+        }
+    ],
+    "hundredKills": [
+        {
+            "keeper": "a hundred."
+        },
+        {
+            "you": "Feels like more."
+        }
+    ],
+    "lingering": [
+        {
+            "keeper": "don't stay too long. she notices."
+        }
+    ],
+    "firstGhost": [
+        {
+            "you": "Oh. Hello again."
+        }
+    ],
+    "death": [
+        "not yet.",
+        "again.",
+        "you don't get to leave that way."
+    ],
+    "trophy": [
+        {
+            "keeper": "you kept them. of course you did."
+        },
+        {
+            "you": "It's a collection."
+        }
+    ],
+    "home": [
+        {
+            "keeper": "you shouldn't be in here."
+        },
+        {
+            "you": "It's my house."
+        },
+        {
+            "keeper": "it was hers too."
+        }
+    ],
+    "matrix": [
+        {
+            "keeper": "this isn't for you."
+        },
+        {
+            "you": "Everything's for me."
+        }
+    ],
+    "shop": [
+        {
+            "you": "Finally, someone civil."
+        }
+    ],
+    "pacifistHint": [
+        {
+            "keeper": "...oh?"
+        }
+    ],
+    "pacifistEnding": [
+        {
+            "keeper": "you could have done this the whole time."
+        },
+        {
+            "you": "Where's the fun in that?"
+        }
+    ],
+    "ghostTrap": [
+        {
+            "keeper": "you'd cage her too."
+        },
+        {
+            "you": "Worked last time."
+        }
+    ]
+}

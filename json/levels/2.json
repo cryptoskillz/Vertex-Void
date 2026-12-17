@@ -10,5 +10,16 @@
     ],
     "specialrooms": [
         ""
-    ]
+    ],
+    "narration": {
+        "intro": [
+            "you will require some help."
+        ],
+        "outro": [
+            "they gave you that. remember who gave you that."
+        ],
+        "player": {
+            "onPickup:gun": "Oh, that's nice."
+        }
+    }
 }

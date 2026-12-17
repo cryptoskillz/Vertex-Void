@@ -1,0 +1,9 @@
+{
+    "name": "Permanence Mode",
+    "description": "Switch it on at the welcome screen. Everything hits harder, and the upgrade room sells gun modifiers you keep for good.",
+    "unlock": "permanence",
+    "json": "game.json",
+    "attr": "permanence",
+    "value": true,
+    "spawnable": false
+}

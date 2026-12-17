@@ -1,0 +1,40 @@
+{
+    "name": "Boss Room 7",
+    "description": "The way out. She won't follow you in here.",
+    "keyBonus": 1,
+    "speedGoal": 0,
+    "item": {
+        "common": {
+            "count": 1,
+            "dropChance": 0
+        },
+        "uncommon": {
+            "count": 1,
+            "dropChance": 0.5
+        },
+        "rare": {
+            "count": 1,
+            "dropChance": 0.5
+        },
+        "legendary": {
+            "count": 1,
+            "dropChance": 0.5
+        },
+        "special": []
+    },
+    "isBoss": true,
+    "enemies": [],
+    "doors": {},
+    "width": 800,
+    "height": 600,
+    "unlocks": [],
+    "unlockItem": {
+        "active": false,
+        "count": 1,
+        "unlockChance": 1,
+        "rarity": "common"
+    },
+    "nextLevel": "json/levels/8.json",
+    "welcomeScreen": false,
+    "completedItMate": false
+}

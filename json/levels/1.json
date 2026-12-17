@@ -10,5 +10,17 @@
     ],
     "specialrooms": [
         ""
-    ]
+    ],
+    "narration": {
+        "intro": [
+            "you found it again.",
+            "interesting."
+        ],
+        "outro": [
+            "nothing here yet. there will be."
+        ],
+        "player": {
+            "intro": "Again?"
+        }
+    }
 }

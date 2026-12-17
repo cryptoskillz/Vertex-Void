@@ -33,9 +33,29 @@ function updateLarge() {
     setSize(normal + (LARGE_MAX - normal) * Math.min(1, played / LARGE_TIME));
 }
 
+const TURN_TIME = 45000; // ms for a full turn
+let angle = 0;           // degrees the room is turned by
+
+// Turn the whole room on screen. It shrinks a little so its corners stay in view all the way round.
+// People who ask their system for less motion get a gentle tilt from side to side instead.
+function setAngle(deg, ease = 1) {
+    angle = deg;
+    const canvas = Globals.canvas;
+    if (!canvas?.style) return;
+    if (!deg) { canvas.style.transform = ''; return; }
+    const fit = Math.min(1, Math.min(innerWidth, innerHeight) / Math.hypot(canvas.width, canvas.height));
+    canvas.style.transform = `rotate(${deg.toFixed(2)}deg) scale(${(1 + (fit - 1) * ease).toFixed(3)})`;
+}
+
+function updateRotate() {
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setAngle(calm ? Math.sin(played / 4000) * 8 || 0.01 : (played / TURN_TIME) * 360 % 360 || 0.01, Math.min(1, played / 1500));
+}
+
 // Put everything back to normal when leaving a room
 export function endModifier() {
     setSize(0);
+    setAngle(0);
     if (squeezed) Globals.roomShrinkSize = 0;
     squeezed = false;
     room = null;
@@ -96,6 +116,13 @@ export function updateModifier() {
         // Beaten: the walls slide back
         Globals.roomShrinkSize = Math.max(0, Globals.roomShrinkSize - 4);
         if (!Globals.roomShrinkSize) squeezed = false;
+    }
+
+    if (modifier === 'rotate' && active) updateRotate();
+    else if (angle && room.cleared) {
+        // Beaten: it swings back upright, whichever way is shorter
+        const left = angle > 180 ? angle - 360 : angle;
+        setAngle(Math.abs(left) <= 4 ? 0 : left - Math.sign(left) * 4, Math.min(1, Math.abs(left) / 45));
     }
 
     if (modifier === 'large' && active) updateLarge();

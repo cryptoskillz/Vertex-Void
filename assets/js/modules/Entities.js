@@ -448,6 +448,10 @@ function proceedLevelComplete() {
             Save.set(KEYS.BEST_RUN_TIME, duration);
         }
         Save.set(KEYS.NUMBER_OF_RUNS, Globals.NumberOfRuns);
+        Globals.gameBeatCount++;
+        Globals.gameBeatSessionCount++;
+        saveGameStats();
+        emit(EVENTS.GAME_WON);
 
         // RESTORE BASE WEAPONS ON GAME COMPLETE
         // So a new game inherits standard defaults (e.g. from Level 2) instead of endgame loadouts

@@ -182,14 +182,14 @@ test('levels hand modifiers out to normal rooms only, and they add 1 to the hard
         const never = count();
         const name = Object.keys(MODIFIERS)[0];
         return {
-            asShipped, always, never, all: Object.keys(MODIFIERS).sort(),
+            asShipped, always, never, level: [...Globals.gameData.modifiers].sort(),
             hard: [{ hardness: 5 }, { hardness: 5, modifier: name }, { hardness: 10, modifier: name }, { hardness: 5, modifier: name, isBoss: true }, { hardness: 5, modifier: 'nope' },
             { hardness: 5, modifier: name, enemies: [{ type: 'grunt', count: 1 }], rush: { waves: 3 } }].map(x => roomHardness(x)),
         };
     });
     expect(r.asShipped.share).toBeGreaterThan(0.07);
     expect(r.asShipped.share).toBeLessThan(0.25);
-    expect(r.always).toEqual({ share: 1, wrong: 0, names: r.all });
+    expect(r.always).toEqual({ share: 1, wrong: 0, names: r.level });
     expect(r.never).toEqual({ share: 0, wrong: 0, names: [] });
     expect(r.hard).toEqual([5, 6, 10, 5, 5, 8]);
 });

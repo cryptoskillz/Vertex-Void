@@ -1,5 +1,6 @@
 // Render.js - Render: the main draw() pass plus portals, switches, doors, room objects, screen shake and the ghost border.
 // Moved out of Game.js unchanged (Dec 2026).
+import { drawPlayerLine } from './Narrator.js';
 import { wantedPosterShown } from './Trophies.js';
 import { Globals } from './Globals.js';
 import { DOOR_SIZE, DOOR_THICKNESS, DEBUG_FLAGS } from './Constants.js';
@@ -219,6 +220,7 @@ export async function draw() {
     drawSwitches();
     drawPortal(); // Draw portal on floor
     drawPlayer()
+    drawPlayerLine();
     drawBulletsAndShards()
     drawBombs(doors)
     drawChests()

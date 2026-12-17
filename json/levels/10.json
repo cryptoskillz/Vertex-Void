@@ -1,0 +1,79 @@
+{
+    "name": "Permanence",
+    "description": "This is purgatory",
+    "NoRooms": 4,
+    "music": "assets/music/level_04.mp3",
+    "startRoom": "json/rooms/special/start/room.json",
+    "bossRoom": "json/rooms/bosses/boss10/room.json",
+    "trophyRoom": {
+        "active": true,
+        "room": "json/rooms/secret/trophy/room.json"
+    },
+    "homeRoom": {
+        "active": true,
+        "room": "json/rooms/secret/home/room.json"
+    },
+    "matrixRoom": {
+        "active": true,
+        "room": "json/rooms/secret/matrix/room.json"
+    },
+    "shop": {
+        "active": true,
+        "room": "json/rooms/shops/shop_1/room.json"
+    },
+    "upgradeRoom": {
+        "room": "json/rooms/special/upgrade/room.json"
+    },
+    "availablerooms": [
+        "json/rooms/normal/1_angry_tank/room.json",
+        "json/rooms/normal/2_gun_room_1/room.json",
+        "json/rooms/normal/9_very_hard_room_1/room.json",
+        "json/rooms/normal/10_1_big_enemy/room.json",
+        "json/rooms/normal/11_1_big_enemy_and_friends/room.json",
+        "json/rooms/normal/12_gauntlet/room.json",
+        "json/rooms/normal/13_rush/room.json"
+    ],
+    "specialrooms": [
+        ""
+    ],
+    "secretrooms": [
+        "json/rooms/secret/stash/room.json"
+    ],
+    "roomSizes": [
+        [600, 450],
+        [600, 600],
+        [700, 500],
+        [900, 600],
+        [900, 700]
+    ],
+    "layouts": [
+        "pillars",
+        "crates",
+        "lshape",
+        "cross",
+        "ring",
+        "pits",
+        "spikes",
+        "bunker"
+    ],
+    "layoutChance": 0.7,
+    "modifiers": [
+        "backwards",
+        "squeeze",
+        "large"
+    ],
+    "modifierChance": 0.2,
+    "narration": {
+        "intro": [
+            "this is purgatory.",
+            "it was always purgatory.",
+            "you came in with blood on your hands and asked for a gun."
+        ],
+        "outro": [
+            "you can stay as long as you like. you will."
+        ],
+        "player": {
+            "intro": "And you gave me one."
+        }
+    }
+}

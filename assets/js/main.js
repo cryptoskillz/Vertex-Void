@@ -3,10 +3,12 @@ import { Globals } from './modules/Globals.js'; // Path relative to index.html? 
 import { setupInput } from './modules/Input.js';
 import { initGame, restartGame, newRun, goToWelcome, goContinue, confirmNewGame, cancelNewGame, gameMenu, bankDeposit, bankWithdraw, bankClose } from './modules/Game.js';
 import { SFX } from './modules/Audio.js';
+import { setupNarrator } from './modules/Narrator.js';
 
 window.addEventListener('load', () => {
     console.log("Main.js loaded - Initializing Game...");
     Globals.initDOM();
+    setupNarrator();
 
     // Setup Input Callbacks
     setupInput({

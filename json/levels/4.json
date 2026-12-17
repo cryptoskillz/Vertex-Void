@@ -46,5 +46,17 @@
         "crates",
         "lshape"
     ],
-    "layoutChance": 0.5
+    "layoutChance": 0.5,
+    "narration": {
+        "intro": [
+            "these ones can talk now.",
+            "listen to them, if you like."
+        ],
+        "outro": [
+            "how many was that?"
+        ],
+        "player": {
+            "onKill": "They talk a lot."
+        }
+    }
 }

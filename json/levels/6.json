@@ -3,7 +3,7 @@
     "type": "maze",
     "description": "It's amazing",
     "NoRooms": 15,
-    "music": "assets/music/level_06.mp3",
+    "music": "assets/music/74.mp3",
     "startRoom": "json/rooms/special/start/room.json",
     "bossRoom": "json/rooms/bosses/boss6/room.json",
     "trophyRoom": {
@@ -69,5 +69,17 @@
         "squeeze",
         "large"
     ],
-    "modifierChance": 0.15
+    "modifierChance": 0.15,
+    "narration": {
+        "intro": [
+            "you've been here before.",
+            "you'll be here again."
+        ],
+        "outro": [
+            "round and round. that's the point."
+        ],
+        "player": {
+            "intro": "Deja vu. Cute."
+        }
+    }
 }

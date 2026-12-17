@@ -579,6 +579,7 @@ export function drawBombs(doors) {
                         }
 
                         if (blocked) return;
+                        if (en.limbs && en.indestructible) return; // shoot its limbs off first
 
                         en.hp -= b.damage;
                         if (en.type === 'ghost') Globals.ghostHP = en.hp; // Sync Persistence

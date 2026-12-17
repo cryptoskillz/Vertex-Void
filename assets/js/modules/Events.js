@@ -12,6 +12,7 @@ export const EVENTS = {
     PLAYER_HURT: 'playerHurt',        // { amount, hp }
     PLAYER_DIED: 'playerDied',        // {}
     GHOST_APPEARED: 'ghostAppeared',  // { x, y }
+    GHOST_NEAR: 'ghostNear',          // {}                      she appears in a few seconds
     ITEM_PICKED_UP: 'itemPickedUp',   // { item }  item config (type, name, location...)
     LEVEL_COMPLETE: 'levelComplete',  // { level }
     GAME_OVER: 'gameOver',            // {}

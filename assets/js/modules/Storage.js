@@ -28,6 +28,8 @@ export const KEYS = {
 
     // Settings / tools
     MUSIC_MUTED: 'music_muted',
+    PERMANENCE: 'permanence_mode',
+    NARRATOR_SAID: 'narrator_said',
     SETTING_MUSIC: 'setting_music',
     SETTING_SFX: 'setting_sfx',
     GAME_DATA: 'game_data',
@@ -53,6 +55,7 @@ export const SESSION_KEYS = [KEYS.PLAYER_STATE, KEYS.TRANSITION, KEYS.CURRENT_LE
 export const HARD_RESET_KEYS = [
     KEYS.LOADOUT, KEYS.LOADOUT_CHECKPOINT,
     KEYS.PLAYER_STATE, KEYS.TRANSITION, KEYS.CURRENT_LEVEL,
+    KEYS.PERMANENCE, KEYS.NARRATOR_SAID,
     KEYS.STATS, KEYS.UNLOCKED_IDS, KEYS.UNLOCKS, KEYS.CURRENCY_RED,
     'current_gun', 'current_bomb', 'current_gun_config', 'current_bomb_config',
     'base_gun', 'base_bomb', 'base_gun_config', 'base_bomb_config',

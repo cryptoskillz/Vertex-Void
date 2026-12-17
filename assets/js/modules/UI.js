@@ -1,3 +1,4 @@
+import { permanenceOn, permanenceUnlocked } from './Permanence.js';
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { STATES, CONFIG } from './Constants.js';
@@ -165,6 +166,11 @@ export function updateWelcomeScreen() {
     let instructions = "";
     if (Globals.gameData.music || hasUnlock('music')) instructions += `<div>Press <span class="key-badge">7</span> to toggle music</div>`;
     if (Globals.gameData.soundEffects || hasUnlock('soundeffects')) instructions += `<div>Press <span class="key-badge">8</span> to toggle SFX</div>`;
+
+    if (permanenceUnlocked()) {
+        const on = permanenceOn();
+        instructions += `<div id="permanence-toggle">Press <span class="key-badge">5</span> for Permanence Mode: <b style="color: ${on ? '#e74c3c' : '#888'}">${on ? 'ON' : 'OFF'}</b></div>`;
+    }
 
     if (Globals.gameData.showSeed) {
         instructions += `<div style="margin-top: 10px; pointer-events: auto;">Seed: <input type="text" id="seedInput" value="${Globals.seed || ''}" style="width: 100px; text-align: center; background: #333; color: white; border: 1px solid #555; font-family: inherit;"></div>`;

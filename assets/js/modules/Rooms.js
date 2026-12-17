@@ -15,6 +15,8 @@ import { updateRush } from './Enemies.js';
 import { enemyEntries, rushPending } from './RushWaves.js';
 import { moveKey } from './RoomModifiers.js';
 import { endModifier } from './ModifierEffects.js';
+import { isMaze, isWrongTurn, wrongTurn } from './Maze.js';
+import { isChase } from './Chase.js';
 import { roomClearDrops, bonusDrops, keyBonusDrops, roomHardness, streakHardness, speedGoalFor, setAutoSpeedGoal } from './Rewards.js';
 
 // Position player on opposite side of door (exactly on the boundary and centered on the DOOR)
@@ -74,6 +76,16 @@ export function spawnPlayer(dx, dy, data) {
 }
 
 export function changeRoom(dx, dy) {
+    // Maze levels: a wrong door only leads back into the same room
+    const { roomX, roomY } = Globals.player;
+    if (isWrongTurn(`${roomX},${roomY}`, `${roomX + dx},${roomY + dy}`)) {
+        wrongTurn();
+        spawnPlayer(dx, dy, Globals.roomData);
+        relocateOutOfObstacles([Globals.player]);
+        updateUI();
+        return;
+    }
+
     // Speech bubbles and "can't pick up" labels belong to the room you're leaving
     Globals.floatingTexts = Globals.floatingTexts.filter(ft => ft.type !== 'speech' && !ft.cantPickupFor);
     // Save cleared status of current room before leaving
@@ -196,6 +208,9 @@ export function changeRoom(dx, dy) {
         Globals.goldenPathIndex = 0;
         Globals.goldenPathFailed = false;
         log("Returned to Start.  Golden Path Reset.");
+    } else if (isMaze()) {
+        // Wrong turns never get this far (see the top), so this is the next step, a step back or a side room
+        if (nextCoord === Globals.goldenPath[Globals.goldenPathIndex + 1]) Globals.goldenPathIndex++;
     } else if (!Globals.goldenPathFailed) {
         // Check if this is the next step in the path
         // path[0] is "0,0". path[1] is the first real step.
@@ -425,7 +440,10 @@ export function changeRoom(dx, dy) {
             Globals.roomData._type === 'home' ||
             Globals.roomData._type === 'matrix';
 
-        if (shouldFollow && !isExcluded) {
+        if (isChase() && !isExcluded) {
+            // She is always right behind you, through the same door (see updateGhost)
+            Globals.ghostEntry = { x: Globals.player.x, y: Globals.player.y, vx: dx * 2, vy: dy * 2 };
+        } else if (shouldFollow && !isExcluded) {
             log("The Ghost follows you...");
             const timeAlreadyElapsed = ghostConfig.roomGhostTimer - travelTime;
             // Clamp so we don't wait forever if travel is huge (max delay 3x timer?) or negative?
@@ -513,7 +531,7 @@ export function changeRoom(dx, dy) {
 
         // The ghost only follows into empty rooms (the trophies don't count as enemies)
         const occupied = rushPending(Globals.roomData) || Globals.enemies.some(en => !en.isDead && en.type !== 'ghost' && en.type !== 'ghost_trophy');
-        if (Globals.ghostEntry && occupied) {
+        if (Globals.ghostEntry && occupied && !isChase()) {
             log("The Ghost stays behind: there are enemies in here.");
             Globals.ghostEntry = null;
             Globals.roomStartTime = Globals.roomFreezeUntil; // back to the normal ghost timer
@@ -650,7 +668,13 @@ export function updateRoomTransitions(doors, roomLocked) {
     attemptDoor(doors.bottom, 0, 1);
 }
 
+// Are the doors shut? On a ghost chase level they never are, so you can run past a fight.
 export function isRoomLocked() {
+    return isUnbeaten() && (!isChase() || !!Globals.roomData.isBoss);
+}
+
+// Is there still something to fight in here?
+function isUnbeaten() {
     // Trophy Rooms are NEVER locked, regardless of enemies (trophies) inside
     // Add logging to verify this is called
     if (Globals.roomData.type === 'trophy' || Globals.roomData._type === 'trophy' || Globals.roomData.isSecret) {
@@ -678,7 +702,7 @@ export function updateRoomLock() {
     updateRush();
 
     // --- 2. ROOM & LOCK STATUS ---
-    const roomLocked = isRoomLocked();
+    const roomLocked = isUnbeaten();
 
     // --- GHOST MUSIC LOGIC ---
     // If not already detected, check if ghost is trapping player

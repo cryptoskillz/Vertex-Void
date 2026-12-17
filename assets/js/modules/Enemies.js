@@ -15,6 +15,9 @@ import { trophyCollection, layoutTrophyGrid, maxKillsFor, wantedPosterShown } fr
 import { isBlocked as obstacleBlocks, avoidance as obstacleAvoidance, isBoxy, relocateOutOfObstacles } from './Obstacles.js';
 import { rushWaves, rushPending } from './RushWaves.js';
 import { isSqueezing } from './ModifierEffects.js';
+import { isChase, chaseSpeed } from './Chase.js';
+import { assemble, updateTransformers } from './Transformer.js';
+import { toughen } from './Permanence.js';
 
 // Functions will be appended below
 
@@ -598,6 +601,10 @@ export function spawnEnemies() {
 
 // Health bar maximum, lore and the boss-killed angry mode for newly spawned enemies
 export function finishSpawn(list) {
+    toughen(list);
+    const limbs = assemble(list);
+    if (limbs.length && list !== Globals.enemies) list = [...list, ...limbs];
+
     // --- LATE BINDING: LORE & SPEECH & ANGRY MODE ---
     list.forEach(en => {
         // 0. Ensure MaxHP (for health bars)
@@ -635,7 +642,9 @@ export function updateRush(now = Date.now()) {
     const rush = room._rush, waves = rushWaves(room);
     if (!rush.nextAt) {
         rush.nextAt = now + (room.rush.delay ?? 1500);
-        showBanner(`WAVE ${rush.wave + 1}/${waves.length}`);
+        // A boss gets announced by name
+        const boss = waves[rush.wave].map(g => Globals.enemyTemplates[g.type]).find(t => t?.type === 'boss');
+        showBanner(boss ? boss.name : `WAVE ${rush.wave + 1}/${waves.length}`);
         return;
     }
     if (now < rush.nextAt) return;
@@ -884,6 +893,7 @@ export function updateEnemies() {
                 const SEP_WEIGHT = 6.0; // Increased for stronger push
                 Globals.enemies.forEach((other, oi) => {
                     if (ei === oi || other.isDead) return;
+                    if (en.partOf || other.partOf) return; // limbs go where their body goes
                     const odx = en.x - other.x; const ody = en.y - other.y;
                     const odist = Math.hypot(odx, ody);
                     const checkDist = (en.size + other.size); // Full size check
@@ -1170,7 +1180,7 @@ export function updateEnemies() {
             if (en.type !== 'boss') { // Bosses drop Red Shards separately
                 const amount = calculateShardDrop('green', 'killEnemy', en);
                 //update kill enemy global counter
-                updateGameStats('kill', en);
+                if (!en.partOf) updateGameStats('kill', en); // a limb isn't a creature
 
                 if (amount > 0 && !en.isMinion) { // a gauntlet's minions drop nothing, so they can't be farmed
                     spawnCurrencyShard(en.x, en.y, 'green', amount);
@@ -1201,6 +1211,10 @@ export function updateEnemies() {
                 //update kill enemy global counter
                 updateGameStats('bossKill', en);
                 spawnCurrencyShard(en.x, en.y, 'red', amount);
+
+                // In a boss rush the curse (and the prize) waits for the last one
+                const moreBosses = rushPending(Globals.roomData) || Globals.enemies.some(o => o !== en && o.type === 'boss' && !o.isDead);
+                if (moreBosses) return;
 
                 Globals.bossKilled = true;
 
@@ -1285,6 +1299,8 @@ export function updateEnemies() {
         }
     });
 
+    updateTransformers(now);
+
     // SPAWN PORTAL IF BOSS IS DEAD     AND NO ENEMIES LEFT
     // Only spawn portal in the BOSS ROOM
     const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`;
@@ -1355,6 +1371,8 @@ export function updateGhost() {
     // 1. Config enabled
     // 2. Not already spawned in this room
     // 3. Time exceeded
+    const wait = ghostConfig.roomGhostTimer - (now - Globals.roomStartTime);
+    if (ghostConfig.spawn && !Globals.ghostSpawned && !isChase() && wait > 0 && wait < 5000) emit(EVENTS.GHOST_NEAR);
     if (ghostConfig.spawn && !Globals.ghostSpawned && (now - Globals.roomStartTime > ghostConfig.roomGhostTimer)) {
         if (Globals.player.roomX === 0 && Globals.player.roomY === 0) return; // Start room coord (welcome screen spawn) - kept as a backstop
 
@@ -1362,9 +1380,9 @@ export function updateGhost() {
         Globals.ghostSpawned = true;
         emit(EVENTS.GHOST_APPEARED, { x: Globals.player.roomX, y: Globals.player.roomY });
 
-        // Mark room as Haunted (Persistent)
+        // Mark room as Haunted (Persistent). In a chase she comes in after you anyway.
         const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`;
-        if (Globals.levelMap[currentCoord]) {
+        if (Globals.levelMap[currentCoord] && !isChase()) {
             Globals.levelMap[currentCoord].haunted = true;
         }
 
@@ -1375,6 +1393,7 @@ export function updateGhost() {
 
         const inst = JSON.parse(JSON.stringify(template));
         inst.maxHp = inst.hp; // Ensure Max HP for health bar
+        if (isChase()) inst.speed = chaseSpeed();
 
         // Assign Name
         const ghostName = inst.displayName || "Player Snr";
@@ -1416,6 +1435,8 @@ export function updateGhost() {
         Globals.enemies.push(inst);
         SFX.ghost(); // Spooky sound!
     } // End Spawn Check
+
+    if (isChase()) return; // she doesn't shut you in, she runs you down
 
     // --- ROOM SHRINKING LOGIC & LOCKING ---
     const ghost = Globals.enemies.find(e => e.type === 'ghost' && !e.isDead);
@@ -1685,6 +1706,9 @@ export function drawEnemies() {
                 ctx.lineTo(x - size, y);
                 ctx.closePath();
             }
+        } else if (shape === "rectangle") {
+            const w = en.w || size, h = en.h || size * 2;
+            ctx.rect(x - w / 2, y - h / 2, w, h);
         } else if (en.type === 'ghost' || en.type === 'ghost_trophy' || (isGhost && (shape === 'circle' || !shape))) {
             const r = size;
             const h = r * 0.8;
@@ -1967,7 +1991,7 @@ export function drawEnemies() {
         Globals.ctx.font = `bold ${Math.max(10, en.size * 0.8)}px sans-serif`;
 
         // SKIP TEXT EYES ON GHOST (It has its own eyes)
-        if (en.type !== 'ghost' && en.type !== 'ghost_trophy') {
+        if (en.type !== 'ghost' && en.type !== 'ghost_trophy' && en.shape !== 'rectangle') {
 
             // Ensure eye color contrasts with body
             // Simple check: if body is white/very light, use black eyes? 

@@ -3,6 +3,7 @@ import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 import { applyLayout } from './Obstacles.js';
 import { applyModifier } from './RoomModifiers.js';
+import { isMaze } from './Maze.js';
 
 // The start room is only ever the first room (0,0) of a level, and never a boss room
 export function isStartRoom(room = Globals.roomData, roomX = Globals.player?.roomX, roomY = Globals.player?.roomY) {
@@ -100,6 +101,36 @@ export function applySizeVariant(room, template = room) {
     return room;
 }
 
+// Level JSON "noShortcuts": the path only touches the rooms before and after it, and every other room
+// keeps just the one door that leads back towards it.
+function closeShortcuts(dirs) {
+    const map = Globals.levelMap, path = Globals.goldenPath;
+    const beside = (c, d) => c.split(',').map((v, i) => Number(v) + (i ? d.dy : d.dx)).join(',');
+    const open = (c, d) => map[c].roomData.doors[d.name]?.active && map[beside(c, d)]?.roomData.doors[d.opposite]?.active;
+
+    // Walk outwards from the path (never from the last room), keeping the first door found into each room
+    const kept = new Set(), seen = new Set(path);
+    const keep = (a, b) => { kept.add(`${a}>${b}`); kept.add(`${b}>${a}`); };
+    path.slice(1).forEach((c, i) => keep(path[i], c));
+    const queue = path.slice(0, -1);
+    while (queue.length) {
+        const c = queue.shift();
+        dirs.forEach(d => {
+            const n = beside(c, d);
+            if (!map[n] || seen.has(n) || !open(c, d)) return;
+            seen.add(n);
+            keep(c, n);
+            queue.push(n);
+        });
+    }
+    Object.keys(map).forEach(c => dirs.forEach(d => {
+        const n = beside(c, d), door = map[c].roomData.doors[d.name];
+        if (!map[n] || !door || kept.has(`${c}>${n}`)) return;
+        door.active = 0;
+        door.unbombable = true;
+    }));
+}
+
 export function generateLevel(length) {
     let path = ["0,0"];
     let cx = 0, cy = 0;
@@ -110,14 +141,19 @@ export function generateLevel(length) {
         { dx: 1, dy: 0, name: "right", opposite: "left" }
     ];
 
-    // 1. Generate Golden Path
-    for (let i = 0; i < length; i++) {
-        let possible = dirs.filter(d => !path.includes(`${cx + d.dx},${cy + d.dy}`));
-        if (possible.length === 0) break;
-        let move = possible[Math.floor(Globals.random() * possible.length)];
-        cx += move.dx;
-        cy += move.dy;
-        path.push(`${cx},${cy}`);
+    // 1. Generate Golden Path. It can walk itself into a corner and come out short; a level
+    // without shortcuts is all about the distance, so there it tries again.
+    for (let tries = 0; tries < (Globals.gameData.noShortcuts ? 50 : 1) && path.length <= length; tries++) {
+        path = ["0,0"];
+        cx = cy = 0;
+        for (let i = 0; i < length; i++) {
+            let possible = dirs.filter(d => !path.includes(`${cx + d.dx},${cy + d.dy}`));
+            if (possible.length === 0) break;
+            let move = possible[Math.floor(Globals.random() * possible.length)];
+            cx += move.dx;
+            cy += move.dy;
+            path.push(`${cx},${cy}`);
+        }
     }
 
     Globals.goldenPath = [...path];
@@ -128,6 +164,13 @@ export function generateLevel(length) {
     Globals.homeCoord = null;
     Globals.matrixCoord = null;
     Globals.secretRooms = {};
+
+    // In a maze the side rooms are never entered, so anything worth finding hangs off the golden path itself
+    const reachable = (x, y) => !isMaze() || dirs.some(d => {
+        const n = `${x + d.dx},${y + d.dy}`;
+        return n !== Globals.bossCoord && Globals.goldenPath.includes(n);
+    });
+    const canHost = c => !isMaze() || Globals.goldenPath.includes(c);
 
     // 2. Add Branches (Dead Ends)
     let fullMapCoords = [...path];
@@ -263,6 +306,7 @@ export function generateLevel(length) {
 
             // Prevent spawning next to start (locked door issue)
             if (Math.abs(x) + Math.abs(y) <= 1) return false;
+            if (!reachable(x, y)) return false;
 
             let neighbors = 0;
             dirs.forEach(d => {
@@ -280,7 +324,7 @@ export function generateLevel(length) {
                 if (c === "0,0" || c === Globals.bossCoord || c === upgradeCoord) return false;
                 if (Globals.goldenPath.includes(c)) return false;
                 const [x, y] = c.split(',').map(Number);
-                return (Math.abs(x) + Math.abs(y) > 1);
+                return (Math.abs(x) + Math.abs(y) > 1) && reachable(x, y);
             });
 
             if (backup.length > 0) {
@@ -320,6 +364,7 @@ export function generateLevel(length) {
         // Find best candidate for trophy room (limit distance to not be too close to start)
         const candidates = fullMapCoords.filter(c => {
             if (c === "0,0" || c === Globals.bossCoord || c === shopCoord || c === upgradeCoord) return false;
+            if (!canHost(c)) return false;
             const [hx, hy] = c.split(',').map(Number);
 
             // 1. Can we place Trophy Room HERE? (Host needs >= 1 free neighbor)
@@ -437,6 +482,7 @@ export function generateLevel(length) {
             // Find candidates: Any room that is NOT Start, NOT Boss, NOT Shop
             let candidates = fullMapCoords.filter(c => {
                 if (c === "0,0" || c === Globals.bossCoord || c === shopCoord || c === upgradeCoord) return false;
+            if (!canHost(c)) return false;
                 if (Globals.secretRooms[c]) return false; // home and matrix walls can't be bombed, so it could be unreachable
 
                 const [x, y] = c.split(',').map(Number);
@@ -550,6 +596,7 @@ export function generateLevel(length) {
             applySizeVariant(roomInstance, template);
             applyLayout(roomInstance);
             applyModifier(roomInstance);
+            if (isMaze()) roomInstance.name = `${roomInstance.name || ''} deja vu`.trim();
         }
         // Force Boss Flag on designate Boss Coord
         if (coord === Globals.bossCoord) {
@@ -707,6 +754,8 @@ export function generateLevel(length) {
             }
         });
     }
+
+    if (Globals.gameData.noShortcuts) closeShortcuts(dirs);
 
     log("Level Generated upfront with", Object.keys(Globals.levelMap).length, "rooms.");
     log("Golden Path:", Globals.goldenPath);

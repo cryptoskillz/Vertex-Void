@@ -1,3 +1,5 @@
+import { isChase } from './Chase.js';
+import { permanenceUnlocked, togglePermanence } from './Permanence.js';
 import { Globals } from './Globals.js';
 import { STATES, DEBUG_FLAGS } from './Constants.js';
 import { updateWelcomeScreen } from './UI.js';
@@ -79,7 +81,7 @@ export function setupInput(callbacks) {
             // Pause Game
             if (e.code === 'KeyP' || e.code === 'Escape') {
                 // Prevent pause if Ghost is hunting
-                if (Globals.ghostSpawned) return;
+                if (Globals.ghostSpawned && !isChase()) return;
 
                 if (callbacks.goPause) callbacks.goPause();
             }
@@ -111,6 +113,12 @@ export function setupInput(callbacks) {
                     modal.style.display = 'flex';
                     Globals.isNewGameModalOpen = true;
                 }
+                return;
+            }
+
+            if (e.code === 'Digit5' && permanenceUnlocked() && !Globals.isNewGameModalOpen) {
+                togglePermanence();
+                updateWelcomeScreen();
                 return;
             }
 
@@ -159,7 +167,7 @@ export function handleGlobalInputs(callbacks) {
     // Restart (0) - kept off the letter keys so it can't be hit by accident during play
     if (Globals.keys['Digit0']) {
         // BUT if Ghost is SPAWNED (Hunting) in PLAY state, do NOT handle here (let Game.js handle trap)
-        if (Globals.ghostSpawned) return;
+        if (Globals.ghostSpawned && !isChase()) return;
 
         // Allow Restart in PLAY, GAMEOVER, WIN, MENU, GHOSTKILLED
         if (Globals.gameState === STATES.PLAY || Globals.gameState === STATES.GAMEOVER || Globals.gameState === STATES.WIN || Globals.gameState === STATES.GAMEMENU || Globals.ghostKilled) {
@@ -181,7 +189,7 @@ export function handleGlobalInputs(callbacks) {
     // User requested "T & Y do nothing if debug not active"
     if (isDebug && Globals.keys['KeyY']) {
         log("New Run key pressed (Y). Target: Level 4.");
-        if (Globals.ghostSpawned) return;
+        if (Globals.ghostSpawned && !isChase()) return;
         Globals.gameState = STATES.START;
         if (callbacks.newRun) {
             log("Calling newRun('levels/4.json', true)...");
@@ -194,7 +202,7 @@ export function handleGlobalInputs(callbacks) {
     // It was N, but N sits next to B (bomb) and got hit by accident. Not on the welcome screen
     // and not on game over (the keydown handler in setupInput already handles 9 there).
     if (Globals.keys['Digit9']) {
-        if (Globals.ghostSpawned) return; // the ghost won't let you leave (Game.js answers)
+        if (Globals.ghostSpawned && !isChase()) return; // the ghost won't let you leave (Game.js answers)
         if (Globals.gameState === STATES.PLAY || Globals.gameState === STATES.WIN || Globals.gameState === STATES.GAMEMENU || Globals.ghostKilled) {
             Globals.keys['Digit9'] = false;
             if (callbacks.newRun) {

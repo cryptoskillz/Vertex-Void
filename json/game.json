@@ -91,7 +91,12 @@
     "endGameMusic": "assets/music/endgame.mp3",
     "ghostMusic": "assets/music/ghost.mp3",
     "trophyMusic": "assets/music/trophyroom.mp3",
-    "levelCount": 6,
+    "levelCount": 10,
+    "permanenceMode": {
+        "hp": 1.5,
+        "damage": 1.5,
+        "speed": 1.15
+    },
     "showTimer": false,
     "showSpeedyTimer": false,
     "showGhostimer": false,

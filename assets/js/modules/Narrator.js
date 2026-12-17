@@ -1,0 +1,149 @@
+// Narrator.js - The Keeper (the voice that runs this place) and the player's short answers.
+// Level JSON "narration": { "intro": [lines], "outro": [lines], "player": { "intro": line after the intro,
+//   "onKill": after the first kill, "onPickup:gun": after picking up that type of item } }
+// Lines for moments in any level are in json/narration/events.json: lists of { "keeper": line } and
+// { "you": line }. "death" is a plain list that takes turns.
+// The Keeper types in the middle of the screen, above everything. You talk under your own shape.
+import { Globals } from './Globals.js';
+import { on, EVENTS } from './Events.js';
+import { STATES } from './Constants.js';
+import { Save, KEYS } from './Storage.js';
+
+let lines = {};           // events.json
+let queue = [];
+let current = null;
+let timer = null;
+let quietRooms = 0;       // new rooms in a row without a kill
+let deaths = 0;
+const said = new Set();   // things said since the page loaded (or the game was last finished)
+
+const saidEver = () => Save.json(KEYS.NARRATOR_SAID, []);
+
+function element() {
+    let el = document.getElementById('narrator');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'narrator';
+        el.setAttribute('aria-live', 'polite');
+        document.body.appendChild(el);
+    }
+    return el;
+}
+
+function next() {
+    clearTimeout(timer);
+    current = queue.shift() || null;
+    const el = element();
+    el.textContent = '';
+    el.style.display = current?.keeper ? 'block' : 'none';
+    if (!current) return;
+    if (current.you) { timer = setTimeout(next, 1500 + current.you.length * 50); return; }
+
+    const text = current.keeper, hold = 1300 + text.length * 25;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        el.textContent = text;
+        timer = setTimeout(next, hold + text.length * 30);
+        return;
+    }
+    const type = n => {
+        el.textContent = text.slice(0, n);
+        timer = n < text.length ? setTimeout(type, 35, n + 1) : setTimeout(next, hold);
+    };
+    type(1);
+}
+
+// Queue some lines: [{ keeper }, { you }]
+export function say(list) {
+    queue.push(...(list || []).filter(l => l.keeper || l.you));
+    if (!current) next();
+}
+
+// Drop whatever is being said
+export function hush() {
+    queue = [];
+    next();
+}
+
+function sayOnce(id, list = lines[id]) {
+    if (!list || said.has(id)) return;
+    said.add(id);
+    say(list);
+}
+
+function sayOnceEver(id) {
+    const ids = saidEver();
+    if (!lines[id] || ids.includes(id)) return;
+    Save.set(KEYS.NARRATOR_SAID, [...ids, id]);
+    say(lines[id]);
+}
+
+const levelLines = () => Globals.gameData?.narration || {};
+const levelId = part => `${part}:${Globals.gameData?.name || ''}`;
+const keeper = list => (list || []).map(text => ({ keeper: text }));
+const playerLine = key => {
+    const line = levelLines().player?.[key];
+    if (line) sayOnce(levelId(key), [{ you: line }]);
+};
+
+// The player's line, under their shape
+export function drawPlayerLine() {
+    if (!current?.you || Globals.gameState !== STATES.PLAY) return;
+    const { ctx, player: p, canvas } = Globals;
+    ctx.save();
+    ctx.font = "bold 15px 'Courier New'";
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const half = ctx.measureText(current.you).width / 2 + 8;
+    const x = Math.max(half, Math.min(canvas.width - half, p.x));
+    const below = p.y + p.size + 20, y = below > canvas.height - 12 ? p.y - p.size - 20 : below;
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'black';
+    ctx.strokeText(current.you, x, y);
+    ctx.fillStyle = '#5dade2';
+    ctx.fillText(current.you, x, y);
+    ctx.restore();
+}
+
+const ROOM_LINES = ['trophy', 'home', 'matrix', 'shop'];
+
+export async function setupNarrator() {
+    on(EVENTS.RUN_STARTED, () => {
+        quietRooms = 0;
+        sayOnce(levelId('intro'), [...keeper(levelLines().intro), { you: levelLines().player?.intro }]);
+    });
+    on(EVENTS.LEVEL_COMPLETE, () => {
+        if (said.has(levelId('outro'))) return;
+        hush(); // the way out cuts off anything still being said
+        sayOnce(levelId('outro'), keeper(levelLines().outro));
+    });
+    on(EVENTS.ENEMY_KILLED, () => {
+        quietRooms = 0;
+        sayOnceEver('firstKill');
+        playerLine('onKill');
+        if (Globals.killEnemyCount >= 100) sayOnceEver('hundredKills');
+    });
+    on(EVENTS.BOSS_KILLED, () => { quietRooms = 0; });
+    on(EVENTS.ITEM_PICKED_UP, ({ item }) => {
+        playerLine(`onPickup:${item?.type}`);
+        if (/ghostt*rap/i.test(item?.location || '')) sayOnce('ghostTrap');
+    });
+    on(EVENTS.GHOST_NEAR, () => sayOnce('lingering'));
+    on(EVENTS.GHOST_APPEARED, () => sayOnceEver('firstGhost'));
+    on(EVENTS.PLAYER_DIED, () => {
+        if (!lines.death?.length) return;
+        hush();
+        say([{ keeper: lines.death[deaths++ % lines.death.length] }]);
+    });
+    on(EVENTS.ROOM_ENTERED, ({ room, firstVisit }) => {
+        const type = [room?._type, room?.type].find(t => ROOM_LINES.includes(t));
+        if (type) sayOnce(type);
+        if (firstVisit && ++quietRooms >= 10) sayOnce('pacifistHint');
+    });
+    on(EVENTS.GAME_WON, () => said.clear());
+
+    try {
+        lines = await (await fetch('json/narration/events.json')).json();
+    } catch (e) {
+        console.warn('No narration events', e);
+    }
+}

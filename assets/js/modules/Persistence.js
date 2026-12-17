@@ -15,6 +15,7 @@ import { Globals } from './Globals.js';
 import { JSON_PATHS } from './Constants.js';
 import { log } from './Utils.js';
 import { Save, KEYS } from './Storage.js';
+import { addGunUpgrades, withoutGunUpgrades } from './Permanence.js';
 
 export * from './Storage.js';
 
@@ -75,7 +76,7 @@ export function loadLoadout() {
 
 export function saveLoadout() {
     const data = {
-        gun: isRealGun(Globals.gun) ? clone(Globals.gun) : null,
+        gun: isRealGun(Globals.gun) ? withoutGunUpgrades(clone(Globals.gun)) : null,
         bomb: isRealBomb(Globals.bomb) ? clone(Globals.bomb) : null,
     };
     Save.set(LOADOUT_KEY, data);
@@ -95,7 +96,7 @@ export function loadCheckpoint() {
 export function saveCheckpoint({ onlyMissing = false } = {}) {
     const existing = onlyMissing ? loadCheckpoint() : { gun: null, bomb: null };
     const data = {
-        gun: existing.gun || (isRealGun(Globals.gun) ? clone(Globals.gun) : null),
+        gun: existing.gun || (isRealGun(Globals.gun) ? withoutGunUpgrades(clone(Globals.gun)) : null),
         bomb: existing.bomb || (isRealBomb(Globals.bomb) ? clone(Globals.bomb) : null),
     };
     Save.set(CHECKPOINT_KEY, data);
@@ -142,6 +143,6 @@ export async function resolveLoadout({ startGun = null, startBomb = null, allowS
 }
 
 export function applyLoadout({ gun, bomb }) {
-    Globals.gun = isRealGun(gun) ? gun : { Bullet: { NoBullets: true } };
+    Globals.gun = isRealGun(gun) ? addGunUpgrades(gun) : { Bullet: { NoBullets: true } };
     Globals.bomb = isRealBomb(bomb) ? bomb : {};
 }

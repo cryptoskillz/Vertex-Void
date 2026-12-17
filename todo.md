@@ -33,14 +33,18 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 - Level 3: It Begins (For Real), second boss ✅
 - Level 4: Sokath, His Eyes Uncovered (first enemies, real start of the game), third boss ✅
 - Level 5: Oh My God, Level 5, fourth boss ✅
-- [ ] Level 6: golden-path maze ("7-4"); room names end in "deja vu". `levels/6.json` has `"type": "maze"`, but nothing reads it yet.
-- [ ] Level 7: Ghost chase.
-- [ ] Level 8: Crazy rooms (see special rooms).
-- [ ] Level 9: Boss rush. (Boss rush = a rush room whose waves are bosses. First: killing a boss turns on `bossKilled`, which doubles every later enemy's stats and resets the other rooms; that has to wait for the last wave.)
-- [ ] Level 10: final level. Clearing it unlocks Permanence Mode (sweet modifiers, but the whole game gets harder).
-- [ ] Move the ending: boss6 is currently the final boss (`completedItMate: true`, `nextLevel` points at 4.json) and `levelCount` is 6.
-- [ ] Final boss: Transformer (square, circle, 4 rectangles; shoot off the limbs).
-- [ ] Narration: the full script is in game.md > Story & Tone. Build a `narration` block per level JSON plus `json/narration/events.json`.
+- [x] Level 6: golden-path maze ("7-4"). A wrong door repeats the room, the minimap trail stays yellow while you are right, the start resets it, and a perfect path pays a bonus. Music: `74.mp3`, rendered from `74.IT`.
+- [x] Level 7: Ghost chase. She follows you through every door and gets faster; no boss, and no short route to the exit.
+- [x] Level 8: Crazy rooms: every room has a twist (backwards, squeeze, large, rotate).
+- [ ] Level 8: scroll rooms (left out for now).
+- [x] Level 9: Boss rush: every boss in turn. `bossKilled` waits for the last one.
+- [x] Level 10: a few hard rooms, then the final boss. Clearing it unlocks Permanence Mode.
+- [x] Permanence Mode, light version: a switch on the welcome screen, tougher enemies, gun modifiers for red shards in the upgrade room.
+- [ ] Permanence Mode: flesh it out (more modifiers, levels of difficulty).
+- [x] Move the ending: boss6 leads to Level 7, boss10 ends the game, `levelCount` is 10.
+- [x] Final boss: Transformer (shoot off the limbs, then it charges).
+- [x] Narration: a `narration` block per level JSON plus `json/narration/events.json`.
+- [ ] Narration: the pacifist ending lines are in the file but nothing plays them until Phase 3.
 
 ## Phase 2: Ghost & secret ending
 - [ ] Ghost trap: buy it (10k red shards) → catch the ghost (5 seconds) → push it to the Level 10 portal → release it → second portal to the Ghost Realm. Trap timer upgrade. (The item data exists; the behaviour doesn't.)

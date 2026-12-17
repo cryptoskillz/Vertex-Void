@@ -28,7 +28,7 @@ Along the way it slowly becomes clear that the "enemies" you are gunning down ar
 
 - **Premise:** You wake in a black room with one square. Walk into it and the game begins to unlock.
 - **The slow reveal:** Enemies have generated names and speech ("why shoot us, we are friends!", "I'm scared!"). The more you kill, the clearer it gets that they are not monsters. **[built]** names and speech; **[planned]** escalating lines per level.
-- **The narrator ("the Keeper"):** **[planned]** A cold voice in lowercase text that runs this place. It starts out sounding like a tutorial, then a warden, then a judge. It only says the word "purgatory" in Level 10. The player should never be sure whether it is God, the game or her. In the true ending it speaks in unison with the ghost and admits it was her all along. (Cut that line if the narrator should stay God.)
+- **The narrator ("the Keeper"):** **[built]** A cold voice in lowercase text that runs this place. It starts out sounding like a tutorial, then a warden, then a judge. It only says the word "purgatory" in Level 10. The player should never be sure whether it is God, the game or her. In the true ending it speaks in unison with the ghost and admits it was her all along. (Cut that line if the narrator should stay God.)
 - **You, the killer:** short, flat lines in a different colour, shown under the player. You're cold and unbothered, you enjoy being here, and you never apologise. The horror comes from you not caring.
 - **Script (draft):**
 
@@ -85,11 +85,11 @@ The game is **Level 0 (prologue) plus 10 levels**. Clearing Level 10 finishes th
 | 3 | It Begins (For Real) | Second boss, more unlocks. | Boss 3 | **[built]** |
 | 4 | Sokath, His Eyes Uncovered | First real enemies, shops, secret rooms, ghost. The real game starts. | Boss 4 | **[built]** |
 | 5 | Oh My God, Level 5 | Full room pool, 10 rooms. | Boss 5 (The Guardian) | **[built]** |
-| 6 | 7-4 (Deja Vu) | Golden-path maze: wrong turns loop you back; room names end in "deja vu". | Boss 6 | **[partial]** level file exists, maze logic not built; currently ends the game |
-| 7 | Ghost Chase | The ghost hunts you from the first room. Keep moving. | TBD | **[planned]** |
-| 8 | Crazy Rooms | Special room types (shrink, grow, rotate, reverse, scroll). | TBD | **[planned]** |
-| 9 | Boss Rush | Every boss back to back. | All | **[planned]** |
-| 10 | Permanence | Final level. Clearing it unlocks Permanence Mode. Contains the portal for the secret ending. | Final boss | **[planned]** |
+| 6 | 7-4 (Deja Vu) | Golden-path maze: a wrong door repeats the room, going back to the start resets it; room names end in "deja vu". | Boss 6 | **[built]** |
+| 7 | Ghost Chase | The ghost follows you through every door, faster as you go. Doors never lock and there is no short route. | none, just the way out | **[built]** |
+| 8 | Crazy Rooms | Every room has a twist (reverse, shrink, grow, rotate). Scroll is still planned. | The Keystone | **[built]** |
+| 9 | Boss Rush | Every boss back to back. | All | **[built]** |
+| 10 | Permanence | A few hard rooms and the final boss. Clearing it ends the game and unlocks Permanence Mode. The secret ending portal is planned. | The Transformer | **[built]** |
 
 **Floor generation [built]:** start room, `NoRooms` normal rooms from the level's pool, a boss room at the end of the golden path, plus optional shop, upgrade, trophy, home and matrix rooms. Seeded, so runs can be shared.
 Rooms are weighted by `hardness` along the level (optional `minHardness` / `maxHardness` per level). **[built]**
@@ -135,7 +135,8 @@ Unlocks are permanent until a factory reset.
 - Rewards scale with hardness: clearing a room drops from the `rewards.roomClear` hardness ladder in game.json (a room's own `item` table overrides it, e.g. the treasure room's 35% legendary). The speedy timer is worked out from the room's enemy health unless the room sets `speedGoal`. Perfect, no-damage and sharp-shooter stay streaks (each room counts 1); their payout is sized by the average hardness of the rooms in the streak, and perfect pays most. A room's `keyBonus` multiplies the key bonus. The room editor previews all of this. **[built]**
 - Rush rooms: fought in waves with the doors locked until the last one is dead. A room's `rush` is either a number of waves (its own enemies again, one more each time, at most double) or a list of exact waves, which can hold any enemy including gauntlets and bosses. Each extra wave adds 1 to the hardness used for rewards (max 10). **[built]**
 - Room modifiers: a normal room can have a twist, set by the room's `modifier` or handed out at random by the level (`modifiers`, `modifierChance`). A banner says which on the way in, and it adds 1 to the hardness used for rewards. **Backwards**: the movement keys are reversed, aiming isn't. **Squeeze**: the walls close in until the room is cleared; let them get down to a 120px gap and you're crushed. They take three times the room's speedy goal (at least 40 seconds), and swallow obstacles as they go. **Large**: you grow for 40 seconds to a bit over double size, which makes you easier to hit, and shrink back when the room is cleared. **[built]**
-- Special room types for Level 8: scroll, rotate. **[planned]**
+  **Rotate**: the room turns on screen until it is cleared (a gentle tilt if your system asks for less motion). **[built]**
+- Scrolling rooms. **[planned]**
 - Secret rooms: each room in a level's `secretrooms` is put next to a random room off the golden path, behind a hidden door. A bomb by the wall shows the door, and a key (or a bomb that opens locks) opens it. Levels 4 to 6 hide a **Hidden Stash**, a small room with no enemies and good drops. **[built]**
 
 ### 5.8 Enemies
@@ -157,7 +158,7 @@ Planned: respawns fully healed if you get far away; won't enter rooms with an in
 4. **Feed the portal:** with the kick/push item, push every item on a floor into the last room; standing on the portal sucks them all in as shards. Achievement. **[partial]** (portal scrap built, push-objects not)
 
 ### 5.11 Modes
-- **Permanence Mode** (unlocked by finishing): buy permanent modifiers with red shards; the whole game gets harder. **[planned]**
+- **Permanence Mode** (unlocked by finishing): switched on at the welcome screen. Every enemy has more health, damage and speed (`permanenceMode` in game.json), and the upgrade room also sells gun modifiers (homing, pierce, bounce, explode) that stay on every gun you hold while the mode is on. **[built]**, light version
 - **Iron Man Mode:** one hit and you're dead, modifiers reset. **[planned]**
 - **Speedrun:** splits per level, best run time; online leaderboard later. **[partial]**
 - **"Catch them all":** kill every enemy type to unlock the home room. **[partial]**

@@ -1,5 +1,6 @@
 // Pickups.js - Pickups: ground items, picking them up, gun modifiers, unlock drops, room rewards and currency shards.
 // Moved out of Entities.js unchanged (Dec 2026).
+import { addGunUpgrades } from './Permanence.js';
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText } from './Utils.js';
@@ -231,7 +232,7 @@ export async function pickupItem(item, index) {
                 });
             }
 
-            Globals.gun = config;
+            Globals.gun = addGunUpgrades(config);
 
             // REFRESH AMMO STATS
             if (Globals.gun.Bullet?.ammo?.active) {

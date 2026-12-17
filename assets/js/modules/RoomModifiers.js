@@ -9,6 +9,7 @@ import { enemyEntries } from './RushWaves.js';
 export const MODIFIERS = {
     backwards: { label: 'Backwards (controls reversed)', banner: 'CONTROLS REVERSED' },
     squeeze: { label: 'Squeeze (the walls close in)', banner: 'THE WALLS CLOSE IN' },
+    rotate: { label: 'Rotate (the room turns)', banner: 'THE ROOM IS TURNING' },
     large: { label: 'Large (you grow)', banner: 'YOU ARE GROWING' },
 };
 

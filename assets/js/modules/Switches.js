@@ -2,6 +2,7 @@ import { Globals } from './Globals.js';
 import { Save, KEYS, getUpgrades, saveUpgrades } from './Persistence.js';
 import { log, spawnFloatingText } from './Utils.js';
 import { SFX } from './Audio.js';
+import { permanenceOn, ownsGunUpgrade, addGunUpgrades } from './Permanence.js';
 
 const UPGRADE_PAYMENT = 5; // shards per Space press, and per tick while Space is held
 
@@ -27,6 +28,7 @@ export function spawnSwitches(roomData) {
 
     list.forEach(cfg => {
         if (!cfg.x || !cfg.y) return;
+        if (cfg.permanence && !permanenceOn()) return; // only sold in Permanence Mode
 
         // Parse Reroll Cost Logic
         let startCost = 0;
@@ -241,16 +243,22 @@ function rerollShop(s) {
     }
 }
 
+// What the player has of the thing an upgrade switch sells
+function currentValue(s) {
+    if (s.modify.type === 'gun') return ownsGunUpgrade(s.modify.attr);
+    let value = Globals.player;
+    for (const p of s.modify.attr.split('.')) {
+        if (value[p] === undefined) return 0;
+        value = value[p];
+    }
+    return value;
+}
+
 // One payment towards an upgrade. Returns false if nothing was paid.
 function handleUpgradeSwitch(s) {
     // 1. Check if maxed
     if (s.modify && s.modify.attr) {
-        let currentVal = Globals.player;
-        const parts = s.modify.attr.split('.');
-        for (let p of parts) {
-            if (currentVal[p] !== undefined) currentVal = currentVal[p];
-            else { currentVal = 0; break; }
-        }
+        const currentVal = currentValue(s);
 
         let isMaxed = false;
         if (typeof currentVal === 'boolean') {
@@ -335,6 +343,7 @@ function handleUpgradeSwitch(s) {
             });
 
             saveUpgrades(upgrades);
+            if (s.modify.type === 'gun') addGunUpgrades(Globals.gun);
             log("Added permanent upgrade to array:", upgrades[upgrades.length - 1]);
         }
 
@@ -410,12 +419,7 @@ export function drawSwitches() {
 
         if (isUpgrade && s.modify && s.modify.attr) {
             label = s.name;
-            let currentVal = Globals.player;
-            const parts = s.modify.attr.split('.');
-            for (let p of parts) {
-                if (currentVal[p] !== undefined) currentVal = currentVal[p];
-                else { currentVal = 0; break; }
-            }
+            const currentVal = currentValue(s);
 
             if (typeof currentVal === 'boolean') {
                 isMaxed = currentVal === true;
