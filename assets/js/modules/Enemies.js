@@ -1731,7 +1731,7 @@ export function drawEnemies() {
     };
 
     const unlockedIds = getUnlockedIds();
-    const isGlobal3D = Globals.gameData["3dGlasses"] || Globals.gameData["3dglasses"] || unlockedIds.includes('3dGlasses') || unlockedIds.includes('3dglasses') || Globals.player["3dGlasses"] || Globals.player["3dglasses"];
+    const isGlobal3D = Globals.gameData["3dGlasses"] || Globals.gameData["3dglasses"] || unlockedIds.some(id => /(^|\/)(add)?3dglasses$/i.test(id)) || Globals.player["3dGlasses"] || Globals.player["3dglasses"];
 
     // Spawn pads are on the floor, under everyone else
     const drawOrder = [...Globals.enemies].sort((a, b) => !!b.spawner - !!a.spawner);
@@ -1815,7 +1815,9 @@ export function drawEnemies() {
         // 3D Effect (Extrusion)
         if (!en.spawner && (en["3d"] || isGlobal3D)) {
             Globals.ctx.save();
-            Globals.ctx.filter = 'brightness(0.7)'; // Darker shade for sides
+            // Darker shade for sides (not ctx.filter, which Safari doesn't have). The canvas gives colours back as #rrggbb.
+            const rgb = /^#(..)(..)(..)$/.exec(Globals.ctx.fillStyle);
+            if (rgb) Globals.ctx.fillStyle = `rgb(${rgb.slice(1).map(v => Math.round(parseInt(v, 16) * 0.7)).join(',')})`;
             const depth = 20; // Internal steps
             for (let d = depth; d > 0; d -= 2) {
                 // More X offset, Less Y offset (Squashed height)

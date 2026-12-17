@@ -126,7 +126,7 @@ Common / uncommon / rare / legendary drop tables per reward source (room clear, 
 
 ### 5.6 Unlocks (the core hook)
 On level completion the room's `unlocks` list is granted one by one with a reveal screen. Unlocks can switch on game features (`game.json` flags), add guns, bombs, inventory or modifiers, and change the start level. **[built]**
-Unlocks are permanent until a factory reset.
+Unlocks are permanent until a factory reset. Picking up a boss's unlock for a gun, bomb, modifier or supplies also gives you the first one there and then.
 
 ### 5.7 Rooms
 - **Normal**, **boss**, **start**, **shop**, **upgrade** (permanent stat buys), **trophy** (every enemy type you have killed, on display), **home** (bomb into it; secret), **matrix** (the debug room, part of the world). **[built]**
@@ -191,7 +191,8 @@ Planned: gamepad (twin-stick), touch controls for mobile.
 - **Presentation layers are unlocked:** the game starts as almost nothing on screen; the HUD, minimap, stats panel, room names and timers appear as you earn them.
 - **Front end:** a demoscene-style "cracktro" title screen. Font: Orbitron.
 - **Juice:** screen shake, floating text, death fades, matrix rain in the matrix room, ghost border vignette.
-- Planned: blur at high speed, 3D-glasses item effect, more shapes (pentagon through decagon, irregular polygons, faux-3D solids).
+- **3D glasses** (boss drop or item) give every enemy solid, darker sides.
+- Planned: blur at high speed, more shapes (pentagon through decagon, irregular polygons, faux-3D solids).
 
 ## 8. Audio Direction
 

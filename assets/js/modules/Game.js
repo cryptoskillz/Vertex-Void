@@ -287,7 +287,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         // --- CAPTURE UPGRADE ROOM UNLOCK STATE ---
         // Save the global toggle before level configs overwrite the 'upgradeRoom' property with object definitions
         Globals.isUpgradeUnlocked = gData.upgradeRoom === true ||
-            getUnlockedIds().includes('upgradeRoom') ||
+            getUnlockedIds().some(id => id === 'upgradeRoom' || id === 'game/rooms/upgrade') || // (a boss drop saves its path)
             (getUnlocks()['game.json']?.upgradeRoom === true);
 
         // 3. Load Level Specific Data

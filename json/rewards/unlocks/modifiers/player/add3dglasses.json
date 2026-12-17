@@ -1,10 +1,10 @@
 {
     "name": "3D Glasses",
-    "description": "Unlocks 3D Glasses for start",
+    "description": "Turns the enemies 3D, for good",
     "unlock": "add3dglasses",
     "json": "game.json",
     "attr": "3dGlasses",
     "value": true,
     "spawnable": true,
-    "instantTrigger": false
+    "instantTrigger": true
 }

@@ -3,6 +3,7 @@
     "description": "add max hp by 1",
     "unlock": "addMaxhp",
     "json": "game.json",
+    "item": "rewards/items/modifiers/player/addmaxhp.json",
     "attr": "maxHp",
     "value": 1,
     "spawnable": true,

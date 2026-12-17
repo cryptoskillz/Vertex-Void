@@ -176,6 +176,7 @@ export async function pickupItem(item, index) {
 
         if (Globals.audioCtx.state !== 'suspended' && SFX.coin) SFX.coin();
         removeItem();
+        await giveUnlockedItem(item, details);
         return;
     }
 
@@ -452,6 +453,25 @@ export async function pickupItem(item, index) {
         console.error("Failed to load/equip item:", e);
         item.pickingUp = false; // Allow retry on error?
         log("Error equipping item");
+    }
+}
+
+// An unlock for a gun, bomb, modifier or supplies also hands over the first one there and then
+// (after that it can turn up as a normal drop). The unlock's "json" is the item, or its "item" is.
+async function giveUnlockedItem(item, details) {
+    const path = details.item || (details.json?.startsWith('rewards/items/') ? details.json : null);
+    if (!path) return;
+    try {
+        const res = await fetch(`${JSON_PATHS.ROOT}${path}?t=${Date.now()}`);
+        if (!res.ok) throw new Error(`${path}: ${res.status}`);
+        const data = await res.json();
+        if (!data.location) data.location = path;
+        // On the floor first, so it stays there if you have no room for it (keys full)
+        const gift = { ...item, data, pickingUp: false };
+        Globals.groundItems.push(gift);
+        await pickupItem(gift, "You");
+    } catch (e) {
+        console.error("Failed to hand over the unlocked item:", e);
     }
 }
 

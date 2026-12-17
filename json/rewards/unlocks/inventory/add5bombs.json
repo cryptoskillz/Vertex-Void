@@ -3,6 +3,7 @@
     "description": "Unlocks 5 bombs",
     "unlock": "add5bombs",
     "json": "game.json",
+    "item": "rewards/items/inventory/add5bombs.json",
     "attr": "inventory.bombs",
     "value": 5,
     "spawnable": true,

@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { openGame, loadLevel } = require('./helpers');
+const { openGame, loadLevel, playLevel } = require('./helpers');
 
 test('room rewards follow hardness, and bonuses pay more in harder rooms', async ({ page }) => {
     await openGame(page);
@@ -127,4 +127,47 @@ test('a key bonus that drops shows its banner, and the room behind the locked do
         return { error, bonus: !!next.bonusAwarded, banner: document.getElementById('perfect').innerText.toUpperCase(), enemies: Globals.enemies.filter(e => e.templateId === 'grunt').length };
     });
     expect(r).toEqual({ error: null, bonus: true, banner: 'KEY BONUS!', enemies: 2 });
+});
+
+test('every unlock a boss can drop does something as soon as it is picked up', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForFunction(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); return Globals.gameState === 1 && !Globals.isGameStarting; });
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const P = await import('/assets/js/modules/Pickups.js'), S = await import('/assets/js/modules/Persistence.js');
+        const { fireBullet } = await import('/assets/js/modules/Weapons.js');
+        const get = async p => (await fetch(`/json/rewards/${p}.json`)).json();
+        const state = () => JSON.stringify([S.gunId(), Globals.gun, S.bombId(), Globals.player.inventory, Globals.player.maxHp, Globals.player.shield.active, Globals.gameData]);
+        const pick = async (id, details) => {
+            const item = { x: 300, y: 300, data: { type: 'unlock', name: details.name, details, unlockId: id } };
+            Globals.groundItems.push(item);
+            await P.pickupItem(item, 'You');
+        };
+        const out = { nothing: [], left: 0 };
+        for (const id of (await get('unlocks/manifest')).unlocks) {
+            const details = await get(`unlocks/${id}`);
+            if (details.spawnable === false) continue;
+            S.applyLoadout({ gun: await S.fetchItemConfig('gun', 'peashooter'), bomb: await S.fetchItemConfig('bomb', 'normal') });
+            Object.assign(Globals.player.inventory, { keys: 0, bombs: 0 });
+            const before = state();
+            await pick(id, details);
+            if (state() === before) out.nothing.push(id);
+            if (id === 'guns/player/2way') { Globals.bullets = []; fireBullet(2, 5, 5, 0, 0); out.twoWay = Globals.bullets.map(b => Math.sign(b.vx)); }
+        }
+        // No room for the keys: they wait on the floor
+        Globals.groundItems = [];
+        Globals.player.inventory.keys = Globals.player.inventory.maxKeys;
+        await pick('inventory/add3keys', await get('unlocks/inventory/add3keys'));
+        out.left = Globals.groundItems.length;
+        return out;
+    });
+    // The upgrade room is there from the next level on
+    expect(r).toEqual({ nothing: ['game/rooms/upgrade'], left: 1, twoWay: [1, -1] });
+    await page.evaluate(() => localStorage.setItem('game_unlocked_ids', JSON.stringify(['game/rooms/upgrade'])));
+    await loadLevel(page, 5);
+    expect(await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        return Object.values(Globals.levelMap).some(m => (m.roomData._type || m.roomData.type) === 'upgrade');
+    })).toBe(true);
 });

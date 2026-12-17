@@ -425,3 +425,44 @@ test('ghost chase: you can walk back out of a room with enemies and the ghost in
         await page.keyboard.up(key);
     }
 });
+
+// Draw one enemy and count the darker pixels of its 3D sides
+const sides = page => page.evaluate(() => {
+    const { Globals } = T, c = Globals.ctx;
+    Globals.enemies = [];
+    T.E.finishSpawn(T.E.spawnGroup({ type: 'grunt', count: 1, x: 200, y: 200 }, 0));
+    Object.assign(Globals.enemies[0], { x: 200, y: 200, size: 25, shape: 'square', color: '#ff0000', frozen: false, invulnerable: false, hitTimer: 0 });
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, Globals.canvas.width, Globals.canvas.height);
+    T.E.drawEnemies();
+    const [r, g, b] = c.getImageData(231, 210, 1, 1).data; // just outside the square, where the side is
+    return r > 150 && r < 200 && !g && !b;
+});
+
+for (const [what, pick] of [
+    ['the boss drop', { type: 'unlock', name: '3D Glasses', unlockId: 'modifiers/player/add3dglasses', file: 'unlocks' }],
+    ['the item', { file: 'items' }],
+]) {
+    test(`3D glasses: ${what} turns the enemies 3D straight away`, async ({ page }) => {
+        await openGame(page);
+        await playLevel(page, 5);
+        await tools(page);
+        expect(await sides(page)).toBe(false);
+        await page.evaluate(async ({ file, ...data }) => {
+            const { Globals } = T;
+            const json = await (await fetch(`/json/rewards/${file}/modifiers/player/add3dglasses.json`)).json();
+            const item = { x: Globals.player.x, y: Globals.player.y, data: file === 'unlocks' ? { ...data, details: json } : json };
+            Globals.groundItems.push(item);
+            await (await import('/assets/js/modules/Pickups.js')).pickupItem(item, 'You');
+        }, pick);
+        expect(await sides(page)).toBe(true);
+    });
+}
+
+test('3D glasses: a save that picked them up before they worked has them now', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await tools(page);
+    await page.evaluate(() => localStorage.setItem('game_unlocked_ids', JSON.stringify(['modifiers/player/add3dglasses'])));
+    expect(await sides(page)).toBe(true);
+});
