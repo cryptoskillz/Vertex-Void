@@ -645,9 +645,9 @@ window.clearObstacles = function () {
 function drawObstacle(o, preview = false) {
     ctx.save();
     ctx.globalAlpha = preview ? 0.6 : 1;
-    ctx.fillStyle = OBSTACLE_COLOURS[o.type] || OBSTACLE_COLOURS.wall;
+    ctx.fillStyle = o.type === 'spike' ? '#2a2d33' : OBSTACLE_COLOURS[o.type] || OBSTACLE_COLOURS.wall;
     ctx.fillRect(o.x, o.y, o.w, o.h);
-    ctx.strokeStyle = o.type === 'pit' ? '#a064ff' : o.type === 'crate' ? '#c58a4a' : '#7a6250';
+    ctx.strokeStyle = o.type === 'spike' ? '#00e5ff' : o.type === 'pit' ? '#a064ff' : o.type === 'crate' ? '#c58a4a' : '#7a6250';
     ctx.lineWidth = 2;
     ctx.strokeRect(o.x + 1, o.y + 1, o.w - 2, o.h - 2);
     if (o.type === 'crate') {
@@ -655,6 +655,17 @@ function drawObstacle(o, preview = false) {
         ctx.moveTo(o.x + 4, o.y + 4); ctx.lineTo(o.x + o.w - 4, o.y + o.h - 4);
         ctx.moveTo(o.x + o.w - 4, o.y + 4); ctx.lineTo(o.x + 4, o.y + o.h - 4);
         ctx.stroke();
+    }
+    if (o.type === 'spike') {
+        const cols = Math.max(1, Math.round((o.w - 6) / 14)), rows = Math.max(1, Math.round((o.h - 6) / 14));
+        const cw = (o.w - 6) / cols, ch = (o.h - 6) / rows;
+        ctx.fillStyle = '#b8c0c8';
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+            const sx = o.x + 3 + c * cw, sy = o.y + 3 + r * ch;
+            ctx.beginPath(); ctx.moveTo(sx + cw / 2, sy + 1); ctx.lineTo(sx + cw - 2, sy + ch - 2); ctx.lineTo(sx + 2, sy + ch - 2); ctx.fill();
+        }
+        ctx.restore();
+        return; // the spikes say what it is
     }
     ctx.fillStyle = '#ccc';
     ctx.font = '10px monospace';

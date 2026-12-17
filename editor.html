@@ -289,18 +289,19 @@
                             <div><label title="Other sizes the game may pick, e.g. 600x450, 900x600">Size variants</label><input type="text" id="roomSizes" placeholder="600x450, 900x600"></div>
                             <div class="full-width"><label style="display:inline; cursor:pointer;"><input type="checkbox" id="roomNoLayout" style="width:auto;">No random layout in game</label></div>
                             <div class="full-width"><label>Draw obstacle (drag on the room)</label>
-                                <div id="obstacleTools" style="display:grid; grid-template-columns: repeat(4, 1fr); gap:4px;">
+                                <div id="obstacleTools" style="display:grid; grid-template-columns: repeat(5, 1fr); gap:4px;">
                                     <button data-tool="" class="primary">Off</button>
                                     <button data-tool="wall">Wall</button>
                                     <button data-tool="crate">Crate</button>
                                     <button data-tool="pit">Pit</button>
+                                    <button data-tool="spike">Spikes</button>
                                 </div>
                             </div>
                             <div class="full-width"><label>Layout preset</label><select id="layoutPreset"></select></div>
                             <div><button onclick="applyLayoutPreset()">Apply Preset</button></div>
                             <div><button onclick="clearObstacles()">Clear All</button></div>
                         </div>
-                        <small style="color:#777; font-size:9px;">Walls block everything, bombs break crates, pits hurt the player. Drag an obstacle to move it, right click to delete. Shaded strips are door lanes: keep them clear.</small>
+                        <small style="color:#777; font-size:9px;">Walls block everything, pits and metal spikes hurt the player; bombs only break crates. Drag an obstacle to move it, right click to delete. Shaded strips are door lanes: keep them clear.</small>
                     </div>
                 </details>
             </div>

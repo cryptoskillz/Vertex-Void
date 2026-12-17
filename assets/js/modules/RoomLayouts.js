@@ -62,6 +62,7 @@ export const LAYOUTS = {
     },
     crates: (w, h, rnd) => scatter('crate', 4 + Math.floor(rnd() * 4), w, h, rnd, 36),
     pits: (w, h, rnd) => scatter('pit', 2 + Math.floor(rnd() * 2), w, h, rnd, 60),
+    spikes: (w, h, rnd) => scatter('spike', 3 + Math.floor(rnd() * 3), w, h, rnd, 44),
     // Pillars for cover plus a few crates to blow up
     bunker: (w, h, rnd) => {
         const pillars = LAYOUTS.pillars(w, h);

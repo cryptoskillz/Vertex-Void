@@ -55,6 +55,7 @@
         "cross",
         "ring",
         "pits",
+        "spikes",
         "bunker"
     ],
     "layoutChance": 0.7

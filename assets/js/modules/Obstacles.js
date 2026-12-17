@@ -1,11 +1,13 @@
-// Room obstacles: walls, crates and pits.
-// A room lists them in its JSON as "obstacles": [{ "type": "wall" | "crate" | "pit", "x", "y", "w", "h" }]
+// Room obstacles: walls, crates, pits and spikes.
+// A room lists them in its JSON as "obstacles": [{ "type": "wall" | "crate" | "pit" | "spike", "x", "y", "w", "h" }]
 // (x/y is the top-left corner, in room pixels). Rooms without their own obstacles can get a
 // random layout preset when the level lists "layouts" (presets live in RoomLayouts.js).
 //   wall  - blocks the player, enemies, bullets and bombs
 //   crate - like a wall, but a bomb blast breaks it
 //   pit   - the void: enemies walk around it, bullets and bombs pass over it,
 //           and the player falls in (1 damage, put back where they last stood)
+//   spike - metal floor spikes: enemies walk around them, bullets and bombs pass over them, bombs
+//           can't break them, and the player can cross them but takes 1 damage (again each second)
 // The obstacle list lives on the room instance in Globals.levelMap, so broken crates stay broken.
 import { Globals } from './Globals.js';
 import { BOUNDARY } from './Constants.js';
@@ -19,8 +21,10 @@ export function getObstacles(room = Globals.roomData) {
     return room.obstacles.filter(o => o && !o.destroyed);
 }
 
-const blocksMovers = o => o.type === 'wall' || o.type === 'crate' || o.type === 'pit' || !o.type;
-const blocksShots = o => o.type !== 'pit';
+// Floor hazards: the player can step on them, enemies keep off, shots pass over
+const isFloor = o => o.type === 'pit' || o.type === 'spike';
+const blocksMovers = o => o.type === 'wall' || o.type === 'crate' || isFloor(o) || !o.type;
+const blocksShots = o => !isFloor(o);
 
 // Closest point on a rectangle to (x, y)
 function closest(o, x, y) {
@@ -44,12 +48,12 @@ export function isBoxy(en) {
 }
 
 // Would a circle (or a box, if box is true) at (x, y) with radius r overlap an obstacle?
-// kind: 'player' (walls, crates), 'enemy' (walls, crates, pits), 'shot' (walls, crates)
+// kind: 'player' (walls, crates), 'enemy' (walls, crates, pits, spikes), 'shot' (walls, crates)
 export function obstacleAt(x, y, r, kind = 'player', box = false) {
     const hits = box ? boxHits : circleHits;
     for (const o of getObstacles()) {
         if (kind === 'shot' && !blocksShots(o)) continue;
-        if (kind === 'player' && o.type === 'pit') continue;
+        if (kind === 'player' && isFloor(o)) continue;
         if (kind === 'enemy' && !blocksMovers(o)) continue;
         if (hits(o, x, y, r)) return o;
     }
@@ -156,7 +160,7 @@ export function blastObstacles(x, y, radius) {
     return broke;
 }
 
-// Per-frame upkeep: pits, and pushing anything that ended up inside an obstacle back out
+// Per-frame upkeep: pits, spikes, and pushing anything that ended up inside an obstacle back out
 export function updateObstacles() {
     const obstacles = getObstacles();
     const p = Globals.player;
@@ -173,6 +177,15 @@ export function updateObstacles() {
         takeDamage(1); // takeDamage skips it while invulnerable
     } else if (!isBlocked(p.x, p.y, (p.size || 20) * 0.6, 'enemy')) {
         p.lastSafe = { x: p.x, y: p.y };
+    }
+
+    // Spikes: hurt but don't stop you. They keep their own timer because a shield hit gives no
+    // invulnerability, so standing on them would otherwise drain the shield every frame.
+    const now = Date.now();
+    const onSpikes = obstacles.some(o => o.type === 'spike' && circleHits(o, p.x, p.y, (p.size || 20) * 0.6));
+    if (onSpikes && !p.invuln && now >= (p.invulnUntil || 0) && now >= (p.nextSpikeHit || 0)) {
+        p.nextSpikeHit = now + (p.invulHitTimer || 1000);
+        takeDamage(1);
     }
 
     (Globals.enemies || []).forEach(en => {
@@ -226,6 +239,8 @@ export function drawObstacles() {
             ctx.strokeStyle = 'rgba(160, 100, 255, 0.5)';
             ctx.lineWidth = 2;
             ctx.strokeRect(o.x + 1, o.y + 1, o.w - 2, o.h - 2);
+        } else if (o.type === 'spike') {
+            drawSpikes(ctx, o, t);
         } else if (o.type === 'crate') {
             ctx.fillStyle = '#7a4e26';
             ctx.fillRect(o.x, o.y, o.w, o.h);
@@ -245,6 +260,28 @@ export function drawObstacles() {
         }
     }
     ctx.restore();
+}
+
+// A dark alloy plate with rows of steel spikes and a pulsing neon edge
+function drawSpikes(ctx, o, t) {
+    const glow = 0.55 + 0.25 * Math.sin(t * 3);
+    ctx.fillStyle = '#2a2d33';
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+    const cols = Math.max(1, Math.round((o.w - 6) / 14)), rows = Math.max(1, Math.round((o.h - 6) / 14));
+    const cw = (o.w - 6) / cols, ch = (o.h - 6) / rows;
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            const x = o.x + 3 + c * cw, y = o.y + 3 + r * ch;
+            const tipX = x + cw / 2, tipY = y + 1, base = y + ch - 2;
+            ctx.fillStyle = '#b8c0c8'; // lit face
+            ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(tipX, base); ctx.lineTo(x + 2, base); ctx.fill();
+            ctx.fillStyle = '#6b747d'; // shaded face
+            ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(x + cw - 2, base); ctx.lineTo(tipX, base); ctx.fill();
+        }
+    }
+    ctx.strokeStyle = `rgba(0, 229, 255, ${glow})`;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(o.x + 1, o.y + 1, o.w - 2, o.h - 2);
 }
 
 // Half-width of the biggest enemy a room can spawn
