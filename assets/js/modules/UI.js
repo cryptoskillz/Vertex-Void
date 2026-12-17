@@ -863,15 +863,17 @@ export function updateGameStats(statType, data) {
 function trackEnemyKill(en) {
     if (!en) return;
     let type = en.type || 'unknown';
-
-    // Fix: Treat specific variants as their own 'type' for Trophy Room purposes
     const variant = en.variant || 'normal';
-    if (variant === 'turret' || variant === 'gunner') {
-        type = variant;
-    }
 
     if (type === 'boss' && en.templateId) {
         type = en.templateId;
+    }
+    // Trophy species keep the enemy a gunner or turret was on (a gunner grunt isn't a gunner tank)
+    const comboType = type;
+
+    // Per-type totals still count gunners and turrets as their own type
+    if (variant === 'turret' || variant === 'gunner') {
+        type = variant;
     }
     const shape = en.shape || 'circle';
 
@@ -897,7 +899,7 @@ function trackEnemyKill(en) {
     if (!Globals.killStatsSession.combos) Globals.killStatsSession.combos = {};
 
     // Track Unique Visual Combo
-    inc(Globals.killStatsSession.combos, `${type}_${variant}_${shape}`);
+    inc(Globals.killStatsSession.combos, `${comboType}_${variant}_${shape}`);
 
     // Total
     if (!Globals.killStatsTotal) Globals.killStatsTotal = { types: {}, variants: {}, sizes: {}, combos: {} };
@@ -907,7 +909,7 @@ function trackEnemyKill(en) {
     if (!Globals.killStatsTotal.combos) Globals.killStatsTotal.combos = {};
 
     // Track Unique Visual Combo
-    inc(Globals.killStatsTotal.combos, `${type}_${variant}_${shape}`);
+    inc(Globals.killStatsTotal.combos, `${comboType}_${variant}_${shape}`);
 }
 
 export function getGameStats(won) {

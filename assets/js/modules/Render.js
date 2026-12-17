@@ -1,5 +1,6 @@
 // Render.js - Render: the main draw() pass plus portals, switches, doors, room objects, screen shake and the ghost border.
 // Moved out of Game.js unchanged (Dec 2026).
+import { wantedPosterShown } from './Trophies.js';
 import { Globals } from './Globals.js';
 import { DOOR_SIZE, DOOR_THICKNESS, DEBUG_FLAGS } from './Constants.js';
 import { triggerSpeech } from './Utils.js';
@@ -102,10 +103,8 @@ export async function draw() {
         Globals.ctx.fillRect(0, 0, w, h);
 
         // Wanted Poster (If Ghost not killed)
-        // Check both 'ghost' (normal) and 'ghost_trophy' (trophy room variant)
-        const ghostKills = (Globals.killStatsTotal?.types?.ghost || 0) + (Globals.killStatsTotal?.types?.ghost_trophy || 0);
-
-        if (ghostKills === 0) {
+        // (the trophy grid leaves this spot clear while it hangs)
+        if (wantedPosterShown()) {
             const px = w / 2;
             const py = h / 2;
 

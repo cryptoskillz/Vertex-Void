@@ -11,6 +11,7 @@ import { updateGameStats } from './UI.js';
 import { playerHit } from './Entities.js';
 import { spawnUnlockItem, spawnRoomRewards, spawnCurrencyShard, calculateShardDrop } from './Pickups.js';
 import { spawnBullet, spawnBulletShards } from './Weapons.js';
+import { trophyCollection, layoutTrophyGrid, maxKillsFor, wantedPosterShown } from './Trophies.js';
 import { isBlocked as obstacleBlocks, avoidance as obstacleAvoidance, isBoxy } from './Obstacles.js';
 
 // Functions will be appended below
@@ -203,102 +204,57 @@ export function spawnEnemies() {
     const rData = Globals.roomData || {};
 
     if (rData.type === 'trophy' || rData._type === 'trophy') {
-        const stats = (Globals.killStatsTotal && Globals.killStatsTotal.types) ? Globals.killStatsTotal.types : {};
-        if (!stats) console.warn("TROPHY ROOM: No killStatsTotal types found!");
-
-        const sizes = Globals.killStatsTotal.sizes;
-        const types = Object.keys(stats);
-        log("TROPHY LOG: Stats", stats, "Types", types, "sizes", sizes);
-
-        const startX = 100;
-        const startY = 100;
-        const gap = 120;
-        const cols = 7;
         const templates = Globals.enemyTemplates || {};
-
-        // Calculate Collection Stats (Combinations)
         const config = Globals.gameData.enemyConfig || {};
-        const variantsList = config.variants || [];
-        const shapesList = config.shapes || [];
+        const variants = config.variants || [];
+        const colors = config.colors || [];
+        const { total, killed, collected } = trophyCollection();
+        Globals.trophyCounts = { killed, total };
 
-        const totalTypes = Object.keys(templates).length;
-        const totalCount = totalTypes * (variantsList.length + shapesList.length);
+        // One trophy per collected species, on a grid that keeps them and their labels apart
+        const w = (Globals.canvas && Globals.canvas.width) || 800;
+        const h = (Globals.canvas && Globals.canvas.height) || 600;
+        const { cells, cellW, cellH } = layoutTrophyGrid(collected.length, w, h, { avoidPoster: wantedPosterShown() });
+        const fontSize = Math.max(7, Math.min(11, Math.floor(cellW / 9)));
+        // Labels: name and variant/shape above the body, kill count below. When the room is crowded the
+        // name and variant share one line (the body shows the shape) so the bodies stay a readable size.
+        const gap = 8; // clear space between one trophy's kill count and the next one's name
+        const compact = (cellH - fontSize * 3 - 11 - gap) / 2 < 8;
+        const lines = compact ? 2 : 3;
+        const maxRadius = Math.max(4, Math.min(cellW * 0.3, (cellH - fontSize * lines - 11 - gap) / 2));
 
-        const combos = (Globals.killStatsTotal && Globals.killStatsTotal.combos) ? Globals.killStatsTotal.combos : {};
-        const killedCount = Object.keys(combos).length;
-
-        Globals.trophyCounts = { killed: killedCount, total: totalCount };
-
-        // Spawn Ghosts for each Unique Combo
-        const keys = Object.keys(combos);
-        log("TROPHY DEBUG: Keys:", keys, "Templates:", Object.keys(Globals.enemyTemplates || {}).length);
-
-        keys.forEach((key, i) => {
-
-            const parts = key.split('_');
-            let type = parts[0];
-            const suffix = parts.slice(1).join('_');
-
-            let tmpl = templates[type];
-            // Fix: If type is a variant name (turret/gunner), create a base template from it
-            if (!tmpl && (type === 'turret' || type === 'gunner')) {
-                tmpl = { type: type, name: type, size: 25, color: '#95a5a6', speed: 1, hp: 1 };
-            }
-
-            if (!tmpl) tmpl = { type: type, name: type, size: 25, color: '#95a5a6', speed: 1, hp: 1 };
-
+        collected.forEach((species, i) => {
+            const tmpl = templates[species.templateKey] || { type: species.type, size: 25, color: '#95a5a6', speed: 1, hp: 1 };
             const en = JSON.parse(JSON.stringify(tmpl));
             en.id = `trophy_${i}`;
 
-            // Apply Configuration using Game Data
-            const config = Globals.gameData.enemyConfig || {};
-            const variants = config.variants || [];
-            const colors = config.colors || [];
-
-            const shapes = config.shapes || [];
-            let labelParts = [];
-            let variantApplied = false;
-
-            // Fix: Apply variant config if the "type" itself is a variant
-            if (variants.includes(type)) {
-                applyEnemyConfig(en, { variant: type });
-                variantApplied = true;
-            }
-
-            for (let j = 1; j < parts.length; j++) {
-                const p = parts[j];
-                if (variants.includes(p)) {
-                    applyEnemyConfig(en, { variant: p });
-                    variantApplied = true;
-                    labelParts.push(p);
-                    const idx = variants.indexOf(p);
-                    if (colors[idx]) en.color = colors[idx];
-                } else if (shapes.includes(p)) {
-                    en.shape = p;
-                    labelParts.push(p);
-                } else if (p !== 'normal' && p !== 'circle') {
-                    labelParts.push(p);
-                }
-            }
-            if (!variantApplied) applyEnemyConfig(en, { variant: 'medium' });
-
-            const variantsStr = labelParts.length > 0 ? labelParts.join(' ') : "";
-            if (en.name) {
-                en.displayInfo = en.name + (variantsStr ? " " + variantsStr : "");
+            if (species.kind === 'normal') {
+                applyEnemyConfig(en, { variant: species.variant });
+                en.shape = species.shape;
+                const idx = variants.indexOf(species.variant);
+                if (species.variant !== 'medium' && colors[idx]) en.color = colors[idx];
+                en.displayInfo = compact ? `${species.name} ${species.variant}` : species.name;
+                en.displayDetail = compact ? null : `${species.variant} ${species.shape}`;
             } else {
-                en.displayInfo = variantsStr || "Normal";
+                en.displayInfo = species.kind === 'ghost' ? (tmpl.displayName || 'Ghost') : species.name;
+                en.displayDetail = compact ? null : species.kind;
             }
 
+            en.killCount = species.kills;
+            en.maxKills = maxKillsFor(species.kind);
+            en.trophyKind = species.kind;
 
-            en.killCount = combos[key] || 0;
+            // Stand in its cell, drawn no bigger than the cell allows (mega enemies are huge)
+            en.x = en.homeX = cells[i].x;
+            en.y = en.homeY = cells[i].y + (lines - 2) * fontSize / 2 + 1.5;
+            en.bobPhase = Math.random() * Math.PI * 2;
+            en.labelFont = fontSize;
+            en.labelWidth = cellW - 4;
+            en.size = Math.min(en.size || 25, maxRadius);
+            // Bob only as far as the spare room in the cell allows
+            en.bobAmp = Math.max(0, Math.min(3, (cellH - (en.size * 2 + fontSize * lines + 11) - gap) / 2));
 
-            // Random Position
-            const w = (Globals.canvas && Globals.canvas.width) || 800;
-            const h = (Globals.canvas && Globals.canvas.height) || 600;
-            en.x = 100 + Math.random() * (w - 200);
-            en.y = 100 + Math.random() * (h - 200);
-
-            en.moveType = (en.type === 'turret' || en.moveType === 'static') ? 'static' : 'wander';
+            en.moveType = 'static';
             en.hostile = false;
             en.gun = null;
             en.gunConfig = null;
@@ -307,15 +263,12 @@ export function spawnEnemies() {
             en.isStatDisplay = true;
             en.solid = false;
 
-            // Safety check for size
-            if (!en.size) en.size = 25;
-
             // Always assign ghost_trophy type for maximum chattiness
             en.type = 'ghost_trophy';
 
             Globals.enemies.push(en);
-            log("Spawned Trophy:", en.type, en.x, en.y, en.color, en.shape, "Stat:", en.isStatDisplay);
         });
+        log("Trophy room:", killed, "of", total, "species collected");
         return; // Skip normal spawn
     }
     //add the invul timer to the freeze until so they invulnerable for the time in player json
@@ -663,6 +616,15 @@ export function updateEnemies() {
 
         // GHOST SPEECH - Idle Chatter
         if (en.type === 'ghost' || en.type === 'ghost_trophy') triggerSpeech(en, 'idle');
+
+        // Trophies stay in their grid cell and bob gently
+        if (en.isStatDisplay && en.homeX !== undefined) {
+            const t = Date.now() * 0.002 + en.bobPhase;
+            const amp = en.bobAmp ?? 3;
+            en.x = en.homeX + Math.cos(t * 0.7) * amp * 0.6;
+            en.y = en.homeY + Math.sin(t) * amp;
+            return;
+        }
 
         // ROOM FREEZE OVERRIDE
         if (isRoomFrozen) {
@@ -1746,24 +1708,29 @@ export function drawEnemies() {
             Globals.ctx.shadowColor = "black";
             Globals.ctx.shadowBlur = 2;
 
+            // Name and variant above, kills below, shrunk to fit the trophy's grid cell
+            const fs = en.labelFont || 10;
+            const fit = (text, font) => {
+                Globals.ctx.font = font;
+                let t = String(text).toUpperCase();
+                const maxW = en.labelWidth || 200;
+                while (t.length > 3 && Globals.ctx.measureText(t).width > maxW) t = t.slice(0, -2) + '…';
+                return t;
+            };
             if (en.displayInfo) {
-                Globals.ctx.font = "bold 10px monospace";
-                Globals.ctx.fillText(en.displayInfo.toUpperCase(), en.x, en.y - en.size - 10);
-                Globals.ctx.font = "bold 14px monospace";
+                const name = fit(en.displayInfo, `bold ${fs}px monospace`);
+                Globals.ctx.fillText(name, en.x, en.y - en.size - 6 - (en.displayDetail ? fs + 1 : 0));
+            }
+            if (en.displayDetail) {
+                Globals.ctx.fillStyle = "#bdc3c7";
+                const detail = fit(en.displayDetail, `${fs}px monospace`);
+                Globals.ctx.fillText(detail, en.x, en.y - en.size - 6);
+                Globals.ctx.fillStyle = "#f1c40f";
             }
 
-            // Calculate Max Kills based on type
-            let maxKills = 1000;
-            const mkc = Globals.gameData.maxKillCount;
-            if (typeof mkc === 'number') {
-                maxKills = mkc;
-            } else if (mkc) {
-                if (en.type === 'boss') maxKills = mkc.boss || 100;
-                else if (en.type === 'ghost') maxKills = mkc.ghost || 1;
-                else maxKills = mkc.normal || 1000;
-            }
-
-            Globals.ctx.fillText(`Kills: ${en.killCount} / ${maxKills}`, en.x, en.y + en.size + 20);
+            const maxKills = en.maxKills ?? maxKillsFor('normal');
+            const kills = fit(`${en.killCount} / ${maxKills}`, `bold ${fs}px monospace`);
+            Globals.ctx.fillText(kills, en.x, en.y + en.size + fs + 2);
             Globals.ctx.restore();
             // Skip Health Bar
         } else if (Globals.gameData.showEnemyHealth !== false && !en.isDead && en.maxHp > 0 && en.hp <= en.maxHp) {
