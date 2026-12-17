@@ -10,16 +10,11 @@ let roomData = {
     name: "New Room",
     description: "",
     keyBonus: 1.0,
-    speedGoal: 0,
+    hardness: 1,
     allDoorsUnlocked: 0,
     width: 800,
     height: 600,
-    item: {
-        common: { count: 0, dropChance: 0 },
-        uncommon: { count: 0, dropChance: 0 },
-        rare: { count: 0, dropChance: 0 },
-        legendary: { count: 0, dropChance: 0 }
-    },
+    // no "item": room-clear drops come from hardness (game.json rewards.roomClear) unless set
     doors: {
         top: { active: 0, locked: 0, secret: false },
         bottom: { active: 0, locked: 0, secret: false },
@@ -59,6 +54,7 @@ let obstacleTool = '';          // '', 'wall', 'crate' or 'pit'
 let drawingObstacle = null;     // rectangle being dragged out
 let draggedObstacle = null;     // obstacle being moved
 let roomLayouts = null;         // presets from the game (assets/js/modules/RoomLayouts.js)
+let rewardsLib = null;           // assets/js/modules/Rewards.js, fed game.json so previews match the game
 const OBSTACLE_COLOURS = { wall: '#1f1712', crate: '#7a4e26', pit: '#0b0614' };
 
 // --- INITIALIZATION ---
@@ -127,6 +123,18 @@ window.onload = async function () {
         console.warn("Could not load layout presets", e);
     }
 
+    // Rewards preview (uses the game's own reward code and game.json)
+    try {
+        const gameJson = await (await fetch('json/game.json')).json();
+        const { Globals } = await import('./modules/Globals.js');
+        Globals.gameData = gameJson;
+        rewardsLib = await import('./modules/Rewards.js');
+    } catch (e) {
+        console.warn("Could not load reward settings", e);
+    }
+    document.getElementById('roomCustomDrops').addEventListener('change', updateRoomConfig);
+    renderRewardPreview();
+
     // Initial Render
     draw();
 
@@ -144,16 +152,22 @@ function updateRoomConfig() {
     const sizes = parseSizes(document.getElementById('roomSizes').value);
     if (sizes.length) roomData.sizes = sizes; else delete roomData.sizes;
     if (document.getElementById('roomNoLayout').checked) roomData.noLayout = true; else delete roomData.noLayout;
+    if (!roomData.speedGoal) delete roomData.speedGoal; // 0 = worked out from the enemies in game
 
-    // Update Item Drops
-    const dropTypes = ['Common', 'Uncommon', 'Rare', 'Legendary'];
-    dropTypes.forEach(type => {
-        const key = type.toLowerCase();
-        if (!roomData.item[key]) roomData.item[key] = { count: 0, dropChance: 0 };
-
-        roomData.item[key].count = parseInt(document.getElementById(`drop${type}Count`).value) || 0;
-        roomData.item[key].dropChance = parseFloat(document.getElementById(`drop${type}Chance`).value) || 0;
-    });
+    // Room-clear drops come from hardness unless the room has its own table
+    if (document.getElementById('roomCustomDrops').checked) {
+        if (!roomData.item) roomData.item = {};
+        const dropTypes = ['Common', 'Uncommon', 'Rare', 'Legendary'];
+        dropTypes.forEach(type => {
+            const key = type.toLowerCase();
+            if (!roomData.item[key]) roomData.item[key] = { count: 0, dropChance: 0 };
+            roomData.item[key].count = parseInt(document.getElementById(`drop${type}Count`).value) || 0;
+            roomData.item[key].dropChance = parseFloat(document.getElementById(`drop${type}Chance`).value) || 0;
+        });
+    } else {
+        delete roomData.item;
+    }
+    renderRewardPreview();
 }
 
 function updateRoomSize() {
@@ -606,6 +620,36 @@ function handleCanvasUp(e) {
         }
         draw();
     }
+}
+
+// --- REWARDS PREVIEW ---
+function renderRewardPreview() {
+    const el = document.getElementById('rewardPreview');
+    if (!el) return;
+    const custom = document.getElementById('roomCustomDrops')?.checked;
+    document.getElementById('customDropFields').style.display = custom ? 'block' : 'none';
+    if (!rewardsLib) { el.innerText = "Reward settings not loaded."; return; }
+    const pct = v => `${Math.round(v * 100)}%`;
+    const fmt = t => {
+        if (!t) return 'nothing';
+        const parts = ['common', 'uncommon', 'rare', 'legendary']
+            .filter(r => t[r] && (t[r].dropChance || 0) > 0 && (t[r].count ?? 1) > 0)
+            .map(r => `${r} ${pct(t[r].dropChance)}${(t[r].count ?? 1) > 1 ? ' x' + t[r].count : ''}`);
+        if (!parts.length) return 'nothing';
+        return parts.join(', ') + (t.maxDrop ? ` (max ${t.maxDrop})` : '');
+    };
+    const h = Number(roomData.hardness) || 0;
+    const room = { ...roomData, hardness: h };
+    if (!custom) delete room.item;
+    el.innerHTML = [
+        `<b>Hardness ${h}</b>${custom ? ' (custom drops)' : ''}`,
+        `Clear: ${fmt(rewardsLib.roomClearDrops(room))}`,
+        `Speedy: ${fmt(rewardsLib.bonusDrops('speedy', room))}; time ${roomData.speedGoal > 0 ? (roomData.speedGoal / 1000) + 's' : 'auto from enemy health'}`,
+        `Streaks of rooms this hard:`,
+        `&nbsp; Perfect: ${fmt(rewardsLib.bonusDrops('perfect', room))}`,
+        `&nbsp; No damage: ${fmt(rewardsLib.bonusDrops('noDamage', room))}`,
+        `&nbsp; Sharp shooter: ${fmt(rewardsLib.bonusDrops('shooter', room))}`,
+    ].join('<br>');
 }
 
 // --- OBSTACLES ---
@@ -1064,6 +1108,9 @@ function processLoadedRoom(data) {
     document.getElementById('roomHardness').value = roomData.hardness ?? 1;
     document.getElementById('roomSizes').value = (roomData.sizes || []).map(([w, h]) => `${w}x${h}`).join(', ');
     document.getElementById('roomNoLayout').checked = !!roomData.noLayout;
+    const hasOwnDrops = !!roomData.item && ['common', 'uncommon', 'rare', 'legendary'].some(r => (roomData.item[r]?.dropChance || 0) > 0);
+    document.getElementById('roomCustomDrops').checked = hasOwnDrops;
+    renderRewardPreview();
 
     // Doors
     const bindDoor = (dir) => {

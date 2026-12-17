@@ -1,0 +1,107 @@
+const { test, expect } = require('@playwright/test');
+const { openGame, loadLevel } = require('./helpers');
+
+test('room rewards follow hardness, and bonuses pay more in harder rooms', async ({ page }) => {
+    await openGame(page);
+    await loadLevel(page, 5);
+    const r = await page.evaluate(async () => {
+        const Rw = await import('/assets/js/modules/Rewards.js');
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const value = t => !t ? 0 : ['common', 'uncommon', 'rare', 'legendary'].reduce((s, k, i) => s + (t[k] ? (t[k].count ?? 1) * t[k].dropChance * [1, 2, 4, 8][i] : 0), 0);
+        const ladder = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(h => value(Rw.roomClearDrops({ hardness: h })));
+        const zeroItem = { common: { count: 1, dropChance: 0 }, uncommon: { count: 1, dropChance: 0 }, rare: { count: 1, dropChance: 0 }, legendary: { count: 1, dropChance: 0 } };
+        const treasure = await (await fetch('/json/rooms/normal/8_treasure_room_1/room.json')).json();
+        const perfect = Globals.gameData.rewards.perfect;
+        return {
+            ladder,
+            start: Rw.roomClearDrops({ hardness: 0 }),
+            editorDefault: value(Rw.roomClearDrops({ hardness: 3, item: zeroItem })),
+            treasureLegendary: Rw.roomClearDrops(treasure).legendary.dropChance,
+            easyRare: Rw.scaledBonus(perfect, { hardness: 1 }).rare.dropChance,
+            hardRare: Rw.scaledBonus(perfect, { hardness: 8 }).rare.dropChance,
+            keyCheap: Rw.keyBonusDrops(Globals.gameData.rewards.key, { hardness: 8, keyBonus: 0.1 }).uncommon.dropChance,
+            keyFull: Rw.keyBonusDrops(Globals.gameData.rewards.key, { hardness: 8 }).uncommon.dropChance,
+        };
+    });
+    for (let i = 1; i < r.ladder.length; i++) expect(r.ladder[i]).toBeGreaterThanOrEqual(r.ladder[i - 1]);
+    expect(r.ladder[9]).toBeGreaterThan(r.ladder[0] * 4);
+    expect(r.start).toBeNull();
+    expect(r.editorDefault).toBeGreaterThan(0);
+    expect(r.treasureLegendary).toBe(0.35);
+    expect(r.hardRare).toBeGreaterThan(r.easyRare);
+    expect(r.keyCheap).toBeLessThan(r.keyFull);
+});
+
+test('every normal room has a hardness, and harder rooms are worth more', async ({ page }) => {
+    await openGame(page);
+    const r = await page.evaluate(async () => {
+        const Rw = await import('/assets/js/modules/Rewards.js');
+        const { rooms } = await (await fetch('/json/rooms/normal/manifest.json')).json();
+        const out = [];
+        for (const id of rooms) {
+            const room = await (await fetch(`/json/rooms/${id}/room.json`)).json();
+            out.push({ id, hardness: room.hardness, speedGoal: room.speedGoal, hasDrops: !!Rw.roomClearDrops(room) });
+        }
+        return out;
+    });
+    r.forEach(room => {
+        expect(room.hardness, room.id).toBeGreaterThan(0);
+        expect(room.hasDrops, room.id).toBe(true);
+        // No impossible hand-set speed goals: either none (worked out from the enemies) or at least 3s
+        if (room.speedGoal !== undefined) expect(room.speedGoal, room.id).toBeGreaterThanOrEqual(3000);
+    });
+});
+
+test("the speedy goal is worked out from the room's enemies", async ({ page }) => {
+    await openGame(page);
+    await loadLevel(page, 5);
+    const r = await page.evaluate(async () => {
+        const Rw = await import('/assets/js/modules/Rewards.js');
+        const small = { hardness: 1 }, big = { hardness: 8 }, fixed = { speedGoal: 7000 };
+        Rw.setAutoSpeedGoal(small, [{ maxHp: 1 }, { maxHp: 1 }]);
+        Rw.setAutoSpeedGoal(big, [{ maxHp: 37 }, { maxHp: 25 }]);
+        Rw.setAutoSpeedGoal(fixed, [{ maxHp: 100 }]);
+        return [Rw.speedGoalFor(small), Rw.speedGoalFor(big), Rw.speedGoalFor(fixed)];
+    });
+    expect(r[0]).toBeGreaterThanOrEqual(3000);
+    expect(r[1]).toBeGreaterThan(r[0] + 5000);
+    expect(r[2]).toBe(7000);
+});
+
+test('bonuses: perfect pays most, every bonus grows with hardness, easy rooms pay little', async ({ page }) => {
+    await openGame(page);
+    await loadLevel(page, 5);
+    const r = await page.evaluate(async () => {
+        const Rw = await import('/assets/js/modules/Rewards.js');
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const value = t => !t ? 0 : ['common', 'uncommon', 'rare', 'legendary'].reduce((s, k, i) => s + (t[k] ? (t[k].count ?? 1) * t[k].dropChance * [1, 2, 4, 8][i] : 0), 0);
+        const out = {};
+        for (const kind of ['speedy', 'shooter', 'noDamage', 'perfect']) {
+            out[kind] = [1, 4, 8].map(h => value(Rw.bonusDrops(kind, { hardness: h })));
+        }
+        out.goals = [Globals.gameData.perfectGoal, Globals.gameData.noDamageGoal, Globals.gameData.shooterGoal];
+        return out;
+    });
+    expect(r.goals).toEqual([5, 20, 15]);
+    for (const kind of ['speedy', 'shooter', 'noDamage', 'perfect']) {
+        expect(r[kind][1]).toBeGreaterThan(r[kind][0]);
+        expect(r[kind][2]).toBeGreaterThan(r[kind][1]);
+        expect(r[kind][0]).toBeLessThan(1.5); // easy rooms pay little
+    }
+    expect(r.perfect[2]).toBeGreaterThan(r.noDamage[2]);
+    expect(r.noDamage[2]).toBeGreaterThan(r.shooter[2]);
+    expect(r.shooter[2]).toBeGreaterThan(r.speedy[2]);
+});
+
+test('a streak bonus is sized by the average hardness of the rooms in the streak', async ({ page }) => {
+    await openGame(page);
+    const r = await page.evaluate(async () => {
+        const Rw = await import('/assets/js/modules/Rewards.js');
+        // an old easy streak (1, 1) broke, then a new streak of 8, 8, 6
+        const list = [1, 1, 8, 8, 6];
+        return [Rw.streakHardness(list, 3), Rw.streakHardness(list, 5), Rw.streakHardness([], 0)];
+    });
+    expect(r[0]).toBeCloseTo(22 / 3);
+    expect(r[1]).toBeCloseTo(24 / 5);
+    expect(r[2]).toBe(0);
+});

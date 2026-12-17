@@ -220,15 +220,15 @@
             "maxDrop": 1,
             "common": {
                 "count": 1,
-                "dropChance": 1
+                "dropChance": 0
             },
             "uncommon": {
                 "count": 1,
                 "dropChance": 1
             },
             "rare": {
-                "count": 0,
-                "dropChance": 0
+                "count": 1,
+                "dropChance": 0.25
             },
             "legendary": {
                 "count": 1,
@@ -324,6 +324,153 @@
             },
             "special": {
                 "item": "json/rewards/items/guns/player/ghost.json"
+            }
+        },
+        "roomClear": {
+            "tiers": [
+                {
+                    "maxHardness": 2,
+                    "common": {
+                        "count": 1,
+                        "dropChance": 0.5
+                    },
+                    "uncommon": {
+                        "count": 1,
+                        "dropChance": 0.05
+                    },
+                    "rare": {
+                        "count": 0,
+                        "dropChance": 0
+                    },
+                    "legendary": {
+                        "count": 0,
+                        "dropChance": 0
+                    }
+                },
+                {
+                    "maxHardness": 3,
+                    "common": {
+                        "count": 1,
+                        "dropChance": 1
+                    },
+                    "uncommon": {
+                        "count": 1,
+                        "dropChance": 0.15
+                    },
+                    "rare": {
+                        "count": 0,
+                        "dropChance": 0
+                    },
+                    "legendary": {
+                        "count": 0,
+                        "dropChance": 0
+                    }
+                },
+                {
+                    "maxHardness": 5,
+                    "common": {
+                        "count": 1,
+                        "dropChance": 1
+                    },
+                    "uncommon": {
+                        "count": 1,
+                        "dropChance": 0.3
+                    },
+                    "rare": {
+                        "count": 1,
+                        "dropChance": 0.05
+                    },
+                    "legendary": {
+                        "count": 0,
+                        "dropChance": 0
+                    }
+                },
+                {
+                    "maxHardness": 6,
+                    "common": {
+                        "count": 1,
+                        "dropChance": 1
+                    },
+                    "uncommon": {
+                        "count": 1,
+                        "dropChance": 0.6
+                    },
+                    "rare": {
+                        "count": 1,
+                        "dropChance": 0.15
+                    },
+                    "legendary": {
+                        "count": 0,
+                        "dropChance": 0
+                    }
+                },
+                {
+                    "maxHardness": 7,
+                    "common": {
+                        "count": 1,
+                        "dropChance": 1
+                    },
+                    "uncommon": {
+                        "count": 1,
+                        "dropChance": 1
+                    },
+                    "rare": {
+                        "count": 1,
+                        "dropChance": 0.25
+                    },
+                    "legendary": {
+                        "count": 1,
+                        "dropChance": 0.02
+                    }
+                },
+                {
+                    "maxHardness": 10,
+                    "common": {
+                        "count": 1,
+                        "dropChance": 1
+                    },
+                    "uncommon": {
+                        "count": 1,
+                        "dropChance": 1
+                    },
+                    "rare": {
+                        "count": 1,
+                        "dropChance": 0.4
+                    },
+                    "legendary": {
+                        "count": 1,
+                        "dropChance": 0.05
+                    }
+                }
+            ]
+        },
+        "hardnessScale": {
+            "pivot": 5,
+            "perPoint": 0.12,
+            "min": 0.5,
+            "max": 1.6
+        },
+        "speedGoal": {
+            "base": 4000,
+            "perHp": 150,
+            "roundTo": 1000
+        },
+        "bonuses": {
+            "speedy": {
+                "mult": 0.5,
+                "maxDrop": 1
+            },
+            "shooter": {
+                "mult": 1.0,
+                "maxDrop": 1
+            },
+            "noDamage": {
+                "mult": 1.2,
+                "maxDrop": 2
+            },
+            "perfect": {
+                "mult": 1.8,
+                "maxDrop": 2
             }
         }
     },

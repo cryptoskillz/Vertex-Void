@@ -7,6 +7,7 @@ import { introMusic } from './Audio.js';
 import { log } from './Utils.js';
 import { isStartRoom } from './Level.js';
 import { gunId, bombId, restoreCheckpoint, Save, KEYS, getUnlockedIds, wipeSession } from './Persistence.js';
+import { speedGoalFor } from './Rewards.js';
 
 export function updateFloatingTexts() {
     for (let i = Globals.floatingTexts.length - 1; i >= 0; i--) {
@@ -291,7 +292,7 @@ export async function updateUI() {
         const speedyTimer = document.getElementById('speedy-timer');
         if (speedyTimer && speedyTimer.style.display == 'none') speedyTimer.style.display = 'block';
 
-        const speedGoal = Globals.roomData.speedGoal;
+        const speedGoal = speedGoalFor(Globals.roomData);
         const valEl = document.getElementById('st-val');
 
         if (speedGoal !== undefined && speedGoal > 0) {

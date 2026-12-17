@@ -32,6 +32,21 @@ test('the room editor lists every room folder and draws obstacles into the JSON'
     expect(json.obstacles).toEqual([{ type: 'wall', x: 300, y: 200, w: 100, h: 50 }]);
     expect(json.sizes).toEqual([[600, 450], [900, 600]]);
     expect(json.hardness).toBe(6);
+    expect(json.item).toBeUndefined(); // drops come from hardness
+    await expect(page.locator('#rewardPreview')).toContainText('Hardness 6');
+    await expect(page.locator('#rewardPreview')).toContainText('Perfect:');
+
+    // Custom drops (like the treasure room) are written to the room
+    await page.locator('summary', { hasText: 'Rewards' }).click();
+    await page.check('#roomCustomDrops');
+    await page.fill('#dropLegendaryCount', '1');
+    await page.fill('#dropLegendaryChance', '0.35');
+    await page.dispatchEvent('#dropLegendaryChance', 'change');
+    await page.evaluate(() => window.exportJSON());
+    const custom = JSON.parse(await page.locator('#jsonOutput').inputValue());
+    expect(custom.item.legendary.dropChance).toBe(0.35);
+    await expect(page.locator('#rewardPreview')).toContainText('legendary 35%');
+    await page.uncheck('#roomCustomDrops');
 
     // A preset replaces the obstacles
     await page.selectOption('#layoutPreset', 'cross');

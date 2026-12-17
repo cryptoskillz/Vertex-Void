@@ -63,6 +63,7 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 
 ## Rooms & level generation
 - [x] Room variety (Dec 2026): hardness-weighted picks that ramp with depth and avoid repeats, size variants (`sizes` / level `roomSizes`), obstacles (wall, crate, pit) with layout presets (level `layouts`, `layoutChance`), and the room editor draws obstacles and loads every room folder. Levels 1–3 left plain.
+- [x] Rewards fair for hardness (Dec 2026): hardness ladder for room-clear drops, bonuses sized by the streak's hardness, speedy timer from enemy health, key bonus fixed (read the wrong key), editor reward preview. Room hardness re-rated from enemy stats.
 - [ ] Puzzle rooms: switches + push blocks onto plates (needs obstacles, now built). Feeds the pacifist route.
 - [ ] Dark rooms (light radius around the player) and room modifiers mixed into normal rooms (dark, reversed, fast bullets).
 - [ ] Shop room can spawn a locked door as the only way to the boss. There should always be a keyless route; otherwise spawn a key in the start room as a hint.
@@ -82,7 +83,7 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 ## Gameplay & mechanics
 - [ ] "Can go through bullets" modifier.
 - [ ] Bullet time.
-- [ ] Drop chances scale with room hardness and player modifiers.
+- [ ] Drop chances scale with player modifiers. (Scaling with room hardness is built.)
 - [ ] Global gun/bomb modifiers as unlockables.
 - [ ] Luck: affects bonus room, secret room and item drop chances.
 - [ ] Iron Man Mode: one hit and you're dead, all modifiers reset (requires a save first).

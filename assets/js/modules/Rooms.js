@@ -11,6 +11,7 @@ import { spawnEnemies, spawnRoomRewards } from './Entities.js';
 import { spawnChests } from './Chests.js';
 import { spawnSwitches } from './Switches.js';
 import { relocateOutOfObstacles } from './Obstacles.js';
+import { roomClearDrops, bonusDrops, keyBonusDrops, streakHardness, speedGoalFor, setAutoSpeedGoal } from './Rewards.js';
 
 // Position player on opposite side of door (exactly on the boundary and centered on the DOOR)
 export function spawnPlayer(dx, dy, data) {
@@ -445,9 +446,10 @@ export function changeRoom(dx, dy) {
 
         // Immediate Room Bonus if key used (First visit only)
         if (keyUsedForRoom && !Globals.levelMap[nextCoord].bonusAwarded) {
-            // Use game.json bonuses.key config
-            if (Globals.gameData.bonuses && Globals.gameData.bonuses.key) {
-                const dropped = spawnRoomRewards(Globals.gameData.bonuses.key); // Try to spawn rewards
+            // game.json rewards.key, scaled by the room's hardness and its own keyBonus multiplier
+            const keyTable = Globals.gameData.rewards?.key || Globals.gameData.bonuses?.key;
+            if (keyTable) {
+                const dropped = spawnRoomRewards(keyBonusDrops(keyTable, Globals.roomData)); // Try to spawn rewards
 
                 if (dropped) {
                     Globals.levelMap[nextCoord].bonusAwarded = true; // Mark bonus as awarded
@@ -503,6 +505,7 @@ export function changeRoom(dx, dy) {
         if (!nextEntry.cleared) {
             spawnEnemies();
             relocateOutOfObstacles(Globals.enemies);
+            setAutoSpeedGoal(Globals.roomData, Globals.enemies);
         } else {
             Globals.enemies = [];
         }
@@ -754,8 +757,10 @@ export function updateRoomLock() {
         if (Globals.visitedRooms[currentCoord]) Globals.visitedRooms[currentCoord].cleared = true;
 
         // Trigger Room Rewards
-        if (Globals.roomData.item) {
-            spawnRoomRewards(Globals.roomData.item);
+        // Room's own "item" table, or the game's table for its hardness
+        const clearDrops = roomClearDrops(Globals.roomData);
+        if (clearDrops) {
+            spawnRoomRewards(clearDrops);
         }
 
         // --- SPEEDY BONUS ---
@@ -766,7 +771,7 @@ export function updateRoomLock() {
 
         // Require minimum time to disqualify glitches (e.g. 100ms)
         const isGlitch = timeTakenMs < 100;
-        const speedyLimitMs = (Globals.roomData.speedGoal !== undefined) ? Globals.roomData.speedGoal : 0;
+        const speedyLimitMs = speedGoalFor(Globals.roomData);
         log(`Room Cleared! TimeTaken: ${timeTakenMs}ms, Limit: ${speedyLimitMs}ms (Start: ${freezeEnd}, Now: ${Date.now()})`);
 
         // Fix: check timeTakenMs > 100 to avoid glitch "instant clears"
@@ -774,8 +779,8 @@ export function updateRoomLock() {
             log("SPEEDY BONUS AWARDED!");
             Globals.speedyBonusCount++;
             Globals.speedyBonusSessionCount++;
-            if (Globals.gameData.rewards && Globals.gameData.rewards.speedy) {
-                const dropped = spawnRoomRewards(Globals.gameData.rewards.speedy);
+            if (Globals.gameData.rewards) {
+                const dropped = spawnRoomRewards(bonusDrops('speedy', Globals.roomData));
                 if (dropped) {
                     spawnFloatingText(Globals.player.x, Globals.player.y - 40, "SPEEDY BONUS!", "#3498db");
                     // Do not reset streak? Speedy is timer based. No streak.
@@ -794,15 +799,20 @@ export function updateRoomLock() {
         const perfectAccuracy = (Globals.hitsInRoom >= Globals.bulletsInRoom);
 
         // --- PERFECT STREAK ---
+        // Each streak remembers the hardness of the rooms in it; its bonus is sized by their average
+        const streakRooms = Globals.streakHardness || (Globals.streakHardness = { perfect: [], noDamage: [], shooter: [] });
+        const roomH = Number(Globals.roomData.hardness) || 0;
         if (!Globals.player.tookDamageInRoom && hasCombat && perfectAccuracy) {
             Globals.perfectRoomCount++;
             Globals.perfectRoomSessionCount++;
             Globals.perfectStreak++;
+            streakRooms.perfect.push(roomH);
+            if (streakRooms.perfect.length > 100) streakRooms.perfect.shift();
             const goal = Globals.gameData.perfectGoal || 3;
 
             if (Globals.perfectStreak >= goal) {
-                if (Globals.gameData.rewards && Globals.gameData.rewards.perfect) {
-                    const dropped = spawnRoomRewards(Globals.gameData.rewards.perfect);
+                if (Globals.gameData.rewards) {
+                    const dropped = spawnRoomRewards(bonusDrops('perfect', { hardness: streakHardness(streakRooms.perfect, Globals.perfectStreak) }));
                     if (dropped) {
                         spawnFloatingText(Globals.player.x, Globals.player.y - 80, "PERFECT BONUS!", "#9b59b6");
                         Globals.perfectStreak = 0;
@@ -816,10 +826,12 @@ export function updateRoomLock() {
         // --- NO DAMAGE STREAK ---
         if (!Globals.player.tookDamageInRoom && hasCombat) {
             Globals.noDamageStreak++;
+            streakRooms.noDamage.push(roomH);
+            if (streakRooms.noDamage.length > 100) streakRooms.noDamage.shift();
             const goal = Globals.gameData.noDamageGoal || 3;
             if (Globals.noDamageStreak >= goal) {
-                if (Globals.gameData.rewards && Globals.gameData.rewards.noDamage) {
-                    const dropped = spawnRoomRewards(Globals.gameData.rewards.noDamage);
+                if (Globals.gameData.rewards) {
+                    const dropped = spawnRoomRewards(bonusDrops('noDamage', { hardness: streakHardness(streakRooms.noDamage, Globals.noDamageStreak) }));
                     if (dropped) {
                         spawnFloatingText(Globals.player.x, Globals.player.y - 40, "NO DAMAGE BONUS!", "#e74c3c");
                         Globals.noDamageStreak = 0;
@@ -833,10 +845,12 @@ export function updateRoomLock() {
         // --- SHOOTER STREAK ---
         if (perfectAccuracy && hasCombat) {
             Globals.shooterStreak++;
+            streakRooms.shooter.push(roomH);
+            if (streakRooms.shooter.length > 100) streakRooms.shooter.shift();
             const goal = Globals.gameData.shooterGoal || 3;
             if (Globals.shooterStreak >= goal) {
-                if (Globals.gameData.rewards && Globals.gameData.rewards.shooter) {
-                    const dropped = spawnRoomRewards(Globals.gameData.rewards.shooter);
+                if (Globals.gameData.rewards) {
+                    const dropped = spawnRoomRewards(bonusDrops('shooter', { hardness: streakHardness(streakRooms.shooter, Globals.shooterStreak) }));
                     if (dropped) {
                         spawnFloatingText(Globals.player.x, Globals.player.y - 60, "SHARP SHOOTER!", "#f39c12");
                         Globals.shooterStreak = 0;

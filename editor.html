@@ -265,7 +265,7 @@
                                     placeholder="Optional..."></div>
                             <div><label>Key Bonus</label><input type="number" id="roomKeyBonus" value="1.0" step="0.1">
                             </div>
-                            <div><label>Speed Goal</label><input type="number" id="roomSpeedGoal" value="0"></div>
+                            <div><label title="Milliseconds to clear the room for the speedy bonus. 0 = worked out from the enemies' health">Speed Goal (0 = auto)</label><input type="number" id="roomSpeedGoal" value="0" step="500"></div>
                             <div class="full-width"><label style="display:inline; cursor:pointer;"><input
                                         type="checkbox" id="roomAllDoorsUnlocked" style="width:auto;">All Doors
                                     Unlocked </label></div>
@@ -343,8 +343,11 @@
             <!-- Item Drops Panel -->
             <div class="panel">
                 <details>
-                    <summary>Item Drops</summary>
+                    <summary>Rewards</summary>
                     <div class="panel-content">
+                        <div id="rewardPreview" style="font-size:11px; color:#ccc; background:#111; border:1px solid #333; padding:6px; margin-bottom:8px; line-height:1.5;">Loading reward settings...</div>
+                        <label style="display:inline; cursor:pointer;"><input type="checkbox" id="roomCustomDrops" style="width:auto;">Custom room-clear drops (otherwise set by hardness)</label>
+                        <div id="customDropFields">
                         <div class="config-grid"><label class="full-width"
                                 style="color:#aaa; border-bottom:1px solid #333; margin-bottom:5px;">Common</label>
                             <div><label>Count</label><input type="number" id="dropCommonCount" value="0">
@@ -366,6 +369,7 @@
                             </div>
                             <div><label>Chance</label><input type="number" id="dropLegendaryChance" value="0"
                                     step="0.1"></div>
+                        </div>
                         </div>
                     </div>
                 </details>
