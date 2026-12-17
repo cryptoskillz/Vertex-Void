@@ -325,6 +325,7 @@ canvas {
     pointer-events: none;
     text-transform: uppercase;
     letter-spacing: 5px;
+    white-space: nowrap;
 }
 
 /* --- POLISHED WELCOME SCREEN --- */

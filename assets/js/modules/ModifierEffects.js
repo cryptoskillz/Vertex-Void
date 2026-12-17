@@ -16,8 +16,26 @@ const SQUEEZE_MIN = 120; // the player dies when the space left is this narrow
 // How long a squeeze room takes to close: three times its speedy goal, at least 40 seconds
 const squeezeTime = () => Math.max(40000, 3 * speedGoalFor(Globals.roomData));
 
+const LARGE_MAX = 45;      // radius: the ring layout's gaps are 100 wide, so the player can always get through
+const LARGE_TIME = 40000;  // ms to get there
+
+// Player size in a large room. The normal size is kept on the player while they are bigger.
+function setSize(size) {
+    const p = Globals.player;
+    if (!p) return;
+    const normal = p.normalSize ?? p.size;
+    if (size > normal) { p.normalSize = normal; p.size = size; }
+    else if (p.normalSize !== undefined) { p.size = normal; delete p.normalSize; }
+}
+
+function updateLarge() {
+    const normal = Globals.player.normalSize ?? Globals.player.size;
+    setSize(normal + (LARGE_MAX - normal) * Math.min(1, played / LARGE_TIME));
+}
+
 // Put everything back to normal when leaving a room
 export function endModifier() {
+    setSize(0);
     if (squeezed) Globals.roomShrinkSize = 0;
     squeezed = false;
     room = null;
@@ -70,7 +88,7 @@ export function updateModifier() {
     }
 
     const active = !room.cleared && now >= (Globals.roomFreezeUntil || 0);
-    if (active) played += Math.min(100, now - lastFrame);
+    if (active) played += Math.max(0, Math.min(100, now - lastFrame));
     lastFrame = now;
 
     if (modifier === 'squeeze' && active) updateSqueeze();
@@ -79,6 +97,9 @@ export function updateModifier() {
         Globals.roomShrinkSize = Math.max(0, Globals.roomShrinkSize - 4);
         if (!Globals.roomShrinkSize) squeezed = false;
     }
+
+    if (modifier === 'large' && active) updateLarge();
+    else if (Globals.player.normalSize !== undefined && room.cleared) setSize(Globals.player.size - 1); // beaten
 }
 
 export const isSqueezing = () => squeezed;

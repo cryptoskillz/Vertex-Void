@@ -112,6 +112,49 @@ test('a squeeze room crushes you if the walls get there first, and the next room
     expect(errors).toEqual([]);
 });
 
+test('a large room makes the player grow up to a cap, and clearing or leaving it shrinks them back', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    const normal = (await look(page)).size;
+    await enterRoom(page, { modifier: 'large' });
+    await expect.poll(async () => (await look(page)).banner).toBe('YOU ARE GROWING');
+    await page.waitForTimeout(1500);
+    const a = await look(page);
+    expect(a.size).toBeGreaterThan(normal + 0.3);
+    expect(a.size).toBeLessThan(normal + 3);
+    // Run the room's clock on: every call counts as a frame
+    const speedBefore = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { updateModifier } = await import('/assets/js/modules/ModifierEffects.js');
+        const real = Date.now, speed = Globals.player.speed;
+        let t = real();
+        Date.now = () => t;
+        for (let i = 0; i < 600; i++) { t += 100; updateModifier(); }
+        Date.now = real;
+        return speed === Globals.player.speed;
+    });
+    expect(speedBefore).toBe(true);
+    expect((await look(page)).size).toBeCloseTo(45, 1);
+    await page.evaluate(async () => { (await import('/assets/js/modules/Globals.js')).Globals.enemies.forEach(e => { e.hp = 0; }); });
+    await expect.poll(async () => { const l = await look(page); return [l.cleared, l.size]; }, { timeout: 8000 }).toEqual([true, normal]);
+
+    // Leaving early
+    await enterRoom(page, { modifier: 'large' });
+    await page.waitForTimeout(800);
+    expect((await look(page)).size).toBeGreaterThan(normal);
+    await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const R = await import('/assets/js/modules/Rooms.js');
+        Globals.player.roomX = 0; Globals.player.roomY = 0;
+        const next = Globals.goldenPath[1];
+        delete Globals.levelMap[next].roomData.modifier;
+        R.changeRoom(...next.split(',').map(Number));
+    });
+    expect((await look(page)).size).toBe(normal);
+    expect(errors).toEqual([]);
+});
+
 test('levels hand modifiers out to normal rooms only, and they add 1 to the hardness', async ({ page }) => {
     await openGame(page);
     await loadLevel(page, 5);

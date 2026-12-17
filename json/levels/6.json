@@ -63,7 +63,8 @@
     "layoutChance": 0.7,
     "modifiers": [
         "backwards",
-        "squeeze"
+        "squeeze",
+        "large"
     ],
     "modifierChance": 0.15
 }

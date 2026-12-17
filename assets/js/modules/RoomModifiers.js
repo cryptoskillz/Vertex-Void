@@ -9,6 +9,7 @@ import { enemyEntries } from './RushWaves.js';
 export const MODIFIERS = {
     backwards: { label: 'Backwards (controls reversed)', banner: 'CONTROLS REVERSED' },
     squeeze: { label: 'Squeeze (the walls close in)', banner: 'THE WALLS CLOSE IN' },
+    large: { label: 'Large (you grow)', banner: 'YOU ARE GROWING' },
 };
 
 // The room's modifier, or null. Start, boss, shop, upgrade and secret rooms never have one.
