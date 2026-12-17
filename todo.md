@@ -36,7 +36,7 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 - [x] Level 6: golden-path maze ("7-4"). A wrong door takes you back to the start room, so only the perfect path reaches the boss. The minimap trail stays yellow while you are right, and the end pays a bonus. Music: `74.mp3`, rendered from `74.IT`.
 - [x] Level 7: Ghost chase. She follows you through every door and gets faster; no boss, and no short route to the exit.
 - [x] Level 8: Crazy rooms: every room has a twist (backwards, squeeze, large, rotate, spiral, dizzy).
-- [ ] Level 8: scroll rooms (left out for now).
+- [ ] Level 8: scroll rooms (moved to Phase 2).
 - [x] Level 9: Boss rush: every boss in turn. `bossKilled` waits for the last one.
 - [x] Level 10: a few hard rooms, then the final boss. Clearing it unlocks Permanence Mode.
 - [x] Permanence Mode, light version: a switch on the welcome screen, tougher enemies, gun modifiers for red shards in the upgrade room.
@@ -44,9 +44,42 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 - [x] Move the ending: boss6 leads to Level 7, boss10 ends the game, `levelCount` is 10.
 - [x] Final boss: Transformer (shoot off the limbs, then it charges).
 - [x] Narration: a `narration` block per level JSON plus `json/narration/events.json`.
-- [ ] Narration: the pacifist ending lines are in the file but nothing plays them until Phase 3.
+- [ ] Narration: the pacifist ending lines are in the file but nothing plays them until Phase 4.
 
-## Phase 2: Ghost & secret ending
+## Phase 2: Bosses, special rooms and room layouts
+Comes before the ghost and the secret ending. The ideas below are a starting list, to be picked from.
+
+**1. More varied bosses.** The Transformer sets the bar: parts to shoot off, then a second phase. Bosses 2 to 6 are still one shape that follows you or runs away.
+- [ ] Shared boss tools in JSON: phases at set health, attack patterns with a warning before each one, and parts (reuse the Transformer's limbs).
+- [ ] Boss 2 (first boss): stays easy, but learns one clear attack so it teaches reading a warning.
+- [ ] Boss 3 (the brother): charges, and is stunned when it hits a wall.
+- [ ] Boss 4: splits into smaller copies as it loses health.
+- [ ] Boss 5 (The Guardian): shield pieces circle it; break a gap to hurt it.
+- [ ] Boss 6 (Deja Vu): repeats the moves you just made, or leaves copies of itself and only one is real.
+- [ ] Boss 8 (The Keystone): knocks out parts of the room as it weakens.
+- [ ] Two possible bosses per level, picked by the seed.
+- [ ] Boss rush (Level 9) uses the new versions, with a check that it is still beatable in one go.
+
+**2. More special rooms.** Built so far: backwards, squeeze, large, rotate, spiral, dizzy, rush.
+- [ ] Dark: you only see a circle around you; shots light the way.
+- [ ] Ice: you keep sliding.
+- [ ] Wind: everything, bullets included, drifts one way.
+- [ ] Wrap: leave one side, come back on the other.
+- [ ] Mirror: a copy of you moves the opposite way, and it can be hit too.
+- [ ] Scroll: extra-large room you scroll through (also the missing Level 8 room).
+- [ ] Mixed twists: pairs that work together, like spiral.
+
+**3. More room types and layouts.** Use the ideas that make The Binding of Isaac's rooms work, with our own rooms, not copies of its layouts.
+- [ ] Rooms on a tile grid, so obstacles line up and make readable shapes.
+- [ ] Layout and enemies designed together (a turret behind a pit, a tank in a corridor) instead of a random layout under random enemies.
+- [ ] Many small hand-made rooms per difficulty, each mirrored or flipped for variety. First target: 30.
+- [ ] New room shapes: narrow corridor, tall, wide, double-size, L.
+- [ ] Things to find in a room: a pickup behind crates or across a pit, worth a bomb or a risk.
+- [ ] New room types: challenge room (optional, better loot), item room (one choice of two), mini-boss room, sacrifice room (health for loot).
+- [ ] Every layout is checked by a test: each door can reach every other door, and no enemy starts inside an obstacle.
+- [ ] Room editor: snap to grid, mirror and flip.
+
+## Phase 3: Ghost & secret ending
 - [ ] Ghost trap: buy it (10k red shards) → catch the ghost (5 seconds) → push it to the Level 10 portal → release it → second portal to the Ghost Realm. Trap timer upgrade. (The item data exists; the behaviour doesn't.)
 - [ ] Alternative: kill the ghost → equip the ghost gun → trophy room → portal to the Ghost Realm.
 - [ ] Ghost Realm level: everyone you killed; the reveal.
@@ -60,7 +93,7 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 - [ ] Add back the old Ghost Gun.
 - [ ] Add the ghost to the welcome screen.
 
-## Phase 3: Pacifist route
+## Phase 4: Pacifist route
 - [ ] Every room has switches you stand on for X seconds (or in sequence, or with your weight) to open the doors.
 - [ ] Boss rooms: portal opens by standing on tile(s) for a set time or in a sequence.
 - [ ] Finish the game without killing anyone → Pacifist Gun.
@@ -69,14 +102,14 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 - [x] Room variety (Dec 2026): hardness-weighted picks that ramp with depth and avoid repeats, size variants (`sizes` / level `roomSizes`), obstacles (wall, crate, pit, spike) with layout presets (level `layouts`, `layoutChance`), and the room editor draws obstacles and loads every room folder. Levels 1–3 left plain.
 - [x] Rewards fair for hardness (Dec 2026): hardness ladder for room-clear drops, bonuses sized by the streak's hardness, speedy timer from enemy health, key bonus fixed (read the wrong key), editor reward preview. Room hardness re-rated from enemy stats.
 - [ ] Puzzle rooms: switches + push blocks onto plates (needs obstacles, now built). Feeds the pacifist route.
-- [ ] Dark rooms (light radius around the player) and room modifiers mixed into normal rooms (dark, reversed, fast bullets).
+- [ ] Fast bullets as a room modifier. (Dark rooms are in Phase 2.)
 - [ ] Shop room can spawn a locked door as the only way to the boss. There should always be a keyless route; otherwise spawn a key in the start room as a hint.
 - [ ] Generate levels from `maxRooms` (plus player modifiers) instead of a static room list. (`minHardness`/`maxHardness` filtering is built.)
 - [ ] Max special rooms per level (attribute).
 - [x] Gauntlet enemy: a spawn pad that makes enemies on a timer until you destroy it (`json/enemies/gauntlet.json`). Goes in any room.
 - [ ] Special rooms:
   - [x] Rush room: waves of enemies, doors locked until the last wave is dead (room JSON `rush`, see `RushWaves.js`).
-  - [ ] Scroll: extra-large room you scroll through.
+  - [ ] More planned in Phase 2 (dark, ice, wind, wrap, mirror, scroll).
   - [x] Large: you grow the longer you stay, up to just fitting the gaps, and shrink back when it's cleared (room JSON `modifier`).
   - [x] Squeeze (same as Small, room JSON `modifier`): the room shrinks the longer you stay; if you don't kill everything before it reaches nothing, you die.
   - [x] Rotate: rotates while you're inside (room JSON `modifier`).
