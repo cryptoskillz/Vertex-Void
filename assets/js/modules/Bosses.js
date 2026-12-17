@@ -18,6 +18,7 @@ import { BOUNDARY } from './Constants.js';
 import { log, showBanner, spawnFloatingText } from './Utils.js';
 import { SFX } from './Audio.js';
 import { takeDamage } from './Entities.js';
+import { inTrophyRoom } from './Trophies.js';
 import { spawnBullet } from './Weapons.js';
 import { getObstacles, isBlocked, isBoxy } from './Obstacles.js';
 import { assemble } from './Transformer.js';
@@ -35,12 +36,14 @@ export const isHolding = en => !!en.act && en.act.step !== 'rest'; // doing a mo
 // Other pieces of a boss that split (it isn't beaten until the last one is)
 export const familyLeft = en => !!en.family && alive(e => e !== en && e.family === en.family).length > 0;
 
-function clampToRoom(x, y, r) {
+// (a trophy has its own top and bottom edge, to stay clear of the header)
+function clampToRoom(x, y, r, en = {}) {
     const m = Math.max(BOUNDARY, Globals.roomShrinkSize || 0) + r;
-    return { x: Math.max(m, Math.min(Globals.canvas.width - m, x)), y: Math.max(m, Math.min(Globals.canvas.height - m, y)) };
+    return { x: Math.max(m, Math.min(Globals.canvas.width - m, x)), y: Math.max(en.topEdge ?? m, Math.min(en.bottomEdge ?? Globals.canvas.height - m, y)) };
 }
 
 function shake(power, ms = 300) {
+    if (inTrophyRoom()) power *= 0.2; // a room full of them would never stop shaking
     Globals.screenShake.power = power;
     Globals.screenShake.endAt = Date.now() + ms;
 }
@@ -61,6 +64,7 @@ function blast(x, y, radius, damage, color) {
 
 // --- Holes in the floor. Never by a door, where the portal opens, or so close together you can't get past ---
 export function makePit(x, y, size = 80, max = 5) {
+    if (inTrophyRoom()) return false;
     const room = Globals.roomData, W = Globals.canvas.width, H = Globals.canvas.height, half = size / 2, gap = 50;
     if (getObstacles(room).filter(o => o.boss).length >= max) return false;
     const far = (px, py, d) => Math.max(Math.abs(x - px), Math.abs(y - py)) > half + d;
@@ -83,7 +87,7 @@ const toPlayer = en => Math.atan2(Globals.player.y - en.y, Globals.player.x - en
 const MOVES = {
     leap: {
         windup: 1100,
-        start(en, a, m) { Object.assign(a, clampToRoom(Globals.player.x, Globals.player.y, en.size)); a.radius = m.radius || 80; },
+        start(en, a, m) { Object.assign(a, clampToRoom(Globals.player.x, Globals.player.y, en.size, en)); a.radius = m.radius || 80; },
         go(en, a) { a.from = { x: en.x, y: en.y }; },
         run(en, a, f, m) {
             const k = Math.min(1, a.t / 350);
@@ -103,7 +107,7 @@ const MOVES = {
         run(en, a, f, m) {
             const v = (m.speed || 9) * f;
             const x = en.x + Math.cos(a.angle) * v, y = en.y + Math.sin(a.angle) * v;
-            const c = clampToRoom(x, y, en.size);
+            const c = clampToRoom(x, y, en.size, en);
             const wall = c.x !== x || c.y !== y || (!en.flying && isBlocked(x, y, en.size, 'enemy', isBoxy(en)));
             if (!wall) { en.x = x; en.y = y; return a.t > 3000; }
             if (en.flying || !isBlocked(c.x, c.y, en.size, 'enemy', isBoxy(en))) { en.x = c.x; en.y = c.y; }
@@ -124,7 +128,7 @@ const MOVES = {
     },
     echo: {
         windup: 1100,
-        start(en, a) { a.path = (en.trail || []).map(p => clampToRoom(p.x, p.y, en.size / 2)); a.path.push({ x: Globals.player.x, y: Globals.player.y }); },
+        start(en, a) { a.path = (en.trail || []).map(p => clampToRoom(p.x, p.y, en.size / 2, en)); a.path.push(clampToRoom(Globals.player.x, Globals.player.y, en.size / 2, en)); },
         run(en, a, f, m) {
             let left = (m.speed || 10) * f;
             while (left > 0 && a.path.length) {
@@ -170,7 +174,7 @@ const MOVES = {
             a.shell = { x: en.x + Math.cos(a.angle) * reach, y: en.y + Math.sin(a.angle) * reach, size: m.size || 24 };
             a.radius = m.radius || 90;
             en.x -= Math.cos(a.angle) * 14; en.y -= Math.sin(a.angle) * 14; // what a kick
-            Object.assign(en, clampToRoom(en.x, en.y, en.size));
+            Object.assign(en, clampToRoom(en.x, en.y, en.size, en));
             debris(a.shell.x, a.shell.y, 14, '#f39c12');
             SFX.explode(0.6);
             shake(25);

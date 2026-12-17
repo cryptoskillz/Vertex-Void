@@ -73,7 +73,7 @@ function updateCharge(core, now) {
 
 // Each frame, after the enemies have moved
 export function updateTransformers(now = Date.now()) {
-    Globals.enemies.filter(en => en.partsId && en.limbs && (en.indestructible || en.charge) && !en.isDead).forEach(core => {
+    Globals.enemies.filter(en => en.partsId && en.limbs && !en.moves && (en.indestructible || en.charge) && !en.isDead).forEach(core => {
         if (core.charge) { updateCharge(core, now); return; }
         const limbs = limbsOf(core);
         if (!limbs.length) { transform(core, now); return; }

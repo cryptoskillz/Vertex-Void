@@ -15,7 +15,7 @@ async function enterTrophyRoom(page, combos, types = {}) {
         E.spawnEnemies();
         return {
             counts: Globals.trophyCounts,
-            trophies: Globals.enemies.map(e => ({ x: e.homeX, y: e.homeY, size: e.size, info: e.displayInfo, detail: e.displayDetail, kills: e.killCount, max: e.maxKills, font: e.labelFont, w: e.labelWidth })),
+            trophies: Globals.enemies.filter(e => e.isStatDisplay).map(e => ({ x: e.homeX, y: e.homeY, size: e.size, info: e.displayInfo, detail: e.displayDetail, kills: e.killCount, max: e.maxKills, font: e.labelFont, w: e.labelWidth })),
         };
     }, { combos, types });
 }
@@ -180,29 +180,50 @@ test('every variant has its own trophy, at its own size, with its own counter', 
     expect(grunts.every(t => t.size === 150)).toBe(true);
 });
 
-test('nothing hurts you in the trophy room: boss trophies only wander, and the ghost and bombs do nothing', async ({ page }) => {
-    await openGame(page);
+test('boss trophies show off their attacks, and nothing hurts you in the trophy room', async ({ page }) => {
+    const errors = await openGame(page);
     await playLevel(page, 4);
     await page.waitForFunction(async () => !(await import('/assets/js/modules/Globals.js')).Globals.isGameStarting);
-    const bosses = ['boss2', 'boss3', 'boss4', 'boss5', 'boss6', 'boss8', 'boss10'];
+    const bosses = ['boss2', 'boss3', 'boss4', 'boss5', 'boss6', 'boss8', 'boss10', 'apprentice', 'hopper', 'double', 'prickles'];
     await enterTrophyRoom(page, Object.fromEntries(bosses.map(b => [`${b}_normal_circle`, 1])));
     const r = await page.evaluate(async () => {
         const { Globals: G } = await import('/assets/js/modules/Globals.js');
         const { updateEnemies } = await import('/assets/js/modules/Enemies.js');
+        const W = await import('/assets/js/modules/Weapons.js');
         const { takeDamage } = await import('/assets/js/modules/Entities.js');
-        const p = G.player, count = G.enemies.length, sizes = G.enemies.map(e => e.size), hp = p.hp;
-        G.gameState = -1; // step by hand, at a minute's worth of frames
+        const { drawBombs } = await import('/assets/js/modules/Bombs.js');
+        const { isRoomLocked } = await import('/assets/js/modules/Rooms.js');
+        const p = G.player, hp = p.hp, start = G.enemies.length, trophies = G.enemies.filter(e => e.isStatDisplay), sizes = trophies.map(e => e.size);
+        G.gameState = -1; // step by hand, at two minutes' worth of frames
         G.bombs = []; G.bullets = []; G.bossIntroEndTime = 0;
-        p.invuln = false; p.invulnUntil = 0; if (p.shield) p.shield.active = false;
+        p.invuln = false; if (p.shield) p.shield.active = false;
         const real = Date.now; let now = real();
         Date.now = () => now;
-        for (let i = 0; i < 3600; i++) { now += 16; updateEnemies(); }
+        const moves = new Set(); let poops = 0, shots = 0, out = 0, blasts = 0;
+        for (let i = 0; i < 7200; i++) {
+            now += 16;
+            p.invulnUntil = 0;
+            p.x = 400 + Math.cos(i / 200) * 250; p.y = 320 + Math.sin(i / 140) * 180;
+            updateEnemies(); W.updateBulletsAndShards([]); drawBombs({});
+            trophies.forEach(e => { if (e.act?.step === 'go') moves.add(`${e.act.move.type}`); if (e.x < 10 || e.x > 790 || e.y < e.topEdge - 1 || e.y > e.bottomEdge + 1) out++; });
+            poops = Math.max(poops, G.bombs.filter(b => b.fromBoss).length);
+            blasts += G.bombs.filter(b => b.exploding).length;
+            shots = Math.max(shots, G.bullets.length);
+        }
         Date.now = real;
-        const ghost = { type: 'ghost', x: p.x, y: p.y, size: 50, damage: 1000, hp: 2000, speed: 0, moveType: 'static' };
-        G.enemies.push(ghost);
+        const parts = G.enemies.filter(e => e.onShow).length;
+        G.enemies.push({ type: 'ghost', x: p.x, y: p.y, size: 50, damage: 1000, hp: 2000, speed: 0, moveType: 'static' });
         updateEnemies();
         takeDamage(5);
-        return { lost: hp - p.hp, extra: G.enemies.length - 1 - count, bombs: G.bombs.length, bullets: G.bullets.length, grew: G.enemies.slice(0, count).some((e, i) => e.size !== sizes[i]) };
+        return {
+            lost: hp - p.hp, grew: G.enemies.length - 1 - start, resized: trophies.some((e, i) => e.size !== sizes[i]), parts, out,
+            moves: [...moves].sort(), poops: poops > 0, blasts: blasts > 0, shots: shots > 0, locked: isRoomLocked(),
+            pits: (G.roomData.obstacles || []).length,
+        };
     });
-    expect(r).toEqual({ lost: 0, extra: 0, bombs: 0, bullets: 0, grew: false });
+    expect(r).toEqual({
+        lost: 0, grew: 0, resized: false, parts: 8 + 1 + 5 + 1 + 5, out: 0,
+        moves: ['bigGun', 'charge', 'echo', 'leap', 'ring'], poops: true, blasts: true, shots: true, locked: false, pits: 0,
+    });
+    expect(errors).toEqual([]);
 });

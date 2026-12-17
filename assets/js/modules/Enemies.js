@@ -11,7 +11,7 @@ import { updateGameStats } from './UI.js';
 import { playerHit } from './Entities.js';
 import { spawnUnlockItem, spawnRoomRewards, spawnCurrencyShard, calculateShardDrop } from './Pickups.js';
 import { spawnBullet, spawnBulletShards } from './Weapons.js';
-import { trophyCollection, layoutTrophyGrid, maxKillsFor, wantedPosterShown } from './Trophies.js';
+import { inTrophyRoom, trophyCollection, layoutTrophyGrid, maxKillsFor, wantedPosterShown } from './Trophies.js';
 import { isBlocked as obstacleBlocks, avoidance as obstacleAvoidance, isBoxy, relocateOutOfObstacles } from './Obstacles.js';
 import { rushWaves, rushPending } from './RushWaves.js';
 import { isSqueezing } from './ModifierEffects.js';
@@ -371,8 +371,11 @@ export function spawnEnemies() {
             en.y = Math.max(en.topEdge, Math.min(en.bottomEdge, en.y));
             en.x = Math.max(BOUNDARY + en.size, Math.min(w - BOUNDARY - en.size, en.x));
 
-            // Only on display: a boss leaves its attacks behind
-            ['moves', 'phases', 'ring', 'split', 'poop', 'limbs', 'flees'].forEach(k => delete en[k]);
+            // A boss still shows off its attacks (takeDamage stops them hurting you in here). It never loses
+            // health, so it has no phases and doesn't split.
+            ['phases', 'split', 'flees'].forEach(k => delete en[k]);
+            if (en.moves) en.act = { step: 'rest', t: -Math.random() * 3000 }; // not all at once
+            if (en.poop) en.poopIn = 1000 + Math.random() * 2000;
 
             en.moveType = 'wander';
             en.hostile = false;
@@ -388,6 +391,8 @@ export function spawnEnemies() {
 
             Globals.enemies.push(en);
         });
+        // Shields, guns, arms and legs come too, just to look at
+        assemble(Globals.enemies.slice()).forEach(limb => Object.assign(limb, { onShow: true, indestructible: true, hideHealth: true }));
         log("Trophy room:", killed, "of", total, "species collected");
         return; // Skip normal spawn
     }
@@ -739,7 +744,7 @@ export function updateEnemies() {
         if (en.type === 'ghost' || en.type === 'ghost_trophy') triggerSpeech(en, 'idle');
 
         // ROOM FREEZE OVERRIDE
-        if (isRoomFrozen && !en.isStatDisplay) {
+        if (isRoomFrozen && !en.isStatDisplay && !en.onShow) {
             en.frozen = true;
             en.invulnerable = true;
         } else {
@@ -1007,7 +1012,7 @@ export function updateEnemies() {
 
         // 3. Player Collision (Thorns)
         // Skip for trophy display
-        if (!en.isStatDisplay) {
+        if (!en.isStatDisplay && !en.onShow) {
             const distToPlayer = Math.hypot(Globals.player.x - en.x, Globals.player.y - en.y);
             if (distToPlayer < en.size + Globals.player.size) {
                 const baseDmg = Globals.gun.Bullet?.damage || 1;
@@ -1033,7 +1038,7 @@ export function updateEnemies() {
 
         // 4. BULLET COLLISION
         Globals.bullets.forEach((b, bi) => {
-            if (en.isStatDisplay) return;
+            if (en.isStatDisplay || en.onShow) return;
             // Skip checks only if invulnerable AND NOT explicitly solid
             // (Standard enemies are valid targets, but if invulnerable we usually skip unless solid)
             // Default "solid" to false if undefined? No, standard behavior for invuln is pass-through.
@@ -1757,7 +1762,7 @@ export function drawEnemies() {
     const isGlobal3D = glassesOn();
 
     // Spawn pads are on the floor, under everyone else
-    const drawOrder = [...Globals.enemies].sort((a, b) => !!b.spawner - !!a.spawner || (a.isStatDisplay && b.isStatDisplay ? b.size - a.size : 0)); // (big trophies behind small ones)
+    const drawOrder = [...Globals.enemies].sort((a, b) => !!b.spawner - !!a.spawner || (inTrophyRoom() ? b.size - a.size : 0)); // (big trophies behind small ones)
     // A packed trophy room: without the glow you can tell them apart, and it runs smoothly
     const packed = drawOrder.filter(en => en.isStatDisplay).length > 30;
     drawOrder.forEach(en => {

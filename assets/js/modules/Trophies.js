@@ -2,6 +2,8 @@
 // Kills are stored in Globals.killStatsTotal.combos under "<type>_<variant>_<shape>" (see UI.js trackEnemyKill).
 import { Globals } from './Globals.js';
 
+export const inTrophyRoom = () => Globals.roomData?.type === 'trophy' || Globals.roomData?._type === 'trophy';
+
 const DEFAULT_VARIANTS = ['speedy', 'small', 'large', 'massive', 'mega', 'gunner', 'turret', 'medium'];
 const DEFAULT_SHAPES = ['circle', 'square', 'triangle', 'hexagon', 'diamond', 'star'];
 

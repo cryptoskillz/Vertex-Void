@@ -575,6 +575,7 @@ export function drawBombs(doors) {
                         }
 
                         if (blocked) return;
+                        if (en.isStatDisplay || en.onShow) return; // trophies
                         if (en.limbs && en.indestructible) return; // shoot its limbs off first
 
                         en.hp -= b.damage;
