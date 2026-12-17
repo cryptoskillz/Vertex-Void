@@ -498,6 +498,9 @@ export function takeDamage(amount) {
         return;
     }
 
+    // Nothing can hurt you in the trophy room
+    if (Globals.roomData?.type === 'trophy' || Globals.roomData?._type === 'trophy') return;
+
     // 0. GLOBAL IMMUNITY CHECK (Room Freeze / I-Frames)
     // Applies to BOTH Shield and HP
     const now = Date.now();

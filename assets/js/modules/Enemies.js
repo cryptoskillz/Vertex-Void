@@ -312,8 +312,8 @@ export function spawnGroup(group, freezeUntil) {
     return spawned;
 }
 
-// Trophy sizes by variant, next to a medium one
-const TROPHY_SIZE = { small: 0.6, speedy: 0.8, medium: 1, gunner: 1, turret: 1, large: 1.25, massive: 1.5, mega: 1.9 };
+// Trophies are the size they are in a fight, up to this (a mega one would fill half the room)
+const TROPHY_MAX = 85;
 
 export function spawnEnemies() {
     Globals.enemies = [];
@@ -367,11 +367,16 @@ export function spawnEnemies() {
             en.y = en.homeY = cells[i].y + (lines - 2) * fontSize / 2 + 1.5;
             en.labelFont = fontSize;
             en.labelWidth = cellW - 4;
-            // Every variant at its own size: small is small, mega is huge (but not room-filling)
-            en.size = Math.max(6, Math.min(25, maxRadius) * (TROPHY_SIZE[species.variant] || 1));
+            // In a crowd they all shrink together. (en.size has its variant's size in it already)
+            en.size = Math.max(6, Math.min(TROPHY_MAX, en.size || 25) * Math.min(1, maxRadius / 25));
             // Wander about from there, keeping clear of the header and the room's edges (see updateEnemies)
             en.topEdge = 106 + en.size + 6 + fontSize * (lines - 1);
             en.bottomEdge = h - (en.size + fontSize + 6);
+            en.y = Math.max(en.topEdge, Math.min(en.bottomEdge, en.y));
+            en.x = Math.max(BOUNDARY + en.size, Math.min(w - BOUNDARY - en.size, en.x));
+
+            // Only on display: a boss leaves its attacks behind
+            ['moves', 'phases', 'ring', 'split', 'poop', 'limbs', 'flees'].forEach(k => delete en[k]);
 
             en.moveType = 'wander';
             en.hostile = false;
@@ -1752,7 +1757,7 @@ export function drawEnemies() {
     const isGlobal3D = glassesOn();
 
     // Spawn pads are on the floor, under everyone else
-    const drawOrder = [...Globals.enemies].sort((a, b) => !!b.spawner - !!a.spawner);
+    const drawOrder = [...Globals.enemies].sort((a, b) => !!b.spawner - !!a.spawner || (a.isStatDisplay && b.isStatDisplay ? b.size - a.size : 0)); // (big trophies behind small ones)
     drawOrder.forEach(en => {
         Globals.ctx.save();
 

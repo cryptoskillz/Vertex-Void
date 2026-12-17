@@ -91,7 +91,7 @@ function checkLayout(trophies, poster) {
 
     // Each trophy's box: body plus two label lines above and the kill count below
     // (as a medium one: the big variants spill out of their cell, and they all wander off anyway)
-    const body = Math.max(...trophies.filter(t => / medium|^medium/.test(`${t.info} ${t.detail}`)).map(t => t.size));
+    const body = Math.max(...trophies.filter(t => /^grunt.* medium/.test(`${t.info} ${t.detail}`)).map(t => t.size));
     const boxes = trophies.map(t => ({
         x0: t.x - t.w / 2, x1: t.x + t.w / 2,
         y0: t.y - body - 7 - (t.detail ? 2 : 1) * t.font, y1: t.y + body + t.font + 4,
@@ -113,7 +113,7 @@ function checkLayout(trophies, poster) {
         }
     }
     // Mega enemies are big, but not room-filling
-    expect(Math.max(...trophies.map(t => t.size))).toBeLessThan(40);
+    expect(Math.max(...trophies.map(t => t.size))).toBeLessThanOrEqual(85);
     // ...and big enough to see
     expect(Math.min(...trophies.map(t => t.size))).toBeGreaterThanOrEqual(6);
 }
@@ -170,4 +170,33 @@ test('every variant has its own trophy, at its own size, with its own counter', 
     const sizes = ['small', 'speedy', 'medium', 'large', 'massive', 'mega'].map(v => by[v].size);
     expect(sizes).toEqual([...sizes].sort((a, b) => a - b));
     expect(new Set(sizes).size).toBe(6);
+    // With room to spare they are the size you fought them at, but for the mega one
+    expect(sizes).toEqual([12.5, 18.75, 25, 37.5, 50, 85]);
+});
+
+test('nothing hurts you in the trophy room: boss trophies only wander, and the ghost and bombs do nothing', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    await page.waitForFunction(async () => !(await import('/assets/js/modules/Globals.js')).Globals.isGameStarting);
+    const bosses = ['boss2', 'boss3', 'boss4', 'boss5', 'boss6', 'boss8', 'boss10'];
+    await enterTrophyRoom(page, Object.fromEntries(bosses.map(b => [`${b}_normal_circle`, 1])));
+    const r = await page.evaluate(async () => {
+        const { Globals: G } = await import('/assets/js/modules/Globals.js');
+        const { updateEnemies } = await import('/assets/js/modules/Enemies.js');
+        const { takeDamage } = await import('/assets/js/modules/Entities.js');
+        const p = G.player, count = G.enemies.length, sizes = G.enemies.map(e => e.size), hp = p.hp;
+        G.gameState = -1; // step by hand, at a minute's worth of frames
+        G.bombs = []; G.bullets = []; G.bossIntroEndTime = 0;
+        p.invuln = false; p.invulnUntil = 0; if (p.shield) p.shield.active = false;
+        const real = Date.now; let now = real();
+        Date.now = () => now;
+        for (let i = 0; i < 3600; i++) { now += 16; updateEnemies(); }
+        Date.now = real;
+        const ghost = { type: 'ghost', x: p.x, y: p.y, size: 50, damage: 1000, hp: 2000, speed: 0, moveType: 'static' };
+        G.enemies.push(ghost);
+        updateEnemies();
+        takeDamage(5);
+        return { lost: hp - p.hp, extra: G.enemies.length - 1 - count, bombs: G.bombs.length, bullets: G.bullets.length, grew: G.enemies.slice(0, count).some((e, i) => e.size !== sizes[i]) };
+    });
+    expect(r).toEqual({ lost: 0, extra: 0, bombs: 0, bullets: 0, grew: false });
 });
