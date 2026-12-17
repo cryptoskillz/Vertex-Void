@@ -490,7 +490,7 @@ export function spawnEnemies() {
     }
 
     // FIX: If room is cleared, do NOT spawn normal enemies (but Ghost still spawns if haunted)
-    if (Globals.roomData.cleared) return;
+    if (Globals.roomData.cleared && !Globals.roomData.refilled) return;
 
     // Skip if explicitly set to 0 enemies
     if (Globals.roomData.enemyCount === 0) return;

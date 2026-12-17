@@ -108,6 +108,7 @@ export const Globals = {
     goldenPath: [],
     goldenPathIndex: 0,
     goldenPathFailed: false,
+    wrongTurns: 0, // wrong doors taken in this maze
     bossCoord: null,
 
     // Logic Flags

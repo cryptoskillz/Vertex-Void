@@ -658,3 +658,115 @@ test('the letter on a pickup stays small, whatever text was drawn before it', as
     });
     expect(fonts).toEqual(['10px monospace', '10px monospace']);
 });
+
+test('maze: a wrong door turns that room red on the minimap, and beaten rooms fill up again with open doors', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 6);
+    await tools(page);
+    const r = await page.evaluate(async () => {
+        T.safe();
+        const { isWrongTurn } = await import('/assets/js/modules/Maze.js'), { drawMinimap } = await import('/assets/js/modules/UI.js');
+        const { Globals } = T, path = Globals.goldenPath, out = {};
+        Globals.player.invuln = true;
+        Globals.wrongTurns = 9; // the minimap is there
+        // The colour of a room on the minimap
+        const colour = (c) => {
+            const ctx = Globals.mctx, real = ctx.fillRect, [dx, dy] = T.step(T.here(), c);
+            let found = null;
+            ctx.fillRect = function (x, y, w, h) { if (w === 12 && x === dx * 14 - 6 && y === dy * 14 - 6) found = ctx.fillStyle; return real.call(this, x, y, w, h); };
+            drawMinimap();
+            ctx.fillRect = real;
+            return found;
+        };
+        const beat = () => { Globals.enemies = []; Globals.roomData.cleared = true; };
+        const near = c => { const [x, y] = c.split(',').map(Number); return [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([a, b]) => `${x + a},${y + b}`).filter(n => Globals.levelMap[n]); };
+        // A side room next to the path, reached by walking it
+        const fights = c => (Globals.levelMap[c].roomData.enemies || []).length > 0;
+        let wrong, i = 0;
+        while (!wrong && i + 1 < path.length - 1) { T.go(path[++i]); beat(); if (path.slice(1, i + 1).some(fights)) wrong = near(path[i]).find(n => isWrongTurn(path[i], n)); }
+        out.before = colour(wrong);
+        T.go(wrong);
+        out.home = T.here();
+        // Walk the same way again
+        const rooms = path.slice(1, i + 1).map(c => {
+            T.go(c);
+            return { fights: fights(c), enemies: Globals.enemies.length, locked: T.R.isRoomLocked(), colour: c };
+        });
+        out.refilled = rooms.filter(r => r.fights).every(r => r.enemies > 0);
+        out.any = rooms.some(r => r.enemies > 0);
+        out.open = rooms.every(r => !r.locked);
+        out.red = colour(wrong);
+        out.trail = i > 1 ? colour(path[i - 1]) : '#ffd700';
+        // Beating them again doesn't pay again
+        Globals.groundItems = [];
+        Globals.enemies.forEach(e => { e.isDead = true; });
+        Globals.roomFreezeUntil = 0;
+        T.R.updateRoomLock();
+        out.paid = Globals.groundItems.length;
+        // The next room has not been beaten, so it still locks
+        const next = path[i + 1];
+        T.go(next);
+        out.nextLocks = !fights(next) || T.R.isRoomLocked();
+        return out;
+    });
+    expect(r).toEqual({ before: null, home: '0,0', refilled: true, any: true, open: true, red: '#e74c3c', trail: '#ffd700', paid: 0, nextLocks: true });
+    expect(errors).toEqual([]);
+});
+
+test('maze: no minimap until the fifth wrong door, then the Keeper hands it over', async ({ page }) => {
+    await openGame(page);
+    await page.evaluate(() => localStorage.setItem('game_unlocks', JSON.stringify({ 'game.json': { showMinimap: true } }))); // even if you own it
+    await playLevel(page, 5);
+    await expect(page.locator('#minimapCanvas')).toBeVisible();
+    await playLevel(page, 6);
+    await tools(page);
+    const map = page.locator('#minimapCanvas');
+    await expect(map).toBeHidden();
+    const lose = () => page.evaluate(async () => {
+        T.safe();
+        const { isWrongTurn } = await import('/assets/js/modules/Maze.js'), { Globals } = T;
+        for (let i = 0; i + 1 < Globals.goldenPath.length; i++) {
+            const [x, y] = T.here().split(',').map(Number);
+            const wrong = [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([a, b]) => `${x + a},${y + b}`).find(c => Globals.levelMap[c] && isWrongTurn(T.here(), c));
+            if (wrong) { T.go(wrong); return T.here(); }
+            T.go(Globals.goldenPath[i + 1]);
+        }
+    });
+    for (let n = 1; n <= 4; n++) expect(await lose()).toBe('0,0');
+    await page.waitForTimeout(200);
+    await expect(map).toBeHidden();
+    await lose();
+    await expect(map).toBeVisible();
+    await expect(page.locator('#narrator')).toContainText('a map', { timeout: 20000 });
+    // A fresh maze hides it again
+    await page.evaluate(() => T.Globals.restartGame(false));
+    await page.waitForFunction(() => !T.Globals.isInitializing && !T.Globals.isGameStarting && T.Globals.gameState === 1);
+    await expect(map).toBeHidden();
+});
+
+test('maze: always the full length, with wrong doors along the way', async ({ page }) => {
+    await openGame(page);
+    await loadLevel(page, 6);
+    await tools(page);
+    const r = await page.evaluate(async () => {
+        const { isWrongTurn } = await import('/assets/js/modules/Maze.js'), { Globals } = T;
+        const D = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }, bad = [];
+        for (let s = 0; s < 1000; s++) {
+            Globals.setSeed(s);
+            T.L.generateLevel(15);
+            const path = Globals.goldenPath;
+            let wrong = 0;
+            path.slice(0, -1).forEach((c, i) => {
+                Globals.goldenPathIndex = i;
+                const [x, y] = c.split(',').map(Number);
+                for (const [side, [a, b]] of Object.entries(D)) {
+                    const n = `${x + a},${y + b}`, door = Globals.levelMap[c].roomData.doors[side];
+                    if (Globals.levelMap[n] && door?.active && !door.hidden && isWrongTurn(c, n)) wrong++;
+                }
+            });
+            if (path.length !== 16 || wrong < 1) bad.push([s, path.length, wrong]);
+        }
+        return bad;
+    });
+    expect(r).toEqual([]);
+});

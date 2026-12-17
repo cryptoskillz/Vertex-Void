@@ -4,6 +4,9 @@
 import { Globals } from './Globals.js';
 import { showBanner } from './Utils.js';
 import { SFX } from './Audio.js';
+import { emit, EVENTS } from './Events.js';
+
+const MAP_AFTER = 5; // wrong doors before the Keeper gives you the minimap
 
 export const isMaze = () => Globals.gameData?.type === 'maze';
 
@@ -20,8 +23,25 @@ export function isWrongTurn(from, to) {
     return !(step === reached + 1 && from === path[reached]);
 }
 
-// Say so (changeRoom does the moving)
-export function wrongTurn() {
+// Say so, and mark the room behind that door so the minimap shows it in red (changeRoom does the moving)
+export function wrongTurn(to) {
+    if (Globals.levelMap[to]) Globals.levelMap[to].wrongWay = true;
     showBanner('DEJA VU');
     SFX.doorLocked();
+    if (++Globals.wrongTurns === MAP_AFTER) emit(EVENTS.MAP_GIVEN);
+}
+
+// A maze has no minimap until you have been lost often enough. null: not a maze, so the usual rules apply.
+export const mazeMap = () => isMaze() ? Globals.wrongTurns >= MAP_AFTER : null;
+
+// After a wrong turn the rooms you have beaten fill up again. Their doors stay open (see isRoomLocked), and
+// as they still count as beaten (roomData.cleared) they don't pay their rewards twice.
+export function refillRooms() {
+    Object.entries(Globals.visitedRooms).forEach(([coord, entry]) => {
+        const room = entry.roomData;
+        if (coord === '0,0' || room.isBoss || !isPlainRoom(room) || !room.cleared) return;
+        room.refilled = true;
+        entry.cleared = false;
+        entry.savedEnemies = null;
+    });
 }

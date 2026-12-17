@@ -127,6 +127,7 @@ export async function setupNarrator() {
         playerLine(`onPickup:${item?.type}`);
         if (/ghostt*rap/i.test(item?.location || '')) sayOnce('ghostTrap');
     });
+    on(EVENTS.MAP_GIVEN, () => say(lines.mazeMap));
     on(EVENTS.GIFT, ({ kind }) => say(lines[`gift:${kind}`]));
     on(EVENTS.GHOST_NEAR, () => sayOnce('lingering'));
     on(EVENTS.GHOST_APPEARED, () => sayOnceEver('firstGhost'));

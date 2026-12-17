@@ -15,7 +15,7 @@ import { updateRush } from './Enemies.js';
 import { enemyEntries, rushPending } from './RushWaves.js';
 import { moveKey } from './RoomModifiers.js';
 import { endModifier } from './ModifierEffects.js';
-import { isMaze, isWrongTurn, wrongTurn } from './Maze.js';
+import { isMaze, isWrongTurn, wrongTurn, refillRooms } from './Maze.js';
 import { isChase } from './Chase.js';
 import { roomClearDrops, bonusDrops, keyBonusDrops, roomHardness, streakHardness, speedGoalFor, setAutoSpeedGoal } from './Rewards.js';
 
@@ -78,9 +78,10 @@ export function spawnPlayer(dx, dy, data) {
 export function changeRoom(dx, dy) {
     // Maze levels: a wrong door leads back to the start room
     const { roomX, roomY } = Globals.player;
-    const lost = isWrongTurn(`${roomX},${roomY}`, `${roomX + dx},${roomY + dy}`);
+    const to = `${roomX + dx},${roomY + dy}`;
+    const lost = isWrongTurn(`${roomX},${roomY}`, to);
     if (lost) {
-        wrongTurn();
+        wrongTurn(to);
         dx = -roomX;
         dy = -roomY;
     }
@@ -178,6 +179,8 @@ export function changeRoom(dx, dy) {
             Globals.levelMap[currentCoord].savedChests = null;
         }
     }
+
+    if (lost) refillRooms(); // (after the room you are leaving has been saved)
 
     // Reset Room Specific Flags
     endModifier();
@@ -669,8 +672,10 @@ export function updateRoomTransitions(doors, roomLocked) {
     attemptDoor(doors.bottom, 0, 1);
 }
 
-// Are the doors shut? On a ghost chase level they never are, so you can run past a fight.
+// Are the doors shut? On a ghost chase level they never are, so you can run past a fight. Nor are they in
+// a maze room that filled up again after a wrong turn.
 export function isRoomLocked() {
+    if (Globals.roomData.refilled && !Globals.enemies.some(en => en.type === 'ghost' && en.locksRoom && !en.isDead)) return false;
     return isUnbeaten() && (!isChase() || !!Globals.roomData.isBoss);
 }
 

@@ -75,6 +75,11 @@
             "you": "Where's the fun in that?"
         }
     ],
+    "mazeMap": [
+        {
+            "keeper": "still lost? here. a map. try not to walk in circles."
+        }
+    ],
     "gift:key": [
         {
             "keeper": "locked in? a gift. for you."

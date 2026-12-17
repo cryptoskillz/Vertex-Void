@@ -85,7 +85,7 @@ The game is **Level 0 (prologue) plus 10 levels**. Clearing Level 10 finishes th
 | 3 | It Begins (For Real) | Second boss, more unlocks. | Boss 3 | **[built]** |
 | 4 | Sokath, His Eyes Uncovered | First real enemies, shops, secret rooms, ghost. The real game starts. | Boss 4 | **[built]** |
 | 5 | Oh My God, Level 5 | Full room pool, 10 rooms. | Boss 5 (The Guardian) | **[built]** |
-| 6 | 7-4 (Deja Vu) | Golden-path maze: a wrong door takes you back to the start room, and gold rooms only open onto the one before and the one after; room names end in "deja vu". | Boss 6 | **[built]** |
+| 6 | 7-4 (Deja Vu) | Golden-path maze: a wrong door takes you back to the start room, shows the room behind it in red on the minimap and fills the beaten rooms with enemies again (doors open). The minimap is hidden until the fifth wrong door, when the Keeper hands it over, and gold rooms only open onto the one before and the one after; room names end in "deja vu". | Boss 6 | **[built]** |
 | 7 | Ghost Chase | The ghost follows you through every door, faster as you go. Doors never lock and there is no short route. | none, just the way out | **[built]** |
 | 8 | Crazy Rooms | Every room has a twist (reverse, shrink, grow, rotate). Scroll is still planned. | The Keystone | **[built]** |
 | 9 | Boss Rush | Every boss back to back. | All | **[built]** |

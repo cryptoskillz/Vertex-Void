@@ -157,8 +157,8 @@ export function generateLevel(length) {
     ];
 
     // 1. Generate Golden Path. It can walk itself into a corner and come out short; a level
-    // without shortcuts is all about the distance, so there it tries again.
-    for (let tries = 0; tries < (Globals.gameData.noShortcuts ? 50 : 1) && path.length <= length; tries++) {
+    // without shortcuts and a maze are all about the distance, so there it tries again.
+    for (let tries = 0; tries < (Globals.gameData.noShortcuts || isMaze() ? 50 : 1) && path.length <= length; tries++) {
         path = ["0,0"];
         cx = cy = 0;
         for (let i = 0; i < length; i++) {
@@ -174,6 +174,7 @@ export function generateLevel(length) {
     Globals.goldenPath = [...path];
     Globals.goldenPathIndex = 0;
     Globals.goldenPathFailed = false;
+    Globals.wrongTurns = 0;
     Globals.bossCoord = path[path.length - 1];
     Globals.trophyCoord = null;
     Globals.homeCoord = null;
@@ -189,11 +190,11 @@ export function generateLevel(length) {
 
     // 2. Add Branches (Dead Ends)
     let fullMapCoords = [...path];
-    path.forEach(coord => {
+    path.forEach((coord, i) => {
         if (coord === Globals.bossCoord || coord === "0,0") return;
 
-        // 50% chance to start a branch from this node
-        if (Globals.random() > 0.5) {
+        // 50% chance to start a branch from this node (a maze always has some, or there is no wrong way to go)
+        if (Globals.random() > 0.5 || (isMaze() && i % 3 === 1)) {
             const branchLength = Math.floor(Globals.random() * 3) + 1; // 1 to 3 rooms deep
             let bx = parseInt(coord.split(',')[0]);
             let by = parseInt(coord.split(',')[1]);

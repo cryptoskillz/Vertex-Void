@@ -7,6 +7,7 @@ import { introMusic } from './Audio.js';
 // Utils might be needed if logging
 import { log } from './Utils.js';
 import { isStartRoom } from './Level.js';
+import { mazeMap } from './Maze.js';
 import { gunId, bombId, forgetRun, Save, KEYS, getUnlockedIds, wipeSession } from './Persistence.js';
 import { speedGoalFor } from './Rewards.js';
 
@@ -498,7 +499,7 @@ export function drawMinimap() {
     //get the ids
     const unlockedIds = getUnlockedIds();
     //check for minimap
-    const showMinimap = Globals.gameData.showMinimap || unlockedIds.includes('minimap');
+    const showMinimap = mazeMap() ?? (Globals.gameData.showMinimap || unlockedIds.includes('minimap'));
 
 
     if (Globals.gameData && showMinimap === false) {
@@ -527,12 +528,16 @@ export function drawMinimap() {
     // Center map on player's room
     Globals.mctx.translate(mapSize / 2, mapSize / 2);
 
-    for (let coord in Globals.visitedRooms) {
+    // Rooms you have been in, and in a maze the ones behind the wrong doors you tried
+    const wrongWays = Object.keys(Globals.levelMap).filter(c => Globals.levelMap[c].wrongWay);
+    for (const coord of new Set([...Object.keys(Globals.visitedRooms), ...wrongWays])) {
+        const entry = Globals.visitedRooms[coord] || Globals.levelMap[coord];
         const parts = coord.split(',');
         const rx = parseInt(parts[0]);
         const ry = parseInt(parts[1]);
         const isCurrent = rx === Globals.player.roomX && ry === Globals.player.roomY;
-        const isCleared = Globals.visitedRooms[coord].cleared;
+        // A maze room that filled up again isn't red: there, red is for the wrong way
+        const isCleared = entry.cleared || entry.roomData.refilled;
 
         // Relative position (inverted Y for intuitive map)
         const dx = (rx - Globals.player.roomX) * (roomSize + padding);
@@ -544,8 +549,8 @@ export function drawMinimap() {
 
             // Special Colors
             if (rx === 0 && ry === 0) color = "#f1c40f"; // Yellow for Start
-            if (Globals.visitedRooms[coord].roomData.isBoss) color = "#c0392b"; // Dark Red for Boss
-            const rData = Globals.visitedRooms[coord].roomData;
+            if (entry.roomData.isBoss) color = "#c0392b"; // Dark Red for Boss
+            const rData = entry.roomData;
             if (rData.type === 'shop' || rData._type === 'shop' || rData.name?.toLowerCase().includes("shop")) color = "#9b59b6"; // Purple for Shop
             if (rData.type === 'trophy' || rData._type === 'trophy' || rData.type === 'matrix' || rData._type === 'matrix' || rData.type === 'home' || rData._type === 'home' || rData.name?.toLowerCase().includes("trophy")) color = "#e67e22"; // Orange/Gold for Trophy Room
 
@@ -557,11 +562,13 @@ export function drawMinimap() {
                 }
             }
 
+            if (entry.wrongWay) color = "#e74c3c"; // Red: this way leads back to the start
+
             Globals.mctx.fillStyle = isCurrent ? "#fff" : color;
             Globals.mctx.fillRect(dx - roomSize / 2, dy - roomSize / 2, roomSize, roomSize);
 
             // Simple exit indicators
-            const dData = Globals.visitedRooms[coord].roomData.doors;
+            const dData = entry.roomData.doors;
             if (dData) {
                 Globals.mctx.fillStyle = "#000";
                 if (dData.top && dData.top.active && !dData.top.hidden) Globals.mctx.fillRect(dx - 1, dy - roomSize / 2, 2, 2);
