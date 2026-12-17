@@ -43,12 +43,13 @@ test('a bomb shows the hidden door, a key opens it, and the stash pays out', asy
         const map = Globals.levelMap, p = Globals.player;
         const stash = Object.keys(map).find(c => map[c].roomData.name === 'Hidden Stash');
         const [x, y] = stash.split(',').map(Number);
-        // Stand in a room next to it that has a door to it
+        // Stand in a normal room next to it (the trophy room can be one too, but its door has no lock)
         const sides = { right: [-1, 0], left: [1, 0], bottom: [0, -1], top: [0, 1] };
-        const [side, [dx, dy]] = Object.entries(sides).find(([s, [ax, ay]]) => { const d = map[`${x + ax},${y + ay}`]?.roomData.doors?.[s]; return d && d.active && !d.unbombable; });
+        const [side, [dx, dy]] = Object.entries(sides).find(([s, [ax, ay]]) => { const d = map[`${x + ax},${y + ay}`]?.roomData.doors?.[s]; return d && d.active && d.locked === 1 && (map[`${x + ax},${y + ay}`].roomData._type || 'normal') === 'normal'; });
         const host = map[`${x + dx},${y + dy}`];
         host.cleared = host.roomData.cleared = true;
         host.roomData.obstacles = [];
+        delete host.roomData.modifier; // (backwards controls would walk away from the door)
         p.invuln = true;
         p.roomX = x + dx * 2; p.roomY = y + dy * 2; // (any spot beside the host will do)
         R.changeRoom(-dx, -dy);
