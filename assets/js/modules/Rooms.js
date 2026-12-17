@@ -559,7 +559,10 @@ export function updateRoomTransitions(doors, roomLocked) {
     // PREVENT INSTANT BACK-TRANSITION
     // Wait for 500ms after room start before allowing another transition
     // EXCEPTION: Secret Exits can be exited immediately
-    if (!isSecretExit && Date.now() - Globals.roomStartTime < 500) return;
+    // (roomStartTime alone won't do: it is the ghost's timer, held at "now" while there are enemies alive,
+    // which kept doors shut that were open: bombed ones, and refilled maze rooms)
+    const openedAt = Math.min(Globals.roomStartTime, Globals.roomFreezeUntil || 0);
+    if (!isSecretExit && Date.now() - openedAt < 500) return;
 
     // Constraint for center alignment
     const doorW = 50;

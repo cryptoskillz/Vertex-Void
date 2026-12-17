@@ -717,6 +717,39 @@ test('maze: a wrong door turns that room red on the minimap, and beaten rooms fi
     expect(errors).toEqual([]);
 });
 
+for (const [level, what] of [[6, 'a refilled maze room'], [5, 'a door bombed open mid-fight']]) test(`${what}: you can walk out with the enemies still alive`, async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, level);
+    await tools(page);
+    await page.evaluate(() => {
+        T.safe();
+        const { Globals } = T;
+        Globals.player.invuln = true;
+        // The first room on the path with enemies, and no twist to get in the way
+        const path = Globals.goldenPath;
+        const i = path.findIndex((c, n) => n > 0 && n < path.length - 1 && (Globals.levelMap[c].roomData.enemies || []).length);
+        path.forEach(c => { delete Globals.levelMap[c].roomData.modifier; Globals.levelMap[c].roomData.obstacles = []; });
+        path.slice(1, i).forEach(T.go);
+        if (Globals.gameData.type === 'maze') Object.assign(Globals.levelMap[path[i]].roomData, { refilled: true, cleared: true });
+        T.go(path[i]);
+        // Back through the door we came in by
+        const [dx, dy] = T.step(path[i], path[i - 1]);
+        const door = Globals.roomData.doors[dx < 0 ? 'left' : dx > 0 ? 'right' : dy < 0 ? 'top' : 'bottom'];
+        door.locked = 0;
+        if (Globals.gameData.type !== 'maze') door.forcedOpen = true; // what a bomb does to a red door
+        window.walk = { from: path[i], to: path[i - 1], key: dx < 0 ? 'a' : dx > 0 ? 'd' : dy < 0 ? 'w' : 's' };
+        const { width: w, height: h } = Globals.canvas;
+        Object.assign(Globals.player, { x: dx ? w / 2 + dx * (w / 2 - 60) : door.x ?? w / 2, y: dy ? h / 2 + dy * (h / 2 - 60) : door.y ?? h / 2 });
+    });
+    const { from, to, key } = await page.evaluate(() => window.walk);
+    expect(await page.evaluate(() => [T.here(), T.Globals.enemies.some(e => !e.isDead)])).toEqual([from, true]);
+    await page.keyboard.down(key);
+    await page.waitForFunction(f => T.here() !== f, from, { timeout: 8000 });
+    await page.keyboard.up(key);
+    expect(await page.evaluate(() => T.here())).toBe(to);
+    expect(errors).toEqual([]);
+});
+
 test('maze: no minimap until the fifth wrong door, then the Keeper hands it over', async ({ page }) => {
     await openGame(page);
     await page.evaluate(() => localStorage.setItem('game_unlocks', JSON.stringify({ 'game.json': { showMinimap: true } }))); // even if you own it
