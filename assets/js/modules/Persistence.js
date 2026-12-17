@@ -10,22 +10,19 @@
 //
 // localStorage keys:
 //   vv_loadout             -> { gun, bomb }  the current run's loadout
-//   vv_loadout_checkpoint  -> { gun, bomb }  what a death / main menu / new run resets to
 import { Globals } from './Globals.js';
 import { JSON_PATHS } from './Constants.js';
 import { log } from './Utils.js';
 import { Save, KEYS } from './Storage.js';
+import { addGunUpgrades, withoutGunUpgrades } from './Permanence.js';
 
 export * from './Storage.js';
 
 export const LOADOUT_KEY = KEYS.LOADOUT;
-export const CHECKPOINT_KEY = KEYS.LOADOUT_CHECKPOINT;
 
 // Old per-field keys (before Dec 2026). Read once for migration, then removed.
-const LEGACY = {
-    current: { gun: 'current_gun_config', bomb: 'current_bomb_config', ids: ['current_gun', 'current_bomb'] },
-    checkpoint: { gun: 'base_gun_config', bomb: 'base_bomb_config', ids: ['base_gun', 'base_bomb'] },
-};
+const LEGACY = { gun: 'current_gun_config', bomb: 'current_bomb_config', ids: ['current_gun', 'current_bomb'] };
+const OLD_CHECKPOINT = ['base_gun', 'base_bomb', 'base_gun_config', 'base_bomb_config'];
 
 const ITEM_DIRS = { gun: 'guns/player', bomb: 'bombs' };
 
@@ -70,43 +67,31 @@ function read(key, legacy) {
 
 // --- Current run ---
 export function loadLoadout() {
-    return read(LOADOUT_KEY, LEGACY.current);
+    return read(LOADOUT_KEY, LEGACY);
 }
 
 export function saveLoadout() {
     const data = {
-        gun: isRealGun(Globals.gun) ? clone(Globals.gun) : null,
+        gun: isRealGun(Globals.gun) ? withoutGunUpgrades(clone(Globals.gun)) : null,
         bomb: isRealBomb(Globals.bomb) ? clone(Globals.bomb) : null,
     };
     Save.set(LOADOUT_KEY, data);
 }
 
-export function clearLoadout() {
-    Save.remove(LOADOUT_KEY);
+// A page load, new run, restart or trip to the main menu starts over: the gun, bomb and their modifiers go.
+// What is kept for good (red shards, unlocks, bought upgrades, stats) has its own keys and stays.
+export function forgetRun() {
+    [LOADOUT_KEY, KEYS.LOADOUT_CHECKPOINT, LEGACY.gun, LEGACY.bomb, ...LEGACY.ids, ...OLD_CHECKPOINT].forEach(Save.remove);
 }
 
-// --- Checkpoint (what you get back after a death / main menu) ---
-export function loadCheckpoint() {
-    return read(CHECKPOINT_KEY, LEGACY.checkpoint);
-}
-
-// Save the current loadout as the checkpoint.
-// onlyMissing: keep anything already checkpointed and just fill empty slots (first gun/bomb of a run).
-export function saveCheckpoint({ onlyMissing = false } = {}) {
-    const existing = onlyMissing ? loadCheckpoint() : { gun: null, bomb: null };
-    const data = {
-        gun: existing.gun || (isRealGun(Globals.gun) ? clone(Globals.gun) : null),
-        bomb: existing.bomb || (isRealBomb(Globals.bomb) ? clone(Globals.bomb) : null),
+// What a fresh player starts with. Boss 2 hands out the first gun and bomb, so a run that starts past it
+// (an unlocked start level, or a restart there) gets the same basic pair rather than nothing.
+export function startingIds(player = {}) {
+    const level = parseInt((Save.str(KEYS.CURRENT_LEVEL) || '').match(/levels\/(\d+)\.json$/)?.[1] ?? '0', 10);
+    return {
+        gun: Globals.gameData.gunType || player.gunType || (level > 2 ? 'peashooter' : null),
+        bomb: Globals.gameData.bombType || player.bombType || (level > 2 ? 'normal' : null),
     };
-    Save.set(CHECKPOINT_KEY, data);
-}
-
-// Make the checkpoint the current loadout again (used on death, main menu, game complete)
-export function restoreCheckpoint() {
-    const cp = loadCheckpoint();
-    if (cp.gun || cp.bomb) Save.set(LOADOUT_KEY, cp);
-    else clearLoadout();
-    log('Loadout reset to checkpoint:', itemId(cp.gun), itemId(cp.bomb));
 }
 
 // Fetch a fresh item config by id, following its `location` if the file is only a pointer
@@ -142,6 +127,6 @@ export async function resolveLoadout({ startGun = null, startBomb = null, allowS
 }
 
 export function applyLoadout({ gun, bomb }) {
-    Globals.gun = isRealGun(gun) ? gun : { Bullet: { NoBullets: true } };
+    Globals.gun = isRealGun(gun) ? addGunUpgrades(gun) : { Bullet: { NoBullets: true } };
     Globals.bomb = isRealBomb(bomb) ? bomb : {};
 }

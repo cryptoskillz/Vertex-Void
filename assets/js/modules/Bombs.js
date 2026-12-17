@@ -1,11 +1,14 @@
 // Bombs.js - Bombs: dropping, physics, remote detonation, interaction and drawing.
 // Moved out of Entities.js unchanged (Dec 2026).
+import { drawSides } from './Glasses.js';
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 import { SFX } from './Audio.js';
 import { BOUNDARY } from './Constants.js';
 import { bombId } from './Persistence.js';
 import { takeDamage } from './Entities.js';
+import { blastObstacles } from './Obstacles.js';
+import { aimVector, moveVector } from './RoomModifiers.js';
 
 export async function dropBomb() {
     if (!bombId()) return false;
@@ -54,16 +57,10 @@ export async function dropBomb() {
 
     if (isMoving) {
         // Use Movement Direction
-        if (Globals.keys['KeyW']) dirY = -1;
-        if (Globals.keys['KeyS']) dirY = 1;
-        if (Globals.keys['KeyA']) dirX = -1;
-        if (Globals.keys['KeyD']) dirX = 1;
+        [dirX, dirY] = moveVector();
     } else if (isShooting) {
         // Use Shooting Direction
-        if (Globals.keys['ArrowUp']) dirY = -1;
-        if (Globals.keys['ArrowDown']) dirY = 1;
-        if (Globals.keys['ArrowLeft']) dirX = -1;
-        if (Globals.keys['ArrowRight']) dirX = 1;
+        [dirX, dirY] = aimVector();
     } else {
         // Fallback to Last Moved
         dirX = (Globals.player.lastMoveX === undefined && Globals.player.lastMoveY === undefined) ? 0 : (Globals.player.lastMoveX || 0);
@@ -300,6 +297,17 @@ export function updateBombsPhysics() {
     Globals.bombs.forEach(b => {
         if (b.exploding) return; // Don't move exploding bombs
 
+        // The walls, which move in when the room shrinks
+        const r = b.baseR || 15;
+        const shrink = Globals.roomShrinkSize || 0;
+        const { width: w, height: h } = Globals.canvas;
+        const minX = Math.min(BOUNDARY + shrink + r, w / 2), maxX = w - minX;
+        const minY = Math.min(BOUNDARY + shrink + r, h / 2), maxY = h - minY;
+        if (shrink > 0) { // closing walls push resting bombs along
+            b.x = Math.max(minX, Math.min(maxX, b.x));
+            b.y = Math.max(minY, Math.min(maxY, b.y));
+        }
+
         // Apply Velocity
         if (Math.abs(b.vx) > 0.1 || Math.abs(b.vy) > 0.1) {
             b.x += b.vx;
@@ -315,12 +323,11 @@ export function updateBombsPhysics() {
             if (Math.abs(b.vy) < 0.1) b.vy = 0;
 
             // Wall Collisions (Bounce/Stop)
-            const r = b.baseR || 15;
             const res = -(b.physics?.restitution ?? 0.5);
-            if (b.x < BOUNDARY + r) { b.x = BOUNDARY + r; b.vx *= res; }
-            if (b.x > Globals.canvas.width - BOUNDARY - r) { b.x = Globals.canvas.width - BOUNDARY - r; b.vx *= res; }
-            if (b.y < BOUNDARY + r) { b.y = BOUNDARY + r; b.vy *= res; }
-            if (b.y > Globals.canvas.height - BOUNDARY - r) { b.y = Globals.canvas.height - BOUNDARY - r; b.vy *= res; }
+            if (b.x < minX) { b.x = minX; b.vx *= res; }
+            if (b.x > maxX) { b.x = maxX; b.vx *= res; }
+            if (b.y < minY) { b.y = minY; b.vy *= res; }
+            if (b.y > maxY) { b.y = maxY; b.vy *= res; }
 
             // Bomb vs Enemy Collision (Explode OR Bounce)
             if (b.canInteract?.explodeOnImpact || Math.abs(b.vx) > 0.5 || Math.abs(b.vy) > 0.5) {
@@ -447,8 +454,9 @@ export function drawBombs(doors) {
                 b.didDoorCheck = true;
                 Object.entries(doors).forEach(([dir, door]) => {
                     let dX = door.x ?? Globals.canvas.width / 2, dY = door.y ?? Globals.canvas.height / 2;
-                    if (dir === 'top') dY = 0; if (dir === 'bottom') dY = Globals.canvas.height;
-                    if (dir === 'left') dX = 0; if (dir === 'right') dX = Globals.canvas.width;
+                    const s = Globals.roomShrinkSize || 0; // doors move in with the walls
+                    if (dir === 'top') dY = s; if (dir === 'bottom') dY = Globals.canvas.height - s;
+                    if (dir === 'left') dX = s; if (dir === 'right') dX = Globals.canvas.width - s;
 
                     // If bomb blast hits the door
                     const distCheck = Math.hypot(b.x - dX, b.y - dY);
@@ -505,6 +513,9 @@ export function drawBombs(doors) {
 
             if (!b.didDamage) {
                 b.didDamage = true;
+
+                // Blasts break crates
+                blastObstacles(b.x, b.y, b.maxR);
 
                 // --- PLAYER DAMAGE ---
                 if (b.canDamagePlayer) {
@@ -563,6 +574,7 @@ export function drawBombs(doors) {
                         }
 
                         if (blocked) return;
+                        if (en.limbs && en.indestructible) return; // shoot its limbs off first
 
                         en.hp -= b.damage;
                         if (en.type === 'ghost') Globals.ghostHP = en.hp; // Sync Persistence
@@ -642,6 +654,7 @@ export function drawBombs(doors) {
 
             // Draw Body (Geometric Sphere)
             const mainColor = b.colour || b.color || "#333";
+            drawSides(ctx, c => c.arc(0, 0, b.baseR, 0, Math.PI * 2), mainColor, 14);
             ctx.fillStyle = mainColor;
             ctx.beginPath();
             ctx.arc(0, 0, b.baseR, 0, Math.PI * 2);

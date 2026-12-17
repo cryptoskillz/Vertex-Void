@@ -3,6 +3,7 @@
     "description": "Unlocks shield",
     "unlock": "shield",
     "json": "game.json",
+    "item": "rewards/items/modifiers/player/shield.json",
     "attr": "shield.active",
     "value": true,
     "spawnable": true,

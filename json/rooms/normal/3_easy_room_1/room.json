@@ -1,27 +1,8 @@
 {
     "name": "Easy Room 1",
     "description": "Just a few small enemies to get you warmed up.",
-    "hardness": 3,
+    "hardness": 1,
     "keyBonus": 1.0,
-    "speedGoal": 1000,
-    "item": {
-        "common": {
-            "count": 1,
-            "dropChance": 0.1
-        },
-        "uncommon": {
-            "count": 1,
-            "dropChance": 0.01
-        },
-        "rare": {
-            "count": 1,
-            "dropChance": 0
-        },
-        "legendary": {
-            "count": 1,
-            "dropChance": 0
-        }
-    },
     "doors": {
         "top": {
             "locked": 1,

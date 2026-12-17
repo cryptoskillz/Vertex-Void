@@ -1,0 +1,27 @@
+{
+    "type": "boss",
+    "name": "The Keystone",
+    "description": "Take it out and it all falls down.",
+    "hp": 30,
+    "alwaysAngry": false,
+    "angryAfterHit": 0.1,
+    "angryTime": 5000,
+    "damage": 2,
+    "knockback": 100,
+    "shake": 2,
+    "speed": 0.5,
+    "size": 45,
+    "color": "#8e44ad",
+    "hitColor": "#ffffff",
+    "deathType": "fadeaway",
+    "deathDuration": 30,
+    "shape": "star",
+    "gun": "json/rewards/items/guns/enemy/peashooter.json",
+    "solid": true,
+    "moveType": {
+        "type": "track",
+        "x": 0,
+        "y": 0
+    },
+    "special": true
+}

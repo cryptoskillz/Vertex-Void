@@ -28,7 +28,7 @@ Along the way it slowly becomes clear that the "enemies" you are gunning down ar
 
 - **Premise:** You wake in a black room with one square. Walk into it and the game begins to unlock.
 - **The slow reveal:** Enemies have generated names and speech ("why shoot us, we are friends!", "I'm scared!"). The more you kill, the clearer it gets that they are not monsters. **[built]** names and speech; **[planned]** escalating lines per level.
-- **The narrator ("the Keeper"):** **[planned]** A cold voice in lowercase text that runs this place. It starts out sounding like a tutorial, then a warden, then a judge. It only says the word "purgatory" in Level 10. The player should never be sure whether it is God, the game or her. In the true ending it speaks in unison with the ghost and admits it was her all along. (Cut that line if the narrator should stay God.)
+- **The narrator ("the Keeper"):** **[built]** A cold voice in lowercase text that runs this place. It starts out sounding like a tutorial, then a warden, then a judge. It only says the word "purgatory" in Level 10. The player should never be sure whether it is God, the game or her. In the true ending it speaks in unison with the ghost and admits it was her all along. (Cut that line if the narrator should stay God.)
 - **You, the killer:** short, flat lines in a different colour, shown under the player. You're cold and unbothered, you enjoy being here, and you never apologise. The horror comes from you not caring.
 - **Script (draft):**
 
@@ -47,7 +47,7 @@ Along the way it slowly becomes clear that the "enemies" you are gunning down ar
   | 10 | "this is purgatory." · "it was always purgatory." · "you came in with blood on your hands and asked for a gun." | "And you gave me one." | "you can stay as long as you like. you will." |
 
 - **Ghost Realm lines:** Narrator and ghost together: "you brought her here." / "YOU BROUGHT ME HERE." · "every one of them had a name. you never read them." · Ghost: "WHY DID YOU DO THIS TO ME?" You: "You were in the way." · Narrator, in the ghost's colour: "I was always the one talking. I wanted you to see it." · Last line, you, in a black room with one square: "...Again?" (This loops back to Level 0.)
-- **Event lines:** first kill ("that one had a family." / "Didn't we all."), 100th kill, lingering in a room ("don't stay too long. she notices."), first ghost ("Oh. Hello again."), death ("not yet." / "again."), trophy room ("you kept them. of course you did." / "It's a collection."), home room ("you shouldn't be in here." / "It's my house." / "it was hers too."), matrix room, shop, pacifist hint ("...oh?"), pacifist ending ("you could have done this the whole time." / "Where's the fun in that?"), buying the ghost trap ("you'd cage her too." / "Worked last time.").
+- **Event lines:** first kill ("that one had a family." / "Didn't we all."), 100th kill, lingering in a room ("don't stay too long. she notices."), first ghost ("Oh. Hello again."), death ("not yet." / "again."), trophy room ("you kept them. of course you did." / "It's a collection."), home room ("you shouldn't be in here." / "It's my house." / "it was hers too."), matrix room, shop, pacifist hint ("...oh?"), pacifist ending ("you could have done this the whole time." / "Where's the fun in that?"), buying the ghost trap ("you'd cage her too." / "Worked last time."), stuck without a key or a bomb ("locked in? a gift. for you.", and one appears beside you).
 - **Data:** a `narration` block in each level JSON (`intro`, `outro`, `player`), event lines in `json/narration/events.json` (same shape as `enemies/lore/speech.json`). The narrator itself can be an unlock, so the voice "turns on" in Level 0.
 - **The ghost:** Linger too long in a room and a ghost appears. It cannot really be killed, it follows you between rooms, and its lines ("WHY DID YOU DO THIS TO ME?", "JUDAS!!!") are personal. **[built]** spawn, follow, speech.
 - **The twist (secret ending):** The ghost is your wife. You killed her. The final realm is filled with everyone you killed.
@@ -62,7 +62,7 @@ Along the way it slowly becomes clear that the "enemies" you are gunning down ar
 
 **Floor (minutes):** explore a generated floor → find shop / secret / upgrade rooms → beat the boss → step into the portal.
 
-**Run (a session):** clear levels in order → each level grants unlocks → die and restart, keeping permanent unlocks and red shards.
+**Run (a session):** clear levels in order → each level grants unlocks → die and restart, keeping permanent unlocks and red shards. A new run, a restart or a page reload drops the gun, bomb and everything else picked up; a run that starts past Level 2 gets the basic gun and bomb.
 
 **Meta (whole game):** unlock every feature → find the secret rooms → choose an ending (normal, pacifist, ghost realm) → permanence mode for replay.
 
@@ -85,14 +85,15 @@ The game is **Level 0 (prologue) plus 10 levels**. Clearing Level 10 finishes th
 | 3 | It Begins (For Real) | Second boss, more unlocks. | Boss 3 | **[built]** |
 | 4 | Sokath, His Eyes Uncovered | First real enemies, shops, secret rooms, ghost. The real game starts. | Boss 4 | **[built]** |
 | 5 | Oh My God, Level 5 | Full room pool, 10 rooms. | Boss 5 (The Guardian) | **[built]** |
-| 6 | 7-4 (Deja Vu) | Golden-path maze: wrong turns loop you back; room names end in "deja vu". | Boss 6 | **[partial]** level file exists, maze logic not built; currently ends the game |
-| 7 | Ghost Chase | The ghost hunts you from the first room. Keep moving. | TBD | **[planned]** |
-| 8 | Crazy Rooms | Special room types (shrink, grow, rotate, reverse, scroll, gauntlet). | TBD | **[planned]** |
-| 9 | Boss Rush | Every boss back to back. | All | **[planned]** |
-| 10 | Permanence | Final level. Clearing it unlocks Permanence Mode. Contains the portal for the secret ending. | Final boss | **[planned]** |
+| 6 | 7-4 (Deja Vu) | Golden-path maze: a wrong door takes you back to the start room, shows the room behind it in red on the minimap and fills the beaten rooms with enemies again (doors open). The minimap is hidden until the fifth wrong door, when the Keeper hands it over, and gold rooms only open onto the one before and the one after; room names end in "deja vu". | Boss 6 | **[built]** |
+| 7 | Ghost Chase | The ghost follows you through every door, faster as you go. Doors never lock and there is no short route. | none, just the way out | **[built]** |
+| 8 | Crazy Rooms | Every room has a twist (reverse, shrink, grow, rotate, turn and shrink at once, or turn with the controls turning too). Scroll is still planned. | The Keystone | **[built]** |
+| 9 | Boss Rush | Every boss back to back. | All | **[built]** |
+| 10 | Permanence | A few hard rooms and the final boss. Clearing it ends the game and unlocks Permanence Mode. The secret ending portal is planned. | The Transformer | **[built]** |
 
 **Floor generation [built]:** start room, `NoRooms` normal rooms from the level's pool, a boss room at the end of the golden path, plus optional shop, upgrade, trophy, home and matrix rooms. Seeded, so runs can be shared.
-**Planned:** pick rooms by `maxHardness` / `maxRooms` and player modifiers instead of fixed per-level lists; always guarantee a keyless route to the boss.
+Rooms are weighted by `hardness` along the level (optional `minHardness` / `maxHardness` per level). **[built]**
+**Planned:** pick rooms by `maxRooms` and player modifiers instead of fixed per-level lists; always guarantee a keyless route to the boss.
 
 ---
 
@@ -108,8 +109,7 @@ The game is **Level 0 (prologue) plus 10 levels**. Clearing Level 10 finishes th
 Data-driven JSON: speed, damage, range, fire rate, spread, ammo type (reload / recharge / finite), explode, homing, pierce, wall-bounce, curve, crits, freeze, multi-direction. **[built]**
 - Player guns: peashooter, 2-way, 4-way, 360, shotgun, geometry, ghost, pacifier. **[built]**
 - Planned guns: critical, freeze, angry, cosine, shard gun (push 50 items into portals).
-- Bullet modifiers are picked up as items and stack onto the current gun. **[built]**
-- Rule to settle: modifiers persist through a level transition and stay on a gun you drop. (Currently inconsistent, see fixes.)
+- Bullet modifiers are picked up as items and stack for the rest of the run: they come with you to every gun you pick up, and through level transitions. A gun you drop keeps the ones it had, and only gets the ones it missed if you pick it up again. **[built]**
 
 ### 5.3 Bombs
 Normal, red, golden, remote, ghost. Damage, timer, radius, can open locked/red doors, can be kicked. **[built]**
@@ -125,15 +125,23 @@ Common / uncommon / rare / legendary drop tables per reward source (room clear, 
 
 ### 5.6 Unlocks (the core hook)
 On level completion the room's `unlocks` list is granted one by one with a reveal screen. Unlocks can switch on game features (`game.json` flags), add guns, bombs, inventory or modifiers, and change the start level. **[built]**
-Unlocks are permanent until a factory reset.
+Unlocks are permanent until a factory reset. Picking up a boss's unlock for a gun, bomb, modifier or supplies also gives you the first one there and then.
 
 ### 5.7 Rooms
 - **Normal**, **boss**, **start**, **shop**, **upgrade** (permanent stat buys), **trophy** (every enemy type you have killed, on display), **home** (bomb into it; secret), **matrix** (the debug room, part of the world). **[built]**
 - Doors: open, key-locked (yellow), enemy-locked (red, can be bombed). **[built]**
-- Special room types for Level 8: gauntlet, scroll, growing, shrinking, squeeze, rotate, backwards controls; secret rooms behind walls. **[planned]**
+- Variety (Level 4 up): rooms are picked by `hardness`, getting harder deeper into the level and rarely repeating; a room can come in several sizes (its own `sizes`, or the level's `roomSizes`); and rooms get **obstacles**: walls (block everything), crates (bombs break them), void pits and metal spikes (both hurt the player, enemies walk around them, bombs can't break them). Obstacles are authored in the room editor or come from random layout presets (pillars, L-shape, cross, ring, crates, pits, spikes, bunker) listed in the level's `layouts`. Levels 1–3 stay plain on purpose (intro levels). **[built]**
+- Rewards scale with hardness: clearing a room drops from the `rewards.roomClear` hardness ladder in game.json (a room's own `item` table overrides it, e.g. the treasure room's 35% legendary). The speedy timer is worked out from the room's enemy health unless the room sets `speedGoal`. Perfect, no-damage and sharp-shooter stay streaks (each room counts 1); their payout is sized by the average hardness of the rooms in the streak, and perfect pays most. A room's `keyBonus` multiplies the key bonus. The room editor previews all of this. **[built]**
+- Rush rooms: fought in waves with the doors locked until the last one is dead. A room's `rush` is either a number of waves (its own enemies again, one more each time, at most double) or a list of exact waves, which can hold any enemy including gauntlets and bosses. Each extra wave adds 1 to the hardness used for rewards (max 10). **[built]**
+- Room modifiers: a normal room can have a twist, set by the room's `modifier` or handed out at random by the level (`modifiers`, `modifierChance`). A banner says which on the way in, and it adds 1 to the hardness used for rewards. **Backwards**: the movement keys are reversed, aiming isn't. **Squeeze**: the walls close in until the room is cleared; let them get down to a 120px gap and you're crushed. They take three times the room's speedy goal (at least 40 seconds), and swallow obstacles as they go. **Large**: you grow for 40 seconds to a bit over double size, which makes you easier to hit, and shrink back when the room is cleared. **Rotate**: the room turns until it is cleared (a gentle tilt if your system asks for less motion), and the controls keep matching the screen. **Spiral**: rotate and squeeze at once. **Dizzy**: rotate, and the controls turn with the room. **Wobble**: the room sways a little until it is cleared. **[built]**
+- More special rooms: dark, ice, wind, wrap-around, mirror and scrolling. **[planned]**, Phase 2
+- Layouts designed together with their enemies on a tile grid, new room shapes (corridor, tall, wide, double, L) and new types (challenge, item, mini-boss, sacrifice). **[planned]**, Phase 2
+- Secret rooms: each room in a level's `secretrooms` is put next to a random room off the golden path, behind a hidden door. A bomb by the wall shows the door, and a key (or a bomb that opens locks) opens it. Levels 4 to 6 hide a **Hidden Stash**, a small room with no enemies and good drops. **[built]**
 
 ### 5.8 Enemies
-Templates (grunt, tank, bosses, ghost) multiplied by variants (speedy, small, large, massive, mega, gunner, turret) and shapes. Angry mode on hit. Generated names, titles and speech. **[built]**
+Templates (grunt, tank, bosses, ghost) multiplied by variants (speedy, small, large, massive, mega, gunner, turret) and shapes. Angry mode on hit. The room editor sets all of these per enemy, plus size, health, speed, damage, colour and gun overrides (the entry's `modifiers`). Generated names, titles and speech. **[built]**
+Gauntlet: a spawn pad on the floor (never moves or shoots) that makes an enemy every few seconds, up to 6 alive at once, until it is destroyed. Its minions drop nothing. **[built]**
+Bosses: the Transformer has limbs to shoot off and a second phase. **[built]** The others get phases, warned attacks and parts of their own, with more than one possible boss per level. **[planned]**, Phase 2
 Planned: turrets as a proper type with staggered fire and line of sight; swarm enemies; moods (happy, dazed, confused); "WITNESS ME" enemies who flee and regroup at the boss; enemies who steal your items; hit/death sounds in JSON; speech shown under the enemy.
 
 ### 5.9 The Ghost
@@ -150,7 +158,7 @@ Planned: respawns fully healed if you get far away; won't enter rooms with an in
 4. **Feed the portal:** with the kick/push item, push every item on a floor into the last room; standing on the portal sucks them all in as shards. Achievement. **[partial]** (portal scrap built, push-objects not)
 
 ### 5.11 Modes
-- **Permanence Mode** (unlocked by finishing): buy permanent modifiers with red shards; the whole game gets harder. **[planned]**
+- **Permanence Mode** (unlocked by finishing): switched on at the welcome screen. Every enemy has more health, damage and speed (`permanenceMode` in game.json), and the upgrade room also sells gun modifiers (homing, pierce, bounce, explode) that stay on every gun you hold while the mode is on. **[built]**, light version
 - **Iron Man Mode:** one hit and you're dead, modifiers reset. **[planned]**
 - **Speedrun:** splits per level, best run time; online leaderboard later. **[partial]**
 - **"Catch them all":** kill every enemy type to unlock the home room. **[partial]**
@@ -166,8 +174,9 @@ Planned: respawns fully healed if you get far away; won't enter rooms with an in
 | Interact / pick up / kick | Space |
 | Drop bomb | B |
 | Pause | P |
-| Music / SFX toggle | 0 / 9 |
-| Restart / main menu (game over) | R / M |
+| Music / SFX toggle | 7 / 8 |
+| New run / restart | 9 / 0 (kept off the letter keys so they can't be hit mid-fight) |
+| Main menu (game over) | M |
 | New game (factory reset) | N, then D |
 | **Planned:** inventory / full map / stats | I / M / S |
 
@@ -182,7 +191,8 @@ Planned: gamepad (twin-stick), touch controls for mobile.
 - **Presentation layers are unlocked:** the game starts as almost nothing on screen; the HUD, minimap, stats panel, room names and timers appear as you earn them.
 - **Front end:** a demoscene-style "cracktro" title screen. Font: Orbitron.
 - **Juice:** screen shake, floating text, death fades, matrix rain in the matrix room, ghost border vignette.
-- Planned: blur at high speed, 3D-glasses item effect, more shapes (pentagon through decagon, irregular polygons, faux-3D solids).
+- **3D glasses** (boss drop or item) make everything solid until the run ends: the room's walls, shut doors, obstacles, chests, switches, items, bombs, bullets, you and the enemies all get darker sides, and pits go down. See `Glasses.js`.
+- Planned: blur at high speed, more shapes (pentagon through decagon, irregular polygons, faux-3D solids).
 
 ## 8. Audio Direction
 

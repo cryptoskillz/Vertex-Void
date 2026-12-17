@@ -58,6 +58,8 @@ test.describe('Game', () => {
         await openGame(page);
         await playLevel(page, 4);
         await pickUp(page, 'rewards/items/guns/player/360.json');
+        // (the basic gun it replaced is on the floor too)
+        await page.evaluate(async () => { (await import('/assets/js/modules/Globals.js')).Globals.groundItems = []; });
         await pickUp(page, 'rewards/items/modifiers/bullets/pierce.json');
         await pickUp(page, 'rewards/items/guns/player/shotgun.json');
 
@@ -101,7 +103,7 @@ test.describe('Game', () => {
     });
 });
 
-test('N on the game over screen starts a new run', async ({ page }) => {
+test('9 on the game over screen starts a new run', async ({ page }) => {
     await openGame(page);
     await page.evaluate(async () => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
@@ -111,14 +113,14 @@ test('N on the game over screen starts a new run', async ({ page }) => {
     });
     await expect(page.locator('#overlay')).toBeVisible();
     const seedBefore = await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.seed);
-    await page.keyboard.press('KeyN');
+    await page.keyboard.press('Digit9');
     await expect.poll(() => page.evaluate(async () => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
         return Globals.gameState === 1 && !Globals.isInitializing && Globals.player.hp > 0;
     })).toBe(true);
     await expect(page.locator('#overlay')).toBeHidden();
-    const seedAfter = await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.seed);
-    expect(seedAfter).not.toBe(seedBefore);
+    // If a load was still running when 9 was pressed, the new run starts just after it: wait for its seed
+    await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.seed)).not.toBe(seedBefore);
 });
 
 test('an old save (current_/base_ gun keys) is migrated into the new loadout keys', async ({ page }) => {
@@ -129,35 +131,27 @@ test('an old save (current_/base_ gun keys) is migrated into the new loadout key
         shotgun.Bullet = { ...shotgun.Bullet, pierce: true };
         const golden = await (await fetch('/json/rewards/items/bombs/golden.json')).json();
         localStorage.removeItem(P.LOADOUT_KEY);
-        localStorage.removeItem(P.CHECKPOINT_KEY);
         localStorage.setItem('current_gun', 'shotgun');
         localStorage.setItem('current_gun_config', JSON.stringify(shotgun));
         localStorage.setItem('current_bomb', 'golden');
         localStorage.setItem('current_bomb_config', JSON.stringify(golden));
-        localStorage.setItem('base_gun', 'peashooter');
-        localStorage.setItem('base_gun_config', JSON.stringify({ name: 'peashooter', location: 'rewards/items/guns/player/peashooter.json', Bullet: {} }));
 
         const loadout = P.loadLoadout();
-        const checkpoint = P.loadCheckpoint();
-        const legacyLeft = ['current_gun', 'current_gun_config', 'current_bomb', 'current_bomb_config',
-            'base_gun', 'base_gun_config'].filter(k => localStorage.getItem(k) !== null);
+        const legacyLeft = ['current_gun', 'current_gun_config', 'current_bomb', 'current_bomb_config'].filter(k => localStorage.getItem(k) !== null);
         return {
             gun: P.itemId(loadout.gun), pierce: loadout.gun?.Bullet?.pierce, bomb: P.itemId(loadout.bomb),
-            checkpointGun: P.itemId(checkpoint.gun),
-            stored: !!localStorage.getItem(P.LOADOUT_KEY) && !!localStorage.getItem(P.CHECKPOINT_KEY),
+            stored: !!localStorage.getItem(P.LOADOUT_KEY),
             legacyLeft,
         };
     });
     expect(result).toEqual({
-        gun: 'shotgun', pierce: true, bomb: 'golden', checkpointGun: 'peashooter', stored: true, legacyLeft: [],
+        gun: 'shotgun', pierce: true, bomb: 'golden', stored: true, legacyLeft: [],
     });
 });
 
-test('restarting after a death goes back to the checkpoint gun', async ({ page }) => {
+test('restarting after a death goes back to the basic gun', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 4);
-    // The first gun of a run becomes the checkpoint; later guns don't replace it
-    await pickUp(page, 'rewards/items/guns/player/peashooter.json');
     await pickUp(page, 'rewards/items/guns/player/shotgun.json');
     expect((await loadout(page)).gunType).toBe('shotgun');
     await page.evaluate(async () => (await import('/assets/js/modules/Game.js')).restartGame(false));
@@ -324,18 +318,25 @@ test('pass-through bullets go through the player instead of pushing them', async
     expect(r).toEqual({ flag: true, stillThere: true, pushed: false });
 });
 
-test('N during play starts a new run, and the controls hint says N', async ({ page }) => {
+test('9 during play starts a new run, N no longer does, and the hints say 9 and 0', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 4);
     await page.waitForTimeout(300);
     const seedBefore = await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.seed);
+    // N (next to B for bomb) must not start a new run any more
     await page.keyboard.down('KeyN');
     await page.waitForTimeout(100);
     await page.keyboard.up('KeyN');
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.seed)).toBe(seedBefore);
+    await page.keyboard.down('Digit9');
+    await page.waitForTimeout(100);
+    await page.keyboard.up('Digit9');
     await expect.poll(() => page.evaluate(async (before) => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
         return !Globals.isInitializing && Globals.gameState === 1 && Globals.seed !== before;
     }, seedBefore)).toBe(true);
     const src = await (await page.request.get('/assets/js/modules/UI.js')).text();
-    expect(src).toContain('{ label: "NEW RUN", key: "N" }');
+    expect(src).toContain('{ label: "NEW RUN", key: "9" }');
+    expect(src).toContain('{ label: "RESTART", key: "0" }');
 });

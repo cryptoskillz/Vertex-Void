@@ -1,0 +1,35 @@
+{
+    "type": "gauntlet",
+    "name": "Gauntlet",
+    "description": "A spawn pad in the floor. Enemies keep coming until it is destroyed.",
+    "damage": 1,
+    "hp": 6,
+    "3d": false,
+    "alwaysAngry": false,
+    "angryAfterHit": 0,
+    "knockback": 0,
+    "shake": 2,
+    "speed": 0,
+    "size": 38,
+    "color": "#b14cff",
+    "hitColor": "#ffffff",
+    "deathType": "fadeaway",
+    "deathDuration": 30,
+    "invulColour": "#ffffff",
+    "shape": "hexagon",
+    "gun": "",
+    "solid": false,
+    "moveType": {
+        "type": "static",
+        "x": 0,
+        "y": 0
+    },
+    "spawner": {
+        "spawnInterval": 3000,
+        "maxMinions": 6,
+        "spawns": [
+            "grunt"
+        ]
+    },
+    "special": true
+}

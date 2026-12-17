@@ -3,13 +3,21 @@
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { BOUNDARY } from './Constants.js';
-import { log, generateLore, spawnFloatingText } from './Utils.js';
+import { log, generateLore, showBanner, spawnFloatingText } from './Utils.js';
 import { introMusic } from './Audio.js';
 import { updateUI } from './UI.js';
 import { renderDebugForm } from './Debug.js';
 import { spawnEnemies, spawnRoomRewards } from './Entities.js';
 import { spawnChests } from './Chests.js';
 import { spawnSwitches } from './Switches.js';
+import { relocateOutOfObstacles } from './Obstacles.js';
+import { updateRush } from './Enemies.js';
+import { enemyEntries, rushPending } from './RushWaves.js';
+import { aimVector, moveVector } from './RoomModifiers.js';
+import { endModifier } from './ModifierEffects.js';
+import { isMaze, isWrongTurn, wrongTurn, refillRooms } from './Maze.js';
+import { isChase } from './Chase.js';
+import { roomClearDrops, bonusDrops, keyBonusDrops, roomHardness, streakHardness, speedGoalFor, setAutoSpeedGoal } from './Rewards.js';
 
 // Position player on opposite side of door (exactly on the boundary and centered on the DOOR)
 export function spawnPlayer(dx, dy, data) {
@@ -68,6 +76,16 @@ export function spawnPlayer(dx, dy, data) {
 }
 
 export function changeRoom(dx, dy) {
+    // Maze levels: a wrong door leads back to the start room
+    const { roomX, roomY } = Globals.player;
+    const to = `${roomX + dx},${roomY + dy}`;
+    const lost = isWrongTurn(`${roomX},${roomY}`, to);
+    if (lost) {
+        wrongTurn(to);
+        dx = -roomX;
+        dy = -roomY;
+    }
+
     // Speech bubbles and "can't pick up" labels belong to the room you're leaving
     Globals.floatingTexts = Globals.floatingTexts.filter(ft => ft.type !== 'speech' && !ft.cantPickupFor);
     // Save cleared status of current room before leaving
@@ -88,7 +106,11 @@ export function changeRoom(dx, dy) {
                 moveType: en.moveType,
                 solid: en.solid,
                 indestructible: en.indestructible,
-                // Add other necessary props if dynamic (e.g. specialized gun config? usually static)
+                isMinion: en.isMinion, // made by a gauntlet
+                minionOf: en.minionOf,
+                spawnerId: en.spawnerId,
+                // Everything else that makes it this enemy: variant, shape, size, colour, speed, gun, mood, name
+                state: { ...en, gunLoading: undefined, nextSpawnAt: undefined, hitTimer: 0 },
             }));
             Globals.levelMap[currentCoord].cleared = false;
         } else {
@@ -99,27 +121,10 @@ export function changeRoom(dx, dy) {
 
         // SAVE BOMBS
         // Only save unexploded bombs. We save absolute 'explodeAt' so time passes while away.
-        const activeBombs = Globals.bombs.filter(b => !b.exploded && b.explodeAt > Date.now());
+        // The whole bomb, so it is the same one when you come back (remote control, solid, who it hurts, ...)
+        const activeBombs = Globals.bombs.filter(b => !b.exploding && b.explodeAt > Date.now());
         if (activeBombs.length > 0) {
-            Globals.levelMap[currentCoord].savedBombs = activeBombs.map(b => ({
-                x: b.x, y: b.y,
-                explodeAt: b.explodeAt, // Save Absolute Time
-                maxTimer: b.maxTimer,
-                damage: b.damage, radius: b.radius,
-                color: b.color,
-                ownerType: b.ownerType,
-                vx: b.vx || 0, vy: b.vy || 0,
-                // Visual Properties
-                type: b.type,
-                timerShow: b.timerShow,
-                image: b.image, // If it has an image
-                canInteract: b.canInteract,
-                openLockedDoors: b.openLockedDoors,
-                openRedDoors: b.openRedDoors,
-                openSecretRooms: b.openSecretRooms,
-                baseR: b.baseR, maxR: b.maxR,
-                explosionDuration: b.explosionDuration
-            }));
+            Globals.levelMap[currentCoord].savedBombs = activeBombs.map(b => ({ ...b }));
             log(`Saved ${activeBombs.length} bombs in ${currentCoord}`);
         } else {
             Globals.levelMap[currentCoord].savedBombs = null;
@@ -158,7 +163,10 @@ export function changeRoom(dx, dy) {
         }
     }
 
+    if (lost) refillRooms(); // (after the room you are leaving has been saved)
+
     // Reset Room Specific Flags
+    endModifier();
     Globals.player.tookDamageInRoom = false;
 
     // Check if door was locked or recently unlocked by a key
@@ -169,7 +177,7 @@ export function changeRoom(dx, dy) {
     if (dy === -1) doorUsed = "top";
 
     let keyWasUsedForThisRoom = false;
-    if (doorUsed && Globals.roomData.doors && Globals.roomData.doors[doorUsed]) {
+    if (!lost && doorUsed && Globals.roomData.doors && Globals.roomData.doors[doorUsed]) {
         if (Globals.roomData.doors[doorUsed].unlockedByKey) {
             keyWasUsedForThisRoom = true;
         }
@@ -185,6 +193,9 @@ export function changeRoom(dx, dy) {
         Globals.goldenPathIndex = 0;
         Globals.goldenPathFailed = false;
         log("Returned to Start.  Golden Path Reset.");
+    } else if (isMaze()) {
+        // Wrong turns never get this far (see the top), so this is the next step, a step back or a side room
+        if (nextCoord === Globals.goldenPath[Globals.goldenPathIndex + 1]) Globals.goldenPathIndex++;
     } else if (!Globals.goldenPathFailed) {
         // Check if this is the next step in the path
         // path[0] is "0,0". path[1] is the first real step.
@@ -250,26 +261,7 @@ export function changeRoom(dx, dy) {
                 return;
             }
 
-            Globals.bombs.push({
-                x: sb.x, y: sb.y,
-                explodeAt: sb.explodeAt, // Restore absolute
-                maxTimer: sb.maxTimer,
-                damage: sb.damage, radius: sb.radius,
-                color: sb.color,
-                ownerType: sb.ownerType,
-                vx: sb.vx, vy: sb.vy,
-                exploded: false,
-                // Restore Visuals & Props
-                type: sb.type,
-                timerShow: sb.timerShow,
-                image: sb.image,
-                canInteract: sb.canInteract,
-                openLockedDoors: sb.openLockedDoors,
-                openRedDoors: sb.openRedDoors,
-                openSecretRooms: sb.openSecretRooms,
-                baseR: sb.baseR || 15, maxR: sb.maxR || 100,
-                explosionDuration: sb.explosionDuration || 300
-            });
+            Globals.bombs.push({ ...sb });
         });
         log(`Restored ${Globals.bombs.length} bombs in ${nextCoord}`);
     }
@@ -383,6 +375,7 @@ export function changeRoom(dx, dy) {
         Globals.canvas.height = Globals.roomData.height || 600;
 
         spawnPlayer(dx, dy, Globals.roomData);
+        if (lost) Object.assign(Globals.player, { x: Globals.canvas.width / 2, y: Globals.canvas.height / 2 }); // not through a door
 
         // REMOVE OLD FREEZE LOGIC
         // let freezeDelay = (player.roomX === 0 && player.roomY === 0) ? 0 : 1000;
@@ -414,7 +407,10 @@ export function changeRoom(dx, dy) {
             Globals.roomData._type === 'home' ||
             Globals.roomData._type === 'matrix';
 
-        if (shouldFollow && !isExcluded) {
+        if (isChase() && !isExcluded) {
+            // She is always right behind you, through the same door (see updateGhost)
+            Globals.ghostEntry = { x: Globals.player.x, y: Globals.player.y, vx: dx * 2, vy: dy * 2 };
+        } else if (shouldFollow && !isExcluded) {
             log("The Ghost follows you...");
             const timeAlreadyElapsed = ghostConfig.roomGhostTimer - travelTime;
             // Clamp so we don't wait forever if travel is huge (max delay 3x timer?) or negative?
@@ -441,24 +437,20 @@ export function changeRoom(dx, dy) {
 
         // Immediate Room Bonus if key used (First visit only)
         if (keyUsedForRoom && !Globals.levelMap[nextCoord].bonusAwarded) {
-            // Use game.json bonuses.key config
-            if (Globals.gameData.bonuses && Globals.gameData.bonuses.key) {
-                const dropped = spawnRoomRewards(Globals.gameData.bonuses.key); // Try to spawn rewards
+            // game.json rewards.key, scaled by the room's hardness and its own keyBonus multiplier
+            const keyTable = Globals.gameData.rewards?.key || Globals.gameData.bonuses?.key;
+            if (keyTable) {
+                const dropped = spawnRoomRewards(keyBonusDrops(keyTable, Globals.roomData)); // Try to spawn rewards
 
                 if (dropped) {
                     Globals.levelMap[nextCoord].bonusAwarded = true; // Mark bonus as awarded
-                    Globals.elements.perfect.innerText = "KEY BONUS!"; // Renamed from Room Bonus
-                    Globals.elements.perfect.style.display = 'block';
-                    Globals.elements.perfect.style.animation = 'none';
-                    Globals.elements.perfect.offsetHeight; /* trigger reflow */
-                    Globals.elements.perfect.style.animation = null;
-                    setTimeout(() => Globals.elements.perfect.style.display = 'none', 2000);
+                    showBanner("KEY BONUS!");
                 }
             }
         }
 
         // If you enter a room through a door, it must be open (unlocked)
-        if (Globals.roomData.doors) {
+        if (Globals.roomData.doors && !lost) {
             const entryDoor = dx === 1 ? "left" : (dx === -1 ? "right" : (dy === 1 ? "top" : "bottom"));
             if (Globals.roomData.doors[entryDoor]) {
                 Globals.roomData.doors[entryDoor].locked = 0;
@@ -498,8 +490,18 @@ export function changeRoom(dx, dy) {
 
         if (!nextEntry.cleared) {
             spawnEnemies();
+            relocateOutOfObstacles(Globals.enemies);
+            setAutoSpeedGoal(Globals.roomData, Globals.enemies);
         } else {
             Globals.enemies = [];
+        }
+
+        // The ghost only follows into empty rooms (the trophies don't count as enemies)
+        const occupied = rushPending(Globals.roomData) || Globals.enemies.some(en => !en.isDead && en.type !== 'ghost' && en.type !== 'ghost_trophy');
+        if (Globals.ghostEntry && occupied && !isChase()) {
+            log("The Ghost stays behind: there are enemies in here.");
+            Globals.ghostEntry = null;
+            Globals.roomStartTime = Globals.roomFreezeUntil; // back to the normal ghost timer
         }
         updateUI();
         renderDebugForm(); // Refresh form for new room
@@ -521,7 +523,10 @@ export function updateRoomTransitions(doors, roomLocked) {
     // PREVENT INSTANT BACK-TRANSITION
     // Wait for 500ms after room start before allowing another transition
     // EXCEPTION: Secret Exits can be exited immediately
-    if (!isSecretExit && Date.now() - Globals.roomStartTime < 500) return;
+    // (roomStartTime alone won't do: it is the ghost's timer, held at "now" while there are enemies alive,
+    // which kept doors shut that were open: bombed ones, and refilled maze rooms)
+    const openedAt = Math.min(Globals.roomStartTime, Globals.roomFreezeUntil || 0);
+    if (!isSecretExit && Date.now() - openedAt < 500) return;
 
     // Constraint for center alignment
     const doorW = 50;
@@ -551,11 +556,8 @@ export function updateRoomTransitions(doors, roomLocked) {
         if (!inRange) return;
 
         // 3. Input Check (Directional)
-        let hasKeyInput = false;
-        if (dx === -1) hasKeyInput = (Globals.keys['KeyA'] || Globals.keys['ArrowLeft']);
-        if (dx === 1) hasKeyInput = (Globals.keys['KeyD'] || Globals.keys['ArrowRight']);
-        if (dy === -1) hasKeyInput = (Globals.keys['KeyW'] || Globals.keys['ArrowUp']);
-        if (dy === 1) hasKeyInput = (Globals.keys['KeyS'] || Globals.keys['ArrowDown']);
+        // (more than a nudge: in a turned room a key can point a little way towards the next wall too)
+        const hasKeyInput = [moveVector(), aimVector()].some(([x, y]) => x * dx + y * dy > 0.35);
 
         if (!hasKeyInput) return;
 
@@ -571,7 +573,7 @@ export function updateRoomTransitions(doors, roomLocked) {
         let promptX = Globals.player.x;
 
         // Adjust for edges so text doesn't overlap boundary
-        if (dy === -1) promptY = Globals.player.y + 60; // Top door -> shift text below
+        if (dy === -1) promptY = shrink + 57; // Top door -> just below the player, above the trophy room's header
         if (dx === -1) promptX = Globals.player.x + 120; // Left door -> shift text right
         if (dx === 1) promptX = Globals.player.x - 120; // Right door -> shift text left
 
@@ -582,7 +584,7 @@ export function updateRoomTransitions(doors, roomLocked) {
                 spawnFloatingText(promptX, promptY, "Press SPACE to open Home Room", "#fff", 2);
 
             } else {
-                spawnFloatingText(promptX, promptY, "Need House Key!", "#ff0000", 2);
+                spawnFloatingText(promptX, promptY, "No House Key!", "#ff0000", 2);
             }
         } else if (lockVal === 3) { // Matrix Key
             if (Globals.player.inventory.matrixKey) {
@@ -590,7 +592,7 @@ export function updateRoomTransitions(doors, roomLocked) {
 
 
             } else {
-                spawnFloatingText(promptX, promptY, "Need Matrix Key!", "#ff0000", 2);
+                spawnFloatingText(promptX, promptY, "No Matrix Key!", "#ff0000", 2);
             }
         } else if (lockVal === 1) { // Standard Key
             // Interaction Required (Unified Logic)
@@ -604,6 +606,7 @@ export function updateRoomTransitions(doors, roomLocked) {
                 allowed = true;
             } else {
                 spawnFloatingText(promptX, promptY, "Key Required!", "#ff0000", 2);
+                emit(EVENTS.KEY_NEEDED);
             }
         } else {
 
@@ -633,12 +636,22 @@ export function updateRoomTransitions(doors, roomLocked) {
     attemptDoor(doors.bottom, 0, 1);
 }
 
+// Are the doors shut? On a ghost chase level they never are, so you can run past a fight. Nor are they in
+// a maze room that filled up again after a wrong turn.
 export function isRoomLocked() {
+    if (Globals.roomData.refilled && !Globals.enemies.some(en => en.type === 'ghost' && en.locksRoom && !en.isDead)) return false;
+    return isUnbeaten() && (!isChase() || !!Globals.roomData.isBoss);
+}
+
+// Is there still something to fight in here?
+function isUnbeaten() {
     // Trophy Rooms are NEVER locked, regardless of enemies (trophies) inside
     // Add logging to verify this is called
     if (Globals.roomData.type === 'trophy' || Globals.roomData._type === 'trophy' || Globals.roomData.isSecret) {
         return false;
     }
+
+    if (rushPending(Globals.roomData)) return true; // more waves to come
 
     const aliveEnemies = Globals.enemies.filter(en => !en.isDead && !en.indestructible);
 
@@ -656,8 +669,10 @@ export function isRoomLocked() {
 Globals.isRoomLocked = isRoomLocked;
 
 export function updateRoomLock() {
+    updateRush();
+
     // --- 2. ROOM & LOCK STATUS ---
-    const roomLocked = isRoomLocked();
+    const roomLocked = isUnbeaten();
 
     // --- GHOST MUSIC LOGIC ---
     // If not already detected, check if ghost is trapping player
@@ -749,8 +764,10 @@ export function updateRoomLock() {
         if (Globals.visitedRooms[currentCoord]) Globals.visitedRooms[currentCoord].cleared = true;
 
         // Trigger Room Rewards
-        if (Globals.roomData.item) {
-            spawnRoomRewards(Globals.roomData.item);
+        // Room's own "item" table, or the game's table for its hardness
+        const clearDrops = roomClearDrops(Globals.roomData);
+        if (clearDrops) {
+            spawnRoomRewards(clearDrops);
         }
 
         // --- SPEEDY BONUS ---
@@ -761,7 +778,7 @@ export function updateRoomLock() {
 
         // Require minimum time to disqualify glitches (e.g. 100ms)
         const isGlitch = timeTakenMs < 100;
-        const speedyLimitMs = (Globals.roomData.speedGoal !== undefined) ? Globals.roomData.speedGoal : 0;
+        const speedyLimitMs = speedGoalFor(Globals.roomData);
         log(`Room Cleared! TimeTaken: ${timeTakenMs}ms, Limit: ${speedyLimitMs}ms (Start: ${freezeEnd}, Now: ${Date.now()})`);
 
         // Fix: check timeTakenMs > 100 to avoid glitch "instant clears"
@@ -769,8 +786,8 @@ export function updateRoomLock() {
             log("SPEEDY BONUS AWARDED!");
             Globals.speedyBonusCount++;
             Globals.speedyBonusSessionCount++;
-            if (Globals.gameData.rewards && Globals.gameData.rewards.speedy) {
-                const dropped = spawnRoomRewards(Globals.gameData.rewards.speedy);
+            if (Globals.gameData.rewards) {
+                const dropped = spawnRoomRewards(bonusDrops('speedy', Globals.roomData));
                 if (dropped) {
                     spawnFloatingText(Globals.player.x, Globals.player.y - 40, "SPEEDY BONUS!", "#3498db");
                     // Do not reset streak? Speedy is timer based. No streak.
@@ -782,22 +799,27 @@ export function updateRoomLock() {
 
         // --- PERFECT BONUS (STREAK) ---
         // Check if no damage taken in this room AND room had enemies
-        const hasCombat = Globals.roomData.enemies && Globals.roomData.enemies.some(e => (e.count || 0) > 0);
+        const hasCombat = enemyEntries(Globals.roomData).some(e => (e.count ?? 1) > 0);
 
         // Accuracy Check: No Missed Shots (hits >= bullets)
         // Note: Using >= to allow for piercing/explosions counting > 100% which is fine.
         const perfectAccuracy = (Globals.hitsInRoom >= Globals.bulletsInRoom);
 
         // --- PERFECT STREAK ---
+        // Each streak remembers the hardness of the rooms in it; its bonus is sized by their average
+        const streakRooms = Globals.streakHardness || (Globals.streakHardness = { perfect: [], noDamage: [], shooter: [] });
+        const roomH = roomHardness(Globals.roomData);
         if (!Globals.player.tookDamageInRoom && hasCombat && perfectAccuracy) {
             Globals.perfectRoomCount++;
             Globals.perfectRoomSessionCount++;
             Globals.perfectStreak++;
+            streakRooms.perfect.push(roomH);
+            if (streakRooms.perfect.length > 100) streakRooms.perfect.shift();
             const goal = Globals.gameData.perfectGoal || 3;
 
             if (Globals.perfectStreak >= goal) {
-                if (Globals.gameData.rewards && Globals.gameData.rewards.perfect) {
-                    const dropped = spawnRoomRewards(Globals.gameData.rewards.perfect);
+                if (Globals.gameData.rewards) {
+                    const dropped = spawnRoomRewards(bonusDrops('perfect', { hardness: streakHardness(streakRooms.perfect, Globals.perfectStreak) }));
                     if (dropped) {
                         spawnFloatingText(Globals.player.x, Globals.player.y - 80, "PERFECT BONUS!", "#9b59b6");
                         Globals.perfectStreak = 0;
@@ -811,10 +833,12 @@ export function updateRoomLock() {
         // --- NO DAMAGE STREAK ---
         if (!Globals.player.tookDamageInRoom && hasCombat) {
             Globals.noDamageStreak++;
+            streakRooms.noDamage.push(roomH);
+            if (streakRooms.noDamage.length > 100) streakRooms.noDamage.shift();
             const goal = Globals.gameData.noDamageGoal || 3;
             if (Globals.noDamageStreak >= goal) {
-                if (Globals.gameData.rewards && Globals.gameData.rewards.noDamage) {
-                    const dropped = spawnRoomRewards(Globals.gameData.rewards.noDamage);
+                if (Globals.gameData.rewards) {
+                    const dropped = spawnRoomRewards(bonusDrops('noDamage', { hardness: streakHardness(streakRooms.noDamage, Globals.noDamageStreak) }));
                     if (dropped) {
                         spawnFloatingText(Globals.player.x, Globals.player.y - 40, "NO DAMAGE BONUS!", "#e74c3c");
                         Globals.noDamageStreak = 0;
@@ -828,10 +852,12 @@ export function updateRoomLock() {
         // --- SHOOTER STREAK ---
         if (perfectAccuracy && hasCombat) {
             Globals.shooterStreak++;
+            streakRooms.shooter.push(roomH);
+            if (streakRooms.shooter.length > 100) streakRooms.shooter.shift();
             const goal = Globals.gameData.shooterGoal || 3;
             if (Globals.shooterStreak >= goal) {
-                if (Globals.gameData.rewards && Globals.gameData.rewards.shooter) {
-                    const dropped = spawnRoomRewards(Globals.gameData.rewards.shooter);
+                if (Globals.gameData.rewards) {
+                    const dropped = spawnRoomRewards(bonusDrops('shooter', { hardness: streakHardness(streakRooms.shooter, Globals.shooterStreak) }));
                     if (dropped) {
                         spawnFloatingText(Globals.player.x, Globals.player.y - 60, "SHARP SHOOTER!", "#f39c12");
                         Globals.shooterStreak = 0;

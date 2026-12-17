@@ -1,3 +1,5 @@
+import { isChase } from './Chase.js';
+import { permanenceUnlocked, togglePermanence } from './Permanence.js';
 import { Globals } from './Globals.js';
 import { STATES, DEBUG_FLAGS } from './Constants.js';
 import { updateWelcomeScreen } from './UI.js';
@@ -18,6 +20,7 @@ export function setupInput(callbacks) {
 
         // Update Key State
         Globals.keys[e.code] = true;
+        if (e.code === 'Space') Globals.spaceHeld = true;
 
         // Debug Log for key input
         if (e.code === 'Space') {
@@ -42,8 +45,8 @@ export function setupInput(callbacks) {
         // Game Over / Win States
         if (Globals.gameState === STATES.GAMEOVER) {
             if (e.code === 'Enter') callbacks.goToWelcome();
-            if (e.code === 'KeyR') callbacks.restartGame();
-            if (e.code === 'KeyN') callbacks.newRun(); // matches the "New Run (N)" button
+            if (e.code === 'Digit0') callbacks.restartGame(); // Restart (0)
+            if (e.code === 'Digit9') callbacks.newRun(); // matches the "New Run (9)" button
 
             // "Revive" hack (C / M)
             if (e.code === 'KeyM' || e.code === 'KeyC') {
@@ -53,13 +56,13 @@ export function setupInput(callbacks) {
         else if (Globals.gameState === STATES.WIN) {
             if (e.code === 'Enter') callbacks.goToWelcome();
             if (e.code === 'KeyC' || e.code === 'KeyM') callbacks.goContinue();
-            if (e.code === 'KeyR') callbacks.restartGame();
+            if (e.code === 'Digit0') callbacks.restartGame(); // Restart (0)
         }
         else if (Globals.gameState === STATES.GAMEMENU) {
             if (e.code === 'KeyP' || e.code === 'KeyC' || e.code === 'Enter') {
                 callbacks.goContinue();
             }
-            if (e.code === 'KeyR') callbacks.restartGame();
+            if (e.code === 'Digit0') callbacks.restartGame(); // Restart (0)
             if (e.code === 'KeyM') callbacks.goToWelcome();
         }
         else if (Globals.gameState === STATES.PLAY) {
@@ -78,7 +81,7 @@ export function setupInput(callbacks) {
             // Pause Game
             if (e.code === 'KeyP' || e.code === 'Escape') {
                 // Prevent pause if Ghost is hunting
-                if (Globals.ghostSpawned) return;
+                if (Globals.ghostSpawned && !isChase()) return;
 
                 if (callbacks.goPause) callbacks.goPause();
             }
@@ -98,8 +101,8 @@ export function setupInput(callbacks) {
         }
         else if (Globals.gameState === STATES.START) {
             // Allow Arrow Keys for char select (handled in handleGlobalInputs, but prevent start on them?)
-            // Also prevent Music/SFX toggles (0/9) from starting game
-            if (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'Digit0' || e.code === 'Digit9') return;
+            // Also prevent Music/SFX toggles (7/8) from starting game
+            if (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'Digit7' || e.code === 'Digit8') return;
 
             // Any other key starts game
             // Any other key starts game
@@ -110,6 +113,12 @@ export function setupInput(callbacks) {
                     modal.style.display = 'flex';
                     Globals.isNewGameModalOpen = true;
                 }
+                return;
+            }
+
+            if (e.code === 'Digit5' && permanenceUnlocked() && !Globals.isNewGameModalOpen) {
+                togglePermanence();
+                updateWelcomeScreen();
                 return;
             }
 
@@ -138,10 +147,12 @@ export function setupInput(callbacks) {
     window.addEventListener('keyup', e => {
         // ALWAYS CLEAR (Prevent sticking even if focus changed)
         Globals.keys[e.code] = false;
+        if (e.code === 'Space') Globals.spaceHeld = false;
     });
 
     window.addEventListener('blur', () => {
         Globals.keys = {};
+        Globals.spaceHeld = false;
     });
 }
 
@@ -153,21 +164,21 @@ export function handleGlobalInputs(callbacks) {
             : (Globals.gameData.debug && Globals.gameData.debug.windowEnabled === true)
     );
 
-    // Restart (R)
-    if (Globals.keys['KeyR']) {
+    // Restart (0) - kept off the letter keys so it can't be hit by accident during play
+    if (Globals.keys['Digit0']) {
         // BUT if Ghost is SPAWNED (Hunting) in PLAY state, do NOT handle here (let Game.js handle trap)
-        if (Globals.ghostSpawned) return;
+        if (Globals.ghostSpawned && !isChase()) return;
 
         // Allow Restart in PLAY, GAMEOVER, WIN, MENU, GHOSTKILLED
         if (Globals.gameState === STATES.PLAY || Globals.gameState === STATES.GAMEOVER || Globals.gameState === STATES.WIN || Globals.gameState === STATES.GAMEMENU || Globals.ghostKilled) {
 
-            // PRODUCTION MODE: R -> Start Level
+            // PRODUCTION MODE: 0 -> Start Level
             if (!isDebug) {
                 const startLevel = Globals.gameData && Globals.gameData.startLevel;
                 // keepItems = false, targetLevel = startLevel
                 callbacks.restartGame(false, startLevel || null);
             } else {
-                // DEBUG MODE: R -> Restart Current Level (Default)
+                // DEBUG MODE: 0 -> Restart Current Level (Default)
                 callbacks.restartGame();
             }
             return true;
@@ -178,7 +189,7 @@ export function handleGlobalInputs(callbacks) {
     // User requested "T & Y do nothing if debug not active"
     if (isDebug && Globals.keys['KeyY']) {
         log("New Run key pressed (Y). Target: Level 4.");
-        if (Globals.ghostSpawned) return;
+        if (Globals.ghostSpawned && !isChase()) return;
         Globals.gameState = STATES.START;
         if (callbacks.newRun) {
             log("Calling newRun('levels/4.json', true)...");
@@ -187,15 +198,15 @@ export function handleGlobalInputs(callbacks) {
         }
     }
 
-    // New Run (N) - same as the "New Run (N)" button: fresh seed, weapons back to the checkpoint.
-    // Not on the welcome screen (N opens the delete-save prompt there) and not on game over
-    // (the keydown handler in setupInput already handles N there).
-    if (Globals.keys['KeyN']) {
-        if (Globals.ghostSpawned) return; // the ghost won't let you leave (Game.js answers)
+    // New Run (9) - same as the "New Run (9)" button: fresh seed, and no weapons from this run.
+    // It was N, but N sits next to B (bomb) and got hit by accident. Not on the welcome screen
+    // and not on game over (the keydown handler in setupInput already handles 9 there).
+    if (Globals.keys['Digit9']) {
+        if (Globals.ghostSpawned && !isChase()) return; // the ghost won't let you leave (Game.js answers)
         if (Globals.gameState === STATES.PLAY || Globals.gameState === STATES.WIN || Globals.gameState === STATES.GAMEMENU || Globals.ghostKilled) {
-            Globals.keys['KeyN'] = false;
+            Globals.keys['Digit9'] = false;
             if (callbacks.newRun) {
-                log("New Run key pressed (N).");
+                log("New Run key pressed (9).");
                 callbacks.newRun().catch(err => console.error("newRun failed:", err));
                 return true;
             }

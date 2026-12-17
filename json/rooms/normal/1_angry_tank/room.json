@@ -1,27 +1,8 @@
 {
     "name": "Angry Tank",
     "description": "Why is he so angry?",
-    "hardness": 5,
+    "hardness": 8,
     "keyBonus": 0.1,
-    "speedGoal": 10000,
-    "item": {
-        "common": {
-            "count": 1,
-            "dropChance": 1
-        },
-        "uncommon": {
-            "count": 1,
-            "dropChance": 0.2
-        },
-        "rare": {
-            "count": 1,
-            "dropChance": 0.1
-        },
-        "legendary": {
-            "count": 1,
-            "dropChance": 0.01
-        }
-    },
     "doors": {
         "top": {
             "locked": 1,

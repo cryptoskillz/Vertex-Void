@@ -1,9 +1,12 @@
 // Weapons.js - Weapons: firing, bullets, reloading, bullet shards and drawing bullets.
 // Moved out of Entities.js unchanged (Dec 2026).
+import { drawSides } from './Glasses.js';
+import { shotVector } from './RoomModifiers.js';
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 import { SFX } from './Audio.js';
 import { takeDamage } from './Entities.js';
+import { bulletHitsObstacle } from './Obstacles.js';
 
 // Global Helper for spawning bullets (Player OR Enemy)
 export function spawnBullet(x, y, vx, vy, weaponSource, ownerType = "player", owner = null) {
@@ -388,6 +391,19 @@ export function updateBulletsAndShards(aliveEnemies) {
             }
         }
 
+        // --- Room obstacles (walls, crates) ---
+        const bounces = b.ownerType !== 'enemy' && !!Globals.gun.Bullet?.wallBounce;
+        const hitObstacle = bulletHitsObstacle(b, bounces);
+        if (hitObstacle === true) {
+            if (Globals.gun.Bullet?.Explode?.active && Globals.gun.Bullet.Explode.wallExplode && !b.isShard && b.ownerType !== 'enemy') spawnBulletShards(b);
+            if (!b.isShard && b.ownerType !== 'enemy' && !b.hasHit) {
+                Globals.perfectStreak = 0; // Missed Shot (Hit an obstacle)
+                Globals.shooterStreak = 0;
+            }
+            Globals.bullets.splice(i, 1);
+            return;
+        }
+
         // --- Bomb Collision (Shootable Bombs) ---
         let hitBomb = false;
         for (let j = 0; j < Globals.bombs.length; j++) {
@@ -442,10 +458,7 @@ export function updateShooting() {
         // If not moving (no WASD), aim in the direction of the arrow key
         const isMoving = Globals.keys['KeyW'] || Globals.keys['KeyA'] || Globals.keys['KeyS'] || Globals.keys['KeyD'];
         if (!isMoving) {
-            if (Globals.keys['ArrowUp']) { Globals.player.lastMoveX = 0; Globals.player.lastMoveY = -1; }
-            else if (Globals.keys['ArrowDown']) { Globals.player.lastMoveX = 0; Globals.player.lastMoveY = 1; }
-            else if (Globals.keys['ArrowLeft']) { Globals.player.lastMoveX = -1; Globals.player.lastMoveY = 0; }
-            else if (Globals.keys['ArrowRight']) { Globals.player.lastMoveX = 1; Globals.player.lastMoveY = 0; }
+            [Globals.player.lastMoveX, Globals.player.lastMoveY] = shotVector();
         }
 
         const fireDelay = (Globals.gun.Bullet?.fireRate ?? 0.3) * 1000;
@@ -455,15 +468,6 @@ export function updateShooting() {
             if (hasAmmo && !Globals.gun.Bullet?.NoBullets) SFX.shoot(0.05);
 
             let centerAngle = 0;
-            let dirCode = 0; // Default to mouse? No, this is keyboard logic.
-            // Map Keys to Direction Code
-            // 1=North, 2=East, 3=South, 4=West
-            // fireBullet uses these codes to set base angle.
-            // However, fireBullet also accepts vx/vy for mouse.
-            // If we pass dirCode 1-4, vx/vy are ignored in fireBullet logic I wrote?
-            // Let's check fireBullet: "else if (direction === 1) centerAngle = -Math.PI / 2;"
-            // Yes, it ignores vx/vy.
-
             if (Globals.gun.frontLocked) {
                 // If front locked, aim matches movement?
                 // logic checks lastMoveY/X.
@@ -474,19 +478,111 @@ export function updateShooting() {
                 fireBullet(0, speed, Math.cos(centerAngle) * speed, Math.sin(centerAngle) * speed, centerAngle);
             }
             else {
-                if (Globals.keys['ArrowUp']) { dirCode = 1; Globals.player.lastShootX = 0; Globals.player.lastShootY = -1; }
-                else if (Globals.keys['ArrowDown']) { dirCode = 3; Globals.player.lastShootX = 0; Globals.player.lastShootY = 1; }
-                else if (Globals.keys['ArrowLeft']) { dirCode = 4; Globals.player.lastShootX = -1; Globals.player.lastShootY = 0; }
-                else if (Globals.keys['ArrowRight']) { dirCode = 2; Globals.player.lastShootX = 1; Globals.player.lastShootY = 0; }
+                const [x, y] = shotVector();
+                Globals.player.lastShootX = x;
+                Globals.player.lastShootY = y;
 
-                // Call unified logic
+                // Call unified logic (0: the direction is the vector)
                 const speed = Globals.gun.Bullet?.speed || 7;
-                fireBullet(dirCode, speed, 0, 0, 0);
+                fireBullet(0, speed, x * speed, y * speed, 0);
             }
 
             Globals.player.lastShot = Date.now();
         }
     }
+}
+
+// Add a bullet's shape, size s, to the current path
+function bulletPath(b, s) {
+    if (b.shape === 'triangle') { Globals.ctx.moveTo(s, 0); Globals.ctx.lineTo(-s, s); Globals.ctx.lineTo(-s, -s); Globals.ctx.closePath(); }
+    else if (b.shape === 'square') Globals.ctx.rect(-s, -s, s * 2, s * 2);
+    else if (b.shape === 'hexagon') {
+        // 6 sides
+        for (let i = 0; i < 6; i++) {
+            const angle = i * Math.PI / 3;
+            const hx = s * Math.cos(angle);
+            const hy = s * Math.sin(angle);
+            if (i === 0) Globals.ctx.moveTo(hx, hy);
+            else Globals.ctx.lineTo(hx, hy);
+        }
+        Globals.ctx.closePath();
+    }
+    else if (b.shape === 'diamond') {
+        // 4 points, rotated square
+        Globals.ctx.moveTo(s, 0);
+        Globals.ctx.lineTo(0, s);
+        Globals.ctx.lineTo(-s, 0);
+        Globals.ctx.lineTo(0, -s);
+        Globals.ctx.closePath();
+    }
+    else if (['pentagon', 'heptagon', 'octagon', 'nonagon', 'decagon'].includes(b.shape)) {
+        const sides = { pentagon: 5, heptagon: 7, octagon: 8, nonagon: 9, decagon: 10 }[b.shape];
+        for (let i = 0; i < sides; i++) {
+            const angle = (i * 2 * Math.PI / sides) - Math.PI / 2; // Start at top
+            const px = s * Math.cos(angle);
+            const py = s * Math.sin(angle);
+            if (i === 0) Globals.ctx.moveTo(px, py);
+            else Globals.ctx.lineTo(px, py);
+        }
+        Globals.ctx.closePath();
+    }
+    else if (b.shape === 'parallelogram') {
+        // Skewed Rectangle
+        Globals.ctx.moveTo(-s, -s / 2);
+        Globals.ctx.lineTo(s / 2, -s / 2);
+        Globals.ctx.lineTo(s, s / 2);
+        Globals.ctx.lineTo(-s / 2, s / 2);
+        Globals.ctx.closePath();
+    }
+    else if (b.shape === 'trapezoid') {
+        // Narrow top, wide bottom
+        Globals.ctx.moveTo(-s / 2, -s / 2);
+        Globals.ctx.lineTo(s / 2, -s / 2);
+        Globals.ctx.lineTo(s, s / 2);
+        Globals.ctx.lineTo(-s, s / 2);
+        Globals.ctx.closePath();
+    }
+    else if (b.shape === 'kite') {
+        // 4 points, long tail
+        Globals.ctx.moveTo(0, -s);
+        Globals.ctx.lineTo(s / 2, 0);
+        Globals.ctx.lineTo(0, s * 1.5);
+        Globals.ctx.lineTo(-s / 2, 0);
+        Globals.ctx.closePath();
+    }
+    else if (b.shape === 'rhombus') {
+        // Basically a diamond but maybe we just treat it same
+        Globals.ctx.moveTo(0, -s);
+        Globals.ctx.lineTo(s * 0.7, 0);
+        Globals.ctx.lineTo(0, s);
+        Globals.ctx.lineTo(-s * 0.7, 0);
+        Globals.ctx.closePath();
+    }
+    else if (b.shape === 'star') {
+        // 5 points
+        const spikes = 5;
+        const outerRadius = s;
+        const innerRadius = s / 2;
+        let rotAngle = Math.PI / 2 * 3;
+        let cx = 0; let cy = 0;
+        let step = Math.PI / spikes;
+
+        Globals.ctx.moveTo(cx, cy - outerRadius);
+        for (let i = 0; i < spikes; i++) {
+            let x = cx + Math.cos(rotAngle) * outerRadius;
+            let y = cy + Math.sin(rotAngle) * outerRadius;
+            Globals.ctx.lineTo(x, y);
+            rotAngle += step;
+
+            x = cx + Math.cos(rotAngle) * innerRadius;
+            y = cy + Math.sin(rotAngle) * innerRadius;
+            Globals.ctx.lineTo(x, y);
+            rotAngle += step;
+        }
+        Globals.ctx.lineTo(cx, cy - outerRadius);
+        Globals.ctx.closePath();
+    }
+    else Globals.ctx.arc(0, 0, s, 0, Math.PI * 2);
 }
 
 export function drawBulletsAndShards() {
@@ -504,96 +600,9 @@ export function drawBulletsAndShards() {
         Globals.ctx.lineWidth = 2;
 
         const s = b.size || 5;
+        drawSides(Globals.ctx, () => bulletPath(b, s), b.colour || 'yellow', Math.min(12, s * 1.5), { hollow: !b.filled });
         Globals.ctx.beginPath();
-        if (b.shape === 'triangle') { Globals.ctx.moveTo(s, 0); Globals.ctx.lineTo(-s, s); Globals.ctx.lineTo(-s, -s); Globals.ctx.closePath(); }
-        else if (b.shape === 'square') Globals.ctx.rect(-s, -s, s * 2, s * 2);
-        else if (b.shape === 'hexagon') {
-            // 6 sides
-            for (let i = 0; i < 6; i++) {
-                const angle = i * Math.PI / 3;
-                const hx = s * Math.cos(angle);
-                const hy = s * Math.sin(angle);
-                if (i === 0) Globals.ctx.moveTo(hx, hy);
-                else Globals.ctx.lineTo(hx, hy);
-            }
-            Globals.ctx.closePath();
-        }
-        else if (b.shape === 'diamond') {
-            // 4 points, rotated square
-            Globals.ctx.moveTo(s, 0);
-            Globals.ctx.lineTo(0, s);
-            Globals.ctx.lineTo(-s, 0);
-            Globals.ctx.lineTo(0, -s);
-            Globals.ctx.closePath();
-        }
-        else if (['pentagon', 'heptagon', 'octagon', 'nonagon', 'decagon'].includes(b.shape)) {
-            const sides = { pentagon: 5, heptagon: 7, octagon: 8, nonagon: 9, decagon: 10 }[b.shape];
-            for (let i = 0; i < sides; i++) {
-                const angle = (i * 2 * Math.PI / sides) - Math.PI / 2; // Start at top
-                const px = s * Math.cos(angle);
-                const py = s * Math.sin(angle);
-                if (i === 0) Globals.ctx.moveTo(px, py);
-                else Globals.ctx.lineTo(px, py);
-            }
-            Globals.ctx.closePath();
-        }
-        else if (b.shape === 'parallelogram') {
-            // Skewed Rectangle
-            Globals.ctx.moveTo(-s, -s / 2);
-            Globals.ctx.lineTo(s / 2, -s / 2);
-            Globals.ctx.lineTo(s, s / 2);
-            Globals.ctx.lineTo(-s / 2, s / 2);
-            Globals.ctx.closePath();
-        }
-        else if (b.shape === 'trapezoid') {
-            // Narrow top, wide bottom
-            Globals.ctx.moveTo(-s / 2, -s / 2);
-            Globals.ctx.lineTo(s / 2, -s / 2);
-            Globals.ctx.lineTo(s, s / 2);
-            Globals.ctx.lineTo(-s, s / 2);
-            Globals.ctx.closePath();
-        }
-        else if (b.shape === 'kite') {
-            // 4 points, long tail
-            Globals.ctx.moveTo(0, -s);
-            Globals.ctx.lineTo(s / 2, 0);
-            Globals.ctx.lineTo(0, s * 1.5);
-            Globals.ctx.lineTo(-s / 2, 0);
-            Globals.ctx.closePath();
-        }
-        else if (b.shape === 'rhombus') {
-            // Basically a diamond but maybe we just treat it same
-            Globals.ctx.moveTo(0, -s);
-            Globals.ctx.lineTo(s * 0.7, 0);
-            Globals.ctx.lineTo(0, s);
-            Globals.ctx.lineTo(-s * 0.7, 0);
-            Globals.ctx.closePath();
-        }
-        else if (b.shape === 'star') {
-            // 5 points
-            const spikes = 5;
-            const outerRadius = s;
-            const innerRadius = s / 2;
-            let rotAngle = Math.PI / 2 * 3;
-            let cx = 0; let cy = 0;
-            let step = Math.PI / spikes;
-
-            Globals.ctx.moveTo(cx, cy - outerRadius);
-            for (let i = 0; i < spikes; i++) {
-                let x = cx + Math.cos(rotAngle) * outerRadius;
-                let y = cy + Math.sin(rotAngle) * outerRadius;
-                Globals.ctx.lineTo(x, y);
-                rotAngle += step;
-
-                x = cx + Math.cos(rotAngle) * innerRadius;
-                y = cy + Math.sin(rotAngle) * innerRadius;
-                Globals.ctx.lineTo(x, y);
-                rotAngle += step;
-            }
-            Globals.ctx.lineTo(cx, cy - outerRadius);
-            Globals.ctx.closePath();
-        }
-        else Globals.ctx.arc(0, 0, s, 0, Math.PI * 2);
+        bulletPath(b, s);
 
         if (b.filled) Globals.ctx.fill();
         else Globals.ctx.stroke();

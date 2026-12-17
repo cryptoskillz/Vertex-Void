@@ -1,11 +1,13 @@
 // Pickups.js - Pickups: ground items, picking them up, gun modifiers, unlock drops, room rewards and currency shards.
 // Moved out of Entities.js unchanged (Dec 2026).
+import { drawSides } from './Glasses.js';
+import { addGunUpgrades } from './Permanence.js';
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText } from './Utils.js';
 import { SFX, fadeIn } from './Audio.js';
 import { JSON_PATHS } from './Constants.js';
-import { gunId, bombId, saveLoadout, saveCheckpoint, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks } from './Persistence.js';
+import { gunId, bombId, saveLoadout, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks } from './Persistence.js';
 
 // Tell the player an item can't be taken: sound, a short shake of the item and a label,
 // so it still reads when sound is off.
@@ -175,6 +177,7 @@ export async function pickupItem(item, index) {
 
         if (Globals.audioCtx.state !== 'suspended' && SFX.coin) SFX.coin();
         removeItem();
+        await giveUnlockedItem(item, details);
         return;
     }
 
@@ -231,7 +234,8 @@ export async function pickupItem(item, index) {
                 });
             }
 
-            Globals.gun = config;
+            config = carryGunMods(Globals.gun, config);
+            Globals.gun = addGunUpgrades(config);
 
             // REFRESH AMMO STATS
             if (Globals.gun.Bullet?.ammo?.active) {
@@ -251,7 +255,6 @@ export async function pickupItem(item, index) {
             // The gun's id comes from its location, so make sure the config carries one
             if (!config.location && location) config.location = location;
             saveLoadout();
-            saveCheckpoint({ onlyMissing: true }); // first gun of the run becomes the checkpoint
             log(`Equipped Gun: ${config.name} (${gunId()})`);
             spawnFloatingText(Globals.player.x, Globals.player.y - 30, config.name.toUpperCase(), config.colour || "gold");
 
@@ -303,7 +306,7 @@ export async function pickupItem(item, index) {
             Globals.bomb = config;
             // The bomb's id comes from its location, so make sure the config carries one
             if (!config.location && location) config.location = location;
-            saveLoadout(); // current only: picking up a bomb mid-run doesn't move the checkpoint
+            saveLoadout();
             // Grant +3 bombs immediately upon getting a new bomb type so player has ammo to test it
             Globals.player.inventory = Globals.player.inventory || {};
             Globals.player.inventory.bombs = (Globals.player.inventory.bombs || 0) + 3;
@@ -338,6 +341,7 @@ export async function pickupItem(item, index) {
                 const applied = applyModifierToGun(Globals.gun, data);
                 log(`Gun modifier applied result: ${applied}`);
                 if (applied) {
+                    (Globals.gun.mods ||= []).push(data.modifiers); // so the next gun gets it too
                     spawnFloatingText(Globals.player.x, Globals.player.y - 40, "+GUN MOD", "#9b59b6");
                     // PERSIST CHANGE
                     saveLoadout();
@@ -452,6 +456,37 @@ export async function pickupItem(item, index) {
         item.pickingUp = false; // Allow retry on error?
         log("Error equipping item");
     }
+}
+
+// An unlock for a gun, bomb, modifier or supplies also hands over the first one there and then
+// (after that it can turn up as a normal drop). The unlock's "json" is the item, or its "item" is.
+async function giveUnlockedItem(item, details) {
+    const path = details.item || (details.json?.startsWith('rewards/items/') ? details.json : null);
+    if (!path) return;
+    try {
+        const res = await fetch(`${JSON_PATHS.ROOT}${path}?t=${Date.now()}`);
+        if (!res.ok) throw new Error(`${path}: ${res.status}`);
+        const data = await res.json();
+        if (!data.location) data.location = path;
+        // On the floor first, so it stays there if you have no room for it (keys full)
+        const gift = { ...item, data, pickingUp: false };
+        Globals.groundItems.push(gift);
+        await pickupItem(gift, "You");
+    } catch (e) {
+        console.error("Failed to hand over the unlocked item:", e);
+    }
+}
+
+// The bullet modifiers you have picked up this run come with you to the next gun. Each gun lists the ones it
+// has (gun.mods, oldest first), so a gun you dropped and pick up again only gets those it missed.
+export function carryGunMods(from, to) {
+    const gun = JSON.parse(JSON.stringify(to)); // not the shared item template
+    const had = (gun.mods ||= []).length;
+    (from?.mods || []).slice(had).forEach(modifiers => {
+        applyModifierToGun(gun, { modifiers });
+        gun.mods.push(modifiers);
+    });
+    return gun;
 }
 
 export function applyModifierToGun(gunObj, modConfig) {
@@ -1164,6 +1199,20 @@ export function drawItems() {
         const itemType = item.type || (item.data && item.data.type);
 
         // Draw Item Base
+        const itemColor = itemType === 'gun' || itemType === 'health' || itemType === 'heart' ? '#e74c3c'
+            : itemType === 'bomb' ? (item.data?.colour || item.data?.color || '#f1c40f')
+                : itemType === 'ammo' ? '#2ecc71' : itemType === 'unlock' ? '#f1c40f'
+                    : getItemTypeColor(itemType, item.data) || item.color || '#95a5a6';
+        drawSides(Globals.ctx, c => {
+            if (itemType === 'bomb') c.arc(0, 0, size / 2, 0, Math.PI * 2);
+            else if (itemType === 'health' || itemType === 'heart') {
+                c.moveTo(0, size / 3);
+                c.arc(-size / 4, -size / 6, size / 4, Math.PI, 0);
+                c.arc(size / 4, -size / 6, size / 4, Math.PI, 0);
+                c.lineTo(0, size / 2);
+            } else if (itemType === 'ammo') c.rect(-size / 3, -size / 2, size / 1.5, size);
+            else c.rect(-size / 2, -size / 2, size, size);
+        }, itemColor, 10);
         if (itemType === 'gun') {
             Globals.ctx.fillStyle = '#e74c3c'; // Redish
             Globals.ctx.fillRect(-size / 2, -size / 2, size, size);
@@ -1196,6 +1245,7 @@ export function drawItems() {
             Globals.ctx.lineWidth = 2;
             Globals.ctx.strokeRect(-size / 2, -size / 2, size, size);
             Globals.ctx.fillStyle = 'black';
+            Globals.ctx.font = '10px monospace'; // or it takes the size of whatever text was drawn last
             Globals.ctx.textAlign = 'center';
             Globals.ctx.fillText("U", 0, 4);
         } else {

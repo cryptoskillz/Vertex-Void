@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 const { openGame, loadLevel } = require('./helpers');
 
 test.describe('Level generation', () => {
-    for (const level of [4, 5, 6]) {
+    for (const level of [4, 5, 6, 7, 8, 10]) {
         test(`Level ${level}: the boss is always reachable without keys`, async ({ page }) => {
             await openGame(page);
             await loadLevel(page, level);

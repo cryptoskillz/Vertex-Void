@@ -31,5 +31,32 @@
     "specialrooms": [
         ""
     ],
-    "secretrooms": []
+    "secretrooms": [
+        "json/rooms/secret/stash/room.json"
+    ],
+    "roomSizes": [
+        [600, 450],
+        [600, 600],
+        [700, 500],
+        [900, 600],
+        [900, 700]
+    ],
+    "layouts": [
+        "pillars",
+        "crates",
+        "lshape"
+    ],
+    "layoutChance": 0.5,
+    "narration": {
+        "intro": [
+            "these ones can talk now.",
+            "listen to them, if you like."
+        ],
+        "outro": [
+            "how many was that?"
+        ],
+        "player": {
+            "onKill": "They talk a lot."
+        }
+    }
 }

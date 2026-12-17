@@ -3,25 +3,6 @@
     "description": "This is a harder room with more enemies.",
     "hardness": 3,
     "keyBonus": 1.0,
-    "speedGoal": 10000,
-    "item": {
-        "common": {
-            "count": 1,
-            "dropChance": 1
-        },
-        "uncommon": {
-            "count": 1,
-            "dropChance": 0
-        },
-        "rare": {
-            "count": 1,
-            "dropChance": 0
-        },
-        "legendary": {
-            "count": 1,
-            "dropChance": 0
-        }
-    },
     "doors": {
         "top": {
             "locked": 1,

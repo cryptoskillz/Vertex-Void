@@ -1,0 +1,87 @@
+{
+    "name": "Crazy Rooms",
+    "description": "The walls are tired of you",
+    "NoRooms": 10,
+    "music": "assets/music/level_06.mp3",
+    "startRoom": "json/rooms/special/start/room.json",
+    "bossRoom": "json/rooms/bosses/boss8/room.json",
+    "trophyRoom": {
+        "active": true,
+        "room": "json/rooms/secret/trophy/room.json"
+    },
+    "homeRoom": {
+        "active": true,
+        "room": "json/rooms/secret/home/room.json"
+    },
+    "matrixRoom": {
+        "active": true,
+        "room": "json/rooms/secret/matrix/room.json"
+    },
+    "shop": {
+        "active": true,
+        "room": "json/rooms/shops/shop_1/room.json"
+    },
+    "upgradeRoom": {
+        "room": "json/rooms/special/upgrade/room.json"
+    },
+    "availablerooms": [
+        "json/rooms/normal/1_angry_tank/room.json",
+        "json/rooms/normal/2_gun_room_1/room.json",
+        "json/rooms/normal/3_easy_room_1/room.json",
+        "json/rooms/normal/4_easy_room_2/room.json",
+        "json/rooms/normal/5_hard_room_1/room.json",
+        "json/rooms/normal/6_lots_of_turrets/room.json",
+        "json/rooms/normal/7_fast_room_1/room.json",
+        "json/rooms/normal/8_treasure_room_1/room.json",
+        "json/rooms/normal/9_very_hard_room_1/room.json",
+        "json/rooms/normal/10_1_big_enemy/room.json",
+        "json/rooms/normal/11_1_big_enemy_and_friends/room.json",
+        "json/rooms/normal/12_gauntlet/room.json",
+        "json/rooms/normal/13_rush/room.json"
+    ],
+    "specialrooms": [
+        ""
+    ],
+    "secretrooms": [
+        "json/rooms/secret/stash/room.json"
+    ],
+    "roomSizes": [
+        [600, 450],
+        [600, 600],
+        [700, 500],
+        [900, 600],
+        [900, 700]
+    ],
+    "layouts": [
+        "pillars",
+        "crates",
+        "lshape",
+        "cross",
+        "ring",
+        "pits",
+        "spikes",
+        "bunker"
+    ],
+    "layoutChance": 0.5,
+    "modifiers": [
+        "backwards",
+        "squeeze",
+        "large",
+        "rotate",
+        "spiral",
+        "dizzy",
+        "wobble"
+    ],
+    "modifierChance": 1,
+    "narration": {
+        "intro": [
+            "the walls are tired of you."
+        ],
+        "outro": [
+            "nothing here is built to hold you. only to wear you down."
+        ],
+        "player": {
+            "intro": "The walls can join the queue."
+        }
+    }
+}

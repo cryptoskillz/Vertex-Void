@@ -181,6 +181,86 @@
             "x": 350,
             "y": 150,
             "action": "upgrade"
+        },
+        "switch 9": {
+            "name": "Homing Bullets",
+            "permanence": true,
+            "shard": "red",
+            "colour": "#8e44ad",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 1000,
+            "amountSpent": 0,
+            "maxAllowed": 1,
+            "item": null,
+            "modify": {
+                "type": "gun",
+                "attr": "homing",
+                "value": true
+            },
+            "x": 100,
+            "y": 450,
+            "action": "upgrade"
+        },
+        "switch 10": {
+            "name": "Pierce Bullets",
+            "permanence": true,
+            "shard": "red",
+            "colour": "#8e44ad",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 1000,
+            "amountSpent": 0,
+            "maxAllowed": 1,
+            "item": null,
+            "modify": {
+                "type": "gun",
+                "attr": "pierce",
+                "value": true
+            },
+            "x": 260,
+            "y": 450,
+            "action": "upgrade"
+        },
+        "switch 11": {
+            "name": "Bounce Bullets",
+            "permanence": true,
+            "shard": "red",
+            "colour": "#8e44ad",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 1000,
+            "amountSpent": 0,
+            "maxAllowed": 1,
+            "item": null,
+            "modify": {
+                "type": "gun",
+                "attr": "wallBounce",
+                "value": true
+            },
+            "x": 540,
+            "y": 450,
+            "action": "upgrade"
+        },
+        "switch 12": {
+            "name": "Explode Bullets",
+            "permanence": true,
+            "shard": "red",
+            "colour": "#8e44ad",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 1000,
+            "amountSpent": 0,
+            "maxAllowed": 1,
+            "item": null,
+            "modify": {
+                "type": "gun",
+                "attr": "Explode.active",
+                "value": true
+            },
+            "x": 700,
+            "y": 450,
+            "action": "upgrade"
         }
     },
     "chests": {},

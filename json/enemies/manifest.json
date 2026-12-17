@@ -2,11 +2,14 @@
     "enemies": [
         "grunt",
         "tank",
+        "gauntlet",
         "bosses/boss2",
         "bosses/boss3",
         "bosses/boss4",
         "bosses/boss5",
         "bosses/boss6",
+        "bosses/boss8",
+        "bosses/boss10",
         "special/ghost"
     ]
 }

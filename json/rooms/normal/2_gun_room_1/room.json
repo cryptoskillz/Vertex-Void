@@ -1,27 +1,8 @@
 {
     "name": "Gun Room 1",
     "description": "They have guns now!",
-    "hardness": 5,
+    "hardness": 7,
     "keyBonus": 0.1,
-    "speedGoal": 1000,
-    "item": {
-        "common": {
-            "count": 1,
-            "dropChance": 0.1
-        },
-        "uncommon": {
-            "count": 1,
-            "dropChance": 0.2
-        },
-        "rare": {
-            "count": 1,
-            "dropChance": 0.25
-        },
-        "legendary": {
-            "count": 1,
-            "dropChance": 0
-        }
-    },
     "doors": {
         "top": {
             "locked": 1,

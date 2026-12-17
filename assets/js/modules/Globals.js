@@ -85,6 +85,7 @@ export const Globals = {
     groundItems: [],
     chests: [],
     floatingTexts: [],
+    spaceHeld: false, // Space is physically down (keys.Space is cleared by whatever uses it)
     debugLogs: [],
 
     // Weapon Configs (Runtime)
@@ -107,6 +108,8 @@ export const Globals = {
     goldenPath: [],
     goldenPathIndex: 0,
     goldenPathFailed: false,
+    roomTurn: 0, // degrees the room is turned by on screen
+    wrongTurns: 0, // wrong doors taken in this maze
     bossCoord: null,
 
     // Logic Flags
@@ -199,7 +202,7 @@ export const Globals = {
             this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         }
 
-        const ids = ['welcome', 'overlay'];
+        const ids = ['welcome', 'overlay', 'perfect']; // perfect: the big banner (key bonus, ghost bonus, rush waves)
         /*
                 const ids = ['welcome', 'hp', 'keys', 'room', 'overlay', , 'ui', 'perfect',
                     'stats', 'perfect-count', 'nodamage-count', 'shooter-count',

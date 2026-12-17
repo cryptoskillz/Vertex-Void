@@ -3,6 +3,7 @@
     "description": "Unlocks 5 keys for start",
     "unlock": "add5keys",
     "json": "game.json",
+    "item": "rewards/items/inventory/add5keys.json",
     "attr": "inventory.keys",
     "value": 5,
     "spawnable": true,

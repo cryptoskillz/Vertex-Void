@@ -1,0 +1,50 @@
+{
+    "name": "Boss Room 10",
+    "description": "More than meets the eye",
+    "keyBonus": 1,
+    "speedGoal": 60000,
+    "item": {
+        "common": {
+            "count": 1,
+            "dropChance": 0
+        },
+        "uncommon": {
+            "count": 1,
+            "dropChance": 0.5
+        },
+        "rare": {
+            "count": 1,
+            "dropChance": 0.5
+        },
+        "legendary": {
+            "count": 1,
+            "dropChance": 0.5
+        },
+        "special": []
+    },
+    "isBoss": true,
+    "boss": "json/enemies/bosses/boss10.json",
+    "enemies": [],
+    "doors": {},
+    "width": 800,
+    "height": 600,
+    "unlocks": [
+        "/game/modes/permanence"
+    ],
+    "unlockItem": {
+        "active": true,
+        "count": 1,
+        "unlockChance": 1,
+        "rarity": {
+            "common": true,
+            "uncommon": true,
+            "rare": true,
+            "epic": false,
+            "legendary": true
+        }
+    },
+    "nextLevel": "json/levels/4.json",
+    "welcomeScreen": false,
+    "completedItMate": true,
+    "hardness": 10
+}

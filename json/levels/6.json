@@ -3,7 +3,7 @@
     "type": "maze",
     "description": "It's amazing",
     "NoRooms": 15,
-    "music": "assets/music/level_06.mp3",
+    "music": "assets/music/74.mp3",
     "startRoom": "json/rooms/special/start/room.json",
     "bossRoom": "json/rooms/bosses/boss6/room.json",
     "trophyRoom": {
@@ -36,9 +36,51 @@
         "json/rooms/normal/8_treasure_room_1/room.json",
         "json/rooms/normal/9_very_hard_room_1/room.json",
         "json/rooms/normal/10_1_big_enemy/room.json",
-        "json/rooms/normal/11_1_big_enemy_and_friends/room.json"
+        "json/rooms/normal/11_1_big_enemy_and_friends/room.json",
+        "json/rooms/normal/12_gauntlet/room.json",
+        "json/rooms/normal/13_rush/room.json"
     ],
     "specialrooms": [
         ""
-    ]
+    ],
+    "secretrooms": [
+        "json/rooms/secret/stash/room.json"
+    ],
+    "roomSizes": [
+        [600, 450],
+        [600, 600],
+        [700, 500],
+        [900, 600],
+        [900, 700]
+    ],
+    "layouts": [
+        "pillars",
+        "crates",
+        "lshape",
+        "cross",
+        "ring",
+        "pits",
+        "spikes",
+        "bunker"
+    ],
+    "layoutChance": 0.7,
+    "modifiers": [
+        "backwards",
+        "squeeze",
+        "large",
+        "wobble"
+    ],
+    "modifierChance": 0.2,
+    "narration": {
+        "intro": [
+            "you've been here before.",
+            "you'll be here again."
+        ],
+        "outro": [
+            "round and round. that's the point."
+        ],
+        "player": {
+            "intro": "Deja vu. Cute."
+        }
+    }
 }

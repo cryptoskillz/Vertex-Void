@@ -8,5 +8,17 @@
     "availablerooms": [],
     "specialrooms": [
         ""
-    ]
+    ],
+    "narration": {
+        "intro": [
+            "find the secrets.",
+            "you were always good at hiding things."
+        ],
+        "outro": [
+            "keep going. it only gets louder."
+        ],
+        "player": {
+            "intro": "Was I?"
+        }
+    }
 }

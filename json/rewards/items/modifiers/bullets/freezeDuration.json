@@ -10,7 +10,7 @@
     "type": "modifier",
     "modify": "gun",
     "modifiers": {
-        "freezeDuration": "+0.1"
+        "freezeDuration": "+100"
     },
     "starter": false,
     "special": false,

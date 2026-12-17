@@ -12,7 +12,11 @@ export const EVENTS = {
     PLAYER_HURT: 'playerHurt',        // { amount, hp }
     PLAYER_DIED: 'playerDied',        // {}
     GHOST_APPEARED: 'ghostAppeared',  // { x, y }
+    GHOST_NEAR: 'ghostNear',          // {}                      she appears in a few seconds
     ITEM_PICKED_UP: 'itemPickedUp',   // { item }  item config (type, name, location...)
+    KEY_NEEDED: 'keyNeeded',          // {}                      pushing at a key door without a key (every frame)
+    MAP_GIVEN: 'mapGiven',            // {}                      lost in a maze often enough to get the minimap
+    GIFT: 'gift',                     // { kind }                the Keeper left a 'key' or a 'bomb'
     LEVEL_COMPLETE: 'levelComplete',  // { level }
     GAME_OVER: 'gameOver',            // {}
     GAME_WON: 'gameWon',              // {}

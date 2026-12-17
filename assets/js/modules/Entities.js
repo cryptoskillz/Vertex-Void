@@ -1,11 +1,14 @@
+import { boxSides, drawSides } from './Glasses.js';
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText, triggerSpeech } from './Utils.js';
 import { SFX } from './Audio.js';
 import { STATES, BOUNDARY, DOOR_SIZE } from './Constants.js';
-import { saveLoadout, saveCheckpoint, restoreCheckpoint, Save, KEYS } from './Persistence.js';
+import { saveLoadout, forgetRun, Save, KEYS } from './Persistence.js';
 import { updateUI, showCredits, saveGameStats } from './UI.js';
 import { pickupItem, calculateShardDrop } from './Pickups.js';
+import { isBlocked as obstacleBlocks } from './Obstacles.js';
+import { aimVector, moveVector } from './RoomModifiers.js';
 
 
 // Entities.js used to hold everything below as well. Those parts now live in their own
@@ -183,7 +186,7 @@ export function updateUse() {
             SFX.doorUnlocked();
         } else {
             log("Door is locked - no keys");
-            spawnFloatingText(Globals.player.x, Globals.player.y - 40, "Locked (Need Key)", "red");
+            spawnFloatingText(Globals.player.x, Globals.player.y - 40, "No House Key!", "red");
             SFX.doorLocked();
         }
         return;
@@ -197,7 +200,7 @@ export function updateUse() {
             SFX.doorUnlocked();
         } else {
             log("Door is locked - no keys");
-            spawnFloatingText(Globals.player.x, Globals.player.y - 40, "Locked (Need Key)", "red");
+            spawnFloatingText(Globals.player.x, Globals.player.y - 40, "No Matrix Key!", "red");
             SFX.doorLocked();
         }
         return;
@@ -208,9 +211,9 @@ export function updateUse() {
 }
 
 export function updateRestart() {
-    // --- 1. RESTART (Key R) ---
+    // --- 1. RESTART (Key 0) ---
     // User requested 'r' to restart (keep items if in debug mode)
-    if (Globals.keys['KeyR']) {
+    if (Globals.keys['Digit0']) {
         // Debounce? initGame handles debounce via isInitializing
         // check debug mode
         // Is DEBUG_WINDOW_ENABLED global or in Globals?
@@ -229,12 +232,12 @@ export function updateRestart() {
             const ghost = Globals.enemies.find(e => e.type === 'ghost');
             if (ghost) {
                 //pick the ghost lore from ghost restart
-                if (Globals.keys['KeyN']) {
+                if (Globals.keys['Digit9']) {
                     const ghostLore = Globals.speechData.types?.ghost_restart || ["You cannot escape me!!"];
                     const ghostLine = ghostLore[Math.floor(Math.random() * ghostLore.length)];
                     triggerSpeech(ghost, "ghost_restart", ghostLine, true);
                 }
-                if (Globals.keys['KeyR']) {
+                if (Globals.keys['Digit0']) {
                     const ghostLore = Globals.speechData.types?.ghost_newgame || ["Now New world for you!"];
                     const ghostLine = ghostLore[Math.floor(Math.random() * ghostLore.length)];
                     triggerSpeech(ghost, "ghost_newgame", ghostLine, true);
@@ -250,7 +253,7 @@ export function updateRestart() {
             SFX.restart();
 
         }
-        Globals.keys['KeyR'] = false; // consume key
+        Globals.keys['Digit0'] = false; // consume key
     }
 
     // Check for Space Bar interaction (Key Unlock)
@@ -424,13 +427,12 @@ function proceedLevelComplete() {
     // 1. Always go to welcome screen
     if (hasNextLevel && welcomeScreen === true && completedItMate === false) {
         log("Level Complete. Returning to Welcome Screen. Pending Next Level:", nextLevel);
-        // Save the loadout and make it the new checkpoint (the welcome screen resets to the checkpoint)
+        // The loadout carries on past the welcome screen
         saveLoadout();
-        saveCheckpoint();
         Save.set(KEYS.TRANSITION, 'true');
         Save.set(KEYS.CURRENT_LEVEL, nextLevel);
         Save.set(KEYS.PLAYER_STATE, Globals.player);
-        if (Globals.goToWelcome) Globals.goToWelcome();
+        if (Globals.goToWelcome) Globals.goToWelcome(true);
         return;
     }
 
@@ -446,10 +448,14 @@ function proceedLevelComplete() {
             Save.set(KEYS.BEST_RUN_TIME, duration);
         }
         Save.set(KEYS.NUMBER_OF_RUNS, Globals.NumberOfRuns);
+        Globals.gameBeatCount++;
+        Globals.gameBeatSessionCount++;
+        saveGameStats();
+        emit(EVENTS.GAME_WON);
 
         // RESTORE BASE WEAPONS ON GAME COMPLETE
         // So a new game inherits standard defaults (e.g. from Level 2) instead of endgame loadouts
-        restoreCheckpoint();
+        forgetRun();
 
         Save.remove(KEYS.PLAYER_STATE);
         Globals.gun = {};
@@ -664,15 +670,8 @@ export function updateMovementAndDoors(doors, roomLocked) {
     }
 
     // --- 4. MOVEMENT & DOOR COLLISION ---
-    const moveKeys = { "KeyW": [0, -1, 'top'], "KeyS": [0, 1, 'bottom'], "KeyA": [-1, 0, 'left'], "KeyD": [1, 0, 'right'] };
-
     // TRACK INPUT VECTOR for Diagonals
-    let inputDx = 0;
-    let inputDy = 0;
-    if (Globals.keys['KeyW']) inputDy -= 1;
-    if (Globals.keys['KeyS']) inputDy += 1;
-    if (Globals.keys['KeyA']) inputDx -= 1;
-    if (Globals.keys['KeyD']) inputDx += 1;
+    const [inputDx, inputDy] = moveVector();
 
     // Update last move only if there is input
     if (inputDx !== 0 || inputDy !== 0) {
@@ -680,8 +679,9 @@ export function updateMovementAndDoors(doors, roomLocked) {
         Globals.player.lastMoveY = inputDy;
     }
 
-    for (let [key, [dx, dy, dir]] of Object.entries(moveKeys)) {
-        if (Globals.keys[key]) {
+    // Up or down first, then left or right
+    for (const [dx, dy, dir] of [[0, inputDy, inputDy < 0 ? 'top' : 'bottom'], [inputDx, 0, inputDx < 0 ? 'left' : 'right']]) {
+        if (dx || dy) {
             // player.lastMoveX = dx; player.lastMoveY = dy; // REMOVED: Managed by vector above
             const door = doors[dir] || { active: 0, locked: 0, hidden: 0 };
 
@@ -724,6 +724,9 @@ export function updateMovementAndDoors(doors, roomLocked) {
                         collided = true;
                     }
                 }
+
+                // Room obstacles (walls, crates)
+                if (obstacleBlocks(nextX, Globals.player.y, Globals.player.size, 'player')) collided = true;
 
                 Globals.bombs.forEach(b => {
                     if (b.solid && !b.exploding) {
@@ -779,6 +782,9 @@ export function updateMovementAndDoors(doors, roomLocked) {
                         collided = true;
                     }
                 }
+
+                // Room obstacles (walls, crates)
+                if (obstacleBlocks(Globals.player.x, nextY, Globals.player.size, 'player')) collided = true;
 
                 // Bomb Collision (Vertical)
                 Globals.bombs.forEach(b => {
@@ -842,6 +848,7 @@ export function drawPlayer() {
             Globals.ctx.save();
             Globals.ctx.translate(Globals.player.x, Globals.player.y);
             Globals.ctx.rotate(angle);
+            boxSides(Globals.ctx, 0, -4, Globals.player.size + 10, 8, color, 10);
             Globals.ctx.fillStyle = color;
             Globals.ctx.fillRect(0, -4, Globals.player.size + 10, 8); // Extend 10px beyond center
             Globals.ctx.restore();
@@ -849,14 +856,8 @@ export function drawPlayer() {
 
         // 1. Main Barrel (Based on Last Shooting Direction, then Movement)
         let aimAngle = 0;
-        let shootX = 0;
-        let shootY = 0;
-
         // Check Input (Real-time override)
-        if (Globals.keys['ArrowUp']) shootY = -1;
-        if (Globals.keys['ArrowDown']) shootY = 1;
-        if (Globals.keys['ArrowLeft']) shootX = -1;
-        if (Globals.keys['ArrowRight']) shootX = 1;
+        const [shootX, shootY] = aimVector();
 
         if (shootX !== 0 || shootY !== 0) {
             aimAngle = Math.atan2(shootY, shootX);
@@ -904,6 +905,13 @@ export function drawPlayer() {
 
     const isInv = Globals.player.invuln || now < (Globals.player.invulnUntil || 0);
     Globals.ctx.fillStyle = isInv ? (Globals.player.invulColour || 'rgba(255,255,255,0.7)') : (Globals.player.colour || '#5dade2');
+
+    drawSides(Globals.ctx, c => {
+        const { x, y, size, shape } = Globals.player;
+        if (shape === 'square') c.rect(x - size, y - size, size * 2, size * 2);
+        else if (shape === 'triangle') { c.moveTo(x, y - size); c.lineTo(x + size, y + size); c.lineTo(x - size, y + size); }
+        else c.arc(x, y, size, 0, Math.PI * 2);
+    }, Globals.player.colour || '#5dade2');
 
     Globals.ctx.beginPath();
     if (Globals.player.shape === 'square') {

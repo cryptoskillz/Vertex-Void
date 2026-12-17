@@ -1,0 +1,93 @@
+{
+    "type": "boss",
+    "name": "The Transformer",
+    "description": "Take it apart.",
+    "hp": 40,
+    "alwaysAngry": false,
+    "angryAfterHit": 0,
+    "angryTime": 5000,
+    "damage": 2,
+    "knockback": 100,
+    "shake": 2,
+    "speed": 0.8,
+    "size": 40,
+    "color": "#7f8c8d",
+    "hitColor": "#ffffff",
+    "deathType": "fadeaway",
+    "deathDuration": 30,
+    "shape": "square",
+    "gun": "",
+    "solid": true,
+    "moveType": {
+        "type": "track",
+        "x": 0,
+        "y": 0
+    },
+    "special": true,
+    "indestructible": true,
+    "transformShape": "diamond",
+    "transformColor": "#c0392b",
+    "limbs": [
+        {
+            "part": "head",
+            "x": 0,
+            "y": -62,
+            "shape": "circle",
+            "size": 22,
+            "hp": 12,
+            "color": "#3498db",
+            "gun": "json/rewards/items/guns/enemy/peashooter.json",
+            "damage": 1
+        },
+        {
+            "part": "arm",
+            "x": -62,
+            "y": -5,
+            "shape": "rectangle",
+            "w": 24,
+            "h": 70,
+            "size": 26,
+            "hp": 12,
+            "color": "#2980b9",
+            "gun": "json/rewards/items/guns/enemy/peashooter.json",
+            "damage": 1
+        },
+        {
+            "part": "arm",
+            "x": 62,
+            "y": -5,
+            "shape": "rectangle",
+            "w": 24,
+            "h": 70,
+            "size": 26,
+            "hp": 12,
+            "color": "#2980b9",
+            "gun": "json/rewards/items/guns/enemy/peashooter.json",
+            "damage": 1
+        },
+        {
+            "part": "leg",
+            "x": -22,
+            "y": 72,
+            "shape": "rectangle",
+            "w": 24,
+            "h": 64,
+            "size": 24,
+            "hp": 12,
+            "color": "#34495e",
+            "damage": 1
+        },
+        {
+            "part": "leg",
+            "x": 22,
+            "y": 72,
+            "shape": "rectangle",
+            "w": 24,
+            "h": 64,
+            "size": 24,
+            "hp": 12,
+            "color": "#34495e",
+            "damage": 1
+        }
+    ]
+}

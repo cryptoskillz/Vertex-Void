@@ -13,9 +13,10 @@ A web-based roguelike dungeon crawler built with JavaScript. Explore procedurall
 | **Interact / Item** | `Spacebar` (Pick up items, enter doors) |
 | **Place Bomb** | `B` |
 | **Pause Game** | `P` |
-| **Toggle Music** | `0` (Zero) |
-| **Toggle SFX** | `9` |
-| **Restart (Soft)** | `R` (Game Over / Win screen) |
+| **Toggle Music** | `7` |
+| **Toggle SFX** | `8` |
+| **New Run** | `9` (play, pause, game over) |
+| **Restart (Soft)** | `0` (play, pause, game over) |
 | **Main Menu** | `M` (Game Over / Win screen) |
 | **New Game (Hard Reset)** | `N` (Main Menu) |
 

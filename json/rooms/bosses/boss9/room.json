@@ -1,0 +1,132 @@
+{
+    "name": "Boss Room 9",
+    "description": "One after the other",
+    "keyBonus": 1,
+    "speedGoal": 60000,
+    "item": {
+        "common": {
+            "count": 1,
+            "dropChance": 0
+        },
+        "uncommon": {
+            "count": 1,
+            "dropChance": 0.5
+        },
+        "rare": {
+            "count": 1,
+            "dropChance": 0.5
+        },
+        "legendary": {
+            "count": 1,
+            "dropChance": 0.5
+        },
+        "special": []
+    },
+    "isBoss": true,
+    "enemies": [],
+    "doors": {},
+    "width": 800,
+    "height": 600,
+    "unlocks": [],
+    "unlockItem": {
+        "active": true,
+        "count": 1,
+        "unlockChance": 1,
+        "rarity": {
+            "common": true,
+            "uncommon": true,
+            "rare": true,
+            "epic": false,
+            "legendary": true
+        }
+    },
+    "nextLevel": "json/levels/10.json",
+    "welcomeScreen": false,
+    "completedItMate": false,
+    "hardness": 9,
+    "rush": {
+        "delay": 2000,
+        "waves": [
+            [
+                {
+                    "type": "boss2",
+                    "count": 1,
+                    "moveType": {
+                        "x": 400,
+                        "y": 130
+                    },
+                    "modifiers": {
+                        "hp": 20,
+                        "speed": 1
+                    }
+                }
+            ],
+            [
+                {
+                    "type": "boss3",
+                    "count": 1,
+                    "moveType": {
+                        "x": 400,
+                        "y": 130
+                    },
+                    "modifiers": {
+                        "hp": 20
+                    }
+                }
+            ],
+            [
+                {
+                    "type": "boss4",
+                    "count": 1,
+                    "moveType": {
+                        "x": 400,
+                        "y": 130
+                    },
+                    "modifiers": {
+                        "hp": 25,
+                        "speed": 1
+                    }
+                }
+            ],
+            [
+                {
+                    "type": "boss5",
+                    "count": 1,
+                    "moveType": {
+                        "x": 400,
+                        "y": 130
+                    },
+                    "modifiers": {
+                        "hp": 30
+                    }
+                }
+            ],
+            [
+                {
+                    "type": "boss6",
+                    "count": 1,
+                    "moveType": {
+                        "x": 400,
+                        "y": 130
+                    },
+                    "modifiers": {
+                        "hp": 35
+                    }
+                }
+            ],
+            [
+                {
+                    "type": "boss8",
+                    "count": 1,
+                    "moveType": {
+                        "x": 400,
+                        "y": 130
+                    },
+                    "modifiers": {
+                        "hp": 40
+                    }
+                }
+            ]
+        ]
+    }
+}

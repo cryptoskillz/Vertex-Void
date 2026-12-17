@@ -325,6 +325,7 @@ canvas {
     pointer-events: none;
     text-transform: uppercase;
     letter-spacing: 5px;
+    white-space: nowrap;
 }
 
 /* --- POLISHED WELCOME SCREEN --- */
@@ -423,4 +424,20 @@ canvas {
         transform: translate(-50%, -50%) scale(1);
         opacity: 1;
     }
+}
+/* The Keeper's lines (Narrator.js): above everything, the loading screen included */
+#narrator {
+    display: none;
+    position: fixed;
+    left: 50%;
+    bottom: 7%;
+    transform: translateX(-50%);
+    max-width: 90vw;
+    padding: 6px 14px;
+    background: rgba(0, 0, 0, 0.65);
+    color: #ecf0f1;
+    font-size: 20px;
+    text-align: center;
+    pointer-events: none;
+    z-index: 10001;
 }

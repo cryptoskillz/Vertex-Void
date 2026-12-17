@@ -1,0 +1,47 @@
+{
+    "name": "Boss Room 8",
+    "description": "It holds the place together",
+    "keyBonus": 1,
+    "speedGoal": 10000,
+    "item": {
+        "common": {
+            "count": 1,
+            "dropChance": 0
+        },
+        "uncommon": {
+            "count": 1,
+            "dropChance": 0.5
+        },
+        "rare": {
+            "count": 1,
+            "dropChance": 0.5
+        },
+        "legendary": {
+            "count": 1,
+            "dropChance": 0.5
+        },
+        "special": []
+    },
+    "isBoss": true,
+    "boss": "json/enemies/bosses/boss8.json",
+    "enemies": [],
+    "doors": {},
+    "width": 800,
+    "height": 600,
+    "unlocks": [],
+    "unlockItem": {
+        "active": true,
+        "count": 1,
+        "unlockChance": 1,
+        "rarity": {
+            "common": true,
+            "uncommon": true,
+            "rare": true,
+            "epic": false,
+            "legendary": true
+        }
+    },
+    "nextLevel": "json/levels/9.json",
+    "welcomeScreen": false,
+    "completedItMate": false
+}

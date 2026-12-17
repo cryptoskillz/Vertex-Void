@@ -1,6 +1,6 @@
 {
     "type": "boss",
-    "name": "The Final Boss!",
+    "name": "Deja Vu",
     "description": "The big badder.",
     "hp": 20,
     "alwaysAngry": false,

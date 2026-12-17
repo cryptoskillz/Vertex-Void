@@ -1,27 +1,8 @@
 {
     "name": "Lots of Turrets",
     "description": "There are a lot of turrets in this room.",
-    "hardness": 4,
+    "hardness": 6,
     "keyBonus": 1.0,
-    "speedGoal": 10000,
-    "item": {
-        "common": {
-            "count": 1,
-            "dropChance": 0
-        },
-        "uncommon": {
-            "count": 1,
-            "dropChance": 1
-        },
-        "rare": {
-            "count": 1,
-            "dropChance": 0
-        },
-        "legendary": {
-            "count": 1,
-            "dropChance": 0
-        }
-    },
     "doors": {
         "top": {
             "locked": 1,

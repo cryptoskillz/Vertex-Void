@@ -7,13 +7,16 @@ import { handleGlobalInputs } from './Input.js';
 import { updateUI, updateWelcomeScreen, showLevelTitle, updateFloatingTexts, getGameStats, updateGameStats, loadGameStats, resetSessionStats, saveGameStats } from './UI.js';
 import { renderDebugForm, updateDebugEditor } from './Debug.js';
 import { generateLevel } from './Level.js';
-import { resolveLoadout, applyLoadout, saveLoadout, saveCheckpoint, restoreCheckpoint, gunId, bombId, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, getUpgrades, hardReset } from './Persistence.js';
+import { resolveLoadout, applyLoadout, saveLoadout, forgetRun, startingIds, gunId, bombId, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, getUpgrades, hardReset } from './Persistence.js';
 import { spawnEnemies, updateEnemies, updateBulletsAndShards, spawnRoomRewards, updateBombDropping, updateMovementAndDoors, updateItems, updateRemoteDetonation, updateBombInteraction, updateUse, checkRemoteExplosions, updateBombsPhysics, updateShooting, updateShield, updatePortal, updateGhost } from './Entities.js';
 import { spawnChests, updateChests } from './Chests.js';
-import { spawnSwitches, updateSwitches } from './Switches.js';
+import { spawnSwitches, updateSwitches, onUpgradeSwitch } from './Switches.js';
 import { draw } from './Render.js';
+import { isChase } from './Chase.js';
 import { updateRoomTransitions, isRoomLocked, updateRoomLock } from './Rooms.js';
 import { handleUnlocks, saveUnlockOverride } from './Unlocks.js';
+import { updateObstacles } from './Obstacles.js';
+import { updateModifier, endModifier } from './ModifierEffects.js';
 
 // Placeholders for functions to be appended
 // Prevent accidental tab closure
@@ -225,6 +228,9 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
     Globals.ghostKilled = false;
     Globals.foundUnlocks = []; // Reset found unlocks
     Globals.ghostEntry = null;    // Reset Ghost Entry State
+    endModifier();                // Player size, squeeze room walls
+    Globals.roomShrinkSize = 0;   // Walls the ghost closed in go back out
+    Globals.floatingTexts = [];
     Globals.roomFreezeUntil = 0;  // Reset Freeze Timer
     Globals.bossKilled = false;   // Reset Boss Kill State
     Globals.visitedRooms = {};
@@ -281,7 +287,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         // --- CAPTURE UPGRADE ROOM UNLOCK STATE ---
         // Save the global toggle before level configs overwrite the 'upgradeRoom' property with object definitions
         Globals.isUpgradeUnlocked = gData.upgradeRoom === true ||
-            getUnlockedIds().includes('upgradeRoom') ||
+            getUnlockedIds().some(id => id === 'upgradeRoom' || id === 'game/rooms/upgrade') || // (a boss drop saves its path)
             (getUnlocks()['game.json']?.upgradeRoom === true);
 
         // 3. Load Level Specific Data
@@ -313,7 +319,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
                 const url = `${JSON_PATHS.ROOT}${normalized}`;
                 const levelRes = await fetch(`${url}?t=${Date.now()}`);
                 if (levelRes.ok) {
-                    // Update Persistence so Restart (R) uses this level
+                    // Update Persistence so Restart (0) uses this level
                     Save.set(KEYS.CURRENT_LEVEL, levelFile);
 
 
@@ -367,6 +373,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         if (Globals.gameData.debug) {
             DEBUG_FLAGS.START_BOSS = Globals.gameData.debug.startBoss ?? false;
             DEBUG_FLAGS.PLAYER = Globals.gameData.debug.player ?? true;
+            if (Globals.godMode !== undefined) Globals.gameData.debug.godMode = Globals.godMode; // switched with the button
             DEBUG_FLAGS.GODMODE = Globals.gameData.debug.godMode ?? false;
             DEBUG_FLAGS.WINDOW = Globals.gameData.debug.windowEnabled ?? false;
             DEBUG_FLAGS.LOG = Globals.gameData.debug.log ?? false;
@@ -703,8 +710,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         }
 
         // Starting weapons for a fresh player: game.json (unlocks) wins over the player template
-        const startGun = Globals.gameData.gunType || Globals.player.gunType || null;
-        const startBomb = Globals.gameData.bombType || Globals.player.bombType || null;
+        const { gun: startGun, bomb: startBomb } = startingIds(Globals.player);
         // The ids are derived from Globals.gun / Globals.bomb from here on
         delete Globals.player.gunType;
         delete Globals.player.bombType;
@@ -739,9 +745,6 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         applyLoadout(await resolveLoadout({ startGun, startBomb, allowStartingItems: !savedPlayerStats }));
         saveLoadout();
         log("Loadout:", gunId(), bombId());
-
-        // First weapons of a run become the checkpoint (what a death resets to)
-        if (!savedPlayerStats && !isRestart) saveCheckpoint({ onlyMissing: true });
 
         // Check for SFX mute and ensure unlock status is respected
         const soundUnlocked = Globals.gameData.soundEffects || getUnlockedIds().includes('soundEffects');
@@ -1154,10 +1157,7 @@ export async function startGame(keepState = false) {
 
         // RE-APPLY GameOverrides (Fixed: startGame was wiping initGame overrides)
         // Starting weapons (only used if nothing is saved): game.json (unlocks) wins over the template
-        Globals.startWeapons = {
-            gun: Globals.gameData.gunType || Globals.player.gunType || null,
-            bomb: Globals.gameData.bombType || Globals.player.bombType || null,
-        };
+        Globals.startWeapons = startingIds(Globals.player);
         delete Globals.player.gunType;
         delete Globals.player.bombType;
 
@@ -1358,43 +1358,20 @@ export function update() {
     updateSFXToggle();
     updateRemoteDetonation(); // Remote Bombs - Check BEFORE Use consumes space
     updateBombInteraction(); // Kick/Interact with Bombs
-    if (Globals.keys["Space"]) updateUse();
-    //if (Globals.ghostSpawned && !window.DEBUG_WINDOW_ENABLED) {
-    //trapped by ghsot no escape, pause or new run
-    //trapped by ghsot no escape, pause or new run
-    if ((Globals.keys["KeyP"] || Globals.keys["KeyN"] || Globals.keys["KeyR"]) && Globals.gameData.pause !== false) {
-
-        if (Globals.ghostSpawned) {
-            // Find the ghost entity
-            const ghost = Globals.enemies.find(e => e.type === 'ghost');
-            if (ghost) {
-                // Determine Speech Key based on Input
-                let speechKey = "ghost_pause";
-                if (Globals.keys["KeyR"]) speechKey = "ghost_restart";
-                if (Globals.keys["KeyN"]) speechKey = "ghost_newgame";
-
-                const ghostLore = Globals.speechData.types?.[speechKey] || ["You cannot escape me!!"];
-                //pick a random line from the ghost lore
-                const ghostLine = ghostLore[Math.floor(Math.random() * ghostLore.length)];
-
-                triggerSpeech(ghost, speechKey, ghostLine, true);
-
-                Globals.keys['KeyP'] = false; // consume key
-                Globals.keys['KeyN'] = false; // consume key
-                Globals.keys['KeyR'] = false; // consume key
-            }
+    if (Globals.keys["Space"] && !onUpgradeSwitch()) updateUse(); // on an upgrade switch, Space buys instead
+    // Trapped by the ghost: no pause, restart or new run, she just laughs at you
+    // (not in a chase, where she is there the whole level)
+    if (Globals.ghostSpawned && !isChase()) {
+        ghostTaunt();
+    } else if (Globals.gameData.pause !== false) {
+        if (Globals.keys["KeyP"]) {
+            Globals.keys["KeyP"] = false; // Prevent repeated triggers
+            gameMenu();
+            return;
         }
-        else {
-            // Normal Pause (Only P reaches here for Pause Menu)
-            if (Globals.keys["KeyP"]) {
-                Globals.keys["KeyP"] = false; // Prevent repeated triggers
-                gameMenu();
-                return;
-            }
-            // If N/R reached here (unlikely if !ghostSpawned, as Input.js handles them), consume
-            if (Globals.keys["KeyN"]) Globals.keys["KeyN"] = false;
-            if (Globals.keys["KeyR"]) Globals.keys["KeyR"] = false;
-        }
+        // If 9/0 reached here (unlikely, as Input.js handles them), consume
+        if (Globals.keys["Digit9"]) Globals.keys["Digit9"] = false;
+        if (Globals.keys["Digit0"]) Globals.keys["Digit0"] = false;
     }
 
     // 2. World Logic
@@ -1419,6 +1396,8 @@ export function update() {
     updateReload(); // Add reload state check
     updateBulletsAndShards(aliveEnemies); // Pass enemies for homing check
     updateEnemies(); // Enemy movement + player collision handled inside
+    updateObstacles(); // Pits, and push anything stuck in a wall back out
+    updateModifier(); // The room's twist, if it has one
 
     // Update Run Timer
     if (Globals.runStartTime > 0) {
@@ -1445,6 +1424,29 @@ export function update() {
 
     updatePortal();
     updateGhost(); // Check for ghost spawn
+}
+
+// What the ghost says to each key. R and N were restart and new run before they moved to 0 and 9.
+const GHOST_TAUNTS = {
+    KeyP: 'ghost_pause',
+    KeyR: 'ghost_restart', Digit0: 'ghost_restart',
+    KeyN: 'ghost_newgame', Digit9: 'ghost_newgame',
+};
+
+export function ghostTaunt() {
+    const pressed = Object.keys(GHOST_TAUNTS).filter(k => Globals.keys[k]);
+    if (!pressed.length) return;
+    pressed.forEach(k => { Globals.keys[k] = false; }); // consume
+
+    const ghost = Globals.enemies.find(e => e.type === 'ghost' && !e.isDead);
+    const now = Date.now();
+    if (!ghost || now - (ghost.lastTaunt || 0) < 1000) return; // a held key doesn't make her stutter
+    ghost.lastTaunt = now;
+
+    const key = GHOST_TAUNTS[pressed[0]];
+    const lines = Globals.speechData?.types?.[key] || ["You cannot escape me!!"];
+    Globals.floatingTexts = []; // she talks over everything
+    triggerSpeech(ghost, key, lines[Math.floor(Math.random() * lines.length)], true);
 }
 
 export function updateReload() {
@@ -1478,8 +1480,8 @@ export function updateMusicToggle() {
         return;
     }
 
-    if (Globals.keys['Digit0']) {
-        Globals.keys['Digit0'] = false; // consume key
+    if (Globals.keys['Digit7']) {
+        Globals.keys['Digit7'] = false; // consume key
         Globals.musicMuted = !Globals.musicMuted;
         if (Globals.musicMuted) {
             log("Music Muted");
@@ -1609,7 +1611,7 @@ export function gameMenu() {
     const newRunBtn = overlayEl.querySelector('#newRunBtn');
     if (newRunBtn) {
         newRunBtn.style.display = '';
-        newRunBtn.innerText = "New Run (N)";
+        newRunBtn.innerText = "New Run (9)";
     }
 
     // Show Main Menu Button
@@ -1618,14 +1620,9 @@ export function gameMenu() {
     menuBtn.innerText = "Main Menu (M)";
 }
 
-// Helper to reset runtime state to base state (Death/Restart)
-function resetWeaponState() {
-    restoreCheckpoint();
-}
-
 export function updateSFXToggle() {
-    // Key 9 to toggle SFX
-    if (Globals.keys['Digit9']) {
+    // Key 8 to toggle SFX (a debug-ish option, kept off 9/0 which are new run/restart)
+    if (Globals.keys['Digit8']) {
         const now = Date.now();
         // 300ms cooldown
         if (now - (Globals.lastSFXToggle || 0) > 300) {
@@ -1655,7 +1652,7 @@ export async function restartGame(keepItems = false, targetLevel = null) {
 
     // If restarting game and not explicitly asked to keep items, reset weapons manually.
     if (!keepItems) {
-        resetWeaponState();
+        forgetRun();
     }
 
     // Trigger "Cool Teleport Effect" (Glitch Shake)
@@ -1673,7 +1670,7 @@ Globals.restartGame = restartGame;
 export async function newRun(targetLevel = null, keepWeapons = false) {
     await waitForInit();
     if (!keepWeapons) {
-        resetWeaponState();
+        forgetRun();
     }
 
     log("Starting New Run (Fresh Seed)");
@@ -1701,17 +1698,17 @@ export async function newRun(targetLevel = null, keepWeapons = false) {
 }
 Globals.newRun = newRun;
 
-export function goToWelcome() {
+// keepLoadout: on the way to the next level, rather than back to the menu
+export function goToWelcome(keepLoadout = false) {
     // Cover the canvas straight away so the old room doesn't flash while the welcome level loads
     const loadingEl = document.getElementById('loading');
     if (loadingEl) loadingEl.style.display = 'flex';
 
     saveGameStats();
     Save.remove(KEYS.CURRENT_LEVEL);
-    // Restore weapons from the base checkpoint (e.g. Level 2 earned unlocks)
-    resetWeaponState();
+    if (!keepLoadout) forgetRun();
 
-    // Explicitly wipe runtime weapon objects so initGame(false) reloads them from the checkpoint
+    // Explicitly wipe runtime weapon objects so initGame(false) reloads them from the save
     Globals.gun = {};
     Globals.bomb = {};
 

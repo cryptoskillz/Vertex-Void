@@ -1,0 +1,268 @@
+const { test, expect } = require('@playwright/test');
+const { openGame, loadLevel, playLevel, pickUp } = require('./helpers');
+
+// Turn the current room into a test room. Its one enemy stands still (and can't hurt) in a corner.
+async function enterRoom(page, room) {
+    await page.evaluate(async (room) => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const E = await import('/assets/js/modules/Enemies.js');
+        Globals.canvas.width = room.width || 800; Globals.canvas.height = room.height || 600;
+        Globals.roomData = { name: 'Test', hardness: 5, doors: {}, obstacles: [], width: 800, height: 600, enemies: [{ type: 'grunt', count: 1, x: 100, y: 100, moveType: { type: 'static', x: 100, y: 100 } }], ...room };
+        Object.assign(Globals.player, { x: Globals.canvas.width / 2, y: Globals.canvas.height / 2, roomX: 5, roomY: 5, vx: 0, vy: 0, invulnUntil: 0 });
+        Globals.roomFreezeUntil = Date.now() - 5000;
+        Globals.roomStartTime = Date.now() + 1e6; // no ghost
+        E.spawnEnemies();
+        Globals.enemies.forEach(e => { e.speed = 0; e.damage = 0; });
+    }, room);
+}
+
+const look = (page) => page.evaluate(async () => {
+    const { Globals } = await import('/assets/js/modules/Globals.js');
+    const p = Globals.player, el = document.getElementById('perfect');
+    return { x: p.x, y: p.y, size: p.size, hp: p.hp, shrink: Globals.roomShrinkSize, cleared: !!Globals.roomData.cleared, state: Globals.gameState, banner: el.style.display === 'block' ? el.innerText.toUpperCase() : '' };
+});
+
+test('a backwards room reverses moving but not aiming, and says so', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    const walk = async (key) => {
+        const a = await look(page);
+        await page.keyboard.down(key); await page.waitForTimeout(250); await page.keyboard.up(key);
+        const b = await look(page);
+        return [Math.sign(Math.round(b.x - a.x)), Math.sign(Math.round(b.y - a.y))];
+    };
+    await enterRoom(page, {});
+    expect(await walk('d')).toEqual([1, 0]);
+    await enterRoom(page, { modifier: 'backwards' });
+    await expect.poll(async () => (await look(page)).banner).toBe('CONTROLS REVERSED');
+    expect(await walk('d')).toEqual([-1, 0]);
+    expect(await walk('a')).toEqual([1, 0]);
+    expect(await walk('w')).toEqual([0, 1]);
+    expect(await walk('s')).toEqual([0, -1]);
+    // Aim: the right arrow still shoots right
+    await pickUp(page, 'rewards/items/guns/player/peashooter.json');
+    await page.keyboard.down('ArrowRight');
+    await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.bullets.some(b => b.vx > 0 && Math.abs(b.vy) < b.vx))).toBe(true);
+    await page.keyboard.up('ArrowRight');
+    expect(errors).toEqual([]);
+});
+
+test('a squeeze room closes in, keeps everyone inside, and opens again when cleared', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    // A wall right where the corner enemy gets pushed, and 4000 ms of speed goal (so 40 s to close)
+    await enterRoom(page, { modifier: 'squeeze', _speedGoal: 4000, obstacles: [{ type: 'wall', x: 125, y: 125, w: 60, h: 60 }] });
+    await expect.poll(async () => (await look(page)).banner).toBe('THE WALLS CLOSE IN');
+    await page.waitForTimeout(1000);
+    const a = await look(page);
+    expect(a.shrink).toBeGreaterThan(2);
+    expect(a.shrink).toBeLessThan(15);
+    // Jump ahead: the ghost's walls and these share a size, and the furthest in wins
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const O = await import('/assets/js/modules/Obstacles.js');
+        const p = Globals.player;
+        const frames = n => new Promise(res => { const f = () => n-- ? requestAnimationFrame(f) : res(); f(); });
+        const out = [];
+        for (const s of [60, 110, 160, 220]) {
+            p.x = 40; p.y = 300;
+            Globals.roomShrinkSize = s;
+            await frames(8);
+            const now = Globals.roomShrinkSize;
+            const ok = (o, kind) => o.x - o.size >= now - 1 && o.y - o.size >= now - 1 && o.x + o.size <= 801 - now && o.y + o.size <= 601 - now && !O.isBlocked(o.x, o.y, o.size - 1, kind);
+            out.push(ok(p, 'player') && Globals.enemies.filter(e => !e.isDead).every(e => ok(e, 'enemy')));
+        }
+        const before = { hp: p.hp, shrink: Globals.roomShrinkSize };
+        Globals.enemies.forEach(e => { e.hp = 0; });
+        return { out, before };
+    });
+    expect(r.out).toEqual([true, true, true, true]);
+    expect(r.before.hp).toBeGreaterThan(0);
+    await expect.poll(async () => { const l = await look(page); return [l.cleared, l.shrink]; }, { timeout: 8000 }).toEqual([true, 0]);
+    expect((await look(page)).hp).toBe(r.before.hp);
+    expect(errors).toEqual([]);
+});
+
+test('a squeeze room crushes you if the walls get there first, and the next room is full size', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    await enterRoom(page, { modifier: 'squeeze', width: 600, height: 450 });
+    await page.waitForTimeout(300);
+    const shrink = (s) => page.evaluate(async (s) => { (await import('/assets/js/modules/Globals.js')).Globals.roomShrinkSize = s; }, s);
+    await shrink(150);
+    await page.waitForTimeout(200);
+    expect((await look(page)).state).toBe(1); // 450 - 2 * 150 = 150 left: still alive
+    // Leaving through a blown-open door puts the walls back at once
+    const left = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const R = await import('/assets/js/modules/Rooms.js');
+        Globals.player.roomX = 0; Globals.player.roomY = 0;
+        const [x, y] = Globals.goldenPath[1].split(',').map(Number);
+        R.changeRoom(x, y);
+        return Globals.roomShrinkSize;
+    });
+    expect(left).toBe(0);
+    await enterRoom(page, { modifier: 'squeeze', width: 600, height: 450 });
+    await page.waitForTimeout(300);
+    await shrink(165);
+    await expect.poll(async () => (await look(page)).state).toBe(2); // game over
+    expect(errors).toEqual([]);
+});
+
+test('a large room makes the player grow up to a cap, and clearing or leaving it shrinks them back', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    const normal = (await look(page)).size;
+    await enterRoom(page, { modifier: 'large' });
+    await expect.poll(async () => (await look(page)).banner).toBe('YOU ARE GROWING');
+    await page.waitForTimeout(1500);
+    const a = await look(page);
+    expect(a.size).toBeGreaterThan(normal + 0.3);
+    expect(a.size).toBeLessThan(normal + 3);
+    // Run the room's clock on: every call counts as a frame
+    const speedBefore = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { updateModifier } = await import('/assets/js/modules/ModifierEffects.js');
+        const real = Date.now, speed = Globals.player.speed;
+        let t = real();
+        Date.now = () => t;
+        for (let i = 0; i < 600; i++) { t += 100; updateModifier(); }
+        Date.now = real;
+        return speed === Globals.player.speed;
+    });
+    expect(speedBefore).toBe(true);
+    expect((await look(page)).size).toBeCloseTo(45, 1);
+    await page.evaluate(async () => { (await import('/assets/js/modules/Globals.js')).Globals.enemies.forEach(e => { e.hp = 0; }); });
+    await expect.poll(async () => { const l = await look(page); return [l.cleared, l.size]; }, { timeout: 8000 }).toEqual([true, normal]);
+
+    // Leaving early
+    await enterRoom(page, { modifier: 'large' });
+    await page.waitForTimeout(800);
+    expect((await look(page)).size).toBeGreaterThan(normal);
+    await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const R = await import('/assets/js/modules/Rooms.js');
+        Globals.player.roomX = 0; Globals.player.roomY = 0;
+        const next = Globals.goldenPath[1];
+        delete Globals.levelMap[next].roomData.modifier;
+        R.changeRoom(...next.split(',').map(Number));
+    });
+    expect((await look(page)).size).toBe(normal);
+    expect(errors).toEqual([]);
+});
+
+test('levels hand modifiers out to normal rooms only, and they add 1 to the hardness', async ({ page }) => {
+    await openGame(page);
+    await loadLevel(page, 5);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { generateLevel } = await import('/assets/js/modules/Level.js');
+        const { MODIFIERS } = await import('/assets/js/modules/RoomModifiers.js');
+        const { roomHardness } = await import('/assets/js/modules/Rewards.js');
+        const count = () => {
+            let normal = 0, modified = 0, wrong = 0;
+            const names = new Set();
+            for (let i = 0; i < 60; i++) {
+                generateLevel(Globals.gameData.NoRooms);
+                Object.values(Globals.levelMap).forEach(({ roomData: r }) => {
+                    if (!r._type || r._type === 'normal') { normal++; if (r.modifier) { modified++; names.add(r.modifier); } }
+                    else if (r.modifier) wrong++;
+                });
+            }
+            return { share: modified / normal, wrong, names: [...names].sort() };
+        };
+        const asShipped = count();
+        Globals.gameData.modifierChance = 1;
+        const always = count();
+        delete Globals.gameData.modifierChance;
+        const never = count();
+        const name = Object.keys(MODIFIERS)[0];
+        return {
+            asShipped, always, never, level: [...Globals.gameData.modifiers].sort(),
+            hard: [{ hardness: 5 }, { hardness: 5, modifier: name }, { hardness: 10, modifier: name }, { hardness: 5, modifier: name, isBoss: true }, { hardness: 5, modifier: 'nope' },
+            { hardness: 5, modifier: name, enemies: [{ type: 'grunt', count: 1 }], rush: { waves: 3 } }].map(x => roomHardness(x)),
+        };
+    });
+    expect(r.asShipped.share).toBeGreaterThan(0.07);
+    expect(r.asShipped.share).toBeLessThan(0.25);
+    expect(r.always).toEqual({ share: 1, wrong: 0, names: r.level });
+    expect(r.never).toEqual({ share: 0, wrong: 0, names: [] });
+    expect(r.hard).toEqual([5, 6, 10, 5, 5, 8]);
+});
+
+test('the room editor sets the modifier', async ({ page }) => {
+    await page.goto('/editor.html');
+    await expect(page.locator('#rewardPreview')).toContainText('Perfect:');
+    await page.evaluate(() => { navigator.clipboard.writeText = async () => { }; });
+    const room = async () => {
+        await page.evaluate(() => window.exportJSON());
+        return JSON.parse(await page.locator('#jsonOutput').inputValue());
+    };
+    await page.fill('#roomHardness', '5');
+    await page.dispatchEvent('#roomHardness', 'change');
+    await page.selectOption('#roomModifier', 'backwards');
+    expect((await room()).modifier).toBe('backwards');
+    await expect(page.locator('#rewardPreview')).toContainText('Hardness 6');
+    await page.selectOption('#roomModifier', '');
+    expect((await room()).modifier).toBeUndefined();
+});
+
+for (const modifier of ['rotate', 'spiral', 'dizzy']) test(`a ${modifier} room: ${modifier === 'dizzy' ? 'the controls turn with it' : 'up is always up on screen'}`, async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    await pickUp(page, 'rewards/items/guns/player/peashooter.json');
+    await enterRoom(page, { modifier });
+    await page.waitForFunction(async () => (await import('/assets/js/modules/Globals.js')).Globals.roomTurn > 0);
+    const keys = { w: [0, -1], d: [1, 0], ArrowUp: [0, -1], ArrowRight: [1, 0] };
+    for (const turn of [90, 135, 270]) for (const [key, want] of Object.entries(keys)) {
+        // Hold the room at this angle for a few frames and see which way things go on screen
+        const got = await page.evaluate(async ([turn, key]) => {
+            const { Globals } = await import('/assets/js/modules/Globals.js'), p = Globals.player;
+            const E = await import('/assets/js/modules/Entities.js');
+            Object.assign(p, { x: 400, y: 300, vx: 0, vy: 0, lastShot: 0 });
+            Globals.bullets = [];
+            Globals.roomTurn = turn;
+            const code = key.length === 1 ? 'Key' + key.toUpperCase() : key;
+            Globals.keys[code] = true;
+            let x, y;
+            if (key.length === 1) { E.updateMovementAndDoors({}, true); x = p.x - 400; y = p.y - 300; }
+            else { E.updateShooting(); ({ vx: x, vy: y } = Globals.bullets[0]); }
+            Globals.keys[code] = false;
+            // As it looks: turned with the room
+            const a = turn * Math.PI / 180, len = Math.hypot(x, y);
+            return { screen: [(x * Math.cos(a) - y * Math.sin(a)) / len, (x * Math.sin(a) + y * Math.cos(a)) / len], room: [x / len, y / len], len };
+        }, [turn, key]);
+        const dir = modifier === 'dizzy' ? got.room : got.screen;
+        expect(dir[0], `${key} at ${turn}`).toBeCloseTo(want[0], 5);
+        expect(dir[1], `${key} at ${turn}`).toBeCloseTo(want[1], 5);
+        if (key.length === 1) expect(got.len).toBeCloseTo(await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.player.speed), 5);
+    }
+    expect(errors).toEqual([]);
+});
+
+test('a wobble room sways a little, leaves the controls alone, and settles when it is beaten', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    await enterRoom(page, { modifier: 'wobble' });
+    const look = () => page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const [, deg] = /rotate\((.+?)deg\)/.exec(Globals.canvas.style.transform) || [0, null];
+        return { deg: deg === null ? null : Number(deg), turn: Globals.roomTurn };
+    });
+    await expect.poll(async () => Math.abs((await look()).deg || 0), { timeout: 8000 }).toBeGreaterThan(1);
+    for (let i = 0; i < 10; i++) {
+        const { deg, turn } = await look();
+        expect(Math.abs(deg)).toBeLessThanOrEqual(1.8);
+        expect(turn).toBe(0);
+        await page.waitForTimeout(100);
+    }
+    await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); Globals.enemies = []; Globals.roomData.cleared = true; });
+    await expect.poll(async () => (await look()).deg, { timeout: 4000 }).toBe(null);
+    expect(errors).toEqual([]);
+});

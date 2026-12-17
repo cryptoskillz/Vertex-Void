@@ -35,9 +35,50 @@
         "json/rooms/normal/8_treasure_room_1/room.json",
         "json/rooms/normal/9_very_hard_room_1/room.json",
         "json/rooms/normal/10_1_big_enemy/room.json",
-        "json/rooms/normal/11_1_big_enemy_and_friends/room.json"
+        "json/rooms/normal/11_1_big_enemy_and_friends/room.json",
+        "json/rooms/normal/12_gauntlet/room.json",
+        "json/rooms/normal/13_rush/room.json"
     ],
     "specialrooms": [
         ""
-    ]
+    ],
+    "secretrooms": [
+        "json/rooms/secret/stash/room.json"
+    ],
+    "roomSizes": [
+        [600, 450],
+        [600, 600],
+        [700, 500],
+        [900, 600],
+        [900, 700]
+    ],
+    "layouts": [
+        "pillars",
+        "crates",
+        "lshape",
+        "cross",
+        "ring",
+        "pits",
+        "spikes",
+        "bunker"
+    ],
+    "layoutChance": 0.6,
+    "modifiers": [
+        "backwards",
+        "squeeze",
+        "large",
+        "wobble"
+    ],
+    "modifierChance": 0.2,
+    "narration": {
+        "intro": [
+            "you don't count them, do you."
+        ],
+        "outro": [
+            "someone is."
+        ],
+        "player": {
+            "intro": "Should I?"
+        }
+    }
 }

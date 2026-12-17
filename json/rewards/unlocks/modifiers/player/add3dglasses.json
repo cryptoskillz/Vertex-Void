@@ -1,8 +1,9 @@
 {
     "name": "3D Glasses",
-    "description": "Unlocks 3D Glasses for start",
+    "description": "Turns the enemies 3D",
     "unlock": "add3dglasses",
     "json": "game.json",
+    "item": "rewards/items/modifiers/player/add3dglasses.json",
     "attr": "3dGlasses",
     "value": true,
     "spawnable": true,

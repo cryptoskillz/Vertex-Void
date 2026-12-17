@@ -1,3 +1,4 @@
+import { permanenceOn, permanenceUnlocked } from './Permanence.js';
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { STATES, CONFIG } from './Constants.js';
@@ -6,7 +7,9 @@ import { introMusic } from './Audio.js';
 // Utils might be needed if logging
 import { log } from './Utils.js';
 import { isStartRoom } from './Level.js';
-import { gunId, bombId, restoreCheckpoint, Save, KEYS, getUnlockedIds, wipeSession } from './Persistence.js';
+import { mazeMap } from './Maze.js';
+import { gunId, bombId, forgetRun, Save, KEYS, getUnlockedIds, wipeSession } from './Persistence.js';
+import { speedGoalFor } from './Rewards.js';
 
 export function updateFloatingTexts() {
     for (let i = Globals.floatingTexts.length - 1; i >= 0; i--) {
@@ -162,8 +165,13 @@ export function updateWelcomeScreen() {
 
     // Conditional Instructions
     let instructions = "";
-    if (Globals.gameData.music || hasUnlock('music')) instructions += `<div>Press <span class="key-badge">0</span> to toggle music</div>`;
-    if (Globals.gameData.soundEffects || hasUnlock('soundeffects')) instructions += `<div>Press <span class="key-badge">9</span> to toggle SFX</div>`;
+    if (Globals.gameData.music || hasUnlock('music')) instructions += `<div>Press <span class="key-badge">7</span> to toggle music</div>`;
+    if (Globals.gameData.soundEffects || hasUnlock('soundeffects')) instructions += `<div>Press <span class="key-badge">8</span> to toggle SFX</div>`;
+
+    if (permanenceUnlocked()) {
+        const on = permanenceOn();
+        instructions += `<div id="permanence-toggle">Press <span class="key-badge">5</span> for Permanence Mode: <b style="color: ${on ? '#e74c3c' : '#888'}">${on ? 'ON' : 'OFF'}</b></div>`;
+    }
 
     if (Globals.gameData.showSeed) {
         instructions += `<div style="margin-top: 10px; pointer-events: auto;">Seed: <input type="text" id="seedInput" value="${Globals.seed || ''}" style="width: 100px; text-align: center; background: #333; color: white; border: 1px solid #555; font-family: inherit;"></div>`;
@@ -291,7 +299,7 @@ export async function updateUI() {
         const speedyTimer = document.getElementById('speedy-timer');
         if (speedyTimer && speedyTimer.style.display == 'none') speedyTimer.style.display = 'block';
 
-        const speedGoal = Globals.roomData.speedGoal;
+        const speedGoal = speedGoalFor(Globals.roomData);
         const valEl = document.getElementById('st-val');
 
         if (speedGoal !== undefined && speedGoal > 0) {
@@ -447,16 +455,16 @@ export function drawTutorial() {
         const actions = [];
         if (Globals.gameData.itemPickup) actions.push({ label: "ITEM", key: "⎵" });
         if (Globals.gameData.pause !== false) actions.push({ label: "PAUSE", key: "P" });
-        if (Globals.gameData.music) actions.push({ label: "MUSIC", key: "0" });
-        if (Globals.gameData.soundEffects) actions.push({ label: "SFX", key: "9" });
+        if (Globals.gameData.music) actions.push({ label: "MUSIC", key: "7" });
+        if (Globals.gameData.soundEffects) actions.push({ label: "SFX", key: "8" });
 
         if (bombId()) {
             actions.push({ label: "BOMB", key: "B" });
         }
 
-        actions.push({ label: "NEW RUN", key: "N" });
+        actions.push({ label: "NEW RUN", key: "9" });
 
-        actions.push({ label: "RESTART", key: "R" });
+        actions.push({ label: "RESTART", key: "0" });
 
 
         actions.forEach(action => {
@@ -491,7 +499,7 @@ export function drawMinimap() {
     //get the ids
     const unlockedIds = getUnlockedIds();
     //check for minimap
-    const showMinimap = Globals.gameData.showMinimap || unlockedIds.includes('minimap');
+    const showMinimap = mazeMap() ?? (Globals.gameData.showMinimap || unlockedIds.includes('minimap'));
 
 
     if (Globals.gameData && showMinimap === false) {
@@ -520,12 +528,16 @@ export function drawMinimap() {
     // Center map on player's room
     Globals.mctx.translate(mapSize / 2, mapSize / 2);
 
-    for (let coord in Globals.visitedRooms) {
+    // Rooms you have been in, and in a maze the ones behind the wrong doors you tried
+    const wrongWays = Object.keys(Globals.levelMap).filter(c => Globals.levelMap[c].wrongWay);
+    for (const coord of new Set([...Object.keys(Globals.visitedRooms), ...wrongWays])) {
+        const entry = Globals.visitedRooms[coord] || Globals.levelMap[coord];
         const parts = coord.split(',');
         const rx = parseInt(parts[0]);
         const ry = parseInt(parts[1]);
         const isCurrent = rx === Globals.player.roomX && ry === Globals.player.roomY;
-        const isCleared = Globals.visitedRooms[coord].cleared;
+        // A maze room that filled up again isn't red: there, red is for the wrong way
+        const isCleared = entry.cleared || entry.roomData.refilled;
 
         // Relative position (inverted Y for intuitive map)
         const dx = (rx - Globals.player.roomX) * (roomSize + padding);
@@ -537,8 +549,8 @@ export function drawMinimap() {
 
             // Special Colors
             if (rx === 0 && ry === 0) color = "#f1c40f"; // Yellow for Start
-            if (Globals.visitedRooms[coord].roomData.isBoss) color = "#c0392b"; // Dark Red for Boss
-            const rData = Globals.visitedRooms[coord].roomData;
+            if (entry.roomData.isBoss) color = "#c0392b"; // Dark Red for Boss
+            const rData = entry.roomData;
             if (rData.type === 'shop' || rData._type === 'shop' || rData.name?.toLowerCase().includes("shop")) color = "#9b59b6"; // Purple for Shop
             if (rData.type === 'trophy' || rData._type === 'trophy' || rData.type === 'matrix' || rData._type === 'matrix' || rData.type === 'home' || rData._type === 'home' || rData.name?.toLowerCase().includes("trophy")) color = "#e67e22"; // Orange/Gold for Trophy Room
 
@@ -550,11 +562,13 @@ export function drawMinimap() {
                 }
             }
 
+            if (entry.wrongWay) color = "#e74c3c"; // Red: this way leads back to the start
+
             Globals.mctx.fillStyle = isCurrent ? "#fff" : color;
             Globals.mctx.fillRect(dx - roomSize / 2, dy - roomSize / 2, roomSize, roomSize);
 
             // Simple exit indicators
-            const dData = Globals.visitedRooms[coord].roomData.doors;
+            const dData = entry.roomData.doors;
             if (dData) {
                 Globals.mctx.fillStyle = "#000";
                 if (dData.top && dData.top.active && !dData.top.hidden) Globals.mctx.fillRect(dx - 1, dy - roomSize / 2, 2, 2);
@@ -615,7 +629,7 @@ export function drawBossIntro() {
         }
         // 2. Priority: Actual Spawned Boss
         else {
-            const activeBoss = Globals.enemies.find(e => e.type === 'boss' || e.isBoss || e.special);
+            const activeBoss = Globals.enemies.find(e => e.type === 'boss' || e.isBoss || (e.special && !e.spawner));
             if (activeBoss) {
                 bossName = activeBoss.name || bossName;
                 bossDesc = activeBoss.description || bossDesc;
@@ -823,8 +837,8 @@ export function showCredits() {
         // Clear SESSION DATA (Level, Inventory) but KEEP UNLOCKS
         wipeSession();
 
-        // The next run starts from the checkpoint loadout, not the weapons from the completed run
-        restoreCheckpoint();
+        // The next run doesn't keep the weapons from the completed one
+        forgetRun();
 
         // Use Global Helper to Reset State & Go to Welcome
         if (Globals.goToWelcome) {
@@ -863,15 +877,17 @@ export function updateGameStats(statType, data) {
 function trackEnemyKill(en) {
     if (!en) return;
     let type = en.type || 'unknown';
-
-    // Fix: Treat specific variants as their own 'type' for Trophy Room purposes
     const variant = en.variant || 'normal';
-    if (variant === 'turret' || variant === 'gunner') {
-        type = variant;
-    }
 
     if (type === 'boss' && en.templateId) {
         type = en.templateId;
+    }
+    // Trophy species keep the enemy a gunner or turret was on (a gunner grunt isn't a gunner tank)
+    const comboType = type;
+
+    // Per-type totals still count gunners and turrets as their own type
+    if (variant === 'turret' || variant === 'gunner') {
+        type = variant;
     }
     const shape = en.shape || 'circle';
 
@@ -897,7 +913,7 @@ function trackEnemyKill(en) {
     if (!Globals.killStatsSession.combos) Globals.killStatsSession.combos = {};
 
     // Track Unique Visual Combo
-    inc(Globals.killStatsSession.combos, `${type}_${variant}_${shape}`);
+    inc(Globals.killStatsSession.combos, `${comboType}_${variant}_${shape}`);
 
     // Total
     if (!Globals.killStatsTotal) Globals.killStatsTotal = { types: {}, variants: {}, sizes: {}, combos: {} };
@@ -907,7 +923,7 @@ function trackEnemyKill(en) {
     if (!Globals.killStatsTotal.combos) Globals.killStatsTotal.combos = {};
 
     // Track Unique Visual Combo
-    inc(Globals.killStatsTotal.combos, `${type}_${variant}_${shape}`);
+    inc(Globals.killStatsTotal.combos, `${comboType}_${variant}_${shape}`);
 }
 
 export function getGameStats(won) {

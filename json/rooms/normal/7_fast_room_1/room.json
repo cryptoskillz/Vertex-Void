@@ -1,27 +1,8 @@
 {
     "name": "Fast Room 1",
     "description": "These enemies are fast!",
-    "hardness": 4,
+    "hardness": 3,
     "keyBonus": 1.0,
-    "speedGoal": 10000,
-    "item": {
-        "common": {
-            "count": 1,
-            "dropChance": 0
-        },
-        "uncommon": {
-            "count": 1,
-            "dropChance": 0
-        },
-        "rare": {
-            "count": 1,
-            "dropChance": 1
-        },
-        "legendary": {
-            "count": 1,
-            "dropChance": 0
-        }
-    },
     "doors": {
         "top": {
             "locked": 1,

@@ -1,7 +1,11 @@
+import { boxSides } from './Glasses.js';
 import { Globals } from './Globals.js';
 import { Save, KEYS, getUpgrades, saveUpgrades } from './Persistence.js';
 import { log, spawnFloatingText } from './Utils.js';
 import { SFX } from './Audio.js';
+import { permanenceOn, ownsGunUpgrade, addGunUpgrades } from './Permanence.js';
+
+const UPGRADE_PAYMENT = 5; // shards per Space press, and per tick while Space is held
 
 export function spawnSwitches(roomData) {
     Globals.switches = [];
@@ -25,6 +29,7 @@ export function spawnSwitches(roomData) {
 
     list.forEach(cfg => {
         if (!cfg.x || !cfg.y) return;
+        if (cfg.permanence && !permanenceOn()) return; // only sold in Permanence Mode
 
         // Parse Reroll Cost Logic
         let startCost = 0;
@@ -67,6 +72,12 @@ export function spawnSwitches(roomData) {
     });
 }
 
+// Is the player standing on a switch that Space buys from?
+export function onUpgradeSwitch() {
+    const p = Globals.player;
+    return !!p && Globals.switches.some(s => s.action === 'upgrade' && Math.hypot(p.x - s.x, p.y - s.y) < s.size);
+}
+
 export function updateSwitches() {
     Globals.switches.forEach(s => {
         if (s.cooldown > 0) s.cooldown--;
@@ -79,6 +90,16 @@ export function updateSwitches() {
 
         // Visual Press State (Down if player is on it)
         s.isPressed = (dist < s.size);
+
+        // Upgrades: standing on one only selects it. Space pays, and holding Space keeps paying.
+        // Space must go down while on the switch, so walking over with it held spends nothing.
+        if (s.action === 'upgrade') {
+            if (!Globals.spaceHeld) s.ready = s.isPressed;
+            else if (!s.isPressed) s.ready = false;
+            else if (s.ready && s.cooldown <= 0 && !handleUpgradeSwitch(s)) s.ready = false; // couldn't pay: wait for a new press
+            if (!s.isPressed) s.state = 'idle';
+            return;
+        }
 
         // Activation Distance (Step on)
         if (s.isPressed && s.state === 'idle' && s.cooldown <= 0) {
@@ -93,11 +114,6 @@ export function updateSwitches() {
 }
 
 function activateSwitch(s) {
-    if (s.action === 'upgrade') {
-        handleUpgradeSwitch(s);
-        return;
-    }
-
     // Check Cost
     if (s.rerollCost > 0) {
         const cost = s.rerollCost;
@@ -228,15 +244,22 @@ function rerollShop(s) {
     }
 }
 
+// What the player has of the thing an upgrade switch sells
+function currentValue(s) {
+    if (s.modify.type === 'gun') return ownsGunUpgrade(s.modify.attr);
+    let value = Globals.player;
+    for (const p of s.modify.attr.split('.')) {
+        if (value[p] === undefined) return 0;
+        value = value[p];
+    }
+    return value;
+}
+
+// One payment towards an upgrade. Returns false if nothing was paid.
 function handleUpgradeSwitch(s) {
     // 1. Check if maxed
     if (s.modify && s.modify.attr) {
-        let currentVal = Globals.player;
-        const parts = s.modify.attr.split('.');
-        for (let p of parts) {
-            if (currentVal[p] !== undefined) currentVal = currentVal[p];
-            else { currentVal = 0; break; }
-        }
+        const currentVal = currentValue(s);
 
         let isMaxed = false;
         if (typeof currentVal === 'boolean') {
@@ -249,17 +272,14 @@ function handleUpgradeSwitch(s) {
             spawnFloatingText(s.x, s.y - 20, "MAX LEVEL REACHED", "#95a5a6");
             s.cooldown = 60;
             if (SFX && SFX.cantDoIt) SFX.cantDoIt();
-            return;
+            return false;
         }
     }
 
-    // 2. Define payment (10% of your max shard capacity)
+    // 2. Define payment
     const shardType = s.shard || 'red';
     const inventoryKey = shardType === 'red' ? 'redShards' : 'greenShards';
-    const maxKey = shardType === 'red' ? 'maxRedShards' : 'maxGreenShards';
-    const maxShards = Globals.player.inventory[maxKey] || 500;
-
-    let payment = Math.max(1, Math.ceil(maxShards * 0.10));
+    let payment = UPGRADE_PAYMENT;
     let currentShards = Globals.player.inventory[inventoryKey] || 0;
 
     // Cap payment by how much they actually HAVE and what's left to pay
@@ -274,7 +294,7 @@ function handleUpgradeSwitch(s) {
         spawnFloatingText(s.x, s.y, `Need ${shardType.toUpperCase()} Shards!`, "#e74c3c");
         s.cooldown = 60;
         if (SFX && SFX.cantDoIt) SFX.cantDoIt();
-        return;
+        return false;
     }
 
     // Deduct
@@ -296,7 +316,7 @@ function handleUpgradeSwitch(s) {
     }
 
     s.state = 'active';
-    s.cooldown = 15; // Fast tick when stepping
+    s.cooldown = 15; // Time between payments while Space is held
     if (SFX && SFX.doorUnlocked) SFX.doorUnlocked();
 
     // 3. Check if condition met to drop item
@@ -324,6 +344,7 @@ function handleUpgradeSwitch(s) {
             });
 
             saveUpgrades(upgrades);
+            if (s.modify.type === 'gun') addGunUpgrades(Globals.gun);
             log("Added permanent upgrade to array:", upgrades[upgrades.length - 1]);
         }
 
@@ -354,6 +375,7 @@ function handleUpgradeSwitch(s) {
         // Apply visual cooldown so it doesn't instantly retrigger while they pick it up
         s.cooldown = 120;
     }
+    return true;
 }
 
 export function drawSwitches() {
@@ -379,6 +401,7 @@ export function drawSwitches() {
         const btnColor = isActive ? '#27ae60' : (s.colour || s.color || '#c0392b');
 
         // Fill
+        boxSides(ctx, x - size / 2, y - size / 2 + offset, size, size, btnColor, isDepressed ? 4 : 12);
         ctx.fillStyle = btnColor;
         ctx.fillRect(x - size / 2, y - size / 2 + offset, size, size);
 
@@ -398,12 +421,7 @@ export function drawSwitches() {
 
         if (isUpgrade && s.modify && s.modify.attr) {
             label = s.name;
-            let currentVal = Globals.player;
-            const parts = s.modify.attr.split('.');
-            for (let p of parts) {
-                if (currentVal[p] !== undefined) currentVal = currentVal[p];
-                else { currentVal = 0; break; }
-            }
+            const currentVal = currentValue(s);
 
             if (typeof currentVal === 'boolean') {
                 isMaxed = currentVal === true;
@@ -419,11 +437,20 @@ export function drawSwitches() {
             label += ` (${s.rerollCost} Shards)`;
         }
 
+        // Slide a label sideways if it would run off the edge of the room
+        const drawLabel = (text, ly) => {
+            const half = ctx.measureText(text).width / 2 + 5;
+            ctx.fillText(text, Math.max(half, Math.min(Globals.canvas.width - half, x)), ly);
+        };
         if (isUpgrade && !isMaxed) {
-            ctx.fillText(label, x, y + size / 2 + 12);
-            ctx.fillText(`${s.amountSpent}/${s.defaultCost}`, x, y + size / 2 + 24);
+            drawLabel(label, y + size / 2 + 12);
+            drawLabel(`${s.amountSpent}/${s.defaultCost}`, y + size / 2 + 24);
+            if (s.isPressed) {
+                ctx.fillStyle = '#f1c40f';
+                drawLabel('Press SPACE', y - size / 2 - 8);
+            }
         } else {
-            ctx.fillText(label, x, y + size / 2 + 18);
+            drawLabel(label, y + size / 2 + 18);
         }
     });
     ctx.restore();

@@ -10,5 +10,14 @@
     ],
     "specialrooms": [
         ""
-    ]
+    ],
+    "narration": {
+        "intro": [
+            "you can hear me?",
+            "go through the portal."
+        ],
+        "outro": [
+            "good. it remembers how to walk."
+        ]
+    }
 }

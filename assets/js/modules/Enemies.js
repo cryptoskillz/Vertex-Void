@@ -1,16 +1,23 @@
 // Enemies.js - Enemies: spawning, enemy config, the enemy update/draw loop and the ghost.
 // Moved out of Entities.js unchanged (Dec 2026).
+import { drawSides, glassesOn } from './Glasses.js';
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
-import { log, spawnFloatingText, triggerSpeech } from './Utils.js';
+import { log, showBanner, spawnFloatingText, triggerSpeech } from './Utils.js';
 import { SFX } from './Audio.js';
 import { generateLore } from './Utils.js';
 import { STATES, BOUNDARY } from './Constants.js';
-import { getUnlockedIds } from './Persistence.js';
 import { updateGameStats } from './UI.js';
 import { playerHit } from './Entities.js';
 import { spawnUnlockItem, spawnRoomRewards, spawnCurrencyShard, calculateShardDrop } from './Pickups.js';
 import { spawnBullet, spawnBulletShards } from './Weapons.js';
+import { trophyCollection, layoutTrophyGrid, maxKillsFor, wantedPosterShown } from './Trophies.js';
+import { isBlocked as obstacleBlocks, avoidance as obstacleAvoidance, isBoxy, relocateOutOfObstacles } from './Obstacles.js';
+import { rushWaves, rushPending } from './RushWaves.js';
+import { isSqueezing } from './ModifierEffects.js';
+import { isChase, chaseSpeed } from './Chase.js';
+import { assemble, updateTransformers } from './Transformer.js';
+import { toughen } from './Permanence.js';
 
 // Functions will be appended below
 
@@ -192,8 +199,120 @@ export function applyEnemyConfig(inst, group) {
     // 5. Apply Modifiers (Overrides)
     if (group.modifiers) {
         Object.assign(inst, group.modifiers);
+        // (these are what it goes back to when it stops being angry)
+        Object.keys(inst.baseStats).forEach(k => { if (group.modifiers[k] !== undefined) inst.baseStats[k] = group.modifiers[k]; });
     }
 }
+
+// Spawn one entry of a room's "enemies" list (count copies of it). Returns the new enemies.
+export function spawnGroup(group, freezeUntil) {
+    const spawned = [];
+    const template = Globals.enemyTemplates[group.type];
+    log(`Looking for enemy type: ${group.type}, found: ${!!template}`);
+    if (template) {
+        for (let i = 0; i < (group.count ?? 1); i++) {
+            const inst = JSON.parse(JSON.stringify(template));
+            inst.templateId = group.type; // Store ID for persistence lookup
+
+            // NEW: Apply Variants, Modes, and Modifiers
+            applyEnemyConfig(inst, group);
+
+            // ASSIGN LORE
+            if (Globals.loreData) {
+                inst.lore = inst.spawner ? { displayName: inst.name } : generateLore(inst);
+            }
+
+            // MERGE moveType from Room Config (Override)
+            if (group.moveType) {
+                inst.moveType = { ...(inst.moveType || {}), ...group.moveType };
+            }
+
+            // Allow top-level spawn overrides (x, y) from room.json
+            if (group.x !== undefined) {
+                inst.moveType = inst.moveType || {};
+                inst.moveType.x = group.x;
+            }
+            if (group.y !== undefined) {
+                inst.moveType = inst.moveType || {};
+                inst.moveType.y = group.y;
+            }
+
+            // Indestructible Check
+            if (inst.hp === 0) {
+                inst.indestructible = true;
+                inst.hp = 9999; // Set high HP just in case, though we rely on the flag
+            }
+
+            // Determine Spawn Position
+            // User Rule: Use specified X/Y "unless its 0,0 then it will be ignored"
+            // We check inst.moveType because we just merged it. 
+            // Or specifically check the group override? User phrasing implies generic behavior.
+
+            // Helper to check valid coord
+            const mt = inst.moveType;
+            let useFixed = false;
+            let fixedX = 0;
+            let fixedY = 0;
+
+            if (mt && typeof mt === 'object') {
+                if (mt.x !== undefined && mt.y !== undefined) {
+                    // Rule 1: Ignore 0,0 (treat as unset/random)
+                    // Rule 2: user requested "if movetype has x,y start it there" regardless of type
+                    if (mt.x !== 0 || mt.y !== 0) {
+                        useFixed = true;
+                        fixedX = mt.x;
+                        fixedY = mt.y;
+                    }
+                }
+            }
+
+            if (useFixed) {
+                inst.x = Math.max(30, Math.min(fixedX, Globals.canvas.width - 30));
+                inst.y = Math.max(30, Math.min(fixedY, Globals.canvas.height - 30));
+            } else {
+                inst.x = Globals.random() * (Globals.canvas.width - 60) + 30;
+                inst.y = Globals.random() * (Globals.canvas.height - 60) + 30;
+
+                // Guard against bosses spawning in absolute center (portal trap)
+                if (inst.isBoss || inst.type === 'boss') {
+                    const cx = Globals.canvas.width / 2;
+                    const cy = Globals.canvas.height / 2;
+                    if (Math.hypot(inst.x - cx, inst.y - cy) < 60) {
+                        inst.y = Globals.canvas.height / 4; // Shift up
+                    }
+                }
+            }
+            inst.frozen = true;
+            inst.freezeEnd = freezeUntil;
+            inst.invulnerable = true;
+
+            if (Globals.bossKilled) {
+                inst.hp = (inst.hp || 1) * 2;
+                inst.speed = (inst.speed || 1) * 2;
+                inst.damage = (inst.damage || 1) * 2;
+            }
+
+            // Force Min HP
+            if (!inst.hp || inst.hp <= 0) {
+                console.warn("Enemy HP was 0/Null on Spawn. Forcing to 1. Original:", inst.hp, "Variant:", group.variant);
+                inst.hp = 1;
+                inst.maxHp = Math.max(inst.maxHp || 0, 1);
+                // Ensure baseStats logic doesn't revert it
+                if (inst.baseStats && inst.baseStats.hp <= 0) inst.baseStats.hp = 1;
+            }
+
+            Globals.enemies.push(inst);
+            spawned.push(inst);
+            log(`Spawned ${inst.type} (ID: ${group.type}). HP: ${inst.hp}, Index: ${i}`);
+        }
+    } else {
+        console.warn(`Enemy template not found for: ${group.type}`);
+    }
+    return spawned;
+}
+
+// Trophy sizes by variant, next to a medium one
+const TROPHY_SIZE = { small: 0.6, speedy: 0.8, medium: 1, gunner: 1, turret: 1, large: 1.25, massive: 1.5, mega: 1.9 };
 
 export function spawnEnemies() {
     Globals.enemies = [];
@@ -202,102 +321,58 @@ export function spawnEnemies() {
     const rData = Globals.roomData || {};
 
     if (rData.type === 'trophy' || rData._type === 'trophy') {
-        const stats = (Globals.killStatsTotal && Globals.killStatsTotal.types) ? Globals.killStatsTotal.types : {};
-        if (!stats) console.warn("TROPHY ROOM: No killStatsTotal types found!");
-
-        const sizes = Globals.killStatsTotal.sizes;
-        const types = Object.keys(stats);
-        log("TROPHY LOG: Stats", stats, "Types", types, "sizes", sizes);
-
-        const startX = 100;
-        const startY = 100;
-        const gap = 120;
-        const cols = 7;
         const templates = Globals.enemyTemplates || {};
-
-        // Calculate Collection Stats (Combinations)
         const config = Globals.gameData.enemyConfig || {};
-        const variantsList = config.variants || [];
-        const shapesList = config.shapes || [];
+        const variants = config.variants || [];
+        const colors = config.colors || [];
+        const { total, killed, collected } = trophyCollection();
+        Globals.trophyCounts = { killed, total };
 
-        const totalTypes = Object.keys(templates).length;
-        const totalCount = totalTypes * (variantsList.length + shapesList.length);
+        // One trophy per collected species, on a grid that keeps them and their labels apart
+        const w = (Globals.canvas && Globals.canvas.width) || 800;
+        const h = (Globals.canvas && Globals.canvas.height) || 600;
+        const { cells, cellW, cellH } = layoutTrophyGrid(collected.length, w, h, { avoidPoster: wantedPosterShown() });
+        const fontSize = Math.max(7, Math.min(11, Math.floor(cellW / 9)));
+        // Labels: name and variant/shape above the body, kill count below. When the room is crowded the
+        // name and variant share one line (the body shows the shape) so the bodies stay a readable size.
+        const gap = 8; // clear space between one trophy's kill count and the next one's name
+        const compact = (cellH - fontSize * 3 - 11 - gap) / 2 < 8;
+        const lines = compact ? 2 : 3;
+        const maxRadius = Math.max(4, Math.min(cellW * 0.3, (cellH - fontSize * lines - 11 - gap) / 2));
 
-        const combos = (Globals.killStatsTotal && Globals.killStatsTotal.combos) ? Globals.killStatsTotal.combos : {};
-        const killedCount = Object.keys(combos).length;
-
-        Globals.trophyCounts = { killed: killedCount, total: totalCount };
-
-        // Spawn Ghosts for each Unique Combo
-        const keys = Object.keys(combos);
-        log("TROPHY DEBUG: Keys:", keys, "Templates:", Object.keys(Globals.enemyTemplates || {}).length);
-
-        keys.forEach((key, i) => {
-
-            const parts = key.split('_');
-            let type = parts[0];
-            const suffix = parts.slice(1).join('_');
-
-            let tmpl = templates[type];
-            // Fix: If type is a variant name (turret/gunner), create a base template from it
-            if (!tmpl && (type === 'turret' || type === 'gunner')) {
-                tmpl = { type: type, name: type, size: 25, color: '#95a5a6', speed: 1, hp: 1 };
-            }
-
-            if (!tmpl) tmpl = { type: type, name: type, size: 25, color: '#95a5a6', speed: 1, hp: 1 };
-
+        collected.forEach((species, i) => {
+            const tmpl = templates[species.templateKey] || { type: species.type, size: 25, color: '#95a5a6', speed: 1, hp: 1 };
             const en = JSON.parse(JSON.stringify(tmpl));
             en.id = `trophy_${i}`;
 
-            // Apply Configuration using Game Data
-            const config = Globals.gameData.enemyConfig || {};
-            const variants = config.variants || [];
-            const colors = config.colors || [];
-
-            const shapes = config.shapes || [];
-            let labelParts = [];
-            let variantApplied = false;
-
-            // Fix: Apply variant config if the "type" itself is a variant
-            if (variants.includes(type)) {
-                applyEnemyConfig(en, { variant: type });
-                variantApplied = true;
-            }
-
-            for (let j = 1; j < parts.length; j++) {
-                const p = parts[j];
-                if (variants.includes(p)) {
-                    applyEnemyConfig(en, { variant: p });
-                    variantApplied = true;
-                    labelParts.push(p);
-                    const idx = variants.indexOf(p);
-                    if (colors[idx]) en.color = colors[idx];
-                } else if (shapes.includes(p)) {
-                    en.shape = p;
-                    labelParts.push(p);
-                } else if (p !== 'normal' && p !== 'circle') {
-                    labelParts.push(p);
-                }
-            }
-            if (!variantApplied) applyEnemyConfig(en, { variant: 'medium' });
-
-            const variantsStr = labelParts.length > 0 ? labelParts.join(' ') : "";
-            if (en.name) {
-                en.displayInfo = en.name + (variantsStr ? " " + variantsStr : "");
+            if (species.kind === 'normal') {
+                applyEnemyConfig(en, { variant: species.variant });
+                en.shape = species.shape;
+                const idx = variants.indexOf(species.variant);
+                if (species.variant !== 'medium' && colors[idx]) en.color = colors[idx];
+                en.displayInfo = compact ? `${species.name} ${species.variant}` : species.name;
+                en.displayDetail = compact ? null : `${species.variant} ${species.shape}`;
             } else {
-                en.displayInfo = variantsStr || "Normal";
+                en.displayInfo = species.kind === 'ghost' ? (tmpl.displayName || 'Ghost') : species.name;
+                en.displayDetail = compact ? null : species.kind;
             }
 
+            en.killCount = species.kills;
+            en.maxKills = maxKillsFor(species.kind);
+            en.trophyKind = species.kind;
 
-            en.killCount = combos[key] || 0;
+            // Start in its cell of the grid
+            en.x = en.homeX = cells[i].x;
+            en.y = en.homeY = cells[i].y + (lines - 2) * fontSize / 2 + 1.5;
+            en.labelFont = fontSize;
+            en.labelWidth = cellW - 4;
+            // Every variant at its own size: small is small, mega is huge (but not room-filling)
+            en.size = Math.max(6, Math.min(25, maxRadius) * (TROPHY_SIZE[species.variant] || 1));
+            // Wander about from there, keeping clear of the header and the room's edges (see updateEnemies)
+            en.topEdge = 106 + en.size + 6 + fontSize * (lines - 1);
+            en.bottomEdge = h - (en.size + fontSize + 6);
 
-            // Random Position
-            const w = (Globals.canvas && Globals.canvas.width) || 800;
-            const h = (Globals.canvas && Globals.canvas.height) || 600;
-            en.x = 100 + Math.random() * (w - 200);
-            en.y = 100 + Math.random() * (h - 200);
-
-            en.moveType = (en.type === 'turret' || en.moveType === 'static') ? 'static' : 'wander';
+            en.moveType = 'wander';
             en.hostile = false;
             en.gun = null;
             en.gunConfig = null;
@@ -306,15 +381,12 @@ export function spawnEnemies() {
             en.isStatDisplay = true;
             en.solid = false;
 
-            // Safety check for size
-            if (!en.size) en.size = 25;
-
             // Always assign ghost_trophy type for maximum chattiness
             en.type = 'ghost_trophy';
 
             Globals.enemies.push(en);
-            log("Spawned Trophy:", en.type, en.x, en.y, en.color, en.shape, "Stat:", en.isStatDisplay);
         });
+        log("Trophy room:", killed, "of", total, "species collected");
         return; // Skip normal spawn
     }
     //add the invul timer to the freeze until so they invulnerable for the time in player json
@@ -333,7 +405,7 @@ export function spawnEnemies() {
         Globals.levelMap[currentCoord].savedEnemies.forEach(saved => {
             const typeKey = saved.templateId || saved.type;
             const template = Globals.enemyTemplates[typeKey] || { hp: 1, speed: 1, size: 25 }; // fallback
-            const inst = JSON.parse(JSON.stringify(template));
+            const inst = { ...JSON.parse(JSON.stringify(template)), ...saved.state };
 
             // Re-attach templateId for next save
             inst.templateId = typeKey;
@@ -346,6 +418,8 @@ export function spawnEnemies() {
             if (saved.moveType) inst.moveType = saved.moveType;
             if (saved.solid !== undefined) inst.solid = saved.solid;
             if (saved.indestructible !== undefined) inst.indestructible = saved.indestructible;
+            if (saved.isMinion) { inst.isMinion = true; inst.minionOf = saved.minionOf; }
+            if (saved.spawnerId) inst.spawnerId = saved.spawnerId;
 
             // Standard init
             inst.frozen = true;
@@ -417,7 +491,7 @@ export function spawnEnemies() {
     }
 
     // FIX: If room is cleared, do NOT spawn normal enemies (but Ghost still spawns if haunted)
-    if (Globals.roomData.cleared) return;
+    if (Globals.roomData.cleared && !Globals.roomData.refilled) return;
 
     // Skip if explicitly set to 0 enemies
     if (Globals.roomData.enemyCount === 0) return;
@@ -481,110 +555,13 @@ export function spawnEnemies() {
     }
 
     // Use roomData.enemies if defined (array of {type, count}), otherwise fallback
-    if (Globals.roomData.enemies && Array.isArray(Globals.roomData.enemies)) {
-        log(`Spawning enemies for room: ${Globals.roomData.name}`, Globals.roomData.enemies);
-        Globals.roomData.enemies.forEach(group => {
-            const template = Globals.enemyTemplates[group.type];
-            log(`Looking for enemy type: ${group.type}, found: ${!!template}`);
-            if (template) {
-                for (let i = 0; i < group.count; i++) {
-                    const inst = JSON.parse(JSON.stringify(template));
-                    inst.templateId = group.type; // Store ID for persistence lookup
-
-                    // NEW: Apply Variants, Modes, and Modifiers
-                    applyEnemyConfig(inst, group);
-
-                    // ASSIGN LORE
-                    if (Globals.loreData) {
-                        inst.lore = generateLore(inst);
-                    }
-
-                    // MERGE moveType from Room Config (Override)
-                    if (group.moveType) {
-                        inst.moveType = { ...(inst.moveType || {}), ...group.moveType };
-                    }
-
-                    // Allow top-level spawn overrides (x, y) from room.json
-                    if (group.x !== undefined) {
-                        inst.moveType = inst.moveType || {};
-                        inst.moveType.x = group.x;
-                    }
-                    if (group.y !== undefined) {
-                        inst.moveType = inst.moveType || {};
-                        inst.moveType.y = group.y;
-                    }
-
-                    // Indestructible Check
-                    if (inst.hp === 0) {
-                        inst.indestructible = true;
-                        inst.hp = 9999; // Set high HP just in case, though we rely on the flag
-                    }
-
-                    // Determine Spawn Position
-                    // User Rule: Use specified X/Y "unless its 0,0 then it will be ignored"
-                    // We check inst.moveType because we just merged it. 
-                    // Or specifically check the group override? User phrasing implies generic behavior.
-
-                    // Helper to check valid coord
-                    const mt = inst.moveType;
-                    let useFixed = false;
-                    let fixedX = 0;
-                    let fixedY = 0;
-
-                    if (mt && typeof mt === 'object') {
-                        if (mt.x !== undefined && mt.y !== undefined) {
-                            // Rule 1: Ignore 0,0 (treat as unset/random)
-                            // Rule 2: user requested "if movetype has x,y start it there" regardless of type
-                            if (mt.x !== 0 || mt.y !== 0) {
-                                useFixed = true;
-                                fixedX = mt.x;
-                                fixedY = mt.y;
-                            }
-                        }
-                    }
-
-                    if (useFixed) {
-                        inst.x = Math.max(30, Math.min(fixedX, Globals.canvas.width - 30));
-                        inst.y = Math.max(30, Math.min(fixedY, Globals.canvas.height - 30));
-                    } else {
-                        inst.x = Globals.random() * (Globals.canvas.width - 60) + 30;
-                        inst.y = Globals.random() * (Globals.canvas.height - 60) + 30;
-
-                        // Guard against bosses spawning in absolute center (portal trap)
-                        if (inst.isBoss || inst.type === 'boss') {
-                            const cx = Globals.canvas.width / 2;
-                            const cy = Globals.canvas.height / 2;
-                            if (Math.hypot(inst.x - cx, inst.y - cy) < 60) {
-                                inst.y = Globals.canvas.height / 4; // Shift up
-                            }
-                        }
-                    }
-                    inst.frozen = true;
-                    inst.freezeEnd = freezeUntil;
-                    inst.invulnerable = true;
-
-                    if (Globals.bossKilled) {
-                        inst.hp = (inst.hp || 1) * 2;
-                        inst.speed = (inst.speed || 1) * 2;
-                        inst.damage = (inst.damage || 1) * 2;
-                    }
-
-                    // Force Min HP
-                    if (!inst.hp || inst.hp <= 0) {
-                        console.warn("Enemy HP was 0/Null on Spawn. Forcing to 1. Original:", inst.hp, "Variant:", group.variant);
-                        inst.hp = 1;
-                        inst.maxHp = Math.max(inst.maxHp || 0, 1);
-                        // Ensure baseStats logic doesn't revert it
-                        if (inst.baseStats && inst.baseStats.hp <= 0) inst.baseStats.hp = 1;
-                    }
-
-                    Globals.enemies.push(inst);
-                    log(`Spawned ${inst.type} (ID: ${group.type}). HP: ${inst.hp}, Index: ${i}`);
-                }
-            } else {
-                console.warn(`Enemy template not found for: ${group.type}`);
-            }
-        });
+    // A rush room starts with its first wave
+    const waves = rushWaves(Globals.roomData);
+    if (waves.length) Globals.roomData._rush = { wave: 1 };
+    const entries = waves[0] || Globals.roomData.enemies;
+    if (entries && Array.isArray(entries)) {
+        log(`Spawning enemies for room: ${Globals.roomData.name}`, entries);
+        entries.forEach(group => spawnGroup(group, freezeUntil));
     } else {
         // Fallback: Random Grunts
         // FILTER: Don't spawn special enemies (Boss, Ghost) as randoms
@@ -619,8 +596,17 @@ export function spawnEnemies() {
         }
     }
 
+    finishSpawn(Globals.enemies);
+}
+
+// Health bar maximum, lore and the boss-killed angry mode for newly spawned enemies
+export function finishSpawn(list) {
+    toughen(list);
+    const limbs = assemble(list);
+    if (limbs.length && list !== Globals.enemies) list = [...list, ...limbs];
+
     // --- LATE BINDING: LORE & SPEECH & ANGRY MODE ---
-    Globals.enemies.forEach(en => {
+    list.forEach(en => {
         // 0. Ensure MaxHP (for health bars)
         if (!en.maxHp) en.maxHp = en.hp;
 
@@ -645,7 +631,94 @@ export function spawnEnemies() {
             }
         }
     });
+}
 
+// --- RUSH ROOMS: start the next wave a moment after the last one is dead ---
+export function updateRush(now = Date.now()) {
+    const room = Globals.roomData;
+    if (!rushPending(room) || now < (Globals.roomFreezeUntil || 0)) return;
+    if (Globals.enemies.some(en => !en.isDead && !en.indestructible && en.type !== 'ghost')) return;
+
+    const rush = room._rush, waves = rushWaves(room);
+    if (!rush.nextAt) {
+        rush.nextAt = now + (room.rush.delay ?? 1500);
+        // A boss gets announced by name
+        const boss = waves[rush.wave].map(g => Globals.enemyTemplates[g.type]).find(t => t?.type === 'boss');
+        showBanner(boss ? boss.name : `WAVE ${rush.wave + 1}/${waves.length}`);
+        return;
+    }
+    if (now < rush.nextAt) return;
+
+    rush.nextAt = null;
+    const p = Globals.player;
+    const wave = waves[rush.wave++].flatMap(group => {
+        const fixed = [group, group.moveType || {}].some(o => o.x || o.y);
+        const spawned = spawnGroup(group, now + 700); // frozen (drawn white) for a moment: the spawn flash
+        // Nobody appears on top of the player
+        if (!fixed) spawned.forEach(en => {
+            for (let i = 0; i < 20 && Math.hypot(en.x - p.x, en.y - p.y) < en.size + 120; i++) {
+                en.x = Math.random() * (Globals.canvas.width - 60) + 30;
+                en.y = Math.random() * (Globals.canvas.height - 60) + 30;
+            }
+        });
+        return spawned;
+    });
+    finishSpawn(wave);
+    relocateOutOfObstacles(wave);
+    log(`Rush wave ${rush.wave}/${waves.length}: ${wave.length} enemies`);
+}
+
+// --- GAUNTLET: a spawn pad on the floor that makes enemies until it is destroyed ---
+// Enemy JSON "spawner": { "spawnInterval": ms, "maxMinions": live at once, "spawns": [types or room enemy entries] }
+function spawnerEntry(cfg) {
+    const list = cfg.spawns || [];
+    if (list.length) {
+        const pick = list[Math.floor(Math.random() * list.length)];
+        return typeof pick === 'string' ? { type: pick } : JSON.parse(JSON.stringify(pick));
+    }
+    // Default: the easiest normal enemy
+    const normal = Object.entries(Globals.enemyTemplates).filter(([, t]) => !t.special).sort((a, b) => (a[1].hp || 1) - (b[1].hp || 1));
+    return normal.length ? { type: normal[0][0] } : null;
+}
+
+export function liveMinions(pad) {
+    return Globals.enemies.filter(e => e.minionOf === pad.spawnerId && !e.isDead);
+}
+
+function updateSpawner(pad, now) {
+    const { spawnInterval = 3000, maxMinions = 6 } = pad.spawner;
+    if (!pad.spawnerId) pad.spawnerId = Math.random().toString(36).slice(2);
+    if (!pad.nextSpawnAt || liveMinions(pad).length >= maxMinions) { pad.nextSpawnAt = now + spawnInterval; return; }
+    if (now < pad.nextSpawnAt) return;
+    pad.nextSpawnAt = now + spawnInterval;
+
+    const entry = spawnerEntry(pad.spawner);
+    if (!entry) return;
+    // Come out beside the pad, in the room and not on top of the player
+    const w = Globals.canvas.width, h = Globals.canvas.height, p = Globals.player;
+    const spots = Array.from({ length: 12 }, (_, i) => {
+        const a = Math.random() * 0.5 + (i / 12) * Math.PI * 2, d = pad.size + 30;
+        return { x: pad.x + Math.cos(a) * d, y: pad.y + Math.sin(a) * d };
+    }).filter(s => s.x > BOUNDARY + 25 && s.x < w - BOUNDARY - 25 && s.y > BOUNDARY + 25 && s.y < h - BOUNDARY - 25);
+    const clear = spots.filter(s => Math.hypot(s.x - p.x, s.y - p.y) > 90);
+    const pool = clear.length ? clear : spots;
+    const spot = pool[Math.floor(Math.random() * pool.length)] || { x: pad.x, y: pad.y };
+    entry.count = 1;
+    entry.x = spot.x;
+    entry.y = spot.y;
+
+    const minions = spawnGroup(entry, now + 500); // frozen (drawn white) for a moment: the spawn flash
+    finishSpawn(minions);
+    minions.forEach(m => { m.isMinion = true; m.minionOf = pad.spawnerId; });
+    relocateOutOfObstacles(minions);
+    minions.forEach(m => {
+        for (let i = 0; i < 10; i++) {
+            Globals.particles.push({
+                x: m.x, y: m.y, vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.5) * 5,
+                life: 1.0, maxLife: 0.6, size: 3, color: pad.color
+            });
+        }
+    });
 }
 
 export function updateEnemies() {
@@ -664,7 +737,7 @@ export function updateEnemies() {
         if (en.type === 'ghost' || en.type === 'ghost_trophy') triggerSpeech(en, 'idle');
 
         // ROOM FREEZE OVERRIDE
-        if (isRoomFrozen) {
+        if (isRoomFrozen && !en.isStatDisplay) {
             en.frozen = true;
             en.invulnerable = true;
         } else {
@@ -693,6 +766,13 @@ export function updateEnemies() {
                 // Reset size if we changed it? (Angry doesn't usually change size but safe to have)
                 en.size = en.baseStats.size;
             }
+        }
+
+        // A spawn pad is part of the floor: nothing moves it
+        if (en.spawner) {
+            en.padX ??= en.x; en.padY ??= en.y;
+            en.x = en.padX; en.y = en.padY;
+            if (!en.frozen) updateSpawner(en, now);
         }
 
         // 2. Frozen/Movement Logic
@@ -796,13 +876,24 @@ export function updateEnemies() {
 
                 if (en.x < BOUNDARY + WALL_DETECT_DIST) dirX += WALL_PUSH_WEIGHT * ((BOUNDARY + WALL_DETECT_DIST - en.x) / WALL_DETECT_DIST);
                 if (en.x > Globals.canvas.width - BOUNDARY - WALL_DETECT_DIST) dirX -= WALL_PUSH_WEIGHT * ((en.x - (Globals.canvas.width - BOUNDARY - WALL_DETECT_DIST)) / WALL_DETECT_DIST);
-                if (en.y < BOUNDARY + WALL_DETECT_DIST) dirY += WALL_PUSH_WEIGHT * ((BOUNDARY + WALL_DETECT_DIST - en.y) / WALL_DETECT_DIST);
-                if (en.y > Globals.canvas.height - BOUNDARY - WALL_DETECT_DIST) dirY -= WALL_PUSH_WEIGHT * ((en.y - (Globals.canvas.height - BOUNDARY - WALL_DETECT_DIST)) / WALL_DETECT_DIST);
+                const topEdge = en.topEdge ?? BOUNDARY;
+                const bottomEdge = en.bottomEdge ?? Globals.canvas.height - BOUNDARY;
+                if (en.y < topEdge + WALL_DETECT_DIST) dirY += WALL_PUSH_WEIGHT * ((topEdge + WALL_DETECT_DIST - en.y) / WALL_DETECT_DIST);
+                if (en.y > bottomEdge - WALL_DETECT_DIST) dirY -= WALL_PUSH_WEIGHT * ((en.y - (bottomEdge - WALL_DETECT_DIST)) / WALL_DETECT_DIST);
+
+                // 2.6 Avoid room obstacles (walls, crates, pits)
+                const ghostly = en.type === 'ghost' || en.type === 'ghost_trophy' || en.flying;
+                if (!ghostly) {
+                    const av = obstacleAvoidance(en.x, en.y, en.size || 15, WALL_DETECT_DIST, isBoxy(en));
+                    dirX += av.x * WALL_PUSH_WEIGHT * 2;
+                    dirY += av.y * WALL_PUSH_WEIGHT * 2;
+                }
 
                 // 3. Separation
                 const SEP_WEIGHT = 6.0; // Increased for stronger push
                 Globals.enemies.forEach((other, oi) => {
                     if (ei === oi || other.isDead) return;
+                    if (en.partOf || other.partOf) return; // limbs go where their body goes
                     const odx = en.x - other.x; const ody = en.y - other.y;
                     const odist = Math.hypot(odx, ody);
                     const checkDist = (en.size + other.size); // Full size check
@@ -832,11 +923,15 @@ export function updateEnemies() {
                 // 4. Move
                 const finalMag = Math.hypot(dirX, dirY);
                 if (finalMag > 0) {
-                    const vx = (dirX / finalMag) * en.speed;
-                    const vy = (dirY / finalMag) * en.speed;
+                    // Scared trophies hurry, even the slow ones
+                    const speed = isFleeingTrophy && en.isStatDisplay ? Math.max(en.speed, 1) * 1.5 : en.speed;
+                    const vx = (dirX / finalMag) * speed;
+                    const vy = (dirY / finalMag) * speed;
 
                     // Collision Check
                     const isBlocked = (tx, ty) => {
+                        // Room obstacles (ghosts drift through them)
+                        if (!ghostly && obstacleBlocks(tx, ty, en.size || 15, 'enemy', isBoxy(en))) return true;
                         // Check Bombs
                         for (const b of Globals.bombs) {
                             if (b.solid && !b.exploding && Math.hypot(tx - b.x, ty - b.y) < en.size + (b.baseR || 15)) return true;
@@ -853,7 +948,8 @@ export function updateEnemies() {
 
                     // Helper to clamp
                     const clampX = (v) => Math.max(BOUNDARY + en.size / 2, Math.min(Globals.canvas.width - BOUNDARY - en.size / 2, v));
-                    const clampY = (v) => Math.max(BOUNDARY + en.size / 2, Math.min(Globals.canvas.height - BOUNDARY - en.size / 2, v));
+                    const clampY = (v) => en.topEdge !== undefined ? Math.max(topEdge, Math.min(bottomEdge, v))
+                        : Math.max(BOUNDARY + en.size / 2, Math.min(Globals.canvas.height - BOUNDARY - en.size / 2, v));
 
                     if (!isBlocked(nextX, nextY)) {
                         en.x = clampX(nextX);
@@ -983,7 +1079,7 @@ export function updateEnemies() {
                     en.hitTimer = 10;
 
                     // Speech: Hit
-                    triggerSpeech(en, 'hit');
+                    if (!en.spawner) triggerSpeech(en, 'hit');
 
                     // Angry After Hit Logic
                     if (en.angryAfterHit && Math.random() < en.angryAfterHit) {
@@ -1084,15 +1180,15 @@ export function updateEnemies() {
             if (en.type !== 'boss') { // Bosses drop Red Shards separately
                 const amount = calculateShardDrop('green', 'killEnemy', en);
                 //update kill enemy global counter
-                updateGameStats('kill', en);
+                if (!en.partOf) updateGameStats('kill', en); // a limb isn't a creature
 
-                if (amount > 0) {
+                if (amount > 0 && !en.isMinion) { // a gauntlet's minions drop nothing, so they can't be farmed
                     spawnCurrencyShard(en.x, en.y, 'green', amount);
                 }
 
                 // UNLOCK ITEM DROP (New Logic for Normal Enemies)
                 const unlockCfg = en.gunConfig?.unlockItem || en.unlockItem;
-                if (unlockCfg && unlockCfg.active) {
+                if (unlockCfg && unlockCfg.active && !en.isMinion) {
                     const chance = unlockCfg.unlockChance || 0; // Default 0 for normal enemies unless configured
                     if (Math.random() <= chance) {
                         const count = unlockCfg.count || 1;
@@ -1115,6 +1211,10 @@ export function updateEnemies() {
                 //update kill enemy global counter
                 updateGameStats('bossKill', en);
                 spawnCurrencyShard(en.x, en.y, 'red', amount);
+
+                // In a boss rush the curse (and the prize) waits for the last one
+                const moreBosses = rushPending(Globals.roomData) || Globals.enemies.some(o => o !== en && o.type === 'boss' && !o.isDead);
+                if (moreBosses) return;
 
                 Globals.bossKilled = true;
 
@@ -1199,6 +1299,8 @@ export function updateEnemies() {
         }
     });
 
+    updateTransformers(now);
+
     // SPAWN PORTAL IF BOSS IS DEAD     AND NO ENEMIES LEFT
     // Only spawn portal in the BOSS ROOM
     const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`;
@@ -1207,7 +1309,7 @@ export function updateEnemies() {
 
     const isMatrixRoom = Globals.roomData._type === 'matrix' || Globals.roomData.name === "Guns Lots of Guns";
 
-    if (Globals.roomData.isBoss && activeThreats.length === 0 && !Globals.portal.active && !isMatrixRoom) {
+    if (Globals.roomData.isBoss && activeThreats.length === 0 && !rushPending(Globals.roomData) && !Globals.portal.active && !isMatrixRoom) {
         Globals.portal.active = true;
         Globals.portal.scrapping = false; // Reset flags
         Globals.portal.finished = false;
@@ -1226,6 +1328,13 @@ function isGhostFreeRoom(room) {
     return GHOST_FREE_ROOM_TYPES.includes(room.type) || GHOST_FREE_ROOM_TYPES.includes(room._type);
 }
 
+// The walls slide back out once the ghost is gone (a squeeze room looks after its own walls)
+function openWalls() {
+    if (Globals.roomShrinkSize > 0 && !isSqueezing()) {
+        Globals.roomShrinkSize = Math.max(0, Globals.roomShrinkSize - 2); // Fast expand
+    }
+}
+
 export function updateGhost() {
     if (Globals.gameState !== STATES.PLAY) return;
 
@@ -1237,6 +1346,7 @@ export function updateGhost() {
             Globals.ghostSpawned = false;
             Globals.ghostEntry = null; // Clear entry point
         }
+        openWalls();
         return;
     }
 
@@ -1252,7 +1362,8 @@ export function updateGhost() {
     const aliveEnemies = Globals.enemies.filter(en => !en.isDead);
     const combatMock = aliveEnemies.filter(en => en.type !== 'ghost');
 
-    if (!Globals.ghostEntry && combatMock.length > 0) {
+    // (Nor in a chase, where the ghost comes whether or not there are enemies.)
+    if (!Globals.ghostEntry && combatMock.length > 0 && !isChase()) {
         Globals.roomStartTime = now;
         return;
     }
@@ -1261,6 +1372,8 @@ export function updateGhost() {
     // 1. Config enabled
     // 2. Not already spawned in this room
     // 3. Time exceeded
+    const wait = ghostConfig.roomGhostTimer - (now - Globals.roomStartTime);
+    if (ghostConfig.spawn && !Globals.ghostSpawned && !isChase() && wait > 0 && wait < 5000) emit(EVENTS.GHOST_NEAR);
     if (ghostConfig.spawn && !Globals.ghostSpawned && (now - Globals.roomStartTime > ghostConfig.roomGhostTimer)) {
         if (Globals.player.roomX === 0 && Globals.player.roomY === 0) return; // Start room coord (welcome screen spawn) - kept as a backstop
 
@@ -1268,9 +1381,9 @@ export function updateGhost() {
         Globals.ghostSpawned = true;
         emit(EVENTS.GHOST_APPEARED, { x: Globals.player.roomX, y: Globals.player.roomY });
 
-        // Mark room as Haunted (Persistent)
+        // Mark room as Haunted (Persistent). In a chase she comes in after you anyway.
         const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`;
-        if (Globals.levelMap[currentCoord]) {
+        if (Globals.levelMap[currentCoord] && !isChase()) {
             Globals.levelMap[currentCoord].haunted = true;
         }
 
@@ -1281,6 +1394,7 @@ export function updateGhost() {
 
         const inst = JSON.parse(JSON.stringify(template));
         inst.maxHp = inst.hp; // Ensure Max HP for health bar
+        if (isChase()) inst.speed = chaseSpeed();
 
         // Assign Name
         const ghostName = inst.displayName || "Player Snr";
@@ -1322,6 +1436,8 @@ export function updateGhost() {
         Globals.enemies.push(inst);
         SFX.ghost(); // Spooky sound!
     } // End Spawn Check
+
+    if (isChase()) return; // she doesn't shut you in, she runs you down
 
     // --- ROOM SHRINKING LOGIC & LOCKING ---
     const ghost = Globals.enemies.find(e => e.type === 'ghost' && !e.isDead);
@@ -1386,12 +1502,42 @@ export function updateGhost() {
             }
         }
     } else {
-        // Reset if ghost is gone
-        if (Globals.roomShrinkSize > 0) {
-            Globals.roomShrinkSize -= 2.0; // Fast expand
-            if (Globals.roomShrinkSize < 0) Globals.roomShrinkSize = 0;
-        }
+        openWalls();
     }
+}
+
+// A hexagonal portal set in the floor: pulsing rings with a swirl that winds up as a spawn gets close
+function drawSpawnPad(ctx, en) {
+    const t = Date.now() / 1000;
+    const interval = en.spawner.spawnInterval || 3000;
+    const charge = en.nextSpawnAt ? Math.max(0, Math.min(1, 1 - (en.nextSpawnAt - Date.now()) / interval)) : 0;
+    const hex = (r, rot) => {
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) ctx.lineTo(en.x + Math.cos(rot + i * Math.PI / 3) * r, en.y + Math.sin(rot + i * Math.PI / 3) * r);
+        ctx.closePath();
+    };
+    const tint = ctx.fillStyle; // the hit flash / frozen colour, or the pad's own
+    ctx.save();
+    hex(en.size, 0);
+    ctx.fillStyle = '#0d0716';
+    ctx.fill();
+    ctx.strokeStyle = tint;
+    ctx.shadowColor = en.color;
+    ctx.shadowBlur = 10 + 15 * charge;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    hex(en.size * (0.72 + 0.05 * Math.sin(t * 4)), t * 0.6);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    for (let arm = 0; arm < 3; arm++) {
+        ctx.beginPath();
+        for (let i = 0; i <= 16; i++) {
+            const k = i / 16, a = arm * Math.PI * 2 / 3 + k * 3.5 - t * (2 + 3 * charge);
+            ctx.lineTo(en.x + Math.cos(a) * k * en.size * 0.6, en.y + Math.sin(a) * k * en.size * 0.6);
+        }
+        ctx.stroke();
+    }
+    ctx.restore();
 }
 
 export function drawEnemies() {
@@ -1561,6 +1707,9 @@ export function drawEnemies() {
                 ctx.lineTo(x - size, y);
                 ctx.closePath();
             }
+        } else if (shape === "rectangle") {
+            const w = en.w || size, h = en.h || size * 2;
+            ctx.rect(x - w / 2, y - h / 2, w, h);
         } else if (en.type === 'ghost' || en.type === 'ghost_trophy' || (isGhost && (shape === 'circle' || !shape))) {
             const r = size;
             const h = r * 0.8;
@@ -1581,10 +1730,11 @@ export function drawEnemies() {
         }
     };
 
-    const unlockedIds = getUnlockedIds();
-    const isGlobal3D = Globals.gameData["3dGlasses"] || Globals.gameData["3dglasses"] || unlockedIds.includes('3dGlasses') || unlockedIds.includes('3dglasses') || Globals.player["3dGlasses"] || Globals.player["3dglasses"];
+    const isGlobal3D = glassesOn();
 
-    Globals.enemies.forEach(en => {
+    // Spawn pads are on the floor, under everyone else
+    const drawOrder = [...Globals.enemies].sort((a, b) => !!b.spawner - !!a.spawner);
+    drawOrder.forEach(en => {
         Globals.ctx.save();
 
         // --- GLANCE LOGIC (Enhanced for Obviousness) ---
@@ -1662,21 +1812,16 @@ export function drawEnemies() {
         const currentY = en.y + bounceY;
 
         // 3D Effect (Extrusion)
-        if (en["3d"] || isGlobal3D) {
-            Globals.ctx.save();
-            Globals.ctx.filter = 'brightness(0.7)'; // Darker shade for sides
-            const depth = 20; // Internal steps
-            for (let d = depth; d > 0; d -= 2) {
-                // More X offset, Less Y offset (Squashed height)
-                drawEnemyShape(Globals.ctx, en, en.x + (d * 0.5), currentY + (d * 0.5), size);
-                Globals.ctx.fill();
-            }
-            Globals.ctx.restore();
+        if (!en.spawner && (en["3d"] || isGlobal3D)) {
+            drawSides(Globals.ctx, c => drawEnemyShape(c, en, en.x, currentY, size), Globals.ctx.fillStyle, 20, { on: true });
         }
 
         // Main Shape
-        drawEnemyShape(Globals.ctx, en, en.x, currentY, size);
-        Globals.ctx.fill();
+        if (en.spawner) drawSpawnPad(Globals.ctx, en);
+        else {
+            drawEnemyShape(Globals.ctx, en, en.x, currentY, size);
+            Globals.ctx.fill();
+        }
 
         // RESTORED: Original Ghost Eyes (Large Black) - Now with Glance
         if (en.type === 'ghost' || en.type === 'ghost_trophy') {
@@ -1710,15 +1855,16 @@ export function drawEnemies() {
             Globals.ctx.restore();
         }
 
-        // Draw Name (After Fill to avoid color bleed)
-        if (Globals.gameData.showEnemyNames !== false && en.lore && en.lore.displayName && !en.isDead) {
+        Globals.ctx.restore(); // the body is done: names, bars and speech start clean
+
+        // Draw Name, once that is unlocked
+        if (Globals.gameData.showEnemyName && !en.isStatDisplay && en.lore && en.lore.displayName && !en.isDead) {
             Globals.ctx.save(); // Isolate text styles
             Globals.ctx.textAlign = "center";
             Globals.ctx.textBaseline = "bottom";
             Globals.ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
             Globals.ctx.font = "10px monospace";
             Globals.ctx.fillText(en.lore.displayName, en.x, en.y - en.size - 5);
-            Globals.ctx.restore();
             Globals.ctx.restore();
         }
 
@@ -1735,24 +1881,34 @@ export function drawEnemies() {
             Globals.ctx.shadowColor = "black";
             Globals.ctx.shadowBlur = 2;
 
+            // Name and variant above, kills below, shrunk to fit the trophy's grid cell
+            const fs = en.labelFont || 10;
+            const fit = (text, font) => {
+                Globals.ctx.font = font;
+                let t = String(text).toUpperCase();
+                const maxW = en.labelWidth || 200;
+                while (t.length > 3 && Globals.ctx.measureText(t).width > maxW) t = t.slice(0, -2) + '…';
+                return t;
+            };
+            // Slide a label sideways if it would run off the edge of the room
+            const label = (text, ly) => {
+                const half = Globals.ctx.measureText(text).width / 2 + 4;
+                Globals.ctx.fillText(text, Math.max(half, Math.min(Globals.canvas.width - half, en.x)), ly);
+            };
             if (en.displayInfo) {
-                Globals.ctx.font = "bold 10px monospace";
-                Globals.ctx.fillText(en.displayInfo.toUpperCase(), en.x, en.y - en.size - 10);
-                Globals.ctx.font = "bold 14px monospace";
+                const name = fit(en.displayInfo, `bold ${fs}px monospace`);
+                label(name, en.y - en.size - 6 - (en.displayDetail ? fs + 1 : 0));
+            }
+            if (en.displayDetail) {
+                Globals.ctx.fillStyle = "#bdc3c7";
+                const detail = fit(en.displayDetail, `${fs}px monospace`);
+                label(detail, en.y - en.size - 6);
+                Globals.ctx.fillStyle = "#f1c40f";
             }
 
-            // Calculate Max Kills based on type
-            let maxKills = 1000;
-            const mkc = Globals.gameData.maxKillCount;
-            if (typeof mkc === 'number') {
-                maxKills = mkc;
-            } else if (mkc) {
-                if (en.type === 'boss') maxKills = mkc.boss || 100;
-                else if (en.type === 'ghost') maxKills = mkc.ghost || 1;
-                else maxKills = mkc.normal || 1000;
-            }
-
-            Globals.ctx.fillText(`Kills: ${en.killCount} / ${maxKills}`, en.x, en.y + en.size + 20);
+            const maxKills = en.maxKills ?? maxKillsFor('normal');
+            const kills = fit(`${en.killCount} / ${maxKills}`, `bold ${fs}px monospace`);
+            label(kills, en.y + en.size + fs + 2);
             Globals.ctx.restore();
             // Skip Health Bar
         } else if (Globals.gameData.showEnemyHealth !== false && !en.isDead && en.maxHp > 0 && en.hp <= en.maxHp) {
@@ -1814,7 +1970,6 @@ export function drawEnemies() {
 
             en.speech.timer--;
             Globals.ctx.restore();
-            Globals.ctx.restore();
         }
 
 
@@ -1827,8 +1982,8 @@ export function drawEnemies() {
         Globals.ctx.textBaseline = "middle";
         Globals.ctx.font = `bold ${Math.max(10, en.size * 0.8)}px sans-serif`;
 
-        // SKIP TEXT EYES ON GHOST (It has its own eyes)
-        if (en.type !== 'ghost' && en.type !== 'ghost_trophy') {
+        // SKIP TEXT EYES ON GHOST (It has its own eyes) and on a gauntlet (it's a portal)
+        if (!en.spawner && en.type !== 'ghost' && en.type !== 'ghost_trophy' && en.shape !== 'rectangle') {
 
             // Ensure eye color contrasts with body
             // Simple check: if body is white/very light, use black eyes? 

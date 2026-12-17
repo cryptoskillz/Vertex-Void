@@ -73,7 +73,7 @@ export function renderDebugForm() {
 
 
         const musicState = Globals.gameData.music ? 'ON' : 'OFF';
-        createBtn(`TOGGLE MUSIC (${musicState}) (0 key)`, "#3498db", () => {
+        createBtn(`TOGGLE MUSIC (${musicState}) (7 key)`, "#3498db", () => {
             // Toggle Config
             Globals.gameData.music = !Globals.gameData.music;
             // Sync Runtime Mute
@@ -92,7 +92,7 @@ export function renderDebugForm() {
         });
 
         const sfxState = Globals.gameData.soundEffects ? 'ON' : 'OFF';
-        createBtn(`TOGGLE SFX (${sfxState}) (9 key)`, "#9b59b6", () => {
+        createBtn(`TOGGLE SFX (${sfxState}) (8 key)`, "#9b59b6", () => {
             // Toggle Config
             Globals.gameData.soundEffects = !Globals.gameData.soundEffects;
             // Sync Runtime Mute
@@ -111,6 +111,7 @@ export function renderDebugForm() {
             // Sync to Game Data (used in Entities.js)
             if (!Globals.gameData.debug) Globals.gameData.debug = {};
             Globals.gameData.debug.godMode = newVal;
+            Globals.godMode = newVal; // kept when the next level loads its own game data
 
             log("God Mode:", newVal);
             renderDebugForm();

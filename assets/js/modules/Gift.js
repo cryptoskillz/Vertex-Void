@@ -1,0 +1,96 @@
+// Gift.js - The Keeper helps when you are stuck: a key when only a key door leads on, a bomb when only a
+// hidden door does. Trying key doors again and again without a key also earns one key, once per level.
+import { Globals } from './Globals.js';
+import { emit, on, EVENTS } from './Events.js';
+import { JSON_PATHS } from './Constants.js';
+
+const SIDES = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] };
+const TRIES = 3;          // separate goes at a key door
+const TRY_GAP_MS = 2000;  // standing against the door is one go
+
+let tries = 0;
+let lastTry = 0;
+let helped = false;       // the gift for trying has been given this level
+
+// Every room you can walk to from here. `through` says which closed doors count as open.
+function walk(through = () => false) {
+    const map = Globals.levelMap, from = `${Globals.player.roomX},${Globals.player.roomY}`;
+    const seen = new Set([from]), queue = [from];
+    while (queue.length) {
+        const [x, y] = queue.pop().split(',').map(Number);
+        for (const [side, [dx, dy]] of Object.entries(SIDES)) {
+            const next = `${x + dx},${y + dy}`, door = map[`${x},${y}`]?.roomData.doors?.[side];
+            if (!door?.active || !map[next] || seen.has(next)) continue;
+            if ((door.hidden || Number(door.locked) > 0) && !through(door)) continue;
+            seen.add(next);
+            queue.push(next);
+        }
+    }
+    return seen;
+}
+
+// What it takes to get to the last room: null (nothing, you can walk there), 'key' or 'bomb'
+export function stuckWithout() {
+    const boss = Globals.bossCoord, { inventory = {} } = Globals.player;
+    if (!boss || !Globals.levelMap?.[boss] || Globals.visitedRooms[boss]) return null;
+    const rooms = walk();
+    if (rooms.has(boss)) return null;
+    const keyDoor = d => !d.hidden && Number(d.locked) === 1;
+    const need = walk(keyDoor).has(boss) ? 'key'
+        : walk(d => keyDoor(d) || (d.hidden && !d.unbombable)).has(boss) ? 'bomb' : null;
+    if (!need || inventory[`${need}s`] > 0) return null;
+
+    // One is already lying about somewhere you can get to
+    const here = `${Globals.player.roomX},${Globals.player.roomY}`;
+    const lying = [...rooms].some(c => ((c === here ? Globals.groundItems : Globals.levelMap[c].savedItems) || [])
+        .some(i => i.data?.modifiers?.[`inventory.${need}s`] || (need === 'bomb' && i.data?.type === 'bomb')));
+    return lying ? null : need;
+}
+
+async function give(kind) {
+    // Without a bomb type a bomb can't be dropped, so then it is a whole bomb item (it comes with three)
+    const hasBomb = Globals.bomb && Object.keys(Globals.bomb).length > 0;
+    const path = kind === 'key' ? 'inventory/addkey' : hasBomb ? 'inventory/addbomb' : 'bombs/normal';
+    const { roomX, roomY } = Globals.player, level = Globals.levelMap;
+    const data = await (await fetch(`${JSON_PATHS.ROOT}rewards/items/${path}.json`)).json();
+    if (Globals.levelMap !== level || Globals.player.roomX !== roomX || Globals.player.roomY !== roomY) return false;
+    if (!data.location) data.location = `rewards/items/${path}.json`;
+    // Next to you, towards the middle of the room
+    const { x, y } = Globals.player, cx = Globals.canvas.width / 2, cy = Globals.canvas.height / 2;
+    const far = Math.hypot(cx - x, cy - y), ux = far > 1 ? (cx - x) / far : 1, uy = far > 1 ? (cy - y) / far : 0;
+    Globals.groundItems.push({
+        x: x + ux * 80, y: y + uy * 80, roomX, roomY, vx: 0, vy: 0,
+        friction: 0.9, solid: true, moveable: true, size: 15, floatOffset: 0, data,
+    });
+    emit(EVENTS.GIFT, { kind });
+    return true;
+}
+
+let busy = false;
+async function offer(kind) {
+    if (!kind || busy) return false;
+    busy = true;
+    try {
+        return await give(kind);
+    } catch (e) {
+        console.error('No gift', e);
+        return false;
+    } finally {
+        busy = false;
+    }
+}
+
+// Only once the fighting is over (and after the room has finished setting itself up)
+const check = () => setTimeout(() => { if (Globals.roomData?.cleared || Globals.levelMap?.[`${Globals.player.roomX},${Globals.player.roomY}`]?.cleared) offer(stuckWithout()); }, 600);
+
+export function setupGifts() {
+    on(EVENTS.RUN_STARTED, () => { tries = 0; helped = false; check(); });
+    on(EVENTS.ROOM_ENTERED, check);
+    on(EVENTS.ROOM_CLEARED, check);
+    on(EVENTS.KEY_NEEDED, async () => {
+        const now = Date.now(), again = now - lastTry > TRY_GAP_MS;
+        lastTry = now;
+        if (!again || helped || ++tries < TRIES) return;
+        helped = await offer('key');
+    });
+}

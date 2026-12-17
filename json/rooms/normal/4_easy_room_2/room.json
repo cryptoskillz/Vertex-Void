@@ -1,27 +1,8 @@
 {
     "name": "Easy Room 2",
     "description": "A few more enemies to keep you on your toes.",
-    "hardness": 3,
+    "hardness": 2,
     "keyBonus": 1.0,
-    "speedGoal": 3000,
-    "item": {
-        "common": {
-            "count": 1,
-            "dropChance": 0.1
-        },
-        "uncommon": {
-            "count": 1,
-            "dropChance": 0.01
-        },
-        "rare": {
-            "count": 1,
-            "dropChance": 0
-        },
-        "legendary": {
-            "count": 1,
-            "dropChance": 0
-        }
-    },
     "doors": {
         "top": {
             "locked": 1,

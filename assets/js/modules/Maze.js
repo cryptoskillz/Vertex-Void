@@ -1,0 +1,47 @@
+// Maze.js - Maze levels (level JSON "type": "maze"): only the golden path, walked in order, leads anywhere.
+// A wrong door takes you back to the start room, so the last room can only be reached by walking the whole
+// path without a mistake.
+import { Globals } from './Globals.js';
+import { showBanner } from './Utils.js';
+import { SFX } from './Audio.js';
+import { emit, EVENTS } from './Events.js';
+
+const MAP_AFTER = 5; // wrong doors before the Keeper gives you the minimap
+
+export const isMaze = () => Globals.gameData?.type === 'maze';
+
+const isPlainRoom = room => !!room && !room.isSecret && (!room._type || room._type === 'normal');
+
+// Would leaving `from` for `to` ("x,y" coords) be a wrong turn?
+// Shops, upgrade rooms and secret rooms are never wrong, and you can always walk back.
+export function isWrongTurn(from, to) {
+    if (!isMaze()) return false;
+    const path = Globals.goldenPath, reached = Globals.goldenPathIndex;
+    const step = path.indexOf(to);
+    if (step === -1) return isPlainRoom(Globals.levelMap[to]?.roomData);
+    if (step <= reached) return false; // back the way you came
+    return !(step === reached + 1 && from === path[reached]);
+}
+
+// Say so, and mark the room behind that door so the minimap shows it in red (changeRoom does the moving)
+export function wrongTurn(to) {
+    if (Globals.levelMap[to]) Globals.levelMap[to].wrongWay = true;
+    showBanner('DEJA VU');
+    SFX.doorLocked();
+    if (++Globals.wrongTurns === MAP_AFTER) emit(EVENTS.MAP_GIVEN);
+}
+
+// A maze has no minimap until you have been lost often enough. null: not a maze, so the usual rules apply.
+export const mazeMap = () => isMaze() ? Globals.wrongTurns >= MAP_AFTER : null;
+
+// After a wrong turn the rooms you have beaten fill up again. Their doors stay open (see isRoomLocked), and
+// as they still count as beaten (roomData.cleared) they don't pay their rewards twice.
+export function refillRooms() {
+    Object.entries(Globals.visitedRooms).forEach(([coord, entry]) => {
+        const room = entry.roomData;
+        if (coord === '0,0' || room.isBoss || !isPlainRoom(room) || !room.cleared) return;
+        room.refilled = true;
+        entry.cleared = false;
+        entry.savedEnemies = null;
+    });
+}
