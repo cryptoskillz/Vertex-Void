@@ -75,6 +75,15 @@ test('Boss 4 poops bombs that only hurt it when you set them off, splits twice, 
     await page.waitForFunction(() => B.G.bombs.some(b => b.fromBoss && !b.exploding), null, { timeout: 5000 });
     expect(await blast(true)).toBeGreaterThan(0.9);
 
+    // However often it is hit, it never gets angry (that made it far too fast)
+    const calm = await page.evaluate(async () => {
+        const b = B.boss(), speed = b.speed;
+        for (let i = 0; i < 100; i++) B.G.bullets.push({ x: b.x, y: b.y, vx: 0, vy: 0, size: 5, damage: 0.0001, life: 10, ownerType: 'player' });
+        await new Promise(r => setTimeout(r, 500));
+        return [b.mode === 'angry', b.speed === speed, B.G.bullets.filter(x => x.ownerType === 'player').length < 100];
+    });
+    expect(calm).toEqual([false, true, true]);
+
     for (const n of [2, 4]) {
         await page.evaluate(() => B.all().forEach(b => { b.hp = b.maxHp * 0.4; }));
         await expect.poll(() => page.evaluate(() => B.all().length)).toBe(n);
