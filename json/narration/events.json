@@ -82,6 +82,14 @@
             "keeper": "civil. he does not know you yet."
         }
     ],
+    "upgrade": [
+        {
+            "you": "Now this is more like it."
+        },
+        {
+            "keeper": "more of you. as if that ever helped."
+        }
+    ],
     "pacifistHint": [
         {
             "keeper": "...oh? the hand that stays is also a hand."

@@ -921,3 +921,20 @@ test('3D glasses: walls, obstacles, shut doors, items and the player get sides, 
     expect(r).toEqual({ off: all(false), on: all(true) });
     expect(errors).toEqual([]);
 });
+
+test('the upgrade room has its own lines, not the shop\'s', async ({ page }) => {
+    test.setTimeout(90000);
+    const errors = await openGame(page);
+    await playLevel(page, 4);
+    const voice = page.locator('#narrator');
+    await expect(voice).toBeHidden({ timeout: 20000 });
+    await page.evaluate(async () => {
+        const { emit, EVENTS } = await import('/assets/js/modules/Events.js');
+        emit(EVENTS.ROOM_ENTERED, { room: { type: 'shop', templateId: 'upgrade', name: 'Upgrade Room' }, firstVisit: true });
+    });
+    // (after whatever the level was still saying)
+    const seen = new Set();
+    await expect.poll(async () => { seen.add(await voice.textContent().catch(() => '')); return [...seen].join(' | '); }, { timeout: 40000, intervals: [100] }).toContain('more of you. as if that ever helped.');
+    expect([...seen].join(' ')).not.toContain('civil');
+    expect(errors).toEqual([]);
+});

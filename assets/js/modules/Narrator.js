@@ -134,7 +134,7 @@ export function drawPlayerLine() {
     ctx.restore();
 }
 
-const ROOM_LINES = ['trophy', 'home', 'matrix', 'shop'];
+const ROOM_LINES = ['trophy', 'home', 'matrix', 'shop', 'upgrade'];
 
 export async function setupNarrator() {
     on(EVENTS.RUN_STARTED, () => {
@@ -181,7 +181,8 @@ export async function setupNarrator() {
         say([{ keeper: lines.death[deaths++ % lines.death.length] }]);
     });
     on(EVENTS.ROOM_ENTERED, ({ room, firstVisit }) => {
-        const type = [room?._type, room?.type].find(t => ROOM_LINES.includes(t));
+        // (the upgrade room is a "shop" by type, but it has its own lines: nobody there to be civil)
+        const type = room?.templateId === 'upgrade' || room?._type === 'upgrade' ? 'upgrade' : [room?._type, room?.type].find(t => ROOM_LINES.includes(t));
         if (type) sayOnce(type);
         if (room?._type === 'boss') levelTalk('boss');
         if (firstVisit && ++quietRooms >= 10) sayOnce('pacifistHint');
