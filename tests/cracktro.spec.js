@@ -45,7 +45,7 @@ test('the cracktro runs at 60 steps a second even on a 120Hz screen, and the jel
         return { painted: ctx.getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v).length, cube: config.cube };
     });
     expect(crystal.painted).toBeGreaterThan(10000);
-    expect(['jelly', 'crystal']).toContain(crystal.cube);
+    expect(['jelly', 'crystal', 'both']).toContain(crystal.cube);
     expect(shape.a).not.toBe(shape.b);
     expect(errors).toEqual([]);
 });

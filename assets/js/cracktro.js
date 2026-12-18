@@ -9,7 +9,7 @@ let scrollerX = 800;
 let playedStartupSound = false; // Track if sound played
 let logoFinishTime = -1; // Track when animation finishes for sequencing
 let cracktroAudio = null; // Music track
-let cubeStyle = 'jelly'; // json/cracktro.json "cube": "jelly" (lightly set) or "crystal" (rigid, striped, after Melon Design's Crystal intro)
+let cubeStyle = 'jelly'; // json/cracktro.json "cube": "jelly" (soft, like Play-Doh), "crystal" (rigid, striped, after Melon Design's Crystal intro) or "both" side by side
 
 // Add to global state at top of file
 let playedMusic = false;
@@ -283,7 +283,10 @@ window.drawCredits = function () {
     }
 
     if (drawCube) {
-        if (cubeStyle === 'crystal') drawCrystalCube(ctx, cx, cy, cubeScale);
+        if (cubeStyle === 'both') { // side by side, to choose between them
+            drawJellyCube(ctx, cx - 190, cy, cubeScale * 0.7);
+            drawCrystalCube(ctx, cx + 190, cy, cubeScale * 0.7);
+        } else if (cubeStyle === 'crystal') drawCrystalCube(ctx, cx, cy, cubeScale);
         else drawJellyCube(ctx, cx, cy, cubeScale);
 
         // QR Code (Orbiting) - Group with Cube
