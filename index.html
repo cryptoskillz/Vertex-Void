@@ -167,6 +167,17 @@
 
             // Start Cracktro
             if (window.showCredits) window.showCredits();
+            // Unlock the music while we still have the click or key press: play it silently for a
+            // moment and stop it. Some browsers (Safari) only let a track play later, from the
+            // animation, if it was first started by the player's own press.
+            const music = window.cracktroAudio;
+            if (music) {
+                music.muted = true;
+                music.play().then(() => {
+                    if (!window.cracktroMusicStarted) { music.pause(); music.currentTime = 0; }
+                    music.muted = false;
+                }).catch(() => { music.muted = false; });
+            }
             loop();
         }
 

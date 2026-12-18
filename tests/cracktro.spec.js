@@ -45,6 +45,14 @@ test('a click before the music is due does not start it early', async ({ page })
     await page.waitForFunction(() => typeof window.showCredits === 'function');
     await page.mouse.click(10, 10); // press to start
     await page.mouse.click(20, 20); // and again, impatient
-    const r = await page.evaluate(() => ({ started: !!window.cracktroMusicStarted, paused: window.cracktroAudio?.paused }));
-    expect(r).toEqual({ started: false, paused: true });
+    // (the start press plays it silently for a moment, to unlock it, then stops it)
+    await expect.poll(() => page.evaluate(() => ({ started: !!window.cracktroMusicStarted, paused: window.cracktroAudio?.paused, muted: window.cracktroAudio?.muted }))).toEqual({ started: false, paused: true, muted: false });
+});
+
+test('the music starts when its moment comes, after one press to begin', async ({ page }) => {
+    await page.goto('/index.html');
+    await page.waitForFunction(() => typeof window.showCredits === 'function');
+    await page.mouse.click(10, 10);
+    await page.waitForFunction(() => window.cracktroMusicStarted, null, { timeout: 20000 });
+    await expect.poll(() => page.evaluate(() => [!window.cracktroAudio.paused, window.cracktroAudio.muted, window.cracktroAudio.volume > 0]), { timeout: 5000 }).toEqual([true, false, true]);
 });
