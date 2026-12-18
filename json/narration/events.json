@@ -25,6 +25,11 @@
             "you": "Oh. Hello again."
         }
     ],
+    "ghostTime": [
+        {
+            "keeper": "how long has it been?"
+        }
+    ],
     "death": [
         "not yet.",
         "again.",

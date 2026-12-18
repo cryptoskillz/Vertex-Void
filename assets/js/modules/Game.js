@@ -6,6 +6,7 @@ import { SFX, introMusic, unlockAudio, fadeIn, fadeOut } from './Audio.js';
 import { handleGlobalInputs } from './Input.js';
 import { updateUI, updateWelcomeScreen, showLevelTitle, updateFloatingTexts, getGameStats, updateGameStats, loadGameStats, resetSessionStats, saveGameStats } from './UI.js';
 import { renderDebugForm, updateDebugEditor } from './Debug.js';
+import { applyDebugVisibility } from './HUD.js';
 import { generateLevel } from './Level.js';
 import { resolveLoadout, applyLoadout, saveLoadout, forgetRun, startingIds, gunId, bombId, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, getUpgrades, hardReset } from './Persistence.js';
 import { spawnEnemies, updateEnemies, updateBulletsAndShards, spawnRoomRewards, updateBombDropping, updateMovementAndDoors, updateItems, updateRemoteDetonation, updateBombInteraction, updateUse, checkRemoteExplosions, updateBombsPhysics, updateShooting, updateShield, updatePortal, updateGhost } from './Entities.js';
@@ -461,8 +462,8 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         }
 
         // Apply Debug UI state
-        if (Globals.elements.debugPanel) Globals.elements.debugPanel.style.display = DEBUG_FLAGS.WINDOW ? 'flex' : 'none';
-        if (Globals.elements.debugLog) Globals.elements.debugLog.style.display = DEBUG_FLAGS.LOG ? 'block' : 'none';
+        // Debug tools keep the on/off you last chose (` key or the DEBUG button), apart from the game HUD
+        applyDebugVisibility();
         if (Globals.elements.room) Globals.elements.room.style.display = DEBUG_FLAGS.WINDOW ? 'block' : 'none';
 
         // Populate Debug Dropdown (Fix)
@@ -818,6 +819,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
                     }
 
                     data.templateId = id;
+                    data._file = url; // where it came from, for the debug "Edit this room" button
                     // Tag it
                     if (type) data._type = type;
 

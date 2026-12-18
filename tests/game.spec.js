@@ -340,3 +340,133 @@ test('9 during play starts a new run, N no longer does, and the hints say 9 and 
     expect(src).toContain('{ label: "NEW RUN", key: "9" }');
     expect(src).toContain('{ label: "RESTART", key: "0" }');
 });
+
+test('the HUD only shows what you have, and the first time a piece shows it is marked new', async ({ page }) => {
+    const errors = await openGame(page);
+    await page.evaluate(() => localStorage.setItem('game_unlocked_ids', JSON.stringify(['statsPanel'])));
+    await playLevel(page, 1);
+    const hud = (sel) => page.locator(sel);
+    await expect(hud('#stats-panel')).toBeVisible();
+    // Nothing yet: no keys, bombs, shards, gun or timers
+    for (const sel of ['[data-piece="keys"]', '[data-piece="bombs"]', '#shards-container', '[data-piece="gun"]', '#speedy-timer', '#ghost-timer', '#timer'])
+        await expect(hud(sel)).toBeHidden();
+    // A key shows the key row, marked new, as icons
+    await page.evaluate(async () => { (await import('/assets/js/modules/Globals.js')).Globals.player.inventory.keys = 1; });
+    await expect(hud('[data-piece="keys"]')).toBeVisible();
+    await expect(hud('[data-piece="keys"]')).toHaveClass(/hud-new/);
+    await expect(hud('#keys .hud-slot.on')).toHaveCount(1);
+    await expect(hud('[data-piece="bombs"]')).toBeHidden();
+    // Once seen, it stays after the key is spent, and is not new again
+    await page.evaluate(async () => { (await import('/assets/js/modules/Globals.js')).Globals.player.inventory.keys = 0; });
+    await expect(hud('#keys .hud-slot.on')).toHaveCount(0);
+    await expect(hud('[data-piece="keys"]')).toBeVisible();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vv_hud_seen')))).toEqual(expect.arrayContaining(['stats', 'keys']));
+    // The HUD sits beside the room, not over it
+    const [card, room] = [await hud('#stats-panel').boundingBox(), await hud('#gameCanvas').boundingBox()];
+    expect(card.x + card.width).toBeLessThanOrEqual(room.x);
+    expect(errors).toEqual([]);
+});
+
+test('the debug tools are hidden until the ` key or the DEBUG button shows them', async ({ page }) => {
+    const errors = await openGame(page);
+    await expect(page.locator('#debug-panel')).toBeHidden();
+    await page.keyboard.press('Backquote');
+    await expect(page.locator('#debug-panel')).toBeVisible();
+    await page.locator('#debug-toggle').click();
+    await expect(page.locator('#debug-panel')).toBeHidden();
+    await page.locator('#debug-toggle').click();
+    // It remembers your choice through a reload
+    await page.reload();
+    await expect(page.locator('#debug-panel')).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('timers and streaks stay in one row above the room, even in a small window', async ({ page }) => {
+    await page.setViewportSize({ width: 870, height: 700 });
+    const errors = await openGame(page);
+    await page.evaluate(() => localStorage.setItem('game_unlocked_ids', JSON.stringify(['statsPanel', 'timer', 'perfectcount', 'nodamagecount', 'shootercount'])));
+    await expect(page.locator('#shooter-count')).toBeVisible();
+    await page.waitForTimeout(500); // let the chips finish popping in
+    const room = await page.locator('#gameCanvas').boundingBox();
+    const chips = await page.locator('#hud-top .hud-chip:visible').all();
+    const boxes = await Promise.all(chips.map(c => c.boundingBox()));
+    for (const b of boxes) {
+        expect(b.y).toBeGreaterThanOrEqual(0);
+        expect(b.y + b.height).toBeLessThanOrEqual(room.y);
+    }
+    expect(Math.max(...boxes.map(b => b.y)) - Math.min(...boxes.map(b => b.y))).toBeLessThan(20); // one row
+    expect(errors).toEqual([]);
+});
+
+test('a streak bumps when it goes up and shakes when it resets; a ghost leaves only a big ghost timer', async ({ page }) => {
+    const errors = await openGame(page);
+    await page.evaluate(() => localStorage.setItem('game_unlocked_ids', JSON.stringify(['statsPanel', 'timer', 'perfectcount', 'ghosttimer'])));
+    await playLevel(page, 1);
+    const set = (fn) => page.evaluate(async (src) => { const { Globals } = await import('/assets/js/modules/Globals.js'); new Function('G', src)(Globals); }, fn);
+    await expect(page.locator('#perfect-count')).toBeVisible();
+    await set('G.perfectStreak = 2');
+    await expect(page.locator('#perfect-count')).toHaveClass(/hud-bump/);
+    await page.waitForTimeout(700);
+    await set('G.perfectStreak = 0');
+    await expect(page.locator('#perfect-count')).toHaveClass(/hud-shake/);
+    // The ghost turns up: only its timer is left, and it is big
+    await set("G.enemies.push({ type: 'ghost', isDead: false, x: -999, y: -999, size: 1, hp: 1 }); G.ghostTimerActive = true");
+    await expect(page.locator('#ui')).toHaveClass(/hud-ghost-mode/);
+    await expect(page.locator('#ghost-timer')).toBeVisible();
+    for (const sel of ['#stats-panel', '#timer', '#perfect-count']) await expect(page.locator(sel)).toBeHidden();
+    const size = await page.locator('#gt-val').evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    expect(size).toBeGreaterThan(30);
+    expect(errors).toEqual([]);
+});
+
+test('without the ghost timer, the Keeper asks how long it has been instead (once a run)', async ({ page }) => {
+    const errors = await openGame(page);
+    const appear = () => page.evaluate(async () => (await import('/assets/js/modules/Events.js')).emit('ghostAppeared', { x: 0, y: 0 }));
+    await page.evaluate(() => localStorage.setItem('narrator_said', JSON.stringify(['firstGhost'])));
+    await playLevel(page, 1);
+    await page.evaluate(async () => (await import('/assets/js/modules/Narrator.js')).hush()); // skip the level intro
+    await appear();
+    await expect(page.locator('#narrator')).toContainText('how long has it been?', { timeout: 8000 });
+    await expect(page.locator('#ghost-timer')).toBeHidden();
+    // With the timer unlocked, the timer answers the question instead
+    await page.evaluate(() => localStorage.setItem('game_unlocked_ids', JSON.stringify(['ghosttimer'])));
+    await playLevel(page, 1);
+    await page.evaluate(async () => (await import('/assets/js/modules/Narrator.js')).hush());
+    await appear();
+    await page.waitForTimeout(1500);
+    await expect(page.locator('#narrator')).not.toContainText('how long');
+    expect(errors).toEqual([]);
+});
+
+test('the debug "Edit this room" button opens the room you are in, in the editor', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    const room = await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); return { file: Globals.roomData._file, name: Globals.roomData.name }; });
+    expect(room.file).toMatch(/^json\/.+\.json$/);
+    await page.keyboard.press('Backquote');
+    const [editor] = await Promise.all([page.waitForEvent('popup'), page.getByText(/EDIT THIS ROOM/).click()]);
+    await expect(editor).toHaveURL(/editor\.html\?room=/);
+    await expect(editor.locator('#roomName')).toHaveValue(room.name);
+    expect(errors).toEqual([]);
+});
+
+test('select-all during play does not highlight the HUD', async ({ page }) => {
+    const errors = await openGame(page);
+    await page.evaluate(() => localStorage.setItem('game_unlocked_ids', JSON.stringify(['statsPanel', 'timer'])));
+    await expect(page.locator('#timer')).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.evaluate(() => document.execCommand('selectAll'));
+    expect(await page.evaluate(() => String(getSelection()).trim())).toBe('');
+    expect(errors).toEqual([]);
+});
+
+test('door outlines are a debug switch, off by default', async ({ page }) => {
+    const errors = await openGame(page);
+    await page.keyboard.press('Backquote');
+    await expect(page.getByText('SHOW DOOR OUTLINES (OFF)')).toBeVisible();
+    expect(await page.evaluate(async () => (await import('/assets/js/modules/HUD.js')).doorOutlinesOn())).toBe(false);
+    await page.getByText('SHOW DOOR OUTLINES (OFF)').click();
+    await expect(page.getByText('SHOW DOOR OUTLINES (ON)')).toBeVisible();
+    expect(await page.evaluate(async () => (await import('/assets/js/modules/HUD.js')).doorOutlinesOn())).toBe(true);
+    expect(errors).toEqual([]);
+});

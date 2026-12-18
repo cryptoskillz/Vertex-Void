@@ -16,6 +16,7 @@ import { isRoomLocked } from './Rooms.js';
 import { drawObstacles } from './Obstacles.js';
 import { drawBossWarnings, drawBossEffects } from './Bosses.js';
 import { drawWave } from './Wave.js';
+import { doorOutlinesOn } from './HUD.js';
 
 // --- MATRIX RAIN GLOBAL EFFECT ---
 function drawMatrixRain() {
@@ -612,7 +613,7 @@ export function drawDoors() {
         }
 
         // Draw Hitbox Overlay when debug window is active
-        if (DEBUG_FLAGS.WINDOW) {
+        if (DEBUG_FLAGS.WINDOW && doorOutlinesOn()) {
             Globals.ctx.save();
             // User requested: "how when debug is on we draw paurple line... i want the same for secret doors"
             // We use purple (#8e44ad) for secret doors and magenta for standard doors

@@ -10,6 +10,7 @@ import { isStartRoom } from './Level.js';
 import { mazeMap } from './Maze.js';
 import { gunId, bombId, forgetRun, Save, KEYS, getUnlockedIds, wipeSession } from './Persistence.js';
 import { speedGoalFor } from './Rewards.js';
+import { renderStats, renderMinimapCard, setPiece, layoutHud, flashPiece, setGhostMode } from './HUD.js';
 
 export function updateFloatingTexts() {
     for (let i = Globals.floatingTexts.length - 1; i >= 0; i--) {
@@ -194,195 +195,83 @@ export function updateWelcomeScreen() {
 }
 
 export async function updateUI() {
+    // The HUD sits next to the room, wherever the room is on screen
+    layoutHud();
     //check the game has started
     if (Globals.gameState != 1) return;
     const unlockedIds = getUnlockedIds();
+    const two = n => n.toString().padStart(2, '0');
 
-    //show stats panel
-    if (Globals.gameData.showStatsPanel == true || unlockedIds.includes("statsPanel")) {
-        // HP
-        if (Globals.statsPanel && Globals.statsPanel.style.display === 'none') Globals.statsPanel.style.display = 'block';
-        const hpEl = document.getElementById('hp')
-        hpEl.innerText = `HP: ${Math.ceil(Globals.player.hp)} / ${Globals.player.maxHp}`;
-        hpEl.style.color = Globals.player.hp < 3 ? "red" : "white";
-        document.getElementById('roomName').innerText = Globals.roomData.name || "Unknown Room";
+    // --- STATS CARD: health, gun and ammo, keys, bombs, shards (each only once you have it) ---
+    const currentBomb = bombId();
+    renderStats({
+        show: Globals.gameData.showStatsPanel == true || unlockedIds.includes("statsPanel"),
+        //white for normal, red for red, and yellow for golden
+        bombColor: currentBomb === 'red' ? '#e74c3c' : (currentBomb === 'golden' ? '#f1c40f' : '#ecf0f1'),
+    });
+    renderMinimapCard();
 
-        // Keys
-        const keyCount = Globals.player.inventory.keys || 0;
-        const maxKeys = Globals.player.inventory.maxKeys || 5;
-        document.getElementById('keys').innerText = `${keyCount}/${maxKeys}`;
-
-        // Bombs
-        const bombEl = document.getElementById('bombs')
-        const bombCount = Globals.player.inventory.bombs || 0;
-        const maxBombs = Globals.player.inventory.maxBombs || 10;
-        const currentBomb = bombId();
-        if (currentBomb) {
-            //white for normal, red for red, and yellow for golden
-            const bombColor = currentBomb === 'red' ? '#e74c3c' : (currentBomb === 'golden' ? '#f1c40f' : '#fff');
-            bombEl.innerText = `${bombCount}/${maxBombs}`;
-            bombEl.style.color = bombColor;
-        } else {
-            bombEl.innerText = `0/${maxBombs}`;
-            bombEl.style.color = "#fff";
-        }
-        // Gun
-        const gunEl = document.getElementById('gun')
-        let ammoText = "INF";
-        //check if user has a gun
-        if (Globals.gun.name) {
-            gunEl.innerText = Globals.gun.name;
-            // Check Player State (Dynamic) vs Gun Config (Static)
-            // Finite / Recharge / Reload modes are stored on player
-            const mode = Globals.player.ammoMode;
-            if (Globals.player.reloading) {
-                ammoText = "RELOADING...";
-            } else if (!mode || mode === 'infinite') {
-                ammoText = "INF";
-            } else if (mode === 'recharge' || mode === 'finite') {
-                // Show Current / Max Clip
-                ammoText = `${Math.floor(Globals.player.ammo)} / ${Globals.player.maxMag}`;
-            } else if (mode === 'reload') {
-                // Show Current / Reserve
-                ammoText = `${Math.floor(Globals.player.ammo)} / ${Globals.player.reserveAmmo}`;
-            }
-        }
-        else {
-            gunEl.innerText = "-";
-            ammoText = "-";
-        }
-        //ammo
-        const ammoEl = document.getElementById('ammo')
-        ammoEl.innerText = ammoText;
-        // Shards
-        const redShards = Globals.player.inventory.redShards || 0;
-        const maxRed = Globals.player.inventory.maxRedShards || 500;
-        const greenShards = Globals.player.inventory.greenShards || 0;
-        const maxGreen = Globals.player.inventory.maxGreenShards || 100;
-        const redEl = document.getElementById('red-shards');
-        const greenEl = document.getElementById('green-shards');
-
-        if (redEl) redEl.innerHTML = `<span style="color: #e74c3c">♦</span> ${redShards} / ${maxRed}`;
-        if (greenEl) greenEl.innerHTML = `<span style="color: #2ecc71">◊</span> ${greenShards} / ${maxGreen} `;
-    }
-
-
-    // game timer
-    if (Globals.gameData.showTimer == true || unlockedIds.includes('timer')) {
-        const timer = document.getElementById('timer');
-        //show element
-        if (timer.style.display == 'none') timer.style.display = 'block';
-        //do the math
+    // --- GAME TIMER ---
+    const timerOn = Globals.gameData.showTimer == true || unlockedIds.includes('timer');
+    const timer = document.getElementById('timer');
+    setPiece(timer, timerOn);
+    if (timerOn) {
         const elapsed = Globals.runElapsedTime || 0;
-        const minutes = Math.floor(elapsed / 60000);
-        const seconds = Math.floor((elapsed % 60000) / 1000);
-        const ms = Math.floor((elapsed % 1000) / 10);
-        // Direct Span Update
-        document.getElementById('t-min').textContent = minutes.toString().padStart(2, '0');
-        document.getElementById('t-sec').textContent = seconds.toString().padStart(2, '0');
-        document.getElementById('t-ms').textContent = ms.toString().padStart(2, '0');
+        document.getElementById('t-min').textContent = two(Math.floor(elapsed / 60000));
+        document.getElementById('t-sec').textContent = two(Math.floor((elapsed % 60000) / 1000));
+        document.getElementById('t-ms').textContent = two(Math.floor((elapsed % 1000) / 10));
     }
 
-
-    // --- SEED DISPLAY  ---
-    if (Globals.gameData.showSeed == true) {
-        const seedUI = document.getElementById('seedUI');
-        //check element is visible
-        if (seedUI.style.display == 'none') seedUI.style.display = 'block';
-        //update seed if changed
-        if (seedUI.innerText != Globals.seed) seedUI.innerText = Globals.seed;
+    // --- SEED (under the timer) ---
+    const seedUI = document.getElementById('seedUI');
+    if (seedUI) {
+        const seedText = Globals.gameData.showSeed == true ? String(Globals.seed ?? '') : '';
+        if (seedUI.textContent !== seedText) seedUI.textContent = seedText;
+        if (Globals.gameData.showSeed == true && !timerOn) setPiece(timer, true);
     }
 
-    // --- SPEEDY TIMER ---
-    // Check if it's unlocked or configured to show
-    if (Globals.gameData.showSpeedyTimer == true || unlockedIds.includes('speedytimer')) {
-        const speedyTimer = document.getElementById('speedy-timer');
-        if (speedyTimer && speedyTimer.style.display == 'none') speedyTimer.style.display = 'block';
-
-        const speedGoal = speedGoalFor(Globals.roomData);
-        const valEl = document.getElementById('st-val');
-
-        if (speedGoal !== undefined && speedGoal > 0) {
-            const limit = speedGoal;
-            const start = Globals.roomFreezeUntil || 0;
-            const now = Date.now();
-            let remaining = limit;
-            if (now > start) {
-                remaining = Math.max(0, limit - (now - start));
-            }
-            const sec = Math.floor(remaining / 1000);
-            const ms = Math.floor((remaining % 1000) / 10);
-            if (valEl) valEl.innerText = `${sec.toString().padStart(2, '0')}.${ms.toString().padStart(2, '0')}`;
-
-            if (remaining <= 0) speedyTimer.style.color = '#555';
-            else speedyTimer.style.color = '#3498db';
-        } else {
-            // Unlocked, but no speed goal set for this room
-            if (valEl) valEl.innerText = `--.--`;
-            if (speedyTimer) speedyTimer.style.color = '#555'; // Greyed out
-        }
-    } else {
-        const speedyTimer = document.getElementById('speedy-timer');
-        if (speedyTimer && speedyTimer.style.display != 'none') speedyTimer.style.display = 'none';
+    // --- SPEEDY TIMER: only in a room that has a speed goal ---
+    const speedyTimer = document.getElementById('speedy-timer');
+    const speedyOn = Globals.gameData.showSpeedyTimer == true || unlockedIds.includes('speedytimer');
+    const speedGoal = speedyOn ? speedGoalFor(Globals.roomData) : undefined;
+    setPiece(speedyTimer, !!(speedGoal > 0));
+    if (speedGoal > 0) {
+        const start = Globals.roomFreezeUntil || 0;
+        const now = Date.now();
+        const remaining = now > start ? Math.max(0, speedGoal - (now - start)) : speedGoal;
+        document.getElementById('st-val').textContent = `${two(Math.floor(remaining / 1000))}.${two(Math.floor((remaining % 1000) / 10))}`;
+        speedyTimer.classList.toggle('hud-spent', remaining <= 0);
     }
 
-
-
-    // --- GHOST TIMER ---
-
-    if (Globals.gameData.showGhostimer || Globals.gameData.showGhostTimer || unlockedIds.includes('ghosttimer')) {
-        const ghostEl = document.getElementById('ghost-timer');
-        //check element is visible
-        if (ghostEl.style.display == 'none') ghostEl.style.display = 'block';
-        // Time is accumulated in Globals.ghostTime (ms)
-        const remaining = Globals.ghostTime || 0;
-
-        const sec = Math.floor(remaining / 1000);
-        const ms = Math.floor((remaining % 1000) / 10);
-
-        const valEl = document.getElementById('gt-val');
-        if (valEl) valEl.innerText = `${sec.toString().padStart(2, '0')}.${ms.toString().padStart(2, '0')}`;
-
-        // Style: Grey if Inactive, Red if Active
-        if (Globals.ghostTimerActive) {
-            ghostEl.style.color = '#e74c3c'; // Active Red (matches CSS)
-            ghostEl.style.opacity = '1.0';
-        } else {
-            ghostEl.style.color = '#555'; // Inactive Grey
-            ghostEl.style.opacity = '0.5'; // Ghosted out
-        }
+    // --- GHOST TIMER: only once the ghost has been after you this run ---
+    const ghostEl = document.getElementById('ghost-timer');
+    const ghostOn = Globals.gameData.showGhostimer || Globals.gameData.showGhostTimer || unlockedIds.includes('ghosttimer');
+    const ghostTime = Globals.ghostTime || 0;
+    // While the ghost is in the room, everything else steps back; the ghost timer (if you have it) takes over
+    setGhostMode(!!Globals.ghostTimerActive);
+    setPiece(ghostEl, !!(ghostOn && (Globals.ghostTimerActive || ghostTime > 0)));
+    if (ghostOn) {
+        document.getElementById('gt-val').textContent = `${two(Math.floor(ghostTime / 1000))}.${two(Math.floor((ghostTime % 1000) / 10))}`;
+        ghostEl.classList.toggle('hud-spent', !Globals.ghostTimerActive);
     }
 
-    if (Globals.gameData.showPerfectCount == true || unlockedIds.includes('perfectcount')) {
-        const perfectCountEl = document.getElementById('perfect-count');
-        //show element
-        if (perfectCountEl.style.display == 'none') perfectCountEl.style.display = 'block';
-        const valEl = document.getElementById('pc-val');
-        const streak = Globals.perfectStreak || 0;
-        const goal = Globals.gameData.perfectGoal || 3;
-        if (valEl) valEl.innerText = `${streak} / ${goal}`;
-    }
-
-    if (Globals.gameData.showNoDamageCount || unlockedIds.includes('nodamagecount')) {
-        const noDamageEl = document.getElementById('nodamage-count');
-        //show element
-        if (noDamageEl.style.display == 'none') noDamageEl.style.display = 'block';
-        const valEl = document.getElementById('nd-val');
-        const streak = Globals.noDamageStreak || 0;
-        const goal = Globals.gameData.noDamageGoal || 3;
-        if (valEl) valEl.innerText = `${streak} / ${goal}`;
-    }
-
-    if (Globals.gameData.showShooterCount || unlockedIds.includes('shootercount')) {
-        const shooterEl = document.getElementById('shooter-count');
-        //show element
-        if (shooterEl.style.display == 'none') shooterEl.style.display = 'block';
-        const valEl = document.getElementById('sc-val');
-        const streak = Globals.shooterStreak || 0;
-        const goal = Globals.gameData.shooterGoal || 3;
-        if (valEl) valEl.innerText = `${streak} / ${goal}`;
-    }
-
+    // --- STREAKS ---
+    const streak = (id, valId, on, value, goal) => {
+        const el = document.getElementById(id);
+        setPiece(el, !!on);
+        if (!on) return;
+        const now = value || 0;
+        document.getElementById(valId).textContent = `${now} / ${goal}`;
+        // Going up gives the chip a bump, a reset shakes it
+        if (el._last !== undefined && now !== el._last) flashPiece(el, now > el._last ? 'hud-bump' : 'hud-shake');
+        el._last = now;
+    };
+    streak('perfect-count', 'pc-val', Globals.gameData.showPerfectCount == true || unlockedIds.includes('perfectcount'),
+        Globals.perfectStreak, Globals.gameData.perfectGoal || 3);
+    streak('nodamage-count', 'nd-val', Globals.gameData.showNoDamageCount || unlockedIds.includes('nodamagecount'),
+        Globals.noDamageStreak, Globals.gameData.noDamageGoal || 3);
+    streak('shooter-count', 'sc-val', Globals.gameData.showShooterCount || unlockedIds.includes('shootercount'),
+        Globals.shooterStreak, Globals.gameData.shooterGoal || 3);
 }
 
 // ... DEBUG EDITOR ...
@@ -517,11 +406,8 @@ export function drawMinimap() {
     const padding = 2;
 
     // Clear Minimap
-    Globals.mctx.fillStyle = "rgba(0, 0, 0, 0.7)";
-    Globals.mctx.fillRect(0, 0, mapSize, mapSize);
-    Globals.mctx.strokeStyle = "#888";
-    Globals.mctx.lineWidth = 1;
-    Globals.mctx.strokeRect(0, 0, mapSize, mapSize);
+    // The minimap card draws the frame; the map itself is see-through
+    Globals.mctx.clearRect(0, 0, mapSize, mapSize);
 
     // Draw Explored Rooms
     Globals.mctx.save();

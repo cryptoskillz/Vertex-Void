@@ -503,6 +503,7 @@ test('god mode and 3D glasses stay on through a portal', async ({ page }) => {
     await playLevel(page, 5);
     await tools(page);
     await page.evaluate(() => { T.Globals.player['3dglasses'] = true; });
+    await page.keyboard.press('Backquote'); // the debug tools are hidden until you ask for them
     await page.getByText('GOD MODE (OFF)').click();
     await page.evaluate(() => T.Globals.loadRoom(true, 'json/levels/6.json', true));
     await page.waitForFunction(() => T.Globals.gameData.name === '7-4' && !T.Globals.isInitializing && !T.Globals.isGameStarting && T.Globals.gameState === 1);
