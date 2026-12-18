@@ -1,6 +1,8 @@
 // Room modifiers: a twist on a normal room. Room JSON "modifier": one of the names below.
-// A level can also hand them out: "modifiers": [names] and "modifierChance" (default 0), the chance
-// that a normal room with enemies and no modifier of its own gets one when the level is generated.
+// A level also hands them out when it is generated (see spreadModifiers below):
+//   "modifiers": [names] the twists it can use (game.json has the default list: all of them)
+//   "modifierChance": the share of its rooms with enemies that get one (0.2 = a fifth of them)
+//   "minModifiers": at least this many, where there are rooms to take them (game.json: 1)
 // Only reads room data, so the room editor can use this file too. What they do each frame is in
 // ModifierEffects.js.
 import { Globals } from './Globals.js';
@@ -16,6 +18,10 @@ export const MODIFIERS = {
     wobble: { label: 'Wobble (the room sways a little)', banner: 'STEADY NOW' },
     wave: { label: 'Wave (the room ripples like a cosine wave)', banner: 'RIDE THE WAVE' },
     large: { label: 'Large (you grow)', banner: 'YOU ARE GROWING' },
+    dark: { label: 'Dark (you only see a circle around you; shots light the way)', banner: 'LIGHTS OUT' },
+    ice: { label: 'Ice (you keep sliding)', banner: 'ON THIN ICE' },
+    wind: { label: 'Wind (everything drifts one way, bullets too)', banner: 'HOLD ON TIGHT' },
+    wrap: { label: 'Wrap (leave one side, come back on the other)', banner: 'WHAT GOES AROUND' },
 };
 
 // The room's own modifier, or null. Start, boss, shop, upgrade and secret rooms never have one.
@@ -54,13 +60,48 @@ export function rollGhostModifier(room, ghost = Globals.gameData?.ghost, rnd = M
 // Does the room do this? (Some modifiers are two others at once.)
 export const modifierDoes = (what, name = roomModifier()) => name === what || !!MODIFIERS[name]?.does?.includes(what);
 
-// Give a generated room a random modifier from the level's list
-export function applyModifier(room, level = Globals.gameData, rnd = () => Globals.random()) {
-    if (!room || room.modifier) return room;
+// Can a generated room be given a twist? Normal rooms with enemies only.
+export function canTakeModifier(room) {
+    if (!room || room.isBoss || room.isSecret || room.modifier) return false;
+    const type = room._type || room.type || 'normal';
+    return type === 'normal' && enemyEntries(room).length > 0;
+}
+
+// Which way the wind blows in a room, in degrees (0 = to the right, 90 = down). Set when the level is
+// made; a room given "wind" by hand gets one from its name, so it is the same every time.
+export function windAngle(room = Globals.roomData) {
+    if (Number.isFinite(room?.windAngle)) return room.windAngle;
+    let h = 0;
+    for (const c of String(room?.name || '')) h = (h * 31 + c.charCodeAt(0)) | 0;
+    return (Math.abs(h) % 8) * 45;
+}
+
+// Hand out a level's twists once its rooms are made (rooms: in map order). A share of the rooms that can
+// take one get one ("modifierChance"), and at least "minModifiers". The types are dealt like cards from a
+// shuffled deck, so every type comes up once before any comes up twice, and none is favoured. Rooms that
+// have a twist of their own by hand count towards the share. Returns the rooms given one.
+export function spreadModifiers(rooms, level = Globals.gameData, rnd = () => Globals.random()) {
     const names = (level?.modifiers || []).filter(n => MODIFIERS[n]);
-    if (!names.length || !enemyEntries(room).length || rnd() >= (level.modifierChance ?? 0)) return room;
-    room.modifier = names[Math.floor(rnd() * names.length)];
-    return room;
+    if (!names.length) return [];
+    const open = rooms.filter(canTakeModifier);
+    const handSet = rooms.filter(r => r && !r.isBoss && !r.isSecret && (r._type || r.type || 'normal') === 'normal' && MODIFIERS[r.modifier]).length;
+    const exact = (open.length + handSet) * Math.max(0, Math.min(1, level.modifierChance ?? 0));
+    let want = Math.floor(exact) + (rnd() < exact % 1 ? 1 : 0);
+    want = Math.max(want, level.minModifiers ?? 0) - handSet;
+    want = Math.max(0, Math.min(open.length, want));
+    // Which rooms: a shuffle of the open ones
+    const pool = [...open];
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    let deck = [];
+    return pool.slice(0, want).map(room => {
+        if (!deck.length) {
+            deck = [...names];
+            for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+        }
+        room.modifier = deck.pop();
+        if (room.modifier === 'wind') room.windAngle = Math.floor(rnd() * 8) * 45;
+        return room;
+    });
 }
 
 const OPPOSITE = { KeyW: 'KeyS', KeyS: 'KeyW', KeyA: 'KeyD', KeyD: 'KeyA' };

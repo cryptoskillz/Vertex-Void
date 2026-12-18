@@ -2,7 +2,7 @@ import { enemyEntries } from './RushWaves.js';
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 import { applyLayout } from './Obstacles.js';
-import { applyModifier } from './RoomModifiers.js';
+import { spreadModifiers } from './RoomModifiers.js';
 import { isMaze } from './Maze.js';
 
 // The start room is only ever the first room (0,0) of a level, and never a boss room
@@ -627,7 +627,6 @@ export function generateLevel(length, attempt = 0) {
         if (!roomInstance._type || roomInstance._type === 'normal') {
             applySizeVariant(roomInstance, template);
             applyLayout(roomInstance);
-            applyModifier(roomInstance);
             if (isMaze()) roomInstance.name = `${roomInstance.name || ''} deja vu`.trim();
         }
         if (coord === miniCoord) {
@@ -661,6 +660,9 @@ export function generateLevel(length, attempt = 0) {
             cleared: (coord === "0,0") && !roomInstance.isBoss
         };
     });
+
+    // Hand out the level's room twists (the mini boss room never gets one)
+    spreadModifiers(fullMapCoords.filter(c => c !== miniCoord && c !== "0,0").map(c => Globals.levelMap[c]?.roomData));
 
     // 4. Pre-stitch doors between all adjacent rooms
     for (let coord in Globals.levelMap) {

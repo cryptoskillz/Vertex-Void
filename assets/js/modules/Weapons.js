@@ -2,6 +2,7 @@
 // Moved out of Entities.js unchanged (Dec 2026).
 import { drawSides } from './Glasses.js';
 import { shotVector } from './RoomModifiers.js';
+import { windDrift, wrapBullet } from './ModifierEffects.js';
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 import { SFX } from './Audio.js';
@@ -351,6 +352,10 @@ export function updateBulletsAndShards(aliveEnemies) {
 
         b.x += b.vx;
         b.y += b.vy;
+        // A wind room blows the bullets along too
+        const [windX, windY] = windDrift();
+        b.x += windX;
+        b.y += windY;
 
         if (b.animated) {
             if (b.spinAngle === undefined) b.spinAngle = 0;
@@ -373,7 +378,9 @@ export function updateBulletsAndShards(aliveEnemies) {
 
         // --- WALL COLLISION ---
         if (b.x < 0 || b.x > Globals.canvas.width || b.y < 0 || b.y > Globals.canvas.height) {
-            if (Globals.gun.Bullet?.wallBounce) {
+            if (wrapBullet(b)) {
+                // A wrap room: it comes back in on the other side
+            } else if (Globals.gun.Bullet?.wallBounce) {
                 if (b.x < 0 || b.x > Globals.canvas.width) b.vx *= -1;
                 if (b.y < 0 || b.y > Globals.canvas.height) b.vy *= -1;
             } else {

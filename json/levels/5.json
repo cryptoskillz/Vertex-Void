@@ -63,13 +63,7 @@
         "bunker"
     ],
     "layoutChance": 0.6,
-    "modifiers": [
-        "backwards",
-        "squeeze",
-        "large",
-        "wobble",
-        "wave"
-    ],
+    "modifiers": ["backwards", "squeeze", "large", "wobble", "wave", "dark", "ice", "wind", "wrap"],
     "modifierChance": 0.2,
     "narration": {
         "intro": [

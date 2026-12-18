@@ -4,7 +4,8 @@ import { log, showBanner, spawnFloatingText } from './Utils.js';
 import { freeSpot, isBlocked, isBoxy } from './Obstacles.js';
 import { speedGoalFor } from './Rewards.js';
 import { setWave, waveAmount } from './Wave.js';
-import { MODIFIERS, modifierDoes, roomModifier } from './RoomModifiers.js';
+import { MODIFIERS, modifierDoes, roomModifier, windAngle, moveVector } from './RoomModifiers.js';
+import { BOUNDARY, DOOR_SIZE } from './Constants.js';
 import { perkLevel } from './Perks.js';
 
 let room = null;      // the room the state below belongs to
@@ -71,12 +72,164 @@ function setSway(amount) {
     canvas.style.transform = `translate(${part(5, 1.7)}px, ${part(4, 2.3)}px) rotate(${part(1.8, 1.3)}deg) skew(${part(1.2, 2.1)}deg) scale(${(1 - 0.03 * sway).toFixed(3)})`;
 }
 
+// --- Dark: a circle of light round you, and round your shots ---
+let dark = 0; // how dark the room is, 0 to 1
+let shade = null; // the darkness, drawn on its own canvas and laid over the room
+const LIGHT = 130;      // radius of your light
+const SHOT_LIGHT = 80;  // and of each of your shots
+const ENEMY_SHOT_LIGHT = 22; // enemy shots glow a little, so you can see them coming
+
+export function drawDark() {
+    if (!dark) return;
+    const { canvas, ctx, player } = Globals;
+    if (!shade) shade = document.createElement('canvas');
+    if (shade.width !== canvas.width || shade.height !== canvas.height) { shade.width = canvas.width; shade.height = canvas.height; }
+    const c = shade.getContext('2d');
+    c.globalCompositeOperation = 'source-over';
+    c.clearRect(0, 0, shade.width, shade.height);
+    c.fillStyle = `rgba(0, 0, 0, ${(0.97 * dark).toFixed(3)})`;
+    c.fillRect(0, 0, shade.width, shade.height);
+    c.globalCompositeOperation = 'destination-out';
+    const light = (x, y, r) => {
+        const g = c.createRadialGradient(x, y, r * 0.55, x, y, r);
+        g.addColorStop(0, 'rgba(0,0,0,1)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = g;
+        c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+    };
+    light(player.x, player.y, LIGHT + (player.size || 15));
+    (Globals.bullets || []).forEach(b => light(b.x, b.y, b.ownerType === 'enemy' ? ENEMY_SHOT_LIGHT : SHOT_LIGHT));
+    ctx.drawImage(shade, 0, 0);
+}
+export const darkness = () => dark;
+
+// --- Ice: you keep sliding ---
+let ice = null; // { x, y, vx, vy }: where the player was last frame, and how fast they are sliding
+const GRIP = 0.06;   // how quickly you get going or change direction: lower is more slippery
+const GLIDE = 0.985; // how much of your speed you keep each frame once you let go
+
+function updateIce() {
+    const p = Globals.player;
+    if (!ice || Math.hypot(p.x - ice.x, p.y - ice.y) > p.speed * 3) { ice = { x: p.x, y: p.y, vx: 0, vy: 0 }; return; } // a jump (a new room, a push out of a wall)
+    // Where the controls and knocks took you this frame is where you would like to go; the ice gets you
+    // there slowly, and keeps you going once you let go
+    const wantX = p.x - ice.x, wantY = p.y - ice.y;
+    const [mx, my] = moveVector();
+    if (mx || my) { ice.vx += (wantX - ice.vx) * GRIP; ice.vy += (wantY - ice.vy) * GRIP; }
+    else { ice.vx = ice.vx * GLIDE + wantX * GRIP; ice.vy = ice.vy * GLIDE + wantY * GRIP; } // let go: keep on sliding
+    p.x = ice.x; p.y = ice.y;
+    slide(p, ice.vx, ice.vy, 'player', v => { ice.vx *= v[0]; ice.vy *= v[1]; });
+    ice.x = p.x; ice.y = p.y;
+}
+
+// Move something by (dx, dy), one way at a time, as far as walls and obstacles let it. bump is told
+// which ways it was stopped ([1, 0] = stopped going up or down).
+function slide(o, dx, dy, kind, bump) {
+    const s = Globals.roomShrinkSize || 0, w = Globals.canvas.width, h = Globals.canvas.height, r = o.size || 15;
+    const box = kind === 'enemy' && isBoxy(o);
+    const stop = [1, 1];
+    const nx = Math.max(BOUNDARY + s, Math.min(w - BOUNDARY - s, o.x + dx));
+    if (nx !== o.x + dx) stop[0] = 0;
+    if (!isBlocked(nx, o.y, r, kind, box)) o.x = nx; else stop[0] = 0;
+    const ny = Math.max(BOUNDARY + s, Math.min(h - BOUNDARY - s, o.y + dy));
+    if (ny !== o.y + dy) stop[1] = 0;
+    if (!isBlocked(o.x, ny, r, kind, box)) o.y = ny; else stop[1] = 0;
+    if (bump && (!stop[0] || !stop[1])) bump(stop);
+}
+
+// --- Wind: everything drifts one way, bullets too ---
+const WIND = 0.3;       // you drift at this share of your walking speed, so you can always walk against it
+const SHOT_WIND = 1.5;  // px a frame for every bullet
+const ENEMY_WIND = 1.2; // px a frame for enemies that move
+let gust = 0;           // how hard it blows, 0 to 1
+let streaks = [];       // the lines you see blowing past
+
+// How far the wind blows something this frame, [x, y] (a bullet unless told how hard)
+export function windDrift(strength = SHOT_WIND) {
+    if (!gust) return [0, 0];
+    const a = windAngle() * Math.PI / 180;
+    return [Math.cos(a) * strength * gust, Math.sin(a) * strength * gust];
+}
+
+function updateWind() {
+    const [dx, dy] = windDrift(WIND * (Globals.player.speed || 4));
+    slide(Globals.player, dx, dy, 'player');
+    const [ex, ey] = windDrift(ENEMY_WIND);
+    Globals.enemies.forEach(e => {
+        if (e.isDead || e.type === 'ghost' || e.isBoss || e.moveType === 'static' || e.moveType?.type === 'static') return;
+        slide(e, ex, ey, 'enemy');
+    });
+}
+
+export function drawWind() {
+    if (!gust) return;
+    const { canvas, ctx } = Globals, a = windAngle() * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+    while (streaks.length < 28) streaks.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, len: 20 + Math.random() * 40, speed: 6 + Math.random() * 6 });
+    ctx.save();
+    ctx.strokeStyle = `rgba(200, 230, 255, ${(0.25 * gust).toFixed(3)})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    streaks.forEach(l => {
+        l.x += cos * l.speed; l.y += sin * l.speed;
+        if (l.x < -60 || l.x > canvas.width + 60 || l.y < -60 || l.y > canvas.height + 60) {
+            // back in on the side the wind comes from
+            l.x = cos > 0.1 ? -50 : cos < -0.1 ? canvas.width + 50 : Math.random() * canvas.width;
+            l.y = sin > 0.1 ? -50 : sin < -0.1 ? canvas.height + 50 : Math.random() * canvas.height;
+            if (Math.abs(cos) > 0.1 && Math.abs(sin) > 0.1) { if (Math.random() < 0.5) l.x = Math.random() * canvas.width; else l.y = Math.random() * canvas.height; }
+        }
+        ctx.moveTo(l.x, l.y);
+        ctx.lineTo(l.x - cos * l.len, l.y - sin * l.len);
+    });
+    ctx.stroke();
+    ctx.restore();
+}
+
+// --- Wrap: leave one side and come back on the other ---
+let wrapping = false;
+
+export const wrapsAround = () => wrapping;
+
+// Walk into a wall (not an open door) and you come out of the opposite wall, if there is room there
+function updateWrap() {
+    const p = Globals.player, s = Globals.roomShrinkSize || 0, w = Globals.canvas.width, h = Globals.canvas.height;
+    const doors = Globals.roomData.doors || {};
+    const [mx, my] = moveVector();
+    const atDoor = (dir, along) => {
+        const d = doors[dir];
+        if (!d?.active || d.hidden || !(d.forcedOpen || Globals.roomData.cleared)) return false; // a door you could go through
+        const at = d[dir === 'top' || dir === 'bottom' ? 'x' : 'y'] ?? (dir === 'top' || dir === 'bottom' ? w : h) / 2;
+        return Math.abs(along - at) < DOOR_SIZE / 2;
+    };
+    const lo = BOUNDARY + s + 0.5;
+    const tryTo = (x, y) => { if (!isBlocked(x, y, p.size || 15, 'player')) { p.x = x; p.y = y; spawnFloatingText(x, y - 30, 'WHOOSH', '#9b59b6'); } };
+    if (mx < 0 && p.x <= lo && !atDoor('left', p.y)) tryTo(w - BOUNDARY - s - 1, p.y);
+    else if (mx > 0 && p.x >= w - lo && !atDoor('right', p.y)) tryTo(BOUNDARY + s + 1, p.y);
+    if (my < 0 && p.y <= lo && !atDoor('top', p.x)) tryTo(p.x, h - BOUNDARY - s - 1);
+    else if (my > 0 && p.y >= h - lo && !atDoor('bottom', p.x)) tryTo(p.x, BOUNDARY + s + 1);
+}
+
+// A bullet that has left the room: in a wrap room it comes back in on the other side, once.
+// Returns true if it did.
+export function wrapBullet(b) {
+    if (!wrapping || b.wrapped) return false;
+    const w = Globals.canvas.width, h = Globals.canvas.height;
+    if (b.x < 0) b.x += w; else if (b.x > w) b.x -= w;
+    if (b.y < 0) b.y += h; else if (b.y > h) b.y -= h;
+    b.wrapped = true;
+    return true;
+}
+
 // Put everything back to normal when leaving a room
 export function endModifier() {
     setSize(0);
     setAngle(0);
     setSway(0);
     setWave(0);
+    dark = 0;
+    ice = null;
+    gust = 0;
+    streaks = [];
+    wrapping = false;
     if (squeezed) Globals.roomShrinkSize = 0;
     squeezed = false;
     room = null;
@@ -160,6 +313,20 @@ export function updateModifier() {
 
     if (modifier === 'wave' && active) setWave(waveAmount() + 0.02);
     else if (waveAmount() && room.cleared) setWave(waveAmount() - 0.02); // beaten: flat again
+
+    // Once the room is beaten the lights come up, the wind drops, and the ice and the wrap stop
+    if (modifier === 'dark' && active) dark = Math.min(1, dark + 0.03);
+    else if (dark) dark = Math.max(0, dark - 0.02);
+
+    if (modifier === 'ice' && active) updateIce();
+    else ice = null;
+
+    if (modifier === 'wind' && active) gust = Math.min(1, gust + 0.02);
+    else if (gust) gust = Math.max(0, gust - 0.02);
+    if (gust) updateWind();
+
+    wrapping = modifier === 'wrap' && active;
+    if (wrapping) updateWrap();
 
     if (modifier === 'large' && active) updateLarge();
     else if (Globals.player.normalSize !== undefined && room.cleared) setSize(Globals.player.size - 1); // beaten

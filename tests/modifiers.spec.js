@@ -155,7 +155,7 @@ test('a large room makes the player grow up to a cap, and clearing or leaving it
     expect(errors).toEqual([]);
 });
 
-test('levels hand modifiers out to normal rooms only, and they add 1 to the hardness', async ({ page }) => {
+test('levels hand modifiers out to a share of their normal rooms, at least one, spread over the types, and they add 1 to the hardness', async ({ page }) => {
     await openGame(page);
     await loadLevel(page, 5);
     const r = await page.evaluate(async () => {
@@ -164,34 +164,78 @@ test('levels hand modifiers out to normal rooms only, and they add 1 to the hard
         const { MODIFIERS } = await import('/assets/js/modules/RoomModifiers.js');
         const { roomHardness } = await import('/assets/js/modules/Rewards.js');
         const count = () => {
-            let normal = 0, modified = 0, wrong = 0;
+            let normal = 0, modified = 0, wrong = 0, fewest = Infinity, unfair = 0;
             const names = new Set();
             for (let i = 0; i < 60; i++) {
                 generateLevel(Globals.gameData.NoRooms);
+                let here = 0;
+                const kinds = {};
                 Object.values(Globals.levelMap).forEach(({ roomData: r }) => {
-                    if (!r._type || r._type === 'normal') { normal++; if (r.modifier) { modified++; names.add(r.modifier); } }
+                    if (!r._type || r._type === 'normal') { normal++; if (r.modifier) { modified++; here++; names.add(r.modifier); kinds[r.modifier] = (kinds[r.modifier] || 0) + 1; } }
                     else if (r.modifier) wrong++;
                 });
+                fewest = Math.min(fewest, here);
+                // Dealt from a deck: no type twice before every type once
+                const most = Math.max(0, ...Object.values(kinds));
+                if (most > Math.ceil(here / Globals.gameData.modifiers.length)) unfair++;
             }
-            return { share: modified / normal, wrong, names: [...names].sort() };
+            return { share: modified / normal, wrong, names: [...names].sort(), fewest, unfair };
         };
         const asShipped = count();
         Globals.gameData.modifierChance = 1;
         const always = count();
-        delete Globals.gameData.modifierChance;
+        Globals.gameData.modifierChance = 0;
+        const least = count();
+        Globals.gameData.minModifiers = 0;
         const never = count();
         const name = Object.keys(MODIFIERS)[0];
         return {
-            asShipped, always, never, level: [...Globals.gameData.modifiers].sort(),
+            asShipped, always, least, never, level: [...Globals.gameData.modifiers].sort(),
             hard: [{ hardness: 5 }, { hardness: 5, modifier: name }, { hardness: 10, modifier: name }, { hardness: 5, modifier: name, isBoss: true }, { hardness: 5, modifier: 'nope' },
             { hardness: 5, modifier: name, enemies: [{ type: 'grunt', count: 1 }], rush: { waves: 3 } }].map(x => roomHardness(x)),
         };
     });
-    expect(r.asShipped.share).toBeGreaterThan(0.07);
-    expect(r.asShipped.share).toBeLessThan(0.25);
-    expect(r.always).toEqual({ share: 1, wrong: 0, names: r.level });
-    expect(r.never).toEqual({ share: 0, wrong: 0, names: [] });
+    expect(r.asShipped.share).toBeGreaterThan(0.1);
+    expect(r.asShipped.share).toBeLessThan(0.3);
+    expect(r.asShipped).toMatchObject({ wrong: 0, unfair: 0 });
+    expect(r.asShipped.fewest).toBeGreaterThanOrEqual(1);
+    expect(r.always).toEqual({ share: 1, wrong: 0, names: r.level, fewest: r.always.fewest, unfair: 0 });
+    expect(r.least.fewest).toBe(1); // a share of 0 still gets the one
+    expect(r.least.share).toBeLessThan(0.15);
+    expect(r.never).toMatchObject({ share: 0, wrong: 0, names: [] });
     expect(r.hard).toEqual([5, 6, 10, 5, 5, 8]);
+});
+
+test('every level with rooms of enemies has at least one special room, and any type can come up', async ({ page }) => {
+    test.setTimeout(120000);
+    await openGame(page);
+    const seen = {};
+    for (const level of [4, 5, 6, 7, 8, 10]) {
+        await loadLevel(page, level);
+        seen[level] = await page.evaluate(async () => {
+            const { Globals } = await import('/assets/js/modules/Globals.js');
+            const { generateLevel } = await import('/assets/js/modules/Level.js');
+            let fewest = Infinity;
+            const names = new Set();
+            for (let i = 0; i < 25; i++) {
+                generateLevel(Globals.gameData.NoRooms);
+                const twists = Object.values(Globals.levelMap).map(m => m.roomData.modifier).filter(Boolean);
+                twists.forEach(n => names.add(n));
+                fewest = Math.min(fewest, twists.length);
+            }
+            return { fewest, names: [...names].sort(), list: [...Globals.gameData.modifiers].sort() };
+        });
+    }
+    for (const [level, s] of Object.entries(seen)) {
+        expect(s.fewest, `level ${level}`).toBeGreaterThanOrEqual(1);
+        expect(s.names.every(n => s.list.includes(n)), `level ${level}`).toBe(true);
+    }
+    // The ghost chase leaves out the twists that close the walls (she does that already)
+    expect(seen[7].list).not.toContain('squeeze');
+    expect(seen[7].list).not.toContain('spiral');
+    // Level 4 has no list of its own: it gets the default, every type
+    const all = await page.evaluate(async () => Object.keys((await import('/assets/js/modules/RoomModifiers.js')).MODIFIERS).sort());
+    expect(seen[4].list).toEqual(all);
 });
 
 test('the room editor sets the modifier', async ({ page }) => {

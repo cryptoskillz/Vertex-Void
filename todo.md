@@ -60,13 +60,13 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [x] Mini bosses on later levels (8 and 10): each level has two possible ones, and the seed picks which one you get and which room it is in.
 - [x] Boss rush (Level 9) uses the new versions, with a check that it is still beatable in one go.
 
-**2. More special rooms.** Built so far: backwards, squeeze, large, rotate, spiral, dizzy, wobble, wave, rush.
-- [ ] Make % of rooms in a level special: I am seeing too many reverse controls. (Set the share per level, and spread the types so one doesn't keep coming up. Today `modifierChance` rolls for each room on its own.)
-- [ ] Make sure at least one special room is on each level. Any type, none favoured. (Today rotate, spiral and dizzy are only on Level 8.)
-- [ ] Dark: you only see a circle around you; shots light the way.
-- [ ] Ice: you keep sliding.
-- [ ] Wind: everything, bullets included, drifts one way.
-- [ ] Wrap: leave one side, come back on the other.
+**2. More special rooms.** Built so far: backwards, squeeze, large, rotate, spiral, dizzy, wobble, wave, rush, dark, ice, wind, wrap.
+- [x] Make % of rooms in a level special: I am seeing too many reverse controls. `modifierChance` is now the share of a level's rooms that get a twist, and the types are dealt from a shuffled deck, so each comes up once before any comes up twice.
+- [x] Make sure at least one special room is on each level. Any type, none favoured. `minModifiers` (1 in `game.json`) and a default list of every type. Levels 1 to 3 and the boss rush have no rooms with enemies, so they have none. Rotate, spiral and dizzy are on Level 10 now too, and the ghost chase leaves out the ones that close the walls.
+- [x] Dark: you only see a circle around you; shots light the way.
+- [x] Ice: you keep sliding.
+- [x] Wind: everything, bullets included, drifts one way.
+- [x] Wrap: leave one side, come back on the other (bullets too, once).
 - [ ] Mirror: a copy of you moves the opposite way, and it can be hit too.
 - [ ] Scroll: extra-large room you scroll through (also the missing Level 8 room).
 - [ ] Mixed twists: pairs that work together, like spiral.
@@ -127,7 +127,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [x] Gauntlet enemy: a spawn pad that makes enemies on a timer until you destroy it (`json/enemies/gauntlet.json`). Goes in any room.
 - [ ] Special rooms:
   - [x] Rush room: waves of enemies, doors locked until the last wave is dead (room JSON `rush`, see `RushWaves.js`).
-  - [ ] More planned in Phase 2 (dark, ice, wind, wrap, mirror, scroll).
+  - [x] Dark, ice, wind and wrap (Phase 2). Mirror and scroll are still to do.
   - [x] Large: you grow the longer you stay, up to just fitting the gaps, and shrink back when it's cleared (room JSON `modifier`).
   - [x] Squeeze (same as Small, room JSON `modifier`): the room shrinks the longer you stay; if you don't kill everything before it reaches nothing, you die.
   - [x] Rotate: rotates while you're inside (room JSON `modifier`).
