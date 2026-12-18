@@ -4,7 +4,7 @@
 //   "boss": [talk] (plain strings are the Keeper's) the first time you walk into the boss room, "bossKilled": [talk] once it is dead }
 // A player line can be a whole exchange instead of one line, so the Keeper answers back:
 //   "onKill": [{ "you": "They talk a lot." }, { "keeper": "..." }]  (a plain string in the list is yours)
-// A Keeper line that starts with THWACK lands like a slap: the screen jumps and it cracks.
+// A Keeper line with THWACK! or KWATZ! in it (his slap and his shout, before advice) lands hard: the screen jumps and it cracks.
 // Lines for moments in any level are in json/narration/events.json: lists of { "keeper": line } and
 // { "you": line }. "death" is a plain list that takes turns.
 // The Keeper types in the middle of the screen, above everything. You talk under your own shape.
@@ -60,9 +60,10 @@ function next() {
     type(1);
 }
 
-// THWACK: the Keeper's slap before a piece of advice
+// THWACK! or KWATZ!: the Keeper's slap, or his shout, before a piece of advice
+export const SLAP = /\b(THWACK|KWATZ)!/;
 function thwack(el, text) {
-    const hit = /^THWACK/.test(text);
+    const hit = SLAP.test(text);
     el.classList.toggle('thwack', hit);
     if (!hit) return;
     void el.offsetWidth; // start the pop again

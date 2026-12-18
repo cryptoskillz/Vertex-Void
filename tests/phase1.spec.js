@@ -371,7 +371,7 @@ test('a level intro plays once a run: a restart is quiet, a new run hears it aga
     expect(errors).toEqual([]);
 });
 
-test('the Keeper answers you back, THWACKs before advice, and talks about the boss', async ({ page }) => {
+test('the Keeper answers you back, THWACKs or KWATZes before advice, and talks about the boss', async ({ page }) => {
     const errors = await openGame(page);
     const voice = page.locator('#narrator');
     await playLevel(page, 4);
@@ -397,6 +397,15 @@ test('the Keeper answers you back, THWACKs before advice, and talks about the bo
     await expect(voice).toHaveClass(/thwack/);
     await page.evaluate(async () => (await import('/assets/js/modules/Narrator.js')).say([{ keeper: 'quiet now.' }]));
     await expect(voice).not.toHaveClass(/thwack/, { timeout: 10000 });
+    // Ummon's own word lands the same way, and so does a slap in the middle of a line
+    await page.evaluate(async () => (await import('/assets/js/modules/Narrator.js')).say([{ keeper: 'KWATZ! look.' }]));
+    await expect(voice).toHaveClass(/thwack/, { timeout: 10000 });
+    await page.evaluate(async () => { const N = await import('/assets/js/modules/Narrator.js'); N.hush(); N.say([{ keeper: 'still lost? THWACK! here.' }]); });
+    await expect(voice).toHaveClass(/thwack/);
+    // Both words turn up in the Keeper's lines
+    const all = await page.evaluate(async () => JSON.stringify(await Promise.all(['/json/narration/events.json', ...Array.from({ length: 11 }, (_, i) => `/json/levels/${i}.json`)].map(u => fetch(u).then(r => r.json())))));
+    expect(all).toContain('THWACK!');
+    expect(all).toContain('KWATZ!');
 
     // The brother's room: the Keeper says why he is angry
     await playLevel(page, 3);

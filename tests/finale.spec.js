@@ -48,9 +48,9 @@ test('the switch can be shot, and the finale lines read in the right voices', as
     const errors = await openGame(page);
     const room = await page.evaluate(async () => (await (await fetch('/json/rooms/bosses/boss9/room.json')).json()).finale);
     expect(room.taunts.length).toBeGreaterThanOrEqual(4);
-    expect(room.keeper.at(-1)).toMatch(/^THWACK/);
+    expect(room.keeper.at(-1)).toMatch(/^(THWACK|KWATZ)!/);
     expect(room.keeper.join(' ')).toMatch(/lions, and tigers, and bears/);
-    [...room.taunts, ...room.keeper, room.flee].forEach(l => expect(l).toBe(l.replace(/^THWACK/, 'thwack').toLowerCase().replace(/^thwack/, 'THWACK')));
+    [...room.taunts, ...room.keeper, room.flee].forEach(l => expect(l.replace(/^(THWACK|KWATZ)!/, '')).toBe(l.replace(/^(THWACK|KWATZ)!/, '').toLowerCase()));
     const shot = await page.evaluate(async () => {
         const { Globals: G } = await import('/assets/js/modules/Globals.js');
         const F = await import('/assets/js/modules/RushFinale.js');
