@@ -1,0 +1,10 @@
+{
+    "name": "curve",
+    "description": "Unlocks curve",
+    "unlock": "curve",
+    "json": "rewards/items/modifiers/bullets/curve.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

@@ -1,0 +1,10 @@
+{
+    "name": "Max Bomb+1",
+    "description": "Unlocks Max Bomb+1",
+    "unlock": "addmaxbomb",
+    "json": "rewards/items/inventory/addmaxbomb.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

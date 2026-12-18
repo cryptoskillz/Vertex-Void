@@ -49,6 +49,27 @@
         "modifiers/player/add3dglasses",
         "modifiers/player/addMaxhp",
         "modifiers/player/shield",
-        "modifiers/bullets/homing"
+        "modifiers/bullets/homing",
+        "modifiers/bullets/decreasefirerate",
+        "modifiers/bullets/pierce",
+        "modifiers/bullets/passthrough",
+        "modifiers/bullets/freezeChance",
+        "modifiers/bullets/freezeDuration",
+        "modifiers/bullets/critChance",
+        "modifiers/bullets/critDamage",
+        "modifiers/bullets/wallbounce",
+        "modifiers/bullets/curve",
+        "modifiers/bullets/spreadrate",
+        "modifiers/bullets/number",
+        "modifiers/bullets/recoil",
+        "modifiers/bullets/explode",
+        "modifiers/bullets/speed",
+        "modifiers/bullets/range",
+        "modifiers/bullets/size",
+        "modifiers/bullets/damage",
+        "inventory/addmaxkey",
+        "inventory/addmaxbomb",
+        "inventory/addmaxgreenshards",
+        "inventory/addmaxredshards"
     ]
 }

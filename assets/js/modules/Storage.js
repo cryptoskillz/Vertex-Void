@@ -34,6 +34,7 @@ export const KEYS = {
     SETTING_SFX: 'setting_sfx',
     GAME_DATA: 'game_data',
     DEBUG_ROOM: 'debugRoomData',
+    HUD_SEEN: 'vv_hud_seen', // HUD pieces you have had at least once
 
     // Old per-stat keys (only read; rogue_stats is the real store)
     LEGACY_STATS: {
@@ -56,7 +57,7 @@ export const HARD_RESET_KEYS = [
     KEYS.LOADOUT, KEYS.LOADOUT_CHECKPOINT,
     KEYS.PLAYER_STATE, KEYS.TRANSITION, KEYS.CURRENT_LEVEL,
     KEYS.PERMANENCE, KEYS.NARRATOR_SAID,
-    KEYS.STATS, KEYS.UNLOCKED_IDS, KEYS.UNLOCKS, KEYS.CURRENCY_RED,
+    KEYS.STATS, KEYS.UNLOCKED_IDS, KEYS.UNLOCKS, KEYS.CURRENCY_RED, KEYS.HUD_SEEN,
     'current_gun', 'current_bomb', 'current_gun_config', 'current_bomb_config',
     'base_gun', 'base_bomb', 'base_gun_config', 'base_bomb_config',
 ];

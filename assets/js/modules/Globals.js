@@ -232,8 +232,8 @@ export const Globals = {
             try {
                 const saved = Save.json(KEYS.GAME_DATA, {});
                 // Default to true if not set (or match game.json default which is true)
-                const showLog = (saved.debug && saved.debug.log !== undefined) ? saved.debug.log : true;
-                this.elements.debugLog.style.display = showLog ? 'block' : 'none';
+                // Hidden until the debug tools are shown (HUD.js applyDebugVisibility decides after game.json loads)
+                this.elements.debugLog.style.display = 'none';
             } catch (e) { console.warn("Failed to load debug log state", e); }
         }
     }

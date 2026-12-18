@@ -1,16 +1,16 @@
 {
     "type": "boss",
     "name": "The third Boss",
-    "description": "grr!",
+    "description": "When you gotta go, you gotta go.",
     "hp": 20,
     "alwaysAngry": false,
-    "angryAfterHit": 0.1,
+    "angryAfterHit": 0,
     "angryTime": 5000,
     "damage": 1,
     "knockback": 100,
     "shake": 2,
-    "speed": 0.5,
-    "size": 20,
+    "speed": 2,
+    "size": 34,
     "color": "rgba(192, 57, 43, 0.9)",
     "hitColor": "#ffffff",
     "deathType": "fadeaway",
@@ -19,9 +19,23 @@
     "gun": "",
     "solid": true,
     "moveType": {
-        "type": "runAway",
+        "type": "wander",
         "x": 0,
         "y": 0
     },
-    "special": true
+    "special": true,
+    "split": {
+        "at": 0.5,
+        "into": 2,
+        "times": 2,
+        "scale": 0.72
+    },
+    "poop": {
+        "every": 1800,
+        "timer": 2200,
+        "radius": 80,
+        "damage": 1,
+        "max": 4
+    },
+    "flees": 190
 }

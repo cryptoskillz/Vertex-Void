@@ -1,0 +1,10 @@
+{
+    "name": "range boost",
+    "description": "Unlocks range boost",
+    "unlock": "range",
+    "json": "rewards/items/modifiers/bullets/range.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

@@ -1,0 +1,10 @@
+{
+    "name": "explode",
+    "description": "Unlocks explode",
+    "unlock": "explode",
+    "json": "rewards/items/modifiers/bullets/explode.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

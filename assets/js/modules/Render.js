@@ -14,6 +14,9 @@ import { drawSwitches } from './Switches.js';
 import { update } from './Game.js';
 import { isRoomLocked } from './Rooms.js';
 import { drawObstacles } from './Obstacles.js';
+import { drawBossWarnings, drawBossEffects } from './Bosses.js';
+import { drawWave } from './Wave.js';
+import { doorOutlinesOn } from './HUD.js';
 
 // --- MATRIX RAIN GLOBAL EFFECT ---
 function drawMatrixRain() {
@@ -215,6 +218,7 @@ export async function draw() {
     drawRoomWalls()
     drawDoors()
     drawObstacles() // Walls, crates and pits sit on the floor under everything else
+    drawBossWarnings()
     drawBossSwitch() // Draw switch underneath entities
     drawStartRoomObjects(); // New: Draw start room specific floor items
     drawHomeRoomObjects();
@@ -228,6 +232,7 @@ export async function draw() {
     drawChests()
     drawItems() // Draw ground items
     drawEnemies()
+    drawBossEffects()
     if (Globals.screenShake.power > 0) Globals.ctx.restore();
 
     // --- PARTICLES ---
@@ -292,6 +297,7 @@ export async function draw() {
     drawRoomIntro();
     // drawPortal() moved to before drawPlayer
     drawFloatingTexts(); // Draw notification texts on top
+    drawWave(); // Bend the whole picture, in a wave room
 
     // --- SLEEP FADE EFFECT ---
     if (Globals.sleepTimer) {
@@ -607,7 +613,7 @@ export function drawDoors() {
         }
 
         // Draw Hitbox Overlay when debug window is active
-        if (DEBUG_FLAGS.WINDOW) {
+        if (DEBUG_FLAGS.WINDOW && doorOutlinesOn()) {
             Globals.ctx.save();
             // User requested: "how when debug is on we draw paurple line... i want the same for secret doors"
             // We use purple (#8e44ad) for secret doors and magenta for standard doors

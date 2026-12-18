@@ -6,6 +6,7 @@ import { Globals } from './Globals.js';
 import { BOUNDARY } from './Constants.js';
 import { log, showBanner } from './Utils.js';
 import { SFX } from './Audio.js';
+import { growRing } from './Bosses.js';
 
 const WINDUP = 700, DASH = 650, REST = 1600, DASH_SPEED = 8; // ms, ms, ms, px per frame
 
@@ -14,15 +15,16 @@ export const limbsOf = core => Globals.enemies.filter(e => e.partOf && e.partOf 
 // Give newly spawned bodies their limbs
 export function assemble(list) {
     const limbs = [];
+    list.filter(en => en.ring && !en.limbs).forEach(growRing);
     list.filter(en => en.limbs && !en.partsId).forEach(core => {
         core.partsId = Math.random().toString(36).slice(2);
         core.walkSpeed = core.speed;
-        core.limbs.forEach(cfg => {
+        core.limbs.forEach((cfg, slot) => {
             const limb = {
                 type: 'limb', size: 22, damage: core.damage, color: core.color, solid: false, speed: 0,
                 ...JSON.parse(JSON.stringify(cfg)),
                 offX: cfg.x, offY: cfg.y, x: core.x + cfg.x, y: core.y + cfg.y,
-                partOf: core.partsId, isMinion: true, moveType: 'static', lore: {},
+                partOf: core.partsId, slot, isMinion: true, moveType: 'static', lore: {},
                 frozen: core.frozen, freezeEnd: core.freezeEnd, invulnerable: core.invulnerable,
             };
             limb.hp = (limb.hp || 10) * (core.limbHpScale || 1);
@@ -71,7 +73,7 @@ function updateCharge(core, now) {
 
 // Each frame, after the enemies have moved
 export function updateTransformers(now = Date.now()) {
-    Globals.enemies.filter(en => en.partsId && en.limbs && !en.isDead).forEach(core => {
+    Globals.enemies.filter(en => en.partsId && en.limbs && !en.moves && (en.indestructible || en.charge) && !en.isDead).forEach(core => {
         if (core.charge) { updateCharge(core, now); return; }
         const limbs = limbsOf(core);
         if (!limbs.length) { transform(core, now); return; }

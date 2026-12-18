@@ -23,7 +23,7 @@
     "solid": false,
     "moveable": true,
     "physics": {
-        "friction": 1.5,
+        "friction": 0.96,
         "mass": 5.5,
         "restitution": 0.5
     },

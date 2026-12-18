@@ -129,7 +129,7 @@ test('ghost chase: she follows through every door, the doors stay open, and the 
     // Pausing still works with her about
     await page.keyboard.press('p');
     await expect.poll(() => page.evaluate(() => T.Globals.gameState)).not.toBe(1);
-    await page.keyboard.press('p');
+    await page.keyboard.press('c'); // continue (P while paused does nothing)
     await expect.poll(() => page.evaluate(() => T.Globals.gameState)).toBe(1);
     await page.evaluate(() => { const p = T.Globals.goldenPath; for (let i = 5; i < p.length; i++) T.go(p[i]); });
     await expect.poll(() => page.evaluate(() => T.Globals.portal.active)).toBe(true);
@@ -503,6 +503,7 @@ test('god mode and 3D glasses stay on through a portal', async ({ page }) => {
     await playLevel(page, 5);
     await tools(page);
     await page.evaluate(() => { T.Globals.player['3dglasses'] = true; });
+    await page.keyboard.press('Backquote'); // the debug tools are hidden until you ask for them
     await page.getByText('GOD MODE (OFF)').click();
     await page.evaluate(() => T.Globals.loadRoom(true, 'json/levels/6.json', true));
     await page.waitForFunction(() => T.Globals.gameData.name === '7-4' && !T.Globals.isInitializing && !T.Globals.isGameStarting && T.Globals.gameState === 1);
@@ -753,6 +754,7 @@ for (const [level, what] of [[6, 'a refilled maze room'], [5, 'a door bombed ope
 test('maze: no minimap until the fifth wrong door, then the Keeper hands it over', async ({ page }) => {
     await openGame(page);
     await page.evaluate(() => localStorage.setItem('game_unlocks', JSON.stringify({ 'game.json': { showMinimap: true } }))); // even if you own it
+    await page.evaluate(() => localStorage.setItem('game_unlocked_ids', JSON.stringify(['music']))); // so the Keeper has less to say
     await playLevel(page, 5);
     await expect(page.locator('#minimapCanvas')).toBeVisible();
     await playLevel(page, 6);

@@ -547,6 +547,16 @@ export function generateLevel(length, attempt = 0) {
     // How far each room is from the start (in rooms), so harder rooms can sit deeper in the level
     const distances = roomDistances(fullMapCoords, dirs);
     const maxDistance = Math.max(1, ...Object.values(distances));
+    // One ordinary room holds a mini boss (level JSON "miniBoss": { "room", "bosses": [...] }): the seed
+    // picks which boss and which room, not right by the start
+    const mini = Globals.gameData.miniBoss;
+    const miniTmpl = mini?.bosses?.length && Object.values(Globals.roomTemplates).find(t => t._type === 'miniboss');
+    const miniSpots = !miniTmpl ? [] : fullMapCoords.filter(c => c !== '0,0' && c !== upgradeCoord && c !== Globals.bossCoord && c !== shopCoord && !Globals.secretRooms[c]);
+    const miniFar = miniSpots.filter(c => distances[c] > 1);
+    const miniPool = miniFar.length ? miniFar : miniSpots;
+    const miniCoord = miniPool.length ? miniPool[Math.floor(Globals.random() * miniPool.length)] : null;
+    const miniBoss = miniCoord && mini.bosses[Math.floor(Globals.random() * mini.bosses.length)];
+
     const uses = new Map(); // template -> times used, so the same room doesn't keep repeating
 
     fullMapCoords.forEach(coord => {
@@ -558,6 +568,8 @@ export function generateLevel(length, attempt = 0) {
             log("Generating Upgrade Room at:", coord);
         } else if (coord === Globals.bossCoord) {
             template = bossTmpl;
+        } else if (coord === miniCoord) {
+            template = miniTmpl;
         } else if (coord === shopCoord) {
             template = shopTmpl;
             log("Generating Shop at:", coord);
@@ -617,6 +629,12 @@ export function generateLevel(length, attempt = 0) {
             applyLayout(roomInstance);
             applyModifier(roomInstance);
             if (isMaze()) roomInstance.name = `${roomInstance.name || ''} deja vu`.trim();
+        }
+        if (coord === miniCoord) {
+            const boss = Globals.enemyTemplates[miniBoss] || {};
+            roomInstance.name = boss.name || roomInstance.name;
+            roomInstance.description = boss.description || roomInstance.description;
+            roomInstance.enemies = [{ type: miniBoss, count: 1, moveType: { x: roomInstance.width / 2, y: roomInstance.height / 4 } }];
         }
         // Force Boss Flag on designate Boss Coord
         if (coord === Globals.bossCoord) {

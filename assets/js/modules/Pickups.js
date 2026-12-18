@@ -2,12 +2,14 @@
 // Moved out of Entities.js unchanged (Dec 2026).
 import { drawSides } from './Glasses.js';
 import { addGunUpgrades } from './Permanence.js';
+import { boostShards, luckyChance, magnetRange } from './Perks.js';
+import { turnOnMusic, turnOnSound } from './Unlocks.js';
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText } from './Utils.js';
-import { SFX, fadeIn } from './Audio.js';
+import { SFX } from './Audio.js';
 import { JSON_PATHS } from './Constants.js';
-import { gunId, bombId, saveLoadout, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks } from './Persistence.js';
+import { gunId, bombId, itemId, saveLoadout, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks } from './Persistence.js';
 
 // Tell the player an item can't be taken: sound, a short shake of the item and a label,
 // so it still reads when sound is off.
@@ -144,35 +146,8 @@ export async function pickupItem(item, index) {
                 saveUnlockedIds(history);
             }
 
-            // SPECIAL: Instant sound effect
-            if (detailID === 'soundEffects') {
-                log("Sound Effect Unlocked via Pickup! key=" + detailID);
-                Globals.gameData.soundEffects = true;
-                Globals.sfxMuted = false;
-                if (SFX && SFX.upgrade) SFX.upgrade();
-                else if (SFX && SFX.coin) SFX.coin();
-            }
-
-            // SPECIAL: Instant Music Play
-            if (detailID === 'music') {
-                log("Music Unlocked via Pickup! key=" + detailID);
-
-                Globals.musicMuted = false;
-                Save.set(KEYS.MUSIC_MUTED, 'false');
-                Globals.gameData.music = true;
-
-                if (Globals.introMusic) {
-                    log("Starting Music Playback...");
-                    if (Globals.introMusic.paused) {
-                        fadeIn(Globals.introMusic, 2000, 0.4);
-                    } else {
-                        // already playing? ensure volume
-                        Globals.introMusic.volume = 0.4;
-                    }
-                } else {
-                    console.error("Globals.introMusic is missing!");
-                }
-            }
+            if (detailID === 'soundEffects') turnOnSound();
+            if (detailID === 'music') turnOnMusic();
         }
 
         if (Globals.audioCtx.state !== 'suspended' && SFX.coin) SFX.coin();
@@ -706,45 +681,21 @@ export async function spawnUnlockItem(x, y, isBossDrop = false, rarityFilter = n
     }
 }
 
-export function spawnRoomRewards(dropConfig, label = null) {
-    if (!dropConfig) return false;
-
-    // DIRECT SPAWN LOGIC (For simple rewards like defined Shards)
-    if (dropConfig.type) {
-        let dropX = (Globals.canvas.width / 2) + (Math.random() - 0.5) * 40;
-        let dropY = (Globals.canvas.height / 2) + (Math.random() - 0.5) * 40;
-
-        // Spawn Manually
-        Globals.groundItems.push({
-            x: dropX,
-            y: dropY,
-            data: dropConfig,
-            roomX: Globals.player.roomX, roomY: Globals.player.roomY,
-            vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.5) * 5,
-            friction: 0.9, solid: true, moveable: true, size: 15, floatOffset: Math.random() * 100
-        });
-
-        // Label
-        if (label) {
-            spawnFloatingText(dropX, dropY - 20, label, "#f1c40f");
-        }
-        return true;
-    }
-
-    if (!window.allItemTemplates) return false;
-    // Debug MaxDrop
-    if (dropConfig.maxDrop !== undefined) {
-        log(`spawnRoomRewards: maxDrop=${dropConfig.maxDrop} for`, dropConfig);
-    }
-
-    let anyDropped = false;
-    const pendingDrops = [];
+// Every item a random drop of this rarity can be right now: unlocked, not a starter, special or unlock wrapper
+export function dropPool(rarity) {
+    if (!window.allItemTemplates) return [];
     // 0. Fetch Unlock State
     const unlocks = getUnlocks();
     const unlockedIds = getUnlockedIds();
+    // Files opened by an unlock you own. An unlock's id doesn't always match its file's name
+    // ("geometrygun" opens guns/player/geometry.json), so match on the file it points at too.
+    const unlockedFiles = new Set(window.allItemTemplates
+        .filter(i => i && i.isUnlockWrapper && i.location && unlockedIds.includes(i.unlockId))
+        .map(i => i.location.replace(/^\/?json\//, '')));
 
     const isUnlocked = (item) => {
         if (!item.unlocked) return true; // Default: Unlocked
+        if (item.location && unlockedFiles.has(item.location.replace(/^\/?json\//, ''))) return true;
         let isActive = item.unlocked.active; // Default state from JSON
 
         // Check Persistence Overrides (Keyed by location/path)
@@ -780,6 +731,75 @@ export function spawnRoomRewards(dropConfig, label = null) {
         return isActive;
     };
 
+    return window.allItemTemplates.filter(i =>
+        i &&
+        (i.rarity || 'common').toLowerCase() === rarity.toLowerCase() &&
+        i.starter === false &&
+        i.special !== true &&
+        i.type !== 'unlock' &&
+        i.isUnlockWrapper !== true &&
+        (i._isUnlock === true || isUnlocked(i))
+    );
+}
+
+// How many recent drops a new drop tries not to repeat
+const RECENT_DROPS = 3;
+const dropKey = (item) => itemId(item) || item.name;
+
+// Pick one item from a rarity's pool. Every item is equally likely, except that it steers away
+// from the gun/bomb you're holding, the last few drops and what this room is already dropping,
+// as long as the pool has something else. A pool of one item still drops that item.
+export function pickDrop(candidates, alsoAvoid = []) {
+    if (!candidates || !candidates.length) return null;
+    const held = [gunId(), bombId()].filter(Boolean);
+    const recent = Globals.recentDrops || [];
+    const avoid = new Set([...recent, ...alsoAvoid.map(dropKey)]);
+    const tiers = [
+        candidates.filter(i => !held.includes(itemId(i)) && !avoid.has(dropKey(i))),
+        candidates.filter(i => !held.includes(itemId(i))),
+        candidates,
+    ];
+    const pool = tiers.find(t => t.length > 0);
+    return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function rememberDrop(item) {
+    Globals.recentDrops = [...(Globals.recentDrops || []), dropKey(item)].slice(-RECENT_DROPS);
+}
+
+export function spawnRoomRewards(dropConfig, label = null) {
+    if (!dropConfig) return false;
+
+    // DIRECT SPAWN LOGIC (For simple rewards like defined Shards)
+    if (dropConfig.type) {
+        let dropX = (Globals.canvas.width / 2) + (Math.random() - 0.5) * 40;
+        let dropY = (Globals.canvas.height / 2) + (Math.random() - 0.5) * 40;
+
+        // Spawn Manually
+        Globals.groundItems.push({
+            x: dropX,
+            y: dropY,
+            data: dropConfig,
+            roomX: Globals.player.roomX, roomY: Globals.player.roomY,
+            vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.5) * 5,
+            friction: 0.9, solid: true, moveable: true, size: 15, floatOffset: Math.random() * 100
+        });
+
+        // Label
+        if (label) {
+            spawnFloatingText(dropX, dropY - 20, label, "#f1c40f");
+        }
+        return true;
+    }
+
+    if (!window.allItemTemplates) return false;
+    // Debug MaxDrop
+    if (dropConfig.maxDrop !== undefined) {
+        log(`spawnRoomRewards: maxDrop=${dropConfig.maxDrop} for`, dropConfig);
+    }
+
+    let anyDropped = false;
+    const pendingDrops = [];
     // 1. Collect all POTENTIAL drops based on chances
     Object.keys(dropConfig).forEach(rarity => {
         // Skip special keys like "maxDrop"
@@ -789,23 +809,15 @@ export function spawnRoomRewards(dropConfig, label = null) {
         if (!conf) return;
 
         // Roll for drop
-        if (Math.random() < (conf.dropChance || 0)) {
+        if (Math.random() < luckyChance(rarity, conf.dropChance || 0)) { // "Lucky" upgrade
             // Find items of this rarity
             // Fix: Check for null items, ensure Unlock Status, and NEVER drop 'unlock' wrappers from chest logic
-            const candidates = window.allItemTemplates.filter(i =>
-                i &&
-                (i.rarity || 'common').toLowerCase() === rarity.toLowerCase() &&
-                i.starter === false &&
-                i.special !== true &&
-                i.type !== 'unlock' &&
-                i.isUnlockWrapper !== true &&
-                (i._isUnlock === true || isUnlocked(i))
-            );
+            const candidates = dropPool(rarity);
 
             if (candidates.length > 0) {
                 const count = conf.count || 1;
                 for (let i = 0; i < count; i++) {
-                    const item = candidates[Math.floor(Math.random() * candidates.length)];
+                    const item = pickDrop(candidates, pendingDrops.map(d => d.item));
                     pendingDrops.push({ item: item, rarity: rarity }); // Store for later
                 }
             }
@@ -903,6 +915,7 @@ export function spawnRoomRewards(dropConfig, label = null) {
         }
 
         log(`Room Clear Reward: Dropping ${drop.rarity} item: ${item.name}`);
+        rememberDrop(item);
 
         // Drop Logic (Clamp to Safe Zone & Prevent Overlap)
         const marginX = Globals.canvas.width * 0.2;
@@ -964,6 +977,7 @@ export function spawnCurrencyShard(x, y, type, amount) {
     // Check config
     if (!Globals.gameData.redShards && type === 'red') return;
     if (!Globals.gameData.greenShards && type === 'green') return;
+    amount = boostShards(type, amount); // "More Red/Green Shards" upgrades
 
     const angle = Math.random() * Math.PI * 2;
     const offset = 30 + Math.random() * 20;
@@ -1125,6 +1139,14 @@ export function updateItems() {
         if (item.collisionHeat === undefined) item.collisionHeat = 0;
 
         const dist = Math.hypot(Globals.player.x - item.x, Globals.player.y - item.y);
+
+        // "Magnet" upgrade: shards fly to you from further away
+        const magnet = magnetRange();
+        if (magnet && item.data?.type === 'shard' && dist >= PICKUP_THRESHOLD && dist < PICKUP_THRESHOLD + magnet) {
+            const pull = 1.2;
+            item.vx += (Globals.player.x - item.x) / dist * pull;
+            item.vy += (Globals.player.y - item.y) / dist * pull;
+        }
 
         if (dist < PICKUP_THRESHOLD) {
             // Player is touching/close

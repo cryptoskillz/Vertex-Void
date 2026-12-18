@@ -6,6 +6,7 @@ import { SFX, introMusic, unlockAudio, fadeIn, fadeOut } from './Audio.js';
 import { handleGlobalInputs } from './Input.js';
 import { updateUI, updateWelcomeScreen, showLevelTitle, updateFloatingTexts, getGameStats, updateGameStats, loadGameStats, resetSessionStats, saveGameStats } from './UI.js';
 import { renderDebugForm, updateDebugEditor } from './Debug.js';
+import { applyDebugVisibility } from './HUD.js';
 import { generateLevel } from './Level.js';
 import { resolveLoadout, applyLoadout, saveLoadout, forgetRun, startingIds, gunId, bombId, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, getUpgrades, hardReset } from './Persistence.js';
 import { spawnEnemies, updateEnemies, updateBulletsAndShards, spawnRoomRewards, updateBombDropping, updateMovementAndDoors, updateItems, updateRemoteDetonation, updateBombInteraction, updateUse, checkRemoteExplosions, updateBombsPhysics, updateShooting, updateShield, updatePortal, updateGhost } from './Entities.js';
@@ -16,6 +17,7 @@ import { isChase } from './Chase.js';
 import { updateRoomTransitions, isRoomLocked, updateRoomLock } from './Rooms.js';
 import { handleUnlocks, saveUnlockOverride } from './Unlocks.js';
 import { updateObstacles } from './Obstacles.js';
+import { spawnStartItems, trySecondChance } from './Perks.js';
 import { updateModifier, endModifier } from './ModifierEffects.js';
 
 // Placeholders for functions to be appended
@@ -460,8 +462,8 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         }
 
         // Apply Debug UI state
-        if (Globals.elements.debugPanel) Globals.elements.debugPanel.style.display = DEBUG_FLAGS.WINDOW ? 'flex' : 'none';
-        if (Globals.elements.debugLog) Globals.elements.debugLog.style.display = DEBUG_FLAGS.LOG ? 'block' : 'none';
+        // Debug tools keep the on/off you last chose (` key or the DEBUG button), apart from the game HUD
+        applyDebugVisibility();
         if (Globals.elements.room) Globals.elements.room.style.display = DEBUG_FLAGS.WINDOW ? 'block' : 'none';
 
         // Populate Debug Dropdown (Fix)
@@ -817,6 +819,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
                     }
 
                     data.templateId = id;
+                    data._file = url; // where it came from, for the debug "Edit this room" button
                     // Tag it
                     if (type) data._type = type;
 
@@ -894,6 +897,9 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         if (Globals.gameData.shop && Globals.gameData.shop.active && Globals.gameData.shop.room) {
             roomProtos.push(loadRoomFile(Globals.gameData.shop.room, 'shop'));
         }
+
+        // Mini boss room
+        if (Globals.gameData.miniBoss?.room) roomProtos.push(loadRoomFile(Globals.gameData.miniBoss.room, 'miniboss'));
 
         // D. Upgrade Room
         if (Globals.isUpgradeUnlocked && Globals.gameData.upgradeRoom && typeof Globals.gameData.upgradeRoom === 'object' && Globals.gameData.upgradeRoom.room) {
@@ -1282,6 +1288,9 @@ export async function startGame(keepState = false) {
                 }
             }
 
+            // "Starting Gun" / "Starting Bomb" upgrades: free ones wait in the first room of the run
+            spawnStartItems().forEach(it => spawnFloatingText(it.x, it.y - 30, it.startItem === 'gun' ? "STARTING GUN!" : "STARTING BOMB!", "#f1c40f"));
+
             renderDebugForm();
             updateUI();
         } catch (err) {
@@ -1310,6 +1319,12 @@ export function update() {
     if (Globals.gameState === STATES.GAMEOVER || Globals.gameState === STATES.WIN || Globals.gameState === STATES.CREDITS) return;
 
     // 2. TRIGGER GAME OVER
+    // "Second Chance" upgrade: come back instead of dying
+    if (Globals.player.hp <= 0 && trySecondChance()) {
+        spawnFloatingText(Globals.player.x, Globals.player.y - 40, "SECOND CHANCE!", "#f1c40f", 2);
+        if (SFX.restart) SFX.restart();
+        updateUI();
+    }
     if (Globals.player.hp <= 0) {
         updateGameStats('death');
         Globals.player.hp = 0; // Prevent negative health
@@ -1594,8 +1609,12 @@ export function gameWon() {
 }
 
 export function gameMenu() {
+    if (Globals.gameState === STATES.GAMEMENU) return; // already paused
     Globals.gameState = STATES.GAMEMENU;
     Globals.pauseStartTime = Date.now(); // Record Pause Start
+    // Pause stops the music; Continue picks it up where it left off
+    Globals.musicPausedByMenu = !introMusic.paused;
+    if (Globals.musicPausedByMenu) introMusic.pause();
     Globals.elements.overlay.style.display = 'flex';
     const title = document.getElementById('overlayTitle');
     if (title) title.innerText = "Pause";
@@ -1753,6 +1772,12 @@ export function goContinue() {
     // If Continuing from Victory, disable portal to prevent re-trigger
     if (Globals.gameState === STATES.WIN) {
         if (typeof Globals.portal !== 'undefined') Globals.portal.active = false;
+    }
+
+    // Music stopped by the pause menu comes back
+    if (Globals.musicPausedByMenu) {
+        Globals.musicPausedByMenu = false;
+        if (!Globals.musicMuted && introMusic.paused) introMusic.play().catch(() => { });
     }
 
     Globals.gameState = STATES.PLAY;

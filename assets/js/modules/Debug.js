@@ -1,3 +1,4 @@
+import { applyDebugVisibility, doorOutlinesOn, toggleDoorOutlines } from './HUD.js';
 import { Globals } from './Globals.js';
 import { JSON_PATHS, DEBUG_FLAGS } from './Constants.js';
 import { SFX, introMusic, fadeIn, fadeOut } from './Audio.js'; // Assuming SFX is exported
@@ -135,15 +136,29 @@ export function renderDebugForm() {
             saved.debug.log = Globals.gameData.debug.log;
             Save.set(KEYS.GAME_DATA, saved);
             // Immediate DOM update
-            const debugLog = document.getElementById('debug-log');
-            if (logState == "OFF") {
-                debugLog.style.display = 'block';
-            } else {
-                debugLog.style.display = 'none';
-            }
+            applyDebugVisibility();
 
             log(`On-Screen Log: ${Globals.gameData.debug.log ? 'ENABLED' : 'DISABLED'}`);
             renderDebugForm();
+        });
+
+        createBtn(`SHOW DOOR OUTLINES (${doorOutlinesOn() ? 'ON' : 'OFF'})`, "#8e44ad", () => {
+            toggleDoorOutlines();
+            renderDebugForm();
+        });
+
+        // Open the room you are standing in, in the room editor (a new tab, so the run carries on)
+        createBtn(`EDIT THIS ROOM (${Globals.roomData?.templateId || Globals.roomData?.name || 'room'})`, "#16a085", () => {
+            const room = Globals.roomData || {};
+            let target = room._file;
+            if (!target) {
+                // A room with no file of its own (made by the game): hand the editor a copy
+                const copy = JSON.parse(JSON.stringify(room));
+                ['_file', '_type', 'templateId'].forEach(k => delete copy[k]);
+                Save.set('vv_edit_room', JSON.stringify(copy));
+                target = 'current';
+            }
+            window.open(`editor.html?room=${encodeURIComponent(target)}`, 'vv-editor');
         });
 
         createBtn("LOAD MATRIX ROOM", "#c0392b", () => {

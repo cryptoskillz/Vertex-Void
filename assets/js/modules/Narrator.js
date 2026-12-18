@@ -7,7 +7,8 @@
 import { Globals } from './Globals.js';
 import { on, EVENTS } from './Events.js';
 import { STATES } from './Constants.js';
-import { Save, KEYS } from './Storage.js';
+import { Save, KEYS, getUnlockedIds } from './Storage.js';
+import { giveMusic } from './Maze.js';
 
 let lines = {};           // events.json
 let queue = [];
@@ -15,6 +16,7 @@ let current = null;
 let timer = null;
 let quietRooms = 0;       // new rooms in a row without a kill
 let deaths = 0;
+let askedGhostTime = false; // "how long has it been?", once a run, while you can't see the ghost timer
 const said = new Set();   // things said since the page loaded (or the game was last finished)
 
 const saidEver = () => Save.json(KEYS.NARRATOR_SAID, []);
@@ -109,6 +111,8 @@ const ROOM_LINES = ['trophy', 'home', 'matrix', 'shop'];
 export async function setupNarrator() {
     on(EVENTS.RUN_STARTED, () => {
         quietRooms = 0;
+        askedGhostTime = false;
+        if (giveMusic()) say(lines.mazeMusic);
         sayOnce(levelId('intro'), [...keeper(levelLines().intro), { you: levelLines().player?.intro }]);
     });
     on(EVENTS.LEVEL_COMPLETE, () => {
@@ -130,7 +134,15 @@ export async function setupNarrator() {
     on(EVENTS.MAP_GIVEN, () => say(lines.mazeMap));
     on(EVENTS.GIFT, ({ kind }) => say(lines[`gift:${kind}`]));
     on(EVENTS.GHOST_NEAR, () => sayOnce('lingering'));
-    on(EVENTS.GHOST_APPEARED, () => sayOnceEver('firstGhost'));
+    on(EVENTS.GHOST_APPEARED, () => {
+        sayOnceEver('firstGhost');
+        // No ghost timer yet: the Keeper asks instead
+        const hasTimer = Globals.gameData?.showGhostTimer || Globals.gameData?.showGhostimer || getUnlockedIds().includes('ghosttimer');
+        if (!hasTimer && !askedGhostTime && lines.ghostTime) {
+            askedGhostTime = true;
+            say(lines.ghostTime);
+        }
+    });
     on(EVENTS.PLAYER_DIED, () => {
         if (!lines.death?.length) return;
         hush();

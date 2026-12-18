@@ -23,5 +23,14 @@
         "x": 0,
         "y": 0
     },
-    "special": true
+    "special": true,
+    "rest": 1200,
+    "moves": [
+        {
+            "type": "charge",
+            "windup": 900,
+            "speed": 10,
+            "stun": 1700
+        }
+    ]
 }

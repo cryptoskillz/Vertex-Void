@@ -68,7 +68,8 @@
         "backwards",
         "squeeze",
         "large",
-        "wobble"
+        "wobble",
+        "wave"
     ],
     "modifierChance": 0.2,
     "narration": {

@@ -5,6 +5,7 @@
 // ModifierEffects.js.
 import { Globals } from './Globals.js';
 import { enemyEntries } from './RushWaves.js';
+import { perkLevel } from './Perks.js';
 
 export const MODIFIERS = {
     backwards: { label: 'Backwards (controls reversed)', banner: 'CONTROLS REVERSED' },
@@ -13,14 +14,41 @@ export const MODIFIERS = {
     spiral: { label: 'Spiral (the room turns and the walls close in)', banner: 'DOWN THE DRAIN', does: ['rotate', 'squeeze'] },
     dizzy: { label: 'Dizzy (the room turns, and your controls turn with it)', banner: 'WHICH WAY IS UP?', does: ['rotate'], controlsTurn: true },
     wobble: { label: 'Wobble (the room sways a little)', banner: 'STEADY NOW' },
+    wave: { label: 'Wave (the room ripples like a cosine wave)', banner: 'RIDE THE WAVE' },
     large: { label: 'Large (you grow)', banner: 'YOU ARE GROWING' },
 };
 
-// The room's modifier, or null. Start, boss, shop, upgrade and secret rooms never have one.
-export function roomModifier(room = Globals.roomData) {
+// The room's own modifier, or null. Start, boss, shop, upgrade and secret rooms never have one.
+function ownModifier(room) {
     if (!room || !MODIFIERS[room.modifier] || room.isBoss || room.isSecret) return null;
     const type = room._type || room.type || 'normal';
     return type === 'normal' ? room.modifier : null;
+}
+
+// Is the ghost in this room right now?
+const ghostIn = room => room === Globals.roomData && !!Globals.enemies?.some(e => e.type === 'ghost' && !e.isDead);
+
+// The room's modifier, or null. A room the ghost brought a twist to (room.ghostModifier) has it
+// while she is in there, and only then.
+export function roomModifier(room = Globals.roomData) {
+    if (room && MODIFIERS[room.ghostModifier] && !room.isBoss && !room.isSecret && ghostIn(room)) return room.ghostModifier;
+    return ownModifier(room);
+}
+
+// Ghost rooms: a small chance that when the ghost turns up, she brings a twist with her.
+// Level/game JSON "ghost": { "modifierChance": 0.1, "modifiers": [names] } (the defaults are below).
+// Squeeze, spiral and large are left out by default: the ghost already closes the walls in.
+export const GHOST_MODIFIERS = ['rotate', 'wobble', 'wave', 'backwards', 'dizzy'];
+export const GHOST_MODIFIER_CHANCE = 0.1;
+
+export function rollGhostModifier(room, ghost = Globals.gameData?.ghost, rnd = Math.random) {
+    if (!room || room.ghostModifier || ownModifier(room) || room.isBoss || room.isSecret) return room;
+    const type = room._type || room.type;
+    if (type === 'trophy') return room; // the trophy room's ghost is a different story
+    const names = (ghost?.modifiers || GHOST_MODIFIERS).filter(n => MODIFIERS[n]);
+    if (!names.length || rnd() >= (ghost?.modifierChance ?? GHOST_MODIFIER_CHANCE)) return room;
+    room.ghostModifier = names[Math.floor(rnd() * names.length)];
+    return room;
 }
 
 // Does the room do this? (Some modifiers are two others at once.)
@@ -39,8 +67,10 @@ const OPPOSITE = { KeyW: 'KeyS', KeyS: 'KeyW', KeyA: 'KeyD', KeyD: 'KeyA' };
 
 // Is the player moving this way? ('KeyW' = up, and so on.) Use this rather than Globals.keys for
 // movement, so a backwards room can swap the keys. Aiming (the arrow keys) is never swapped.
+// The "Can't Be Confused" upgrade keeps them the right way round.
+export const controlsReversed = () => roomModifier() === 'backwards' && !perkLevel('unconfused');
 export function moveKey(code) {
-    return !!Globals.keys[roomModifier() === 'backwards' ? OPPOSITE[code] : code];
+    return !!Globals.keys[controlsReversed() ? OPPOSITE[code] : code];
 }
 
 // A direction on the screen, as a direction in the room. They only differ while the room is turned

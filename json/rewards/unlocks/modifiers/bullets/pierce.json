@@ -1,0 +1,10 @@
+{
+    "name": "pierce bullets",
+    "description": "Unlocks pierce bullets",
+    "unlock": "pierce",
+    "json": "rewards/items/modifiers/bullets/pierce.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

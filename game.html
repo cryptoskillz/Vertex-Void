@@ -66,87 +66,66 @@
         style="display: flex; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; color: #fff; z-index: 9999; align-items: center; justify-content: center; font-family: monospace; font-size: 24px;">
         LOADING...
     </div>
+    <!-- Game HUD: built by HUD.js around the room. Pieces stay hidden until you have them. -->
     <div id="ui">
-        <div id="stats-panel" style="display:none;">
-            <span id="hp"></span><br>
-            KEYS: <span id="keys">0</span><br>
-            BOMBS: <span id="bombs">0</span><br>
-            Gun: <span id="gun">--</span><br>
-            Ammo: <span id="ammo">--</span><br>
-            Room: [<span id="roomName">...</span>]<br>
-            <div id="shards-container" style="margin-top: 5px; border-top: 1px solid #444; padding-top: 5px;">
-                <span id="red-shards" style="color: #e74c3c;">♦ 0</span> |
-                <span id="green-shards" style="color: #2ecc71;">◊ 0</span>
+        <div id="hud-top" class="hud-row">
+            <div id="speedy-timer" class="hud-chip hud-piece" data-piece="speedy" style="--accent:#3498db" title="Clear the room before this runs out">
+                <span class="hud-label">SPEEDY</span><span class="hud-val" id="st-val">00.00</span>
+            </div>
+            <div id="ghost-timer" class="hud-chip hud-piece" data-piece="ghost" style="--accent:#e74c3c" title="Time spent with the ghost">
+                <span class="hud-label">GHOST</span><span class="hud-val" id="gt-val">00.00</span>
+            </div>
+            <div id="timer" class="hud-chip hud-chip-main hud-piece" data-piece="timer" style="--accent:#f1c40f">
+                <span class="hud-val"><span id="t-min">00</span>:<span id="t-sec">00</span><span class="hud-ms">.<span id="t-ms">00</span></span></span>
+                <span id="seedUI" class="hud-sub"></span>
+            </div>
+            <div id="perfect-count" class="hud-chip hud-piece" data-piece="perfect" style="--accent:#9b59b6" title="Perfect rooms in a row">
+                <span class="hud-label">PERFECT</span><span class="hud-val" id="pc-val">0</span>
+            </div>
+            <div id="nodamage-count" class="hud-chip hud-piece" data-piece="nodamage" style="--accent:#e74c3c" title="Rooms without damage in a row">
+                <span class="hud-label">NO DMG</span><span class="hud-val" id="nd-val">0</span>
+            </div>
+            <div id="shooter-count" class="hud-chip hud-piece" data-piece="shooter" style="--accent:#f39c12" title="Shooter streak">
+                <span class="hud-label">SHOOTER</span><span class="hud-val" id="sc-val">0</span>
             </div>
         </div>
-        <canvas id="minimapCanvas" width="100" height="100"
-            style="margin-top: 10px; border: 1px solid #444; background: #000; display: block; pointer-events: none;"></canvas>
+
+        <div id="hud-side">
+            <div id="stats-panel" class="hud-card hud-piece" data-piece="stats">
+                <div class="hud-room" id="roomName"></div>
+                <div class="hud-line" data-line="hp">
+                    <span class="hud-icon hud-icon-heart"></span>
+                    <div class="hud-bar" id="hp-bar"><div class="hud-fill"></div><span class="hud-bar-text" id="hp"></span></div>
+                </div>
+                <div class="hud-line hud-piece" data-piece="gun" data-line="gun">
+                    <span class="hud-icon hud-icon-gun"></span>
+                    <div class="hud-stack">
+                        <span class="hud-name" id="gun">-</span>
+                        <div class="hud-bar hud-bar-thin hud-piece" data-piece="ammo" id="ammo-bar"><div class="hud-fill"></div><span class="hud-bar-text" id="ammo"></span></div>
+                    </div>
+                </div>
+                <div class="hud-line hud-piece" data-piece="keys" data-line="keys" title="Keys">
+                    <div class="hud-icons" id="keys"></div>
+                </div>
+                <div class="hud-line hud-piece" data-piece="bombs" data-line="bombs" title="Bombs">
+                    <div class="hud-icons" id="bombs"></div>
+                </div>
+                <div class="hud-line hud-piece" data-piece="shards" data-line="shards" id="shards-container">
+                    <span class="hud-shard" id="red-shards" style="--accent:#e74c3c"></span>
+                    <span class="hud-shard" id="green-shards" style="--accent:#2ecc71"></span>
+                </div>
+            </div>
+            <div id="minimap-card" class="hud-card hud-piece" data-piece="minimap">
+                <canvas id="minimapCanvas" width="100" height="100" style="display:none;"></canvas>
+            </div>
+        </div>
     </div>
 
-    <div id="speedy-timer" style="
-        position: fixed; top: 16px; left: calc(50% - 260px);
-        font-family: 'Orbitron', monospace; font-size: 20px; font-weight: bold;
-        color: #3498db; text-shadow: 2px 2px 0 #000; z-index: 1000; display: none;
-        pointer-events: none; white-space: nowrap;
-    ">
-        SPEEDY: <span id="st-val">00.00</span>
-    </div>
+    <!-- Debug tools: kept apart from the game HUD. Toggle with the ` key (under Esc) or the DEBUG button. -->
+    <button id="debug-toggle" type="button" title="Show or hide the debug tools (` key)">DEBUG</button>
 
-    <div id="ghost-timer" style="
-        position: fixed; top: 46px; left: calc(50% - 260px);
-        font-family: 'Orbitron', monospace; font-size: 20px; font-weight: bold;
-        color: #e74c3c; text-shadow: 2px 2px 0 #000; z-index: 1000; display: none;
-        pointer-events: none; white-space: nowrap;
-    ">
-        GHOST: <span id="gt-val">00.00</span>
-    </div>
-
-    <div id="perfect-count" style="
-        position: fixed; top: 16px; left: calc(50% + 160px);
-        font-family: 'Orbitron', monospace; font-size: 20px; font-weight: bold;
-        color: #9b59b6; text-shadow: 2px 2px 0 #000; z-index: 1000; display: none;
-        pointer-events: none; white-space: nowrap;
-    ">
-        PERFECT: <span id="pc-val">0</span>
-    </div>
-
-    <div id="nodamage-count" style="
-        position: fixed; top: 46px; left: calc(50% + 160px);
-        font-family: 'Orbitron', monospace; font-size: 20px; font-weight: bold;
-        color: #e74c3c; text-shadow: 2px 2px 0 #000; z-index: 1000; display: none;
-        pointer-events: none; white-space: nowrap;
-    ">
-        NO DMG: <span id="nd-val">0</span>
-    </div>
-
-    <div id="shooter-count" style="
-        position: fixed; top: 76px; left: calc(50% + 160px);
-        font-family: 'Orbitron', monospace; font-size: 20px; font-weight: bold;
-        color: #f39c12; text-shadow: 2px 2px 0 #000; z-index: 1000; display: none;
-        pointer-events: none; white-space: nowrap;
-    ">
-        SHOOTER: <span id="sc-val">0</span>
-    </div>
-
-    <div id="timer" style="
-        position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
-        font-family: 'Orbitron', monospace; font-size: 32px; font-weight: bold;
-        color: #f1c40f; text-shadow: 2px 2px 0 #000; z-index: 1000; display: none;
-        pointer-events: none; white-space: nowrap;
-    ">
-        <span id="t-min" style="display:inline-block; width: 50px; text-align:right;">00</span>:<span id="t-sec"
-            style="display:inline-block; width: 50px; text-align:center;">00</span>.<span id="t-ms"
-            style="display:inline-block; width: 40px; text-align:left; font-size: 0.8em;">00</span>
-    </div>
-    <div id="seedUI" style="
-        position: fixed; top: 48px; left: 50%; transform: translateX(-50%);
-        font-family: 'Orbitron', monospace; font-size: 12px; font-weight: bold;
-        color: #888; text-shadow: 2px 2px 0 #000; z-index: 1000; display: none;
-        pointer-events: none; white-space: nowrap;
-    ">
-    </div>
-
-    <div id="debug-panel">
+    <div id="debug-panel" style="display:none;">
+        <div class="debug-title">DEBUG <span>` to hide</span></div>
         <div id="debug-editor">
             <select id="debug-select"></select>
         </div>

@@ -128,20 +128,27 @@ On level completion the room's `unlocks` list is granted one by one with a revea
 Unlocks are permanent until a factory reset. Picking up a boss's unlock for a gun, bomb, modifier or supplies also gives you the first one there and then.
 
 ### 5.7 Rooms
-- **Normal**, **boss**, **start**, **shop**, **upgrade** (permanent stat buys), **trophy** (every enemy type you have killed, on display), **home** (bomb into it; secret), **matrix** (the debug room, part of the world). **[built]**
+- **Normal**, **boss**, **start**, **shop**, **upgrade** (permanent stat buys), **trophy** (every enemy type you have killed, on display at its own size, filling the room as you collect more; bosses show off their attacks, but nothing can hurt you in there), **home** (bomb into it; secret), **matrix** (the debug room, part of the world). **[built]**
 - Doors: open, key-locked (yellow), enemy-locked (red, can be bombed). **[built]**
 - Variety (Level 4 up): rooms are picked by `hardness`, getting harder deeper into the level and rarely repeating; a room can come in several sizes (its own `sizes`, or the level's `roomSizes`); and rooms get **obstacles**: walls (block everything), crates (bombs break them), void pits and metal spikes (both hurt the player, enemies walk around them, bombs can't break them). Obstacles are authored in the room editor or come from random layout presets (pillars, L-shape, cross, ring, crates, pits, spikes, bunker) listed in the level's `layouts`. Levels 1–3 stay plain on purpose (intro levels). **[built]**
 - Rewards scale with hardness: clearing a room drops from the `rewards.roomClear` hardness ladder in game.json (a room's own `item` table overrides it, e.g. the treasure room's 35% legendary). The speedy timer is worked out from the room's enemy health unless the room sets `speedGoal`. Perfect, no-damage and sharp-shooter stay streaks (each room counts 1); their payout is sized by the average hardness of the rooms in the streak, and perfect pays most. A room's `keyBonus` multiplies the key bonus. The room editor previews all of this. **[built]**
 - Rush rooms: fought in waves with the doors locked until the last one is dead. A room's `rush` is either a number of waves (its own enemies again, one more each time, at most double) or a list of exact waves, which can hold any enemy including gauntlets and bosses. Each extra wave adds 1 to the hardness used for rewards (max 10). **[built]**
-- Room modifiers: a normal room can have a twist, set by the room's `modifier` or handed out at random by the level (`modifiers`, `modifierChance`). A banner says which on the way in, and it adds 1 to the hardness used for rewards. **Backwards**: the movement keys are reversed, aiming isn't. **Squeeze**: the walls close in until the room is cleared; let them get down to a 120px gap and you're crushed. They take three times the room's speedy goal (at least 40 seconds), and swallow obstacles as they go. **Large**: you grow for 40 seconds to a bit over double size, which makes you easier to hit, and shrink back when the room is cleared. **Rotate**: the room turns until it is cleared (a gentle tilt if your system asks for less motion), and the controls keep matching the screen. **Spiral**: rotate and squeeze at once. **Dizzy**: rotate, and the controls turn with the room. **Wobble**: the room sways a little until it is cleared. **[built]**
+- Room modifiers: a normal room can have a twist, set by the room's `modifier` or handed out at random by the level (`modifiers`, `modifierChance`). A banner says which on the way in, and it adds 1 to the hardness used for rewards. **Backwards**: the movement keys are reversed, aiming isn't. **Squeeze**: the walls close in until the room is cleared; let them get down to a 120px gap and you're crushed. They take three times the room's speedy goal (at least 40 seconds), and swallow obstacles as they go. **Large**: you grow to a bit over double size in 15 seconds, fastest at the start, which makes you easier to hit, and shrink back when the room is cleared. **Rotate**: the room turns until it is cleared (a gentle tilt if your system asks for less motion), and the controls keep matching the screen. **Spiral**: rotate and squeeze at once. **Dizzy**: rotate, and the controls turn with the room. **Wobble**: the room sways a little until it is cleared. **Wave**: the whole picture ripples along a moving cosine until it is cleared (much gentler if your system asks for less motion). **[built]**
 - More special rooms: dark, ice, wind, wrap-around, mirror and scrolling. **[planned]**, Phase 2
-- Layouts designed together with their enemies on a tile grid, new room shapes (corridor, tall, wide, double, L) and new types (challenge, item, mini-boss, sacrifice). **[planned]**, Phase 2
+- Layouts designed together with their enemies on a tile grid, new room shapes (corridor, tall, wide, double, L) and new types (challenge, item, sacrifice). **[planned]**, Phase 2
 - Secret rooms: each room in a level's `secretrooms` is put next to a random room off the golden path, behind a hidden door. A bomb by the wall shows the door, and a key (or a bomb that opens locks) opens it. Levels 4 to 6 hide a **Hidden Stash**, a small room with no enemies and good drops. **[built]**
 
 ### 5.8 Enemies
 Templates (grunt, tank, bosses, ghost) multiplied by variants (speedy, small, large, massive, mega, gunner, turret) and shapes. Angry mode on hit. The room editor sets all of these per enemy, plus size, health, speed, damage, colour and gun overrides (the entry's `modifiers`). Generated names, titles and speech. **[built]**
 Gauntlet: a spawn pad on the floor (never moves or shoots) that makes an enemy every few seconds, up to 6 alive at once, until it is destroyed. Its minions drop nothing. **[built]**
-Bosses: the Transformer has limbs to shoot off and a second phase. **[built]** The others get phases, warned attacks and parts of their own, with more than one possible boss per level. **[planned]**, Phase 2
+Bosses: every attack has a warning first, and after the big ones the boss is dazed: it takes double damage and is safe to touch. **[built]**
+- Boss 2 leaps at a marked spot. Boss 3 charges until it hits a wall. Boss 4 poops bombs (shoot one to set it off under it) and splits in two, twice.
+- Boss 5, the Guardian, has a ring of shields that grows back once at half health. Boss 6, Deja Vu, runs along the path you just took, then hides among fakes (they are slightly see-through).
+- Boss 8, the Keystone, has a BIG GUN: a laser follows you, locks, and the shell leaves a hole in the floor. Shoot the gun off and it leaps and charges instead.
+- Boss 10, the Transformer, has limbs to shoot off and a second phase.
+- All of it is set in the boss's JSON (`moves`, `phases`, `ring`, `split`, `poop`, `limbs`; see the top of `Bosses.js`).
+
+Mini bosses: Levels 8 and 10 have one room with a mini boss, red on the minimap until it is beaten, with better drops. Each level has two possible ones (level JSON `miniBoss`), and the seed picks which one you get and where. Level 8: the Apprentice (a small version of the BIG GUN) or Hopper (three leaps, then dazed). Level 10: Double Trouble (charges, splits in two) or Prickles (a spinning ring of shields). They don't set off the curse. **[built]**
 Planned: turrets as a proper type with staggered fire and line of sight; swarm enemies; moods (happy, dazed, confused); "WITNESS ME" enemies who flee and regroup at the boss; enemies who steal your items; hit/death sounds in JSON; speech shown under the enemy.
 
 ### 5.9 The Ghost
@@ -196,8 +203,8 @@ Planned: gamepad (twin-stick), touch controls for mobile.
 
 ## 8. Audio Direction
 
-- **Music:** chiptune. Cracktro theme, intro, per-level tracks (4, 5, 6), ghost theme that overrides everything when the ghost locks a room, trophy room theme, end credits. Music itself is an unlock.
-- **SFX:** synthesized tones (Web Audio), also an unlock.
+- **Music:** chiptune. Cracktro theme, intro, per-level tracks (4, 5, 6), ghost theme that overrides everything when the ghost locks a room, trophy room theme, end credits. Music itself is an unlock; if you reach the Level 6 maze with it locked or muted, the Keeper turns it on, because the track is the hint.
+- **SFX:** synthesized tones (Web Audio), unlocked at the end of Level 0.
 - Planned: per-gun fire sounds, enemy yelps by mood, button clicks, a sting when you pass near a secret, a "broken gun" click on empty fire, narrator VO or text-to-speech.
 
 ---

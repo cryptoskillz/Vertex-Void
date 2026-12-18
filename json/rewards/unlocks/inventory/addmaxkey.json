@@ -1,0 +1,10 @@
+{
+    "name": "Max Keys+1",
+    "description": "Unlocks Max Keys+1",
+    "unlock": "addmaxkey",
+    "json": "rewards/items/inventory/addmaxkey.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

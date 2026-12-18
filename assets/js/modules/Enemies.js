@@ -11,13 +11,15 @@ import { updateGameStats } from './UI.js';
 import { playerHit } from './Entities.js';
 import { spawnUnlockItem, spawnRoomRewards, spawnCurrencyShard, calculateShardDrop } from './Pickups.js';
 import { spawnBullet, spawnBulletShards } from './Weapons.js';
-import { trophyCollection, layoutTrophyGrid, maxKillsFor, wantedPosterShown } from './Trophies.js';
+import { inTrophyRoom, trophyCollection, layoutTrophyGrid, maxKillsFor, wantedPosterShown } from './Trophies.js';
 import { isBlocked as obstacleBlocks, avoidance as obstacleAvoidance, isBoxy, relocateOutOfObstacles } from './Obstacles.js';
 import { rushWaves, rushPending } from './RushWaves.js';
 import { isSqueezing } from './ModifierEffects.js';
+import { rollGhostModifier } from './RoomModifiers.js';
 import { isChase, chaseSpeed } from './Chase.js';
 import { assemble, updateTransformers } from './Transformer.js';
 import { toughen } from './Permanence.js';
+import { updateBosses, isHolding, isStunned, familyLeft } from './Bosses.js';
 
 // Functions will be appended below
 
@@ -311,9 +313,6 @@ export function spawnGroup(group, freezeUntil) {
     return spawned;
 }
 
-// Trophy sizes by variant, next to a medium one
-const TROPHY_SIZE = { small: 0.6, speedy: 0.8, medium: 1, gunner: 1, turret: 1, large: 1.25, massive: 1.5, mega: 1.9 };
-
 export function spawnEnemies() {
     Globals.enemies = [];
 
@@ -338,7 +337,6 @@ export function spawnEnemies() {
         const gap = 8; // clear space between one trophy's kill count and the next one's name
         const compact = (cellH - fontSize * 3 - 11 - gap) / 2 < 8;
         const lines = compact ? 2 : 3;
-        const maxRadius = Math.max(4, Math.min(cellW * 0.3, (cellH - fontSize * lines - 11 - gap) / 2));
 
         collected.forEach((species, i) => {
             const tmpl = templates[species.templateKey] || { type: species.type, size: 25, color: '#95a5a6', speed: 1, hp: 1 };
@@ -366,11 +364,19 @@ export function spawnEnemies() {
             en.y = en.homeY = cells[i].y + (lines - 2) * fontSize / 2 + 1.5;
             en.labelFont = fontSize;
             en.labelWidth = cellW - 4;
-            // Every variant at its own size: small is small, mega is huge (but not room-filling)
-            en.size = Math.max(6, Math.min(25, maxRadius) * (TROPHY_SIZE[species.variant] || 1));
+            // Always the size you fought it at, however crowded it gets. (en.size has its variant's size in it already)
+            en.size = en.size || 25;
             // Wander about from there, keeping clear of the header and the room's edges (see updateEnemies)
             en.topEdge = 106 + en.size + 6 + fontSize * (lines - 1);
             en.bottomEdge = h - (en.size + fontSize + 6);
+            en.y = Math.max(en.topEdge, Math.min(en.bottomEdge, en.y));
+            en.x = Math.max(BOUNDARY + en.size, Math.min(w - BOUNDARY - en.size, en.x));
+
+            // A boss still shows off its attacks (takeDamage stops them hurting you in here). It never loses
+            // health, so it has no phases and doesn't split.
+            ['phases', 'split', 'flees'].forEach(k => delete en[k]);
+            if (en.moves) en.act = { step: 'rest', t: -Math.random() * 3000 }; // not all at once
+            if (en.poop) en.poopIn = 1000 + Math.random() * 2000;
 
             en.moveType = 'wander';
             en.hostile = false;
@@ -386,6 +392,8 @@ export function spawnEnemies() {
 
             Globals.enemies.push(en);
         });
+        // Shields, guns, arms and legs come too, just to look at
+        assemble(Globals.enemies.slice()).forEach(limb => Object.assign(limb, { onShow: true, indestructible: true, hideHealth: true }));
         log("Trophy room:", killed, "of", total, "species collected");
         return; // Skip normal spawn
     }
@@ -737,7 +745,7 @@ export function updateEnemies() {
         if (en.type === 'ghost' || en.type === 'ghost_trophy') triggerSpeech(en, 'idle');
 
         // ROOM FREEZE OVERRIDE
-        if (isRoomFrozen && !en.isStatDisplay) {
+        if (isRoomFrozen && !en.isStatDisplay && !en.onShow) {
             en.frozen = true;
             en.invulnerable = true;
         } else {
@@ -778,7 +786,7 @@ export function updateEnemies() {
         // 2. Frozen/Movement Logic
         if (!en.frozen) {
             // --- STATIC MOVEMENT CHECK ---
-            let isStatic = false;
+            let isStatic = isHolding(en); // busy with a boss move
             if (en.moveType) {
                 if (en.moveType === 'static') isStatic = true;
                 if (typeof en.moveType === 'object' && en.moveType.type === 'static') isStatic = true;
@@ -789,7 +797,7 @@ export function updateEnemies() {
                 // --- STEERING BEHAVIORS ---
                 // Determine Move Strategy
                 const isRunAway = en.moveType === 'runAway' || (typeof en.moveType === 'object' && en.moveType.type === 'runAway');
-                const isWander = en.moveType === 'wander';
+                const isWander = en.moveType === 'wander' || en.moveType?.type === 'wander';
 
                 // 1. Seek (or Flee) Player
                 let dx = Globals.player.x - en.x;
@@ -815,6 +823,7 @@ export function updateEnemies() {
                 } else if (isWander) {
                     if (en.wanderAngle === undefined) en.wanderAngle = Math.random() * Math.PI * 2;
                     en.wanderAngle += (Math.random() - 0.5) * 0.5; // Turn slightly
+                    if (distToPlayer < (en.flees || 0)) en.wanderAngle = Math.atan2(-dy, -dx); // too close: off it goes
                     dirX = Math.cos(en.wanderAngle);
                     dirY = Math.sin(en.wanderAngle);
                 }
@@ -894,9 +903,11 @@ export function updateEnemies() {
                 Globals.enemies.forEach((other, oi) => {
                     if (ei === oi || other.isDead) return;
                     if (en.partOf || other.partOf) return; // limbs go where their body goes
+                    if (isFleeingTrophy && en.isStatDisplay) return; // getting away from you comes first
                     const odx = en.x - other.x; const ody = en.y - other.y;
                     const odist = Math.hypot(odx, ody);
-                    const checkDist = (en.size + other.size); // Full size check
+                    // Full size check (big trophies may overlap a bit, or they would pin each other down)
+                    const checkDist = en.isStatDisplay ? Math.min(25, en.size) + Math.min(25, other.size) : en.size + other.size;
                     if (odist < checkDist) {
                         const overlap = checkDist - odist;
                         if (odist === 0) {
@@ -1002,25 +1013,33 @@ export function updateEnemies() {
 
         // 3. Player Collision (Thorns)
         // Skip for trophy display
-        if (!en.isStatDisplay) {
+        if (!en.isStatDisplay && !en.onShow) {
             const distToPlayer = Math.hypot(Globals.player.x - en.x, Globals.player.y - en.y);
             if (distToPlayer < en.size + Globals.player.size) {
                 const baseDmg = Globals.gun.Bullet?.damage || 1;
                 const thornsDmg = baseDmg / 2;
-                if (thornsDmg > 0 && !en.frozen && !en.invulnerable && !en.indestructible) {
+                if (en.moves) {
+                    // A boss lands on you and stays there, so count a shove four times a second, not every frame.
+                    // Dazed, it hurts it more (and doesn't hurt you)
+                    if (now >= (en.nextShove || 0) && !en.frozen && !en.invulnerable && !en.indestructible) {
+                        en.nextShove = now + 250;
+                        en.hp -= thornsDmg * (isStunned(en) ? 2 : 1);
+                        en.hitTimer = 5;
+                    }
+                } else if (thornsDmg > 0 && !en.frozen && !en.invulnerable && !en.indestructible) {
                     en.hp -= thornsDmg;
                     en.hitTimer = 5;
                     if (en.hp <= 0 && !en.isDead) { // Kill check handled by shared block below? No, separate logs usually.
                         // But shared block is safer. Let's rely on falling through.
                     }
                 }
-                playerHit(en, true, true, true);
+                if (!isStunned(en)) playerHit(en, true, true, true);
             }
         }
 
         // 4. BULLET COLLISION
         Globals.bullets.forEach((b, bi) => {
-            if (en.isStatDisplay) return;
+            if (en.isStatDisplay || en.onShow) return;
             // Skip checks only if invulnerable AND NOT explicitly solid
             // (Standard enemies are valid targets, but if invulnerable we usually skip unless solid)
             // Default "solid" to false if undefined? No, standard behavior for invuln is pass-through.
@@ -1036,7 +1055,7 @@ export function updateEnemies() {
                 Globals.hitsInRoom++;
                 b.hasHit = true;
 
-                let finalDamage = b.damage || 1;
+                let finalDamage = (b.damage || 1) * (isStunned(en) ? 2 : 1);
                 const isCrit = Math.random() < (Globals.gun.Bullet?.critChance || 0);
                 if (en.type !== 'ghost' && isCrit) {
                     finalDamage *= (Globals.gun.Bullet?.critDamage || 2);
@@ -1177,7 +1196,9 @@ export function updateEnemies() {
             log(`Enemy died: ${en.type}`);
 
             // DROP GREEN SHARDS (Difficulty Based)
-            if (en.type !== 'boss') { // Bosses drop Red Shards separately
+            if (en.type === 'miniboss' && familyLeft(en)) {
+                SFX.explode(0.3); // half of it: the other half fights on
+            } else if (en.type !== 'boss') { // Bosses drop Red Shards separately
                 const amount = calculateShardDrop('green', 'killEnemy', en);
                 //update kill enemy global counter
                 if (!en.partOf) updateGameStats('kill', en); // a limb isn't a creature
@@ -1202,7 +1223,9 @@ export function updateEnemies() {
                 }
             }
 
-            if (en.type === 'boss') {
+            if (en.type === 'boss' && familyLeft(en)) {
+                SFX.explode(0.3); // one piece of it: the rest fight on
+            } else if (en.type === 'boss') {
                 log("BOSS DEFEATED! The Curse Strengthens... Resetting Rooms!");
                 SFX.explode(0.5);
 
@@ -1300,6 +1323,7 @@ export function updateEnemies() {
     });
 
     updateTransformers(now);
+    updateBosses(now);
 
     // SPAWN PORTAL IF BOSS IS DEAD     AND NO ENEMIES LEFT
     // Only spawn portal in the BOSS ROOM
@@ -1385,6 +1409,7 @@ export function updateGhost() {
         const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`;
         if (Globals.levelMap[currentCoord] && !isChase()) {
             Globals.levelMap[currentCoord].haunted = true;
+            rollGhostModifier(Globals.roomData); // now and then she brings a twist (a haunted room keeps it)
         }
 
         // Spawn Ghost
@@ -1710,6 +1735,12 @@ export function drawEnemies() {
         } else if (shape === "rectangle") {
             const w = en.w || size, h = en.h || size * 2;
             ctx.rect(x - w / 2, y - h / 2, w, h);
+        } else if (shape === "cannon") {
+            // A barrel pointing along en.aim, with a fat muzzle
+            const l = en.w / 2, t = en.h / 2, c = Math.cos(en.aim || 0), s = Math.sin(en.aim || 0);
+            [[-l, -t], [l * 0.6, -t], [l * 0.6, -t * 1.5], [l, -t * 1.5], [l, t * 1.5], [l * 0.6, t * 1.5], [l * 0.6, t], [-l, t]]
+                .forEach(([px, py]) => ctx.lineTo(x + px * c - py * s, y + px * s + py * c));
+            ctx.closePath();
         } else if (en.type === 'ghost' || en.type === 'ghost_trophy' || (isGhost && (shape === 'circle' || !shape))) {
             const r = size;
             const h = r * 0.8;
@@ -1733,7 +1764,9 @@ export function drawEnemies() {
     const isGlobal3D = glassesOn();
 
     // Spawn pads are on the floor, under everyone else
-    const drawOrder = [...Globals.enemies].sort((a, b) => !!b.spawner - !!a.spawner);
+    const drawOrder = [...Globals.enemies].sort((a, b) => !!b.spawner - !!a.spawner || (inTrophyRoom() ? b.size - a.size : 0)); // (big trophies behind small ones)
+    // A packed trophy room: without the glow you can tell them apart, and it runs smoothly
+    const packed = drawOrder.filter(en => en.isStatDisplay).length > 30;
     drawOrder.forEach(en => {
         Globals.ctx.save();
 
@@ -1784,14 +1817,17 @@ export function drawEnemies() {
             // Translucency (Base 0.8 for better visibility)
             const baseAlpha = 0.8;
             Globals.ctx.globalAlpha = en.isDead ? (en.deathTimer / 30) * baseAlpha : baseAlpha;
-            Globals.ctx.globalCompositeOperation = "screen"; // Additive glow
+            if (!packed) {
+                Globals.ctx.globalCompositeOperation = "screen"; // Additive glow
 
-            // Ghostly Glow/Shadow
-            Globals.ctx.shadowBlur = 35;
-            Globals.ctx.shadowColor = en.color || "white";
+                // Ghostly Glow/Shadow
+                Globals.ctx.shadowBlur = 35;
+                Globals.ctx.shadowColor = en.color || "white";
+            }
         } else {
             // Standard Death Fade
             if (en.isDead) Globals.ctx.globalAlpha = en.deathTimer / 30;
+            else if (en.decoy) Globals.ctx.globalAlpha = 0.75; // look closely
         }
 
         // Visual Feedback: White for hit, Blue for frozen, Red for normal
@@ -1879,7 +1915,7 @@ export function drawEnemies() {
             Globals.ctx.textAlign = "center";
             Globals.ctx.font = "bold 14px monospace";
             Globals.ctx.shadowColor = "black";
-            Globals.ctx.shadowBlur = 2;
+            Globals.ctx.shadowBlur = packed ? 0 : 2;
 
             // Name and variant above, kills below, shrunk to fit the trophy's grid cell
             const fs = en.labelFont || 10;
@@ -1913,6 +1949,8 @@ export function drawEnemies() {
             // Skip Health Bar
         } else if (Globals.gameData.showEnemyHealth !== false && !en.isDead && en.maxHp > 0 && en.hp <= en.maxHp) {
             let skipDraw = false;
+
+            if (en.decoy || (en.type !== 'ghost' && en.hideHealth)) skipDraw = true;
 
             // Ghost specific logic
             if (en.type === 'ghost') {
@@ -1983,7 +2021,7 @@ export function drawEnemies() {
         Globals.ctx.font = `bold ${Math.max(10, en.size * 0.8)}px sans-serif`;
 
         // SKIP TEXT EYES ON GHOST (It has its own eyes) and on a gauntlet (it's a portal)
-        if (!en.spawner && en.type !== 'ghost' && en.type !== 'ghost_trophy' && en.shape !== 'rectangle') {
+        if (!en.spawner && en.type !== 'ghost' && en.type !== 'ghost_trophy' && en.shape !== 'rectangle' && en.shape !== 'cannon') {
 
             // Ensure eye color contrasts with body
             // Simple check: if body is white/very light, use black eyes? 
@@ -1996,6 +2034,8 @@ export function drawEnemies() {
 
             if (en.frozen || (en.invulnerable && en.freezeEnd && Date.now() < en.freezeEnd)) {
                 eyes = "* *";
+            } else if (isStunned(en)) {
+                eyes = "@ @";
             } else if (en.hitTimer > 0) {
                 if (en.lastHitCritical) {
                     eyes = "* !"; // Manga Style

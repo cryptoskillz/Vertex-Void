@@ -155,7 +155,35 @@ window.onload = async function () {
 
     // Load Assets
     await loadAssetManifests();
+
+    // Opened from the game's debug "Edit this room" button: load that room straight away
+    await openRoomFromUrl();
 };
+
+async function openRoomFromUrl() {
+    const target = new URLSearchParams(location.search).get('room');
+    if (!target) return;
+    try {
+        let data;
+        if (target === 'current') {
+            data = JSON.parse(localStorage.getItem('vv_edit_room') || 'null');
+            if (!data) throw new Error('No room was handed over');
+        } else {
+            // Only files from this game's json folder
+            const url = target.replace(/^\/+/, '');
+            if (!/^json\/[\w\-\/]+\.json$/.test(url)) throw new Error('Not a room file: ' + target);
+            const res = await fetch(url + '?t=' + Date.now());
+            if (!res.ok) throw new Error('File not found');
+            data = await res.json();
+        }
+        processLoadedRoom(data);
+        document.title = `Editor: ${target === 'current' ? (data.name || 'current room') : target}`;
+        showToast(`Opened ${target === 'current' ? 'the room you were in' : target}`, 'success');
+    } catch (e) {
+        console.error(e);
+        showToast('Could not open the room: ' + e.message, 'error');
+    }
+}
 
 function updateRoomConfig() {
     roomData.name = document.getElementById('roomName').value;

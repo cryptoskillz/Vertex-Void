@@ -90,6 +90,16 @@ export const SFX = {
     click: (vol = 0.1) => playTone(800, 'sine', 0.05, vol),
     doorLocked: (vol = 0.1) => playTone(150, 'sawtooth', 0.2, vol),
     doorUnlocked: (vol = 0.1) => playTone(800, 'triangle', 0.1, vol),
+    // The room's doors slam shut: a heavy two-part clunk
+    roomLock: (vol = 0.15) => {
+        playTone(220, 'square', 0.08, vol);
+        setTimeout(() => playTone(90, 'sawtooth', 0.25, vol), 90);
+    },
+    // The room is beaten and the doors open: a rising chime
+    roomUnlock: (vol = 0.12) => {
+        playTone(520, 'triangle', 0.1, vol);
+        setTimeout(() => playTone(780, 'triangle', 0.18, vol), 110);
+    },
     ghost: (vol = 0.3) => {
         if (!Globals.audioCtx || Globals.sfxMuted) return;
         const osc = Globals.audioCtx.createOscillator();

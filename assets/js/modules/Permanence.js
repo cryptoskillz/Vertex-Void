@@ -19,7 +19,7 @@ export function toughen(list) {
     list.forEach(en => {
         if (en.permanence || en.type === 'ghost' || en.isStatDisplay || en.spawner) return;
         en.permanence = true;
-        if (en.indestructible) en.limbHpScale = hp;
+        if (en.indestructible || en.limbs || en.ring) en.limbHpScale = hp;
         [en, en.baseStats].filter(Boolean).forEach(s => {
             if (s.hp) s.hp *= hp;
             if (s.damage) s.damage *= damage;

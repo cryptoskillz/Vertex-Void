@@ -4,6 +4,11 @@ import { Globals } from './Globals.js';
 import { STATES, DEBUG_FLAGS } from './Constants.js';
 import { updateWelcomeScreen } from './UI.js';
 import { updateDebugEditor, renderDebugForm } from './Debug.js';
+import { toggleDebug, setDebugRenderer } from './HUD.js';
+import { SFX } from './Audio.js';
+
+// Refresh the debug form whenever the debug tools are shown
+setDebugRenderer(() => renderDebugForm());
 import { Globals as G } from './Globals.js'; // Short alias if needed
 import { log } from './Utils.js';
 
@@ -27,19 +32,9 @@ export function setupInput(callbacks) {
             console.log("Input.js: SPACE key DOWN");
         }
 
-        // Debug Toggle
-        if (e.code === 'Backquote') {
-            const panel = Globals.elements.debugPanel;
-            const logEl = Globals.elements.debugLog;
-
-            const isVisible = panel && panel.style.display === 'flex';
-            if (panel) panel.style.display = isVisible ? 'none' : 'flex';
-            if (logEl) logEl.style.display = isVisible ? 'none' : 'block';
-
-            // Trigger a render so it refreshes data
-            if (!isVisible) {
-                renderDebugForm();
-            }
+        // Debug tools on/off: the ` key, under Esc, out of the way of play (the DEBUG button does the same)
+        if (e.code === 'Backquote' && !e.repeat) {
+            toggleDebug();
         }
 
         // Game Over / Win States
@@ -59,7 +54,12 @@ export function setupInput(callbacks) {
             if (e.code === 'Digit0') callbacks.restartGame(); // Restart (0)
         }
         else if (Globals.gameState === STATES.GAMEMENU) {
-            if (e.code === 'KeyP' || e.code === 'KeyC' || e.code === 'Enter') {
+            // Already paused: P does nothing but say so (Continue is C or Enter)
+            if (e.code === 'KeyP') {
+                Globals.keys['KeyP'] = false;
+                if (!e.repeat) SFX.cantDoIt();
+            }
+            if (e.code === 'KeyC' || e.code === 'Enter') {
                 callbacks.goContinue();
             }
             if (e.code === 'Digit0') callbacks.restartGame(); // Restart (0)

@@ -2,6 +2,8 @@
 // Kills are stored in Globals.killStatsTotal.combos under "<type>_<variant>_<shape>" (see UI.js trackEnemyKill).
 import { Globals } from './Globals.js';
 
+export const inTrophyRoom = () => Globals.roomData?.type === 'trophy' || Globals.roomData?._type === 'trophy';
+
 const DEFAULT_VARIANTS = ['speedy', 'small', 'large', 'massive', 'mega', 'gunner', 'turret', 'medium'];
 const DEFAULT_SHAPES = ['circle', 'square', 'triangle', 'hexagon', 'diamond', 'star'];
 
@@ -27,7 +29,7 @@ export function normalVariant(variant) {
 export function maxKillsFor(kind) {
     const mkc = Globals.gameData?.maxKillCount ?? Globals.gameData?.enemyConfig?.maxKillCount;
     if (typeof mkc === 'number') return mkc;
-    const caps = { normal: 1000, boss: 100, ghost: 1, ...(mkc || {}) };
+    const caps = { normal: 1000, boss: 100, 'mini boss': 100, ghost: 1, ...(mkc || {}) };
     return caps[kind] ?? caps.normal;
 }
 
@@ -41,7 +43,7 @@ export function buildTrophyCatalog(templates = Globals.enemyTemplates || {}) {
         const t = templates[key] || {};
         if (t.spawner) return; // a spawn pad isn't a creature
         if (t.special) {
-            const kind = t.type === 'ghost' ? 'ghost' : 'boss';
+            const kind = t.type === 'ghost' ? 'ghost' : t.type === 'miniboss' ? 'mini boss' : 'boss';
             specials.push({ id: key, templateKey: key, kind, name: t.name || t.displayName || key, variant: null, shape: t.shape || 'circle' });
             return;
         }

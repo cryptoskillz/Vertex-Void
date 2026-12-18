@@ -15,6 +15,9 @@ body {
     margin: 0;
     overflow: hidden;
     font-family: 'Courier New', Courier, monospace;
+    /* Keys pressed during play (Cmd+A, Shift+arrows...) must not select the HUD text */
+    -webkit-user-select: none;
+    user-select: none;
 }
 
 canvas {
@@ -23,40 +26,301 @@ canvas {
     box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
 }
 
+/* A wave room draws its own floor and border, so that they bend (Wave.js) */
+canvas.wave {
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+input, textarea { -webkit-user-select: text; user-select: text; }
+
+/* ---------- Game HUD (HUD.js) ----------
+   One look for every piece: dark glass card, thin accent edge, Orbitron numbers.
+   The HUD sits next to the room; pieces animate in as you get them. */
+:root {
+    --hud-bg: rgba(12, 14, 22, 0.82);
+    --hud-edge: rgba(93, 173, 226, 0.45);
+    --hud-text: #ecf0f1;
+    --hud-muted: #7f8c9a;
+    --hud-font: 'Orbitron', 'Courier New', monospace;
+    --hud-radius: 6px;
+}
+
 #ui {
-    position: absolute;
-    top: 20px;
-    left: 20px;
-    color: white;
-    text-shadow: 2px 2px #000;
-    pointer-events: auto;
-    /* Enable clicks for debug window */
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
     z-index: 10;
+    color: var(--hud-text);
+    font-family: var(--hud-font);
+}
+
+#hud-side {
+    position: absolute;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 20px;
+    align-items: stretch;
+    gap: 10px;
+    width: 200px;
 }
 
-#stats-panel {
-    background: rgba(0, 0, 0, 0.5);
-    padding: 10px 15px;
-    border: 2px solid #5dade2;
-    border-radius: 5px;
-    min-width: 240px;
+#hud-top {
+    position: absolute;
+    transform: translateX(-50%);
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: flex-end;
+    transform-origin: 50% 100%;
+    gap: 8px;
+    width: max-content;
+}
+
+.hud-card,
+.hud-chip {
+    background: var(--hud-bg);
+    border: 1px solid var(--hud-edge);
+    border-radius: var(--hud-radius);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    position: relative;
+}
+
+.hud-card {
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* A piece you don't have yet takes no space, so the rest closes up around it */
+.hud-off { display: none !important; }
+
+.hud-enter { animation: hud-enter 0.35s ease-out; }
+@keyframes hud-enter {
+    from { opacity: 0; transform: scale(0.7); max-height: 0; }
+    60% { opacity: 1; transform: scale(1.06); max-height: 200px; }
+    to { opacity: 1; transform: scale(1); max-height: 200px; }
+}
+#hud-top .hud-enter { animation-name: hud-enter-chip; }
+@keyframes hud-enter-chip {
+    from { opacity: 0; transform: translateY(-10px) scale(0.7); }
+    60% { opacity: 1; transform: translateY(0) scale(1.08); }
+    to { opacity: 1; transform: none; }
+}
+
+/* The "new piece" moment: a glow and a NEW tag the first time a piece ever shows */
+.hud-new {
+    animation: hud-enter 0.35s ease-out, hud-glow 0.8s ease-in-out 0.35s 3;
+}
+#hud-top .hud-new { animation: hud-enter-chip 0.35s ease-out, hud-glow 0.8s ease-in-out 0.35s 3; }
+.hud-new::after {
+    content: 'NEW';
+    position: absolute;
+    top: -8px;
+    right: -6px;
+    font: 900 9px var(--hud-font);
+    letter-spacing: 1px;
+    padding: 2px 5px;
+    border-radius: 3px;
+    background: #f1c40f;
+    color: #111;
+    animation: hud-tag 2.4s ease-out forwards;
+}
+.hud-line.hud-new, #hud-side .hud-bar.hud-new { animation: hud-enter 0.35s ease-out, hud-glow-line 0.8s ease-in-out 0.35s 3; }
+.hud-line.hud-new::after { top: 50%; right: -4px; transform: translateY(-50%); }
+@keyframes hud-glow-line {
+    0%, 100% { filter: none; }
+    50% { filter: drop-shadow(0 0 6px rgba(241, 196, 15, 0.9)); }
+}
+@keyframes hud-glow {
+    0%, 100% { box-shadow: 0 0 0 rgba(241, 196, 15, 0); }
+    50% { box-shadow: 0 0 14px rgba(241, 196, 15, 0.75); }
+}
+@keyframes hud-tag {
+    0%, 75% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+/* Top row chips: timers and streaks */
+.hud-chip {
+    padding: 5px 10px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    border-color: color-mix(in srgb, var(--accent, #5dade2) 55%, transparent);
     white-space: nowrap;
 }
-
-#minimapCanvas {
-    background: rgba(0, 0, 0, 0.7);
-    border: 2px solid #888;
-    border-radius: 4px;
+.hud-label {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--hud-muted);
 }
+.hud-val {
+    font-size: 16px;
+    color: var(--accent, var(--hud-text));
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 8px color-mix(in srgb, var(--accent, #fff) 35%, transparent);
+}
+.hud-chip-main {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    padding: 4px 14px;
+}
+.hud-chip-main .hud-val { font-size: 24px; }
+.hud-ms { font-size: 0.7em; }
+.hud-sub { font-size: 9px; color: var(--hud-muted); letter-spacing: 1px; }
+.hud-sub:empty { display: none; }
+.hud-spent { opacity: 0.45; }
+.hud-spent .hud-val { color: var(--hud-muted); text-shadow: none; }
+
+/* A streak going up bumps; a reset shakes red */
+.hud-bump { animation: hud-bump 0.45s ease-out; }
+@keyframes hud-bump {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.22); box-shadow: 0 0 16px var(--accent, #fff); }
+    100% { transform: scale(1); }
+}
+.hud-shake { animation: hud-shake 0.5s linear; border-color: #e74c3c !important; }
+@keyframes hud-shake {
+    0%, 100% { transform: translateX(0); }
+    15%, 55% { transform: translateX(-6px) rotate(-2deg); }
+    35%, 75% { transform: translateX(6px) rotate(2deg); }
+    90% { transform: translateX(-2px); }
+}
+.hud-shake .hud-val { color: #e74c3c; }
+
+/* Ghost in the room: the rest of the HUD fades away and the ghost timer grows */
+#ui.hud-ghost-mode #hud-side,
+#ui.hud-ghost-mode #hud-top > .hud-chip:not(#ghost-timer) { display: none; }
+#ui.hud-ghost-mode #ghost-timer {
+    padding: 8px 22px;
+    border-color: #e74c3c;
+    box-shadow: 0 0 24px rgba(231, 76, 60, 0.55);
+    animation: hud-ghost-pulse 1.6s ease-in-out infinite;
+}
+#ui.hud-ghost-mode #ghost-timer .hud-val { font-size: 40px; }
+#ui.hud-ghost-mode #ghost-timer .hud-label { font-size: 14px; color: #e74c3c; }
+@keyframes hud-ghost-pulse { 50% { box-shadow: 0 0 40px rgba(231, 76, 60, 0.85); } }
+
+/* Stats card */
+.hud-room {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--hud-muted);
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.hud-room:empty { display: none; }
+.hud-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    min-height: 18px;
+}
+.hud-dim { opacity: 0.45; }
+.hud-icon { width: 16px; height: 16px; flex: none; display: inline-flex; }
+.hud-icon-heart { color: #e74c3c; }
+.hud-icon-gun { color: #bdc3c7; }
+.hud-stack { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.hud-name {
+    font-size: 11px;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.hud-bar {
+    position: relative;
+    flex: 1;
+    height: 16px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 3px;
+    overflow: hidden;
+}
+.hud-bar-thin { height: 12px; flex: none; }
+.hud-fill {
+    height: 100%;
+    width: 100%;
+    background: #2ecc71;
+    transition: width 0.2s ease-out, background 0.3s;
+}
+.hud-bar-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: #fff;
+    text-shadow: 0 1px 2px #000, 0 0 3px #000;
+}
+.hud-low { animation: hud-low 0.8s ease-in-out infinite; }
+@keyframes hud-low {
+    50% { border-color: #e74c3c; box-shadow: 0 0 8px rgba(231, 76, 60, 0.8); }
+}
+.hud-reloading .hud-fill {
+    background: repeating-linear-gradient(45deg, #7f8c8d 0 6px, #95a5a6 6px 12px) !important;
+    width: 100% !important;
+    animation: hud-reload 0.6s linear infinite;
+    background-size: 17px 17px;
+}
+@keyframes hud-reload { to { background-position: 17px 0; } }
+
+.hud-icons { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.hud-slot { display: inline-flex; opacity: 0.22; filter: grayscale(1); }
+.hud-slot.on { opacity: 1; filter: drop-shadow(0 0 3px currentColor); }
+.hud-count { font-size: 12px; margin-left: 4px; }
+.hud-count small, .hud-shard small { font-size: 0.75em; color: var(--hud-muted); }
+.hud-shard { font-size: 12px; color: var(--accent); }
+.hud-shard + .hud-shard { margin-left: 6px; }
+
+#minimap-card { align-self: flex-start; padding: 6px; }
+#minimapCanvas { display: block; background: none; border: none; box-shadow: none; }
+
+/* ---------- Debug tools: a different look on purpose, never mixed with the HUD ---------- */
+#debug-toggle {
+    position: fixed;
+    right: 10px;
+    bottom: 10px;
+    z-index: 1001;
+    display: none;
+    font: bold 11px 'Courier New', monospace;
+    letter-spacing: 1px;
+    padding: 4px 10px;
+    color: #f39c12;
+    background: rgba(0, 0, 0, 0.7);
+    border: 1px dashed #f39c12;
+    border-radius: 3px;
+    cursor: pointer;
+    opacity: 0.6;
+}
+#debug-toggle:hover, #debug-toggle.on { opacity: 1; }
+#debug-toggle.on { background: #f39c12; color: #111; }
+.debug-title {
+    font: bold 12px 'Courier New', monospace;
+    letter-spacing: 2px;
+    color: #f39c12;
+    padding: 4px 8px;
+    border: 1px dashed #f39c12;
+    background: rgba(0, 0, 0, 0.85);
+    border-radius: 3px;
+}
+.debug-title span { color: #888; letter-spacing: 0; font-weight: normal; float: right; }
 
 #debug-panel {
     position: fixed;
     top: 10px;
     right: 10px;
+    max-height: calc(100vh - 60px);
+    overflow-y: auto;
     z-index: 1000;
     /* Ensure it stands out */
     display: flex;
@@ -66,7 +330,7 @@ canvas {
 
 #debug-editor {
     background: rgba(0, 0, 0, 0.85);
-    border: 2px solid #5dade2;
+    border: 1px dashed #f39c12;
     border-radius: 5px;
     padding: 12px;
     display: flex;

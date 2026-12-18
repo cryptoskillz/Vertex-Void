@@ -35,7 +35,7 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 - Level 5: Oh My God, Level 5, fourth boss ✅
 - [x] Level 6: golden-path maze ("7-4"). A wrong door takes you back to the start room, so only the perfect path reaches the boss. The minimap trail stays yellow while you are right, and the end pays a bonus. Music: `74.mp3`, rendered from `74.IT`.
 - [x] Level 7: Ghost chase. She follows you through every door and gets faster; no boss, and no short route to the exit.
-- [x] Level 8: Crazy rooms: every room has a twist (backwards, squeeze, large, rotate, spiral, dizzy, wobble).
+- [x] Level 8: Crazy rooms: every room has a twist (backwards, squeeze, large, rotate, spiral, dizzy, wobble, wave).
 - [ ] Level 8: scroll rooms (moved to Phase 2).
 - [x] Level 9: Boss rush: every boss in turn. `bossKilled` waits for the last one.
 - [x] Level 10: a few hard rooms, then the final boss. Clearing it unlocks Permanence Mode.
@@ -50,17 +50,17 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 Comes before the ghost and the secret ending. The ideas below are a starting list, to be picked from.
 
 **1. More varied bosses.** The Transformer sets the bar: parts to shoot off, then a second phase. Bosses 2 to 6 are still one shape that follows you or runs away.
-- [ ] Shared boss tools in JSON: phases at set health, attack patterns with a warning before each one, and parts (reuse the Transformer's limbs).
-- [ ] Boss 2 (first boss): stays easy, but learns one clear attack so it teaches reading a warning.
-- [ ] Boss 3 (the brother): charges, and is stunned when it hits a wall.
-- [ ] Boss 4: splits into smaller copies as it loses health.
-- [ ] Boss 5 (The Guardian): shield pieces circle it; break a gap to hurt it.
-- [ ] Boss 6 (Deja Vu): repeats the moves you just made, or leaves copies of itself and only one is real.
-- [ ] Boss 8 (The Keystone): knocks out parts of the room as it weakens.
-- [ ] Two possible bosses per level, picked by the seed.
-- [ ] Boss rush (Level 9) uses the new versions, with a check that it is still beatable in one go.
+- [x] Shared boss tools in JSON (`Bosses.js`): phases at set health, attack patterns with a warning before each one, and parts (reuse the Transformer's limbs).
+- [x] Boss 2 (first boss): leaps at a marked spot, then is dazed and safe to shove.
+- [x] Boss 3 (the brother): charges, and is stunned when it hits a wall.
+- [x] Boss 4: splits into smaller copies as it loses health, and poops bombs. Shoot one to set it off under them.
+- [x] Boss 5 (The Guardian): shield pieces circle it; break a gap to hurt it.
+- [x] Boss 6 (Deja Vu): runs along the path you just took, then leaves copies of itself and only one is real.
+- [x] Boss 8 (The Keystone): has a BIG GUN whose shells blow holes in the floor, more of them as it weakens. Shoot the gun off and it leaps and charges instead.
+- [x] Mini bosses on later levels (8 and 10): each level has two possible ones, and the seed picks which one you get and which room it is in.
+- [x] Boss rush (Level 9) uses the new versions, with a check that it is still beatable in one go.
 
-**2. More special rooms.** Built so far: backwards, squeeze, large, rotate, spiral, dizzy, wobble, rush.
+**2. More special rooms.** Built so far: backwards, squeeze, large, rotate, spiral, dizzy, wobble, wave, rush.
 - [ ] Make % of rooms in a level special: I am seeing too many reverse controls. (Set the share per level, and spread the types so one doesn't keep coming up. Today `modifierChance` rolls for each room on its own.)
 - [ ] Make sure at least one special room is on each level. Any type, none favoured. (Today rotate, spiral and dizzy are only on Level 8.)
 - [ ] Dark: you only see a circle around you; shots light the way.
@@ -77,7 +77,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Many small hand-made rooms per difficulty, each mirrored or flipped for variety. First target: 30.
 - [ ] New room shapes: narrow corridor, tall, wide, double-size, L.
 - [ ] Things to find in a room: a pickup behind crates or across a pit, worth a bomb or a risk.
-- [ ] New room types: challenge room (optional, better loot), item room (one choice of two), mini-boss room, sacrifice room (health for loot).
+- [ ] New room types: challenge room (optional, better loot), item room (one choice of two), sacrifice room (health for loot).
 - [ ] Every layout is checked by a test: each door can reach every other door, and no enemy starts inside an obstacle.
 - [ ] Room editor: snap to grid, mirror and flip.
 
@@ -87,17 +87,20 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Still fits on a small laptop screen, and resizes with the window.
 
 **5. A nicer UI that builds itself.** The screen arranges itself around what you have unlocked.
-- [ ] Only show what you have: no keys, bombs, ammo or shards line until you first get one, and no SPEEDY or GHOST timer until it is in use.
-- [ ] The layout closes up and re-centres as each piece unlocks, with a short "new piece" moment when one arrives.
-- [ ] One look for the stats box, timers, streaks and minimap (today they are different fonts, colours and boxes), sitting next to the room instead of in the far corners.
-- [ ] Icons and bars for health, ammo, keys and bombs instead of lines of text.
-- [ ] Keep the debug menu and buttons apart from the game UI.
+- [x] Only show what you have: no keys, bombs, ammo or shards line until you first get one, and no SPEEDY or GHOST timer until it is in use (`HUD.js`).
+- [x] The layout closes up and re-centres as each piece unlocks, with a short "new piece" moment when one arrives.
+- [x] One look for the stats box, timers, streaks and minimap, sitting next to the room: the stats card and minimap on its left, timers and streaks in one row above it.
+- [x] Icons and bars for health, ammo, keys and bombs instead of lines of text.
+- [x] Keep the debug menu and buttons apart from the game UI: hidden until the ` key or the DEBUG button, and it remembers your choice.
+- [x] No text selection on the game page (Cmd+A no longer highlights the HUD).
+- [x] Without the ghost timer unlocked, the Keeper asks "how long has it been?" when the ghost turns up.
 
 ## Phase 3: Ghost & secret ending
 - [ ] Ghost trap: buy it (10k red shards) → catch the ghost (5 seconds) → push it to the Level 10 portal → release it → second portal to the Ghost Realm. Trap timer upgrade. (The item data exists; the behaviour doesn't.)
 - [ ] Alternative: kill the ghost → equip the ghost gun → trophy room → portal to the Ghost Realm.
 - [ ] Ghost Realm level: everyone you killed; the reveal.
 - [ ] Push/kick for objects and items (currently only bombs can be kicked).
+- [x] Ghost rooms: now and then (10% by default) the ghost brings a room modifier in with her (rotate, wobble, wave, backwards, dizzy). It goes when she does (level or game JSON `ghost.modifierChance`, `ghost.modifiers`).
 - [ ] Ghost avoids the matrix, home, start and boss rooms ("what is she scared of?").
 - [ ] Ghost won't enter a room with an indestructible enemy.
 - [ ] Ghost respawns fully healed if you get too far away (hard to kill; you coax her to chase you).
@@ -108,6 +111,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Add the ghost to the welcome screen.
 
 ## Phase 4: Pacifist route
+- [x] Groundwork: a lock switch in every room that locks its doors. It goes down with a clunk as the doors lock and pops up when the room is beaten (room JSON `lockSwitch`, or a switch with action `lock`).
 - [ ] Every room has switches you stand on for X seconds (or in sequence, or with your weight) to open the doors.
 - [ ] Boss rooms: portal opens by standing on tile(s) for a set time or in a sequence.
 - [ ] Finish the game without killing anyone → Pacifist Gun.
@@ -129,6 +133,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
   - [x] Rotate: rotates while you're inside (room JSON `modifier`).
   - [x] Spiral: the room turns while the walls close in (room JSON `modifier`).
   - [x] Wobble: the room sways slightly (Levels 5, 6, 8 and 10).
+  - [x] Wave: the whole room ripples like a cosine wave (Levels 5, 6, 8 and 10).
   - [x] Dizzy: the room turns and the controls turn with it. In the other turning rooms the controls match the screen.
   - [x] Backwards: reversed controls (room JSON `modifier`, see `RoomModifiers.js`).
   - [x] Secret: random, hidden behind walls, not on the golden path (a level's `secretrooms`; `json/rooms/secret/stash`). A bomb shows the door, a key opens it.
@@ -145,6 +150,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Blur effect when player speed is over 2× the starting speed.
 
 ## Upgrades
+- [x] Upgrade room perks, bought with red shards (`Perks.js`): Starting Gun and Starting Bomb (waiting in the first room of every run), More Red Shards, More Green Shards, Second Chance, Shop Discount, Lucky, Magnet, and Can't Be Confused (backwards rooms keep your controls the right way round).
 - [ ] Start with shield.
 - [ ] Clear the room (a one-time massive bomb; doesn't work on the ghost).
 
@@ -198,6 +204,8 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Portal bonus based on how many items are in the room.
 
 ## Editor & debug
+- [x] EDIT THIS ROOM button in the debug menu: opens the room you are in, in the room editor, in a new tab.
+- [x] Show Doors switch in the debug menu for the door outlines, off by default.
 - [ ] Pressing 0 or 9 should toggle the matching debug buttons.
 - [ ] Debug editor updates in real time while the game runs.
 - [ ] Clicking off the debug window puts focus back on the game.
@@ -217,6 +225,10 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 ---
 
 ## Done
+- [x] 18 Dec: Pause stops the music and Continue brings it back. P while paused only plays the can't-do-it sound.
+- [x] 18 Dec: The 21 shop-only modifiers (bullet damage, pierce, crit, wall bounce and the rest, and the max key, bomb and shard items) had no unlock, so bosses never gave them and they never dropped. Each has an unlock now, and joins the drops once unlocked.
+- [x] 18 Dec: Room drops never gave the geometry gun or the golden, red and remote bombs, even once unlocked (their unlock ids don't match their file names). They do now, and a drop avoids the gun or bomb you hold and the last 3 drops while there is something else to give.
+- [x] 18 Dec: The ghost bomb zoomed and flickered across the room (its friction was above 1). Bomb friction and speed are now capped.
 - [x] Portal warning: hitting cancel brought the warning straight back because you were still in the portal. Now you get pushed out.
 - [x] 16 Dec: Bomb lost after Level 2 → welcome screen. `initGame`/`startGame` now restore `bombType` from `current_bomb`, the same way guns are restored. Bombs are still not auto-assigned on pickup, so pacifist runs are safe.
 - [x] 16 Dec: Home/matrix door key checks were swapped in `updateUse`.

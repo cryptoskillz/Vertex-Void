@@ -1,0 +1,10 @@
+{
+    "name": "spread rate boost",
+    "description": "Unlocks spread rate boost",
+    "unlock": "spreadrate",
+    "json": "rewards/items/modifiers/bullets/spreadrate.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

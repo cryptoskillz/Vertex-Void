@@ -261,6 +261,177 @@
             "x": 700,
             "y": 450,
             "action": "upgrade"
+        },
+        "switch 13": {
+            "name": "Starting Gun",
+            "shard": "red",
+            "colour": "#f1c40f",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 2000,
+            "amountSpent": 0,
+            "maxAllowed": 3,
+            "item": null,
+            "modify": {
+                "type": "perk",
+                "attr": "startGun",
+                "amount": 1
+            },
+            "x": 500,
+            "y": 150,
+            "action": "upgrade"
+        },
+        "switch 14": {
+            "name": "More Red Shards",
+            "shard": "red",
+            "colour": "#e67e22",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 1500,
+            "amountSpent": 0,
+            "maxAllowed": 4,
+            "item": null,
+            "modify": {
+                "type": "perk",
+                "attr": "redShards",
+                "amount": 1
+            },
+            "x": 90,
+            "y": 250,
+            "action": "upgrade"
+        },
+        "switch 15": {
+            "name": "More Green Shards",
+            "shard": "red",
+            "colour": "#27ae60",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 1500,
+            "amountSpent": 0,
+            "maxAllowed": 4,
+            "item": null,
+            "modify": {
+                "type": "perk",
+                "attr": "greenShards",
+                "amount": 1
+            },
+            "x": 90,
+            "y": 350,
+            "action": "upgrade"
+        },
+        "switch 16": {
+            "name": "Starting Bomb",
+            "shard": "red",
+            "colour": "#f1c40f",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 2000,
+            "amountSpent": 0,
+            "maxAllowed": 2,
+            "item": null,
+            "modify": {
+                "type": "perk",
+                "attr": "startBomb",
+                "amount": 1
+            },
+            "x": 650,
+            "y": 150,
+            "action": "upgrade"
+        },
+        "switch 17": {
+            "name": "Second Chance",
+            "shard": "red",
+            "colour": "#e84393",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 5000,
+            "amountSpent": 0,
+            "maxAllowed": 2,
+            "item": null,
+            "modify": {
+                "type": "perk",
+                "attr": "secondChance",
+                "amount": 1
+            },
+            "x": 620,
+            "y": 250,
+            "action": "upgrade"
+        },
+        "switch 18": {
+            "name": "Shop Discount",
+            "shard": "red",
+            "colour": "#00b894",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 2000,
+            "amountSpent": 0,
+            "maxAllowed": 3,
+            "item": null,
+            "modify": {
+                "type": "perk",
+                "attr": "shopDiscount",
+                "amount": 1
+            },
+            "x": 620,
+            "y": 350,
+            "action": "upgrade"
+        },
+        "switch 19": {
+            "name": "Lucky",
+            "shard": "red",
+            "colour": "#a29bfe",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 3000,
+            "amountSpent": 0,
+            "maxAllowed": 3,
+            "item": null,
+            "modify": {
+                "type": "perk",
+                "attr": "lucky",
+                "amount": 1
+            },
+            "x": 240,
+            "y": 250,
+            "action": "upgrade"
+        },
+        "switch 20": {
+            "name": "Magnet",
+            "shard": "red",
+            "colour": "#74b9ff",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 1000,
+            "amountSpent": 0,
+            "maxAllowed": 3,
+            "item": null,
+            "modify": {
+                "type": "perk",
+                "attr": "magnet",
+                "amount": 1
+            },
+            "x": 240,
+            "y": 350,
+            "action": "upgrade"
+        },
+        "switch 21": {
+            "name": "Can't Be Confused",
+            "shard": "red",
+            "colour": "#fd79a8",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 3000,
+            "amountSpent": 0,
+            "maxAllowed": 1,
+            "item": null,
+            "modify": {
+                "type": "perk",
+                "attr": "unconfused",
+                "amount": 1
+            },
+            "x": 400,
+            "y": 470,
+            "action": "upgrade"
         }
     },
     "chests": {},

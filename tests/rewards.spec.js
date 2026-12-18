@@ -243,3 +243,65 @@ test('a remote bomb still goes off with Space after you leave the room and come 
     await page.keyboard.up('Space');
     expect(errors).toEqual([]);
 });
+
+// Drops kept giving the same few items. The pick inside a rarity is even, but the pools are small
+// (only unlocked items drop), so the pick now steers away from what you hold and what just dropped.
+test('a drop is even across its pool, and steers away from your gun and the last drops', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4); // Level 0 doesn't load the item list
+    const r = await page.evaluate(async () => {
+        const Pk = await import('/assets/js/modules/Pickups.js');
+        const P = await import('/assets/js/modules/Persistence.js');
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const t = window.allItemTemplates;
+        const byName = n => t.find(i => i.name === n);
+        const pools = () => Object.fromEntries(['common', 'uncommon', 'rare', 'legendary'].map(r => [r, Pk.dropPool(r).map(i => i.name).sort()]));
+
+        // Fresh save: nothing unlocked
+        P.saveUnlockedIds([]);
+        const fresh = pools();
+        // Every unlock owned
+        const { unlocks } = await (await fetch('/json/rewards/unlocks/manifest.json')).json();
+        const ids = [];
+        for (const u of unlocks) { const d = await (await fetch(`/json/rewards/unlocks/${u}.json`)).json(); if (d.unlock) ids.push(d.unlock); }
+        P.saveUnlockedIds(ids);
+        const all = pools();
+        // Items that can never drop, even with every unlock
+        const inPool = new Set(['common', 'uncommon', 'rare', 'legendary'].flatMap(r => Pk.dropPool(r)));
+        const unreachable = t.filter(i => i && !i.starter && !i.special && i.type !== 'unlock' && !i.isUnlockWrapper && !inPool.has(i)).map(i => i.name);
+
+        // Even pick: 4 items, nothing held, no history
+        Globals.recentDrops = [];
+        const four = ['Shotgun', 'homing bullets', 'Bomb +1', 'Key +1'].map(byName);
+        const counts = {};
+        for (let i = 0; i < 4000; i++) { Globals.recentDrops = []; const n = Pk.pickDrop(four).name; counts[n] = (counts[n] || 0) + 1; }
+
+        // Holding the geometry gun: a legendary drop picks something else while there is something else
+        Globals.gun = { ...byName('geometry gun') };
+        const legendary = Pk.dropPool('legendary');
+        const heldPicks = new Set(Array.from({ length: 200 }, () => { Globals.recentDrops = []; return Pk.pickDrop(legendary).name; }));
+        // ...but a pool of one still drops it
+        const onlyOne = Pk.pickDrop([byName('geometry gun')]).name;
+
+        // The last 3 drops are skipped while the pool has others
+        Globals.gun = {};
+        Globals.recentDrops = ['shotgun', 'homing'];
+        const notRecent = new Set(Array.from({ length: 200 }, () => Pk.pickDrop(four).name));
+        return { fresh, all, unreachable, counts, heldPicks: [...heldPicks], legendarySize: legendary.length, onlyOne, notRecent: [...notRecent].sort() };
+    });
+    console.log('drop pools, fresh save:', JSON.stringify(r.fresh));
+    console.log('drop pools, every unlock:', JSON.stringify(r.all));
+    expect(r.fresh.legendary).toEqual([]);
+    // Unlocks whose id isn't the file name (geometrygun, goldenbomb, redbomb, remotebomb) now count
+    expect(r.all.legendary).toEqual(expect.arrayContaining(['geometry gun', 'Golden Bomb']));
+    expect(r.all.uncommon).toEqual(expect.arrayContaining(['red bomb', 'remote bomb']));
+    // Every non-starter, non-special item has an unlock, so with them all it can drop
+    expect(r.all.common).toEqual(expect.arrayContaining(['damage boost', 'pierce bullets', 'Wall Bounce', 'Critical Chance']));
+    expect(r.all.uncommon).toEqual(expect.arrayContaining(['Bullet +1', 'curve', 'Max Keys+1', 'Max Red Shards+100']));
+    expect(r.unreachable).toEqual([]);
+    Object.values(r.counts).forEach(c => expect(c).toBeGreaterThan(850)); // ~1000 each
+    expect(r.legendarySize).toBeGreaterThan(1);
+    expect(r.heldPicks).not.toContain('geometry gun');
+    expect(r.onlyOne).toBe('geometry gun');
+    expect(r.notRecent).toEqual(['Bomb +1', 'Key +1']);
+});

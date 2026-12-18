@@ -121,8 +121,8 @@ test('a large room makes the player grow up to a cap, and clearing or leaving it
     await expect.poll(async () => (await look(page)).banner).toBe('YOU ARE GROWING');
     await page.waitForTimeout(1500);
     const a = await look(page);
-    expect(a.size).toBeGreaterThan(normal + 0.3);
-    expect(a.size).toBeLessThan(normal + 3);
+    expect(a.size).toBeGreaterThan(normal + 3); // enough to see straight away
+    expect(a.size).toBeLessThan(normal + 15);
     // Run the room's clock on: every call counts as a frame
     const speedBefore = await page.evaluate(async () => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
@@ -264,5 +264,30 @@ test('a wobble room sways a little, leaves the controls alone, and settles when 
     }
     await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); Globals.enemies = []; Globals.roomData.cleared = true; });
     await expect.poll(async () => (await look()).deg, { timeout: 4000 }).toBe(null);
+    expect(errors).toEqual([]);
+});
+
+test('a wave room ripples the picture, not the room, and goes flat when it is beaten', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    await enterRoom(page, { modifier: 'wave' });
+    const before = await look(page);
+    const wave = () => page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { waveAmount } = await import('/assets/js/modules/Wave.js');
+        // Where the room's left border is on each row, from the pixels: straight is the same everywhere
+        const { width, height } = Globals.canvas, data = Globals.ctx.getImageData(0, 0, 60, height).data, edge = [];
+        for (let y = 60; y < height - 60; y += 10) { let x = 0; while (x < 60 && data[(y * 60 + x) * 4 + 3] < 128) x++; edge.push(x); }
+        return { amount: waveAmount(), bend: Math.max(...edge) - Math.min(...edge), css: Globals.canvas.classList.contains('wave'), turn: Globals.roomTurn, size: [width, height] };
+    });
+    await expect.poll(async () => (await wave()).amount, { timeout: 8000 }).toBe(1);
+    const w = await wave();
+    expect(w.bend).toBeGreaterThan(20);
+    expect(w).toMatchObject({ css: true, turn: 0, size: [800, 600] });
+    const after = await look(page);
+    expect([after.x, after.y]).toEqual([before.x, before.y]);
+    await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); Globals.enemies = []; Globals.roomData.cleared = true; });
+    await expect.poll(async () => { const { amount, css } = await wave(); return [amount, css]; }, { timeout: 4000 }).toEqual([0, false]);
     expect(errors).toEqual([]);
 });

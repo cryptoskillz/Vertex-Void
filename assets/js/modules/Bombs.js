@@ -21,7 +21,7 @@ export async function dropBomb() {
     const bombConf = Globals.bomb || {};
 
     // Check Max Drop Limit
-    if (bombConf.maxDrop && Globals.bombs.length >= bombConf.maxDrop) {
+    if (bombConf.maxDrop && Globals.bombs.filter(b => !b.fromBoss).length >= bombConf.maxDrop) {
         log("Max bombs reached!");
         return false;
     }
@@ -293,6 +293,9 @@ export function checkRemoteExplosions() {
     });
 }
 
+const MAX_BOMB_FRICTION = 0.98;
+const MAX_BOMB_SPEED = 50; // above the 45 kick, so normal kicks are unchanged
+
 export function updateBombsPhysics() {
     Globals.bombs.forEach(b => {
         if (b.exploding) return; // Don't move exploding bombs
@@ -313,10 +316,17 @@ export function updateBombsPhysics() {
             b.x += b.vx;
             b.y += b.vy;
 
-            // Friction
-            const friction = b.physics?.friction ?? 0.9;
+            // Friction: below 1 or the bomb speeds up every frame (ghost bomb had 1.5 and zoomed off)
+            const friction = Math.min(Math.max(b.physics?.friction ?? 0.9, 0), MAX_BOMB_FRICTION);
             b.vx *= friction;
             b.vy *= friction;
+
+            // Speed cap, so a bomb never skips across the room in one frame
+            const speed = Math.hypot(b.vx, b.vy);
+            if (speed > MAX_BOMB_SPEED) {
+                b.vx *= MAX_BOMB_SPEED / speed;
+                b.vy *= MAX_BOMB_SPEED / speed;
+            }
 
             // Stop if too slow
             if (Math.abs(b.vx) < 0.1) b.vx = 0;
@@ -527,6 +537,7 @@ export function drawBombs(doors) {
                 }
 
                 Globals.enemies.forEach(en => {
+                    if (b.fromBoss && !b.setOff) return; // a boss's bomb only hurts them if you set it off
                     const distEn = Math.hypot(b.x - en.x, b.y - en.y);
                     if (distEn < b.maxR) {
                         // FIX: check invulnerability AND Boss Intro
@@ -574,13 +585,15 @@ export function drawBombs(doors) {
                         }
 
                         if (blocked) return;
+                        if (en.isStatDisplay || en.onShow) return; // trophies
                         if (en.limbs && en.indestructible) return; // shoot its limbs off first
 
                         en.hp -= b.damage;
                         if (en.type === 'ghost') Globals.ghostHP = en.hp; // Sync Persistence
                         en.hitTimer = 10; // Visual flash
                         // Death Logic
-                        if (en.hp <= 0 && !en.isDead) {
+                        // (a boss, mini or not, is left to updateEnemies, which gives its rewards and ends the fight)
+                        if (en.hp <= 0 && !en.isDead && en.type !== 'boss' && en.type !== 'miniboss') {
                             en.isDead = true;
                             en.deathTimer = 30; // Matches bullet logic
                             log(`Enemy killed by bomb! Type: ${en.type}`);

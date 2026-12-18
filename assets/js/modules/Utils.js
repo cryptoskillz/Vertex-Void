@@ -106,7 +106,7 @@ export function generateLore(enemy) {
     if (!Globals.loreData) return null;
 
     // Skip Bosses - they have their own names defined in JSON
-    if (enemy.type === 'boss' || enemy.isBoss) return null;
+    if (enemy.type === 'boss' || enemy.type === 'miniboss' || enemy.isBoss) return null;
 
     const prefix = Globals.loreData.prefixes[Math.floor(Globals.random() * Globals.loreData.prefixes.length)];
 

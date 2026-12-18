@@ -25,6 +25,11 @@
             "you": "Oh. Hello again."
         }
     ],
+    "ghostTime": [
+        {
+            "keeper": "how long has it been?"
+        }
+    ],
     "death": [
         "not yet.",
         "again.",
@@ -73,6 +78,11 @@
         },
         {
             "you": "Where's the fun in that?"
+        }
+    ],
+    "mazeMusic": [
+        {
+            "keeper": "too quiet. you'll want to hear this one."
         }
     ],
     "mazeMap": [

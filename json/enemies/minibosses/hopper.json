@@ -1,0 +1,45 @@
+{
+    "type": "miniboss",
+    "hp": 22,
+    "alwaysAngry": false,
+    "angryAfterHit": 0,
+    "damage": 1,
+    "knockback": 100,
+    "shake": 2,
+    "speed": 1,
+    "size": 26,
+    "hitColor": "#ffffff",
+    "deathType": "fadeaway",
+    "deathDuration": 30,
+    "gun": "",
+    "solid": true,
+    "moveType": {
+        "type": "track",
+        "x": 0,
+        "y": 0
+    },
+    "special": true,
+    "name": "Hopper",
+    "description": "Three jumps and a lie down.",
+    "shape": "triangle",
+    "color": "#27ae60",
+    "rest": 350,
+    "moves": [
+        {
+            "type": "leap",
+            "windup": 750,
+            "radius": 65
+        },
+        {
+            "type": "leap",
+            "windup": 650,
+            "radius": 65
+        },
+        {
+            "type": "leap",
+            "windup": 550,
+            "radius": 75,
+            "stun": 2000
+        }
+    ]
+}
