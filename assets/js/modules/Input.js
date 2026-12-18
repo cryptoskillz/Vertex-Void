@@ -5,6 +5,7 @@ import { STATES, DEBUG_FLAGS } from './Constants.js';
 import { updateWelcomeScreen } from './UI.js';
 import { updateDebugEditor, renderDebugForm } from './Debug.js';
 import { toggleDebug, setDebugRenderer } from './HUD.js';
+import { SFX } from './Audio.js';
 
 // Refresh the debug form whenever the debug tools are shown
 setDebugRenderer(() => renderDebugForm());
@@ -53,7 +54,12 @@ export function setupInput(callbacks) {
             if (e.code === 'Digit0') callbacks.restartGame(); // Restart (0)
         }
         else if (Globals.gameState === STATES.GAMEMENU) {
-            if (e.code === 'KeyP' || e.code === 'KeyC' || e.code === 'Enter') {
+            // Already paused: P does nothing but say so (Continue is C or Enter)
+            if (e.code === 'KeyP') {
+                Globals.keys['KeyP'] = false;
+                if (!e.repeat) SFX.cantDoIt();
+            }
+            if (e.code === 'KeyC' || e.code === 'Enter') {
                 callbacks.goContinue();
             }
             if (e.code === 'Digit0') callbacks.restartGame(); // Restart (0)

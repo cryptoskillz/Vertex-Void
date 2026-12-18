@@ -1609,6 +1609,7 @@ export function gameWon() {
 }
 
 export function gameMenu() {
+    if (Globals.gameState === STATES.GAMEMENU) return; // already paused
     Globals.gameState = STATES.GAMEMENU;
     Globals.pauseStartTime = Date.now(); // Record Pause Start
     // Pause stops the music; Continue picks it up where it left off

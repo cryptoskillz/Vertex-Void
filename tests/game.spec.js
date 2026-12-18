@@ -496,3 +496,26 @@ test('pause stops the music and Continue brings it back', async ({ page }) => {
     expect(await music()).toBe(false);
     expect(errors).toEqual([]);
 });
+
+test('P while paused does nothing but play the can\'t-do-it sound', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 1);
+    const state = () => page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.gameState);
+    await page.evaluate(async () => {
+        const { SFX } = await import('/assets/js/modules/Audio.js');
+        window.__cant = 0;
+        SFX.cantDoIt = () => { window.__cant++; };
+    });
+    await page.locator('#gameCanvas').focus();
+    await page.keyboard.press('KeyP');
+    await expect.poll(state).toBe(3); // paused
+    await page.keyboard.press('KeyP');
+    await page.waitForTimeout(300);
+    expect(await state()).toBe(3); // still paused, not un-paused and paused again
+    expect(await page.evaluate(() => window.__cant)).toBe(1);
+    await page.keyboard.press('KeyC');
+    await expect.poll(state).toBe(1);
+    await page.waitForTimeout(300);
+    expect(await state()).toBe(1);
+    expect(errors).toEqual([]);
+});
