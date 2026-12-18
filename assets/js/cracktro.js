@@ -9,6 +9,7 @@ let scrollerX = 800;
 let playedStartupSound = false; // Track if sound played
 let logoFinishTime = -1; // Track when animation finishes for sequencing
 let cracktroAudio = null; // Music track
+let cubeStyle = 'jelly'; // json/cracktro.json "cube": "jelly" (lightly set) or "crystal" (rigid, striped, after Melon Design's Crystal intro)
 
 // Add to global state at top of file
 let playedMusic = false;
@@ -101,6 +102,8 @@ window.showCredits = function () {
             if (data && data.scrollerText) {
                 scrollerText = data.scrollerText;
             }
+            if (data && data.cube) cubeStyle = data.cube; // "jelly" or "crystal"
+
         })
         .catch(err => console.warn("Failed to load cracktro.json, using default scroller."));
 
@@ -280,7 +283,8 @@ window.drawCredits = function () {
     }
 
     if (drawCube) {
-        drawJellyCube(ctx, cx, cy, cubeScale);
+        if (cubeStyle === 'crystal') drawCrystalCube(ctx, cx, cy, cubeScale);
+        else drawJellyCube(ctx, cx, cy, cubeScale);
 
         // QR Code (Orbiting) - Group with Cube
         if (creditQrImg && creditQrImg.complete && creditQrImg.naturalWidth > 0 && cubeScale > 5) {
@@ -836,6 +840,54 @@ function drawJellyCube(ctx, cx, cy, scale) {
         ring.forEach((p, k) => k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
         ctx.closePath();
         ctx.stroke();
+    });
+    ctx.restore();
+}
+
+// --- The crystal cube: rigid and flat shaded, its faces painted in mint and sand, some in stripes and
+// some as pinwheels, after Melon Design's Crystal intro ---
+const MINT = [120, 222, 178], SAND = [226, 208, 150];
+
+function drawCrystalCube(ctx, cx, cy, scale) {
+    const t = time, rotX = t * 0.35, rotY = t * 0.5, rotZ = t * 0.15, fov = 400;
+    const turn = ([x, y, z]) => {
+        [y, z] = [y * Math.cos(rotX) - z * Math.sin(rotX), y * Math.sin(rotX) + z * Math.cos(rotX)];
+        [x, z] = [x * Math.cos(rotY) - z * Math.sin(rotY), x * Math.sin(rotY) + z * Math.cos(rotY)];
+        [x, y] = [x * Math.cos(rotZ) - y * Math.sin(rotZ), x * Math.sin(rotZ) + y * Math.cos(rotZ)];
+        return [x, y, z];
+    };
+    const project = ([x, y, z]) => { const pz = z * scale + 500; return { x: (x * scale * fov) / pz + cx, y: (y * scale * fov) / pz + cy, z: pz }; };
+    const light = [-0.45, -0.65, -0.6], ll = Math.hypot(...light);
+    const faces = CUBE_FACES.map((f, id) => {
+        const at = (a, b) => turn([0, 1, 2].map(k => f.o[k] + f.u[k] * a + f.v[k] * b));
+        const c = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)], s = c.map(project);
+        const area = (s[1].x - s[0].x) * (s[3].y - s[0].y) - (s[1].y - s[0].y) * (s[3].x - s[0].x);
+        const e1 = c[1].map((v, k) => v - c[0][k]), e2 = c[3].map((v, k) => v - c[0][k]);
+        const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+        const lit = Math.max(0, -(n[0] * light[0] + n[1] * light[1] + n[2] * light[2]) / (Math.hypot(...n) || 1) / ll);
+        return { id, area, lit, pt: (a, b) => project(at(a, b)), z: s.reduce((sum, p) => sum + p.z, 0) / 4 };
+    }).filter(f => f.area > 0).sort((a, b) => b.z - a.z);
+    const shade = (col, lit) => `rgb(${col.map(v => Math.round(v * (0.55 + 0.45 * lit))).join(',')})`;
+    const poly = (f, pts, col) => {
+        ctx.fillStyle = ctx.strokeStyle = shade(col, f.lit);
+        ctx.beginPath();
+        pts.forEach(([a, b], k) => { const p = f.pt(a, b); k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+    };
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 1;
+    faces.forEach(f => {
+        if (f.id % 2 === 0) {
+            // Three stripes
+            [0, 1, 2].forEach(i => poly(f, [[i / 3, 0], [(i + 1) / 3, 0], [(i + 1) / 3, 1], [i / 3, 1]], i % 2 ? SAND : MINT));
+        } else {
+            // A pinwheel of eight triangles from the middle
+            const edge = [[0, 0], [0.5, 0], [1, 0], [1, 0.5], [1, 1], [0.5, 1], [0, 1], [0, 0.5]];
+            edge.forEach((p, i) => poly(f, [[0.5, 0.5], p, edge[(i + 1) % 8]], i % 2 ? SAND : MINT));
+        }
     });
     ctx.restore();
 }

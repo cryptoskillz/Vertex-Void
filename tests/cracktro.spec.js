@@ -36,6 +36,16 @@ test('the cracktro runs at 60 steps a second even on a 120Hz screen, and the jel
         return { tiles, a, b };
     });
     expect(shape.tiles).toBeGreaterThan(50);
+    // The other look: the Crystal cube, rigid with striped and pinwheel faces
+    const crystal = await page.evaluate(async () => {
+        const ctx = window.gameCtx, c = window.gameCanvas;
+        ctx.clearRect(0, 0, c.width, c.height);
+        drawCrystalCube(ctx, c.width / 2, c.height / 2, 120);
+        const config = await (await fetch('/json/cracktro.json')).json();
+        return { painted: ctx.getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v).length, cube: config.cube };
+    });
+    expect(crystal.painted).toBeGreaterThan(10000);
+    expect(['jelly', 'crystal']).toContain(crystal.cube);
     expect(shape.a).not.toBe(shape.b);
     expect(errors).toEqual([]);
 });
