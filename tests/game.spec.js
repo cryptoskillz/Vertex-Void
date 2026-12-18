@@ -470,3 +470,29 @@ test('door outlines are a debug switch, off by default', async ({ page }) => {
     expect(await page.evaluate(async () => (await import('/assets/js/modules/HUD.js')).doorOutlinesOn())).toBe(true);
     expect(errors).toEqual([]);
 });
+
+
+test('pause stops the music and Continue brings it back', async ({ page }) => {
+    const errors = await openGame(page);
+    await page.evaluate(() => localStorage.setItem('game_unlocked_ids', JSON.stringify(['music'])));
+    await playLevel(page, 1);
+    const music = () => page.evaluate(async () => {
+        const { introMusic } = await import('/assets/js/modules/Audio.js');
+        return window.__fake ? window.__fake.paused : introMusic.paused;
+    });
+    // Browsers block real playback in tests, so stand in for the audio element's play/pause
+    await page.evaluate(async () => {
+        const { introMusic } = await import('/assets/js/modules/Audio.js');
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        Globals.musicMuted = false;
+        window.__fake = { paused: false };
+        Object.defineProperty(introMusic, 'paused', { get: () => window.__fake.paused, configurable: true });
+        introMusic.pause = () => { window.__fake.paused = true; };
+        introMusic.play = () => { window.__fake.paused = false; return Promise.resolve(); };
+    });
+    await page.evaluate(async () => (await import('/assets/js/modules/Game.js')).gameMenu());
+    expect(await music()).toBe(true);
+    await page.evaluate(async () => (await import('/assets/js/modules/Game.js')).goContinue());
+    expect(await music()).toBe(false);
+    expect(errors).toEqual([]);
+});

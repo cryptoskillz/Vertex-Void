@@ -1611,6 +1611,9 @@ export function gameWon() {
 export function gameMenu() {
     Globals.gameState = STATES.GAMEMENU;
     Globals.pauseStartTime = Date.now(); // Record Pause Start
+    // Pause stops the music; Continue picks it up where it left off
+    Globals.musicPausedByMenu = !introMusic.paused;
+    if (Globals.musicPausedByMenu) introMusic.pause();
     Globals.elements.overlay.style.display = 'flex';
     const title = document.getElementById('overlayTitle');
     if (title) title.innerText = "Pause";
@@ -1768,6 +1771,12 @@ export function goContinue() {
     // If Continuing from Victory, disable portal to prevent re-trigger
     if (Globals.gameState === STATES.WIN) {
         if (typeof Globals.portal !== 'undefined') Globals.portal.active = false;
+    }
+
+    // Music stopped by the pause menu comes back
+    if (Globals.musicPausedByMenu) {
+        Globals.musicPausedByMenu = false;
+        if (!Globals.musicMuted && introMusic.paused) introMusic.play().catch(() => { });
     }
 
     Globals.gameState = STATES.PLAY;
