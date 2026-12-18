@@ -1,0 +1,10 @@
+{
+    "name": "pass-through bullets",
+    "description": "Unlocks pass-through bullets",
+    "unlock": "passthrough",
+    "json": "rewards/items/modifiers/bullets/passthrough.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

@@ -1,0 +1,10 @@
+{
+    "name": "Max Red Shards+100",
+    "description": "Unlocks Max Red Shards+100",
+    "unlock": "addmaxredshards",
+    "json": "rewards/items/inventory/addmaxredshards.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

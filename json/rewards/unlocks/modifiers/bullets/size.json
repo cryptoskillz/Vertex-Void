@@ -1,0 +1,10 @@
+{
+    "name": "size boost",
+    "description": "Unlocks size boost",
+    "unlock": "size",
+    "json": "rewards/items/modifiers/bullets/size.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

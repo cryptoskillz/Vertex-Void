@@ -1,0 +1,10 @@
+{
+    "name": "Critical Chance",
+    "description": "Unlocks Critical Chance",
+    "unlock": "critChance",
+    "json": "rewards/items/modifiers/bullets/critChance.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

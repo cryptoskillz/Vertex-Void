@@ -1,0 +1,10 @@
+{
+    "name": "Critical Damage",
+    "description": "Unlocks Critical Damage",
+    "unlock": "critDamage",
+    "json": "rewards/items/modifiers/bullets/critDamage.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

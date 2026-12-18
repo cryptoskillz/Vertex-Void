@@ -1,0 +1,10 @@
+{
+    "name": "speed boost",
+    "description": "Unlocks speed boost",
+    "unlock": "speed",
+    "json": "rewards/items/modifiers/bullets/speed.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

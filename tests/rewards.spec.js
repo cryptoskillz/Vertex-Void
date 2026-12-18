@@ -266,6 +266,9 @@ test('a drop is even across its pool, and steers away from your gun and the last
         for (const u of unlocks) { const d = await (await fetch(`/json/rewards/unlocks/${u}.json`)).json(); if (d.unlock) ids.push(d.unlock); }
         P.saveUnlockedIds(ids);
         const all = pools();
+        // Items that can never drop, even with every unlock
+        const inPool = new Set(['common', 'uncommon', 'rare', 'legendary'].flatMap(r => Pk.dropPool(r)));
+        const unreachable = t.filter(i => i && !i.starter && !i.special && i.type !== 'unlock' && !i.isUnlockWrapper && !inPool.has(i)).map(i => i.name);
 
         // Even pick: 4 items, nothing held, no history
         Globals.recentDrops = [];
@@ -284,7 +287,7 @@ test('a drop is even across its pool, and steers away from your gun and the last
         Globals.gun = {};
         Globals.recentDrops = ['shotgun', 'homing'];
         const notRecent = new Set(Array.from({ length: 200 }, () => Pk.pickDrop(four).name));
-        return { fresh, all, counts, heldPicks: [...heldPicks], legendarySize: legendary.length, onlyOne, notRecent: [...notRecent].sort() };
+        return { fresh, all, unreachable, counts, heldPicks: [...heldPicks], legendarySize: legendary.length, onlyOne, notRecent: [...notRecent].sort() };
     });
     console.log('drop pools, fresh save:', JSON.stringify(r.fresh));
     console.log('drop pools, every unlock:', JSON.stringify(r.all));
@@ -292,6 +295,10 @@ test('a drop is even across its pool, and steers away from your gun and the last
     // Unlocks whose id isn't the file name (geometrygun, goldenbomb, redbomb, remotebomb) now count
     expect(r.all.legendary).toEqual(expect.arrayContaining(['geometry gun', 'Golden Bomb']));
     expect(r.all.uncommon).toEqual(expect.arrayContaining(['red bomb', 'remote bomb']));
+    // Every non-starter, non-special item has an unlock, so with them all it can drop
+    expect(r.all.common).toEqual(expect.arrayContaining(['damage boost', 'pierce bullets', 'Wall Bounce', 'Critical Chance']));
+    expect(r.all.uncommon).toEqual(expect.arrayContaining(['Bullet +1', 'curve', 'Max Keys+1', 'Max Red Shards+100']));
+    expect(r.unreachable).toEqual([]);
     Object.values(r.counts).forEach(c => expect(c).toBeGreaterThan(850)); // ~1000 each
     expect(r.legendarySize).toBeGreaterThan(1);
     expect(r.heldPicks).not.toContain('geometry gun');

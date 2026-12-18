@@ -1,0 +1,10 @@
+{
+    "name": "Freeze Chance",
+    "description": "Unlocks Freeze Chance",
+    "unlock": "freezeChance",
+    "json": "rewards/items/modifiers/bullets/freezeChance.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

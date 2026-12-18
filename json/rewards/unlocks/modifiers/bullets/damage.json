@@ -1,0 +1,10 @@
+{
+    "name": "damage boost",
+    "description": "Unlocks damage boost",
+    "unlock": "damage",
+    "json": "rewards/items/modifiers/bullets/damage.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

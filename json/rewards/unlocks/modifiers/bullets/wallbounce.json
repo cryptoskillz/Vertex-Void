@@ -1,0 +1,10 @@
+{
+    "name": "Wall Bounce",
+    "description": "Unlocks Wall Bounce",
+    "unlock": "wallbounce",
+    "json": "rewards/items/modifiers/bullets/wallbounce.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

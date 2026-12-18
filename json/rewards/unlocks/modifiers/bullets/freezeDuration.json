@@ -1,0 +1,10 @@
+{
+    "name": "Freeze Duration",
+    "description": "Unlocks Freeze Duration",
+    "unlock": "freezeDuration",
+    "json": "rewards/items/modifiers/bullets/freezeDuration.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

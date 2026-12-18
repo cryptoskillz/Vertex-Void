@@ -1,0 +1,10 @@
+{
+    "name": "Bullet +1",
+    "description": "Unlocks Bullet +1",
+    "unlock": "number",
+    "json": "rewards/items/modifiers/bullets/number.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}
