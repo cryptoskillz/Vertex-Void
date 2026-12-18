@@ -853,7 +853,7 @@ function drawJellyCube(ctx, cx, cy, scale) {
 
 // --- The crystal cube: rigid and flat shaded, its faces painted in mint and sand, some in stripes and
 // some as pinwheels, after Melon Design's Crystal intro ---
-const MINT = [120, 222, 178], SAND = [226, 208, 150];
+const MINT = [144, 240, 200], SAND = [255, 228, 160];
 
 function drawCrystalCube(ctx, cx, cy, scale) {
     const t = time, rotX = t * 0.35, rotY = t * 0.5, rotZ = t * 0.15, fov = 400;
@@ -888,13 +888,27 @@ function drawCrystalCube(ctx, cx, cy, scale) {
     ctx.lineWidth = 1;
     faces.forEach(f => {
         if (f.id % 2 === 0) {
-            // Three stripes
-            [0, 1, 2].forEach(i => poly(f, [[i / 3, 0], [(i + 1) / 3, 0], [(i + 1) / 3, 1], [i / 3, 1]], i % 2 ? SAND : MINT));
+            // Stripes that roll across the face, some one way and some the other
+            const dir = f.id % 4 ? -1 : 1, off = (((t * 0.18 * dir) % (2 / 3)) + 2 / 3) % (2 / 3);
+            for (let k = -1; k < 3; k++) {
+                const a0 = Math.max(0, off + k / 3 - 1 / 3), a1 = Math.min(1, off + k / 3);
+                if (a1 > a0) poly(f, [[a0, 0], [a1, 0], [a1, 1], [a0, 1]], (k + 3) % 2 ? SAND : MINT);
+            }
         } else {
-            // A pinwheel of eight triangles from the middle
-            const edge = [[0, 0], [0.5, 0], [1, 0], [1, 0.5], [1, 1], [0.5, 1], [0, 1], [0, 0.5]];
-            edge.forEach((p, i) => poly(f, [[0.5, 0.5], p, edge[(i + 1) % 8]], i % 2 ? SAND : MINT));
+            // A pinwheel of eight blades that spins
+            const spin = t * 0.5 * (f.id % 4 === 1 ? 1 : -1);
+            for (let i = 0; i < 8; i++) poly(f, blade(spin + i * Math.PI / 4, spin + (i + 1) * Math.PI / 4), i % 2 ? SAND : MINT);
         }
     });
     ctx.restore();
+}
+
+// One blade of a pinwheel: from the middle of the face out to its edge, between two angles
+function blade(a0, a1) {
+    const edge = a => { const c = Math.cos(a), s = Math.sin(a), k = 0.5 / Math.max(Math.abs(c), Math.abs(s)); return [0.5 + c * k, 0.5 + s * k]; };
+    const pts = [[0.5, 0.5], edge(a0)];
+    // Any corner of the face the blade reaches past
+    for (let c = Math.ceil((a0 - Math.PI / 4) / (Math.PI / 2)); Math.PI / 4 + c * Math.PI / 2 < a1; c++) pts.push(edge(Math.PI / 4 + c * Math.PI / 2));
+    pts.push(edge(a1));
+    return pts;
 }
