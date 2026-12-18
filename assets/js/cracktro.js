@@ -743,8 +743,7 @@ window.drawCredits = function () {
 };
 
 // --- The jelly cube: each face is a grid of small tiles, so the sides can bend as it wobbles ---
-// It squashes and stretches like it's bouncing, twists about its middle, and the wobble runs up it
-// a little behind, the way a jelly does. Lit from the top left, in Melon green.
+// A lightly set jelly: it squashes and stretches a touch, twists a little, and a faint wobble runs up it. Lit from the top left, in Melon green.
 const JELLY_N = 7; // tiles along each edge of a face
 const CUBE_FACES = [ // a corner, then the two directions across the face (on a cube from -1 to 1)
     { o: [-1, -1, -1], u: [2, 0, 0], v: [0, 2, 0] }, // front
@@ -758,18 +757,18 @@ const CUBE_FACES = [ // a corner, then the two directions across the face (on a 
 function jellyPoint(x, y, z, t) {
     const bounce = Math.sin(t * 2.2);
     // Squash and stretch, keeping its volume about the same
-    y *= 1 + bounce * 0.22;
-    const side = 1 - bounce * 0.11;
+    y *= 1 + bounce * 0.06;
+    const side = 1 - bounce * 0.03;
     x *= side; z *= side;
     // A twist that grows towards the top and bottom, a beat behind the bounce
-    const twist = Math.sin(t * 2.2 - 0.9) * 0.35 * y;
+    const twist = Math.sin(t * 2.2 - 0.9) * 0.035 * y;
     const c = Math.cos(twist), s = Math.sin(twist);
     [x, z] = [x * c - z * s, x * s + z * c];
     // The wobble runs up through it
-    x += Math.sin(t * 3.1 + y * 2.4) * 0.16;
-    z += Math.cos(t * 2.7 + y * 2.1) * 0.16;
+    x += Math.sin(t * 3.1 + y * 1.6) * 0.018;
+    z += Math.cos(t * 2.7 + y * 1.4) * 0.018;
     // Soft corners: it bulges a little where the sides meet
-    const r = Math.hypot(x, y, z) || 1, round = 1 + (1.55 / r - 1) * 0.12;
+    const r = Math.hypot(x, y, z) || 1, round = 1 + (1.55 / r - 1) * 0.02;
     return [x * round, y * round, z * round];
 }
 
