@@ -146,33 +146,21 @@ function updateLockSwitch(s) {
     log(locked ? "Lock switch: doors locked" : "Lock switch: doors open");
 }
 
+// A plain floor plate in muted colours: no icon or label, so it sits quietly in the room
 function drawLockSwitch(ctx, s) {
     const { x, y, size, locked } = s;
-    const offset = locked ? 0 : -4; // down while the doors are shut
+    const offset = locked ? 0 : -3; // down while the doors are shut
+    const colour = locked ? '#6e2a24' : '#2a5e3d';
     if (!locked) {
-        ctx.fillStyle = 'rgba(0,0,0,0.3)';
-        ctx.fillRect(x - size / 2 + 4, y - size / 2 + 4, size, size);
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.fillRect(x - size / 2 + 3, y - size / 2 + 3, size, size);
     }
-    const colour = locked ? '#c0392b' : '#27ae60';
-    boxSides(ctx, x - size / 2, y - size / 2 + offset, size, size, colour, locked ? 4 : 12);
+    boxSides(ctx, x - size / 2, y - size / 2 + offset, size, size, colour, locked ? 3 : 8);
     ctx.fillStyle = colour;
     ctx.fillRect(x - size / 2, y - size / 2 + offset, size, size);
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)';
     ctx.strokeRect(x - size / 2, y - size / 2 + offset, size, size);
-    // A padlock: shackle closed when locked, swung open when not
-    const cx = x, cy = y + offset + 3;
-    ctx.strokeStyle = 'white';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    if (locked) ctx.arc(cx, cy - 4, 4, Math.PI, 0);
-    else ctx.arc(cx + 4, cy - 7, 4, Math.PI, 0);
-    ctx.stroke();
-    ctx.fillStyle = 'white';
-    ctx.fillRect(cx - 6, cy - 4, 12, 9);
-    ctx.font = "8px 'Press Start 2P'";
-    ctx.textAlign = "center";
-    ctx.fillText(locked ? 'LOCKED' : 'OPEN', x, y + size / 2 + 12);
 }
 
 // Is the player standing on a switch that Space buys from?
