@@ -1692,6 +1692,7 @@ Globals.restartGame = restartGame;
 
 export async function newRun(targetLevel = null, keepWeapons = false) {
     await waitForInit();
+    emit(EVENTS.NEW_RUN, {});
     if (!keepWeapons) {
         forgetRun();
     }
@@ -1723,6 +1724,7 @@ Globals.newRun = newRun;
 
 // keepLoadout: on the way to the next level, rather than back to the menu
 export function goToWelcome(keepLoadout = false) {
+    if (!keepLoadout) emit(EVENTS.NEW_RUN, {});
     // Cover the canvas straight away so the old room doesn't flash while the welcome level loads
     const loadingEl = document.getElementById('loading');
     if (loadingEl) loadingEl.style.display = 'flex';
