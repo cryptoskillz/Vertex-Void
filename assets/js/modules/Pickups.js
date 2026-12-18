@@ -8,7 +8,7 @@ import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText } from './Utils.js';
 import { SFX } from './Audio.js';
-import { JSON_PATHS } from './Constants.js';
+import { JSON_PATHS, INVENTORY_DEFAULTS } from './Constants.js';
 import { gunId, bombId, itemId, saveLoadout, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks } from './Persistence.js';
 
 // Tell the player an item can't be taken: sound, a short shake of the item and a label,
@@ -328,6 +328,14 @@ export async function pickupItem(item, index) {
                     let applied = false;
                     const baseTarget = target === 'player' ? '' : target.substring(7) + '.'; // e.g. "inventory."
 
+                    // A shield item puts a whole shield on you, also after the last one broke
+                    const givesShield = target === 'player' && Object.keys(data.modifiers).some(k => k.startsWith('shield.'));
+                    const sh = Globals.player.shield;
+                    if (givesShield && sh?.active && sh.hp >= (sh.maxHp || 0)) {
+                        cantPickUp(item, "SHIELD FULL");
+                        return;
+                    }
+
                     for (const key in data.modifiers) {
                         let val = data.modifiers[key];
                         // Map 'bombs' shorthand to 'inventory.bombs'
@@ -385,6 +393,8 @@ export async function pickupItem(item, index) {
                                     }
                                 }
 
+                                // A "+100 max" on a cap the player JSON left out adds to the default cap, not to 0
+                                if (isRelative && current[leaf] === undefined && parts[0] === 'inventory' && INVENTORY_DEFAULTS[leaf] !== undefined) current[leaf] = INVENTORY_DEFAULTS[leaf];
                                 if (isRelative && typeof current[leaf] === 'number') {
                                     current[leaf] += val;
                                 } else {
@@ -417,6 +427,12 @@ export async function pickupItem(item, index) {
                             log(`Player Mod: Set ${targetKey} to ${Globals.player[targetKey]}`);
                             // }
                         }
+                    }
+                    if (givesShield && Globals.player.shield) {
+                        const sh = Globals.player.shield;
+                        sh.maxHp = sh.maxHp || 10;
+                        sh.hp = sh.maxHp;
+                        sh.lastHit = 0;
                     }
                     if (applied) spawnFloatingText(Globals.player.x, Globals.player.y - 40, "+PLAYER MOD", "#3498db");
                 }

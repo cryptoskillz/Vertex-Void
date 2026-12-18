@@ -9,7 +9,7 @@ import { log } from './Utils.js';
 import { isStartRoom } from './Level.js';
 import { mazeMap } from './Maze.js';
 import { gunId, bombId, forgetRun, Save, KEYS, getUnlockedIds, wipeSession } from './Persistence.js';
-import { speedGoalFor } from './Rewards.js';
+import { speedGoalFor, speedyRecord } from './Rewards.js';
 import { renderStats, renderMinimapCard, setPiece, layoutHud, flashPiece, setGhostMode } from './HUD.js';
 
 export function updateFloatingTexts() {
@@ -236,11 +236,23 @@ export async function updateUI() {
     const speedGoal = speedyOn ? speedGoalFor(Globals.roomData) : undefined;
     setPiece(speedyTimer, !!(speedGoal > 0));
     if (speedGoal > 0) {
+        const room = Globals.roomData;
         const start = Globals.roomFreezeUntil || 0;
         const now = Date.now();
-        const remaining = now > start ? Math.max(0, speedGoal - (now - start)) : speedGoal;
-        document.getElementById('st-val').textContent = `${two(Math.floor(remaining / 1000))}.${two(Math.floor((remaining % 1000) / 10))}`;
-        speedyTimer.classList.toggle('hud-spent', remaining <= 0);
+        // Once the room is cleared the timer stops where it was
+        const elapsed = room.cleared ? (room._clearMs ?? speedGoal) : (now > start ? now - start : 0);
+        const remaining = Math.max(0, speedGoal - elapsed);
+        const secs = ms => `${two(Math.floor(ms / 1000))}.${two(Math.floor((ms % 1000) / 10))}`;
+        document.getElementById('st-val').textContent = secs(remaining);
+        speedyTimer.classList.toggle('hud-spent', remaining <= 0 && !room._speedy);
+        speedyTimer.classList.toggle('hud-won', !!room._speedy);
+        if (room._speedy && !speedyTimer._won) flashPiece(speedyTimer, 'hud-bump');
+        speedyTimer._won = !!room._speedy;
+        // Your fastest clear of this room
+        const best = speedyRecord(room);
+        const bestText = best !== undefined ? `BEST ${secs(best)}` : '';
+        const bestEl = document.getElementById('st-best');
+        if (bestEl && bestEl.textContent !== bestText) bestEl.textContent = bestText;
     }
 
     // --- GHOST TIMER: only once the ghost has been after you this run ---

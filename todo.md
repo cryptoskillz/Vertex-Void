@@ -225,6 +225,14 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 ---
 
 ## Done
+- [x] 18 Dec: 3D glasses: the 360 and geometry gun barrels draw cleanly.
+- [x] 18 Dec: A shield pickup always gives a full shield ("SHIELD FULL" if it already is); it shows on the stats card once that is unlocked.
+- [x] 18 Dec: Ice rooms have a dark icy blue floor that melts back when the room is beaten.
+- [x] 18 Dec: Speedy bonus: the timer stops and glows green, a "SPEEDY!" burst plays, and your best time per room is saved.
+- [x] 18 Dec: The narrator takes the maze map back when the level ends.
+- [x] 18 Dec: Piggy bank: a button (or C) turns 10 green shards into 1 red.
+- [x] 18 Dec: Curve: bullets bend gently, and a range boost always adds range.
+- [x] 18 Dec: Max Green Shards +100 really lets you carry 200: the square and triangle kept their caps outside the inventory, and a +100 on a missing cap now adds to the default. Tested for all three players and the upgrade room's permanent version.
 - [x] 18 Dec: A picked-up shield was a dark blue ring on a dark floor, so it looked like nothing happened. It is now a light blue glowing bubble that flashes when hit, and the stats card has a shield bar (strength, or BROKEN / RECHARGING).
 - [x] 18 Dec: Pause stops the music and Continue brings it back. P while paused only plays the can't-do-it sound.
 - [x] 18 Dec: The 21 shop-only modifiers (bullet damage, pierce, crit, wall bounce and the rest, and the max key, bomb and shard items) had no unlock, so bosses never gave them and they never dropped. Each has an unlock now, and joins the drops once unlocked.

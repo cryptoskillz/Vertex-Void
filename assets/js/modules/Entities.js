@@ -43,6 +43,8 @@ export function updateUse() {
                 let bankedShards = Save.int(KEYS.PIGGY_BANK);
                 if (Globals.elements.bankInvVal) Globals.elements.bankInvVal.innerText = Globals.player.inventory.greenShards || 0;
                 if (Globals.elements.bankVaultVal) Globals.elements.bankVaultVal.innerText = bankedShards;
+                const bankRed = document.getElementById('bankRedVal');
+                if (bankRed) bankRed.innerText = Globals.player.inventory.redShards || 0;
 
                 Globals.elements.bankModal.style.display = 'flex';
                 Globals.gameState = STATES.BANK; // Prevent other inputs
@@ -847,18 +849,11 @@ export function drawPlayer() {
     const now = Date.now();
     // 4. --- PLAYER ---
     log(Globals.player.gun)
-    // Gun Rendering (Barrels)
+    // Gun Rendering (Barrels). Collected first and drawn below: with the 3D glasses on, every side
+    // goes under every top, or a gun with many barrels (360, geometry) is a muddle of sides.
+    const barrels = [];
     if (Globals.gun && Globals.gun.Bullet && !Globals.gun.Bullet.NoBullets) {
-        // Helper to draw a single barrel at a given angle
-        const drawBarrel = (angle, color = "#555") => {
-            Globals.ctx.save();
-            Globals.ctx.translate(Globals.player.x, Globals.player.y);
-            Globals.ctx.rotate(angle);
-            boxSides(Globals.ctx, 0, -4, Globals.player.size + 10, 8, color, 10);
-            Globals.ctx.fillStyle = color;
-            Globals.ctx.fillRect(0, -4, Globals.player.size + 10, 8); // Extend 10px beyond center
-            Globals.ctx.restore();
-        };
+        const drawBarrel = (angle) => barrels.push(angle);
 
         // 1. Main Barrel (Based on Last Shooting Direction, then Movement)
         let aimAngle = 0;
@@ -909,6 +904,16 @@ export function drawPlayer() {
         }
     }
 
+    const barrel = (angle, draw) => {
+        Globals.ctx.save();
+        Globals.ctx.translate(Globals.player.x, Globals.player.y);
+        Globals.ctx.rotate(angle);
+        draw();
+        Globals.ctx.restore();
+    };
+    const BARREL = "#555";
+    barrels.forEach(a => barrel(a, () => boxSides(Globals.ctx, 0, -4, Globals.player.size + 10, 8, BARREL, 10)));
+
     const isInv = Globals.player.invuln || now < (Globals.player.invulnUntil || 0);
     Globals.ctx.fillStyle = isInv ? (Globals.player.invulColour || 'rgba(255,255,255,0.7)') : (Globals.player.colour || '#5dade2');
 
@@ -919,6 +924,12 @@ export function drawPlayer() {
         else c.arc(x, y, size, 0, Math.PI * 2);
     }, Globals.player.colour || '#5dade2');
 
+    // Barrel tops, then the body on top of them
+    barrels.forEach(a => barrel(a, () => {
+        Globals.ctx.fillStyle = BARREL;
+        Globals.ctx.fillRect(0, -4, Globals.player.size + 10, 8); // Extend 10px beyond center
+    }));
+    Globals.ctx.fillStyle = isInv ? (Globals.player.invulColour || 'rgba(255,255,255,0.7)') : (Globals.player.colour || '#5dade2');
     Globals.ctx.beginPath();
     if (Globals.player.shape === 'square') {
         // Draw Square centered

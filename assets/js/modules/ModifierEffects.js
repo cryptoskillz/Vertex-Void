@@ -105,6 +105,28 @@ export const darkness = () => dark;
 
 // --- Ice: you keep sliding ---
 let ice = null; // { x, y, vx, vy }: where the player was last frame, and how fast they are sliding
+let frost = 0;  // how icy the floor looks, 0 to 1
+
+// An ice room's floor: dark icy blue (the player stays easy to see), with a few pale streaks of shine
+export function drawIce() {
+    if (!frost) return;
+    const ctx = Globals.ctx, w = Globals.canvas.width, h = Globals.canvas.height;
+    ctx.save();
+    ctx.globalAlpha = frost;
+    ctx.fillStyle = '#1d3b4f';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(200, 235, 255, 0.12)';
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 9; i++) { // fixed streaks, so the floor doesn't flicker
+        const x = ((i * 0.37 + 0.11) % 1) * w, y = ((i * 0.61 + 0.23) % 1) * h, len = 40 + (i % 3) * 30;
+        ctx.lineWidth = 3 + (i % 2) * 3;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + len, y - len * 0.6);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
 const GRIP = 0.06;   // how quickly you get going or change direction: lower is more slippery
 const GLIDE = 0.985; // how much of your speed you keep each frame once you let go
 
@@ -227,6 +249,7 @@ export function endModifier() {
     setWave(0);
     dark = 0;
     ice = null;
+    frost = 0;
     gust = 0;
     streaks = [];
     wrapping = false;
@@ -320,6 +343,8 @@ export function updateModifier() {
 
     if (modifier === 'ice' && active) updateIce();
     else ice = null;
+    if (modifier === 'ice' && !room.cleared) frost = Math.min(1, frost + 0.05); // beaten: it melts away
+    else if (frost) frost = Math.max(0, frost - 0.02);
 
     if (modifier === 'wind' && active) gust = Math.min(1, gust + 0.02);
     else if (gust) gust = Math.max(0, gust - 0.02);

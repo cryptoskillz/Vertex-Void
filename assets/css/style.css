@@ -174,6 +174,9 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .hud-sub:empty { display: none; }
 .hud-spent { opacity: 0.45; }
 .hud-spent .hud-val { color: var(--hud-muted); text-shadow: none; }
+/* Beat the speedy timer: it stops and glows green */
+.hud-won { border-color: #2ecc71; box-shadow: 0 0 10px #2ecc7188; }
+.hud-won .hud-val { color: #2ecc71; }
 
 /* A streak going up bumps; a reset shakes red */
 .hud-bump { animation: hud-bump 0.45s ease-out; }

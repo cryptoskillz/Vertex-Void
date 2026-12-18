@@ -8,7 +8,7 @@ import { Globals } from './Globals.js';
 import { on, EVENTS } from './Events.js';
 import { STATES } from './Constants.js';
 import { Save, KEYS, getUnlockedIds } from './Storage.js';
-import { giveMusic } from './Maze.js';
+import { giveMusic, mazeMap } from './Maze.js';
 
 let lines = {};           // events.json
 let queue = [];
@@ -116,8 +116,12 @@ export async function setupNarrator() {
         sayOnce(levelId('intro'), [...keeper(levelLines().intro), { you: levelLines().player?.intro }]);
     });
     on(EVENTS.LEVEL_COMPLETE, () => {
-        if (said.has(levelId('outro'))) return;
+        // The maze's map was only on loan: the Keeper takes it back on the way out
+        const hadMap = mazeMap() === true;
+        if (hadMap) Globals.wrongTurns = 0;
+        if (said.has(levelId('outro')) && !hadMap) return;
         hush(); // the way out cuts off anything still being said
+        if (hadMap) say(lines.mazeMapBack);
         sayOnce(levelId('outro'), keeper(levelLines().outro));
     });
     on(EVENTS.ENEMY_KILLED, () => {

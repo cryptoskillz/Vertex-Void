@@ -70,7 +70,7 @@
     <div id="ui">
         <div id="hud-top" class="hud-row">
             <div id="speedy-timer" class="hud-chip hud-piece" data-piece="speedy" style="--accent:#3498db" title="Clear the room before this runs out">
-                <span class="hud-label">SPEEDY</span><span class="hud-val" id="st-val">00.00</span>
+                <span class="hud-label">SPEEDY</span><span class="hud-val" id="st-val">00.00</span><span class="hud-sub" id="st-best"></span>
             </div>
             <div id="ghost-timer" class="hud-chip hud-piece" data-piece="ghost" style="--accent:#e74c3c" title="Time spent with the ghost">
                 <span class="hud-label">GHOST</span><span class="hud-val" id="gt-val">00.00</span>
@@ -185,6 +185,7 @@
             style="color: #ecf0f1; font-family: monospace; text-align: center; max-width: 400px; line-height: 1.5; margin-bottom: 20px; font-size: 18px;">
             Inventory: <span id="bankInvVal" style="color: #2ecc71;">0</span><br>
             Vault: <span id="bankVaultVal" style="color: #fdcb6e;">0</span><br>
+            Red: <span id="bankRedVal" style="color: #e74c3c;">0</span><br>
             <span id="bankMessage"></span>
         </p>
 
@@ -207,6 +208,9 @@
             <button onclick="bankWithdraw(document.getElementById('bankAmount').value)"
                 style="padding: 10px 20px; font-size: 18px; cursor: pointer; background: #f39c12; color: white; border: 2px solid #fdcb6e; font-family: monospace;">(W)
                 WITHDRAW</button>
+            <button onclick="bankConvert()"
+                style="padding: 10px 20px; font-size: 18px; cursor: pointer; background: #c0392b; color: white; border: 2px solid #e74c3c; font-family: monospace;">(C)
+                10 GREEN → 1 RED</button>
             <button onclick="bankClose()"
                 style="padding: 10px 20px; font-size: 18px; cursor: pointer; background: #666; color: white; border: 2px solid #888; font-family: monospace;">(ESC)
                 CLOSE</button>

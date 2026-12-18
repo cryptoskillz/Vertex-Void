@@ -1,7 +1,7 @@
 import { Globals } from './modules/Globals.js'; // Path relative to index.html? No, relative to main.js?
 // If main.js is in assets/js/, then ./modules/Globals.js is correct.
 import { setupInput } from './modules/Input.js';
-import { initGame, restartGame, newRun, goToWelcome, goContinue, confirmNewGame, cancelNewGame, gameMenu, bankDeposit, bankWithdraw, bankClose } from './modules/Game.js';
+import { initGame, restartGame, newRun, goToWelcome, goContinue, confirmNewGame, cancelNewGame, gameMenu, bankDeposit, bankWithdraw, bankConvert, bankClose } from './modules/Game.js';
 import { SFX } from './modules/Audio.js';
 import { forgetRun } from './modules/Persistence.js';
 import { setupNarrator } from './modules/Narrator.js';
@@ -46,6 +46,7 @@ window.confirmNewGame = confirmNewGame;
 window.cancelNewGame = cancelNewGame;
 window.bankDeposit = bankDeposit;
 window.bankWithdraw = bankWithdraw;
+window.bankConvert = bankConvert;
 window.bankClose = bankClose;
 window.confirmPortalTransition = confirmPortalTransition;
 window.cancelPortalTransition = cancelPortalTransition;

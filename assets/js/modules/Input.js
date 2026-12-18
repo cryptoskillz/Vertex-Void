@@ -95,6 +95,7 @@ export function setupInput(callbacks) {
                 const amt = document.getElementById('bankAmount') ? document.getElementById('bankAmount').value : 0;
                 if (window.bankWithdraw) window.bankWithdraw(amt);
             }
+            if (e.code === 'KeyC' && window.bankConvert) window.bankConvert();
             if (e.code === 'Escape' || e.code === 'Enter') {
                 if (window.bankClose) window.bankClose();
             }

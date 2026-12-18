@@ -10,6 +10,7 @@
 //   speedGoal        - when a room sets no speedGoal (or 0): base + perHp * the room's total enemy hp (ms).
 //                      A gauntlet counts its full set of minions; a rush room adds up all its waves and delays
 import { Globals } from './Globals.js';
+import { Save, KEYS } from './Storage.js';
 import { rushWaves } from './RushWaves.js';
 import { roomModifier } from './RoomModifiers.js';
 
@@ -101,6 +102,20 @@ export function speedGoalFor(room = Globals.roomData) {
     if (!room) return 0;
     if (room.speedGoal > 0) return room.speedGoal; // 0 or unset: worked out from the enemies
     return room._speedGoal || 0;
+}
+
+// Fastest speedy clear of each room (kept between runs, keyed by the room's template)
+const recordKey = (room) => room?.templateId || room?.name || '';
+export const speedyRecord = (room = Globals.roomData) => Save.json(KEYS.SPEEDY_RECORDS, {})[recordKey(room)];
+// Logs a clear time; true when it beats the old record
+export function logSpeedyRecord(ms, room = Globals.roomData) {
+    const key = recordKey(room);
+    if (!key) return false;
+    const all = Save.json(KEYS.SPEEDY_RECORDS, {});
+    if (all[key] !== undefined && all[key] <= ms) return false;
+    all[key] = ms;
+    Save.set(KEYS.SPEEDY_RECORDS, all);
+    return true;
 }
 
 // Health of an enemy type, before it spawns

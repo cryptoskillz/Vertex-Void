@@ -51,3 +51,6 @@ export const DEBUG_FLAGS = {
 };
 
 // Save keys and wipe lists live in Storage.js (KEYS, SESSION_KEYS, HARD_RESET_KEYS).
+
+// What a player can carry when their JSON doesn't say; "+N" upgrades add to these
+export const INVENTORY_DEFAULTS = { maxKeys: 5, maxBombs: 10, maxRedShards: 500, maxGreenShards: 100 };

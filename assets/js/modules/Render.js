@@ -2,7 +2,7 @@
 // Moved out of Game.js unchanged (Dec 2026).
 import { boxSides, drawDoorSides, drawRoomWalls, drawSides } from './Glasses.js';
 import { drawPlayerLine } from './Narrator.js';
-import { drawDark, drawWind } from './ModifierEffects.js';
+import { drawDark, drawIce, drawWind } from './ModifierEffects.js';
 import { wantedPosterShown } from './Trophies.js';
 import { Globals } from './Globals.js';
 import { DOOR_SIZE, DOOR_THICKNESS, DEBUG_FLAGS } from './Constants.js';
@@ -216,6 +216,7 @@ export async function draw() {
     }
 
     drawShake()
+    drawIce() // an ice room's floor
     drawRoomWalls()
     drawDoors()
     drawObstacles() // Walls, crates and pits sit on the floor under everything else

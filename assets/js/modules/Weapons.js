@@ -9,6 +9,10 @@ import { SFX } from './Audio.js';
 import { takeDamage } from './Entities.js';
 import { bulletHitsObstacle } from './Obstacles.js';
 
+// Curve: the gun's "curve" times this is the bend per frame (radians); no bullet bends more than CURVE_MAX
+const CURVE_RATE = 0.2;
+const CURVE_MAX = Math.PI / 2;
+
 // Global Helper for spawning bullets (Player OR Enemy)
 export function spawnBullet(x, y, vx, vy, weaponSource, ownerType = "player", owner = null) {
     const bulletConfig = weaponSource.Bullet || {};
@@ -343,8 +347,13 @@ export function updateBulletsAndShards(aliveEnemies) {
 
         } else if (b.curve) {
             // --- GENERIC CURVE ---
+            // A gentle bend that stops at a quarter turn, so a curving bullet never loops back
+            // round to you, and more range always means it reaches further
+            const turned = b.turned || 0;
+            const step = Math.sign(b.curve) * Math.min(Math.abs(b.curve) * CURVE_RATE, CURVE_MAX - Math.abs(turned));
+            b.turned = turned + step;
             const currentAngle = Math.atan2(b.vy, b.vx);
-            const newAngle = currentAngle + b.curve;
+            const newAngle = currentAngle + step;
             const speed = Math.hypot(b.vx, b.vy);
             b.vx = Math.cos(newAngle) * speed;
             b.vy = Math.sin(newAngle) * speed;

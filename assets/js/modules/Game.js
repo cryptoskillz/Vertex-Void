@@ -1,6 +1,6 @@
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
-import { STATES, DEBUG_FLAGS, JSON_PATHS } from './Constants.js';
+import { STATES, DEBUG_FLAGS, JSON_PATHS, INVENTORY_DEFAULTS } from './Constants.js';
 import { log, deepMerge, triggerSpeech, spawnFloatingText } from './Utils.js';
 import { SFX, introMusic, unlockAudio, fadeIn, fadeOut } from './Audio.js';
 import { handleGlobalInputs } from './Input.js';
@@ -1198,7 +1198,8 @@ export async function startGame(keepState = false) {
                 } else if (typeof u.value === 'string' && (u.value.toLowerCase() === 'true' || u.value.toLowerCase() === 'false')) {
                     current[last] = u.value.toLowerCase() === 'true';
                 } else {
-                    current[last] = (parseFloat(current[last]) || 0) + (parseFloat(u.value) || 1);
+                    const base = current[last] ?? (parts[0] === 'inventory' ? INVENTORY_DEFAULTS[last] : undefined);
+                    current[last] = (parseFloat(base) || 0) + (parseFloat(u.value) || 1);
                 }
 
                 // Special linking syncs

@@ -1844,7 +1844,7 @@ export function drawEnemies() {
 
 
         // DRAWING SHAPE
-        const size = en.size + sizeMod;
+        const size = Math.max(1, en.size + sizeMod); // (a tiny enemy pulsing must not go below nothing)
         const currentY = en.y + bounceY;
 
         // 3D Effect (Extrusion)

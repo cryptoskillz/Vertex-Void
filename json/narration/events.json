@@ -90,6 +90,11 @@
             "keeper": "still lost? here. a map. try not to walk in circles."
         }
     ],
+    "mazeMapBack": [
+        {
+            "keeper": "out already? i'll take that map back."
+        }
+    ],
     "gift:key": [
         {
             "keeper": "locked in? a gift. for you."

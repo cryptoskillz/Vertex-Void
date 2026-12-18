@@ -17,6 +17,7 @@ export const KEYS = {
     STATS: 'rogue_stats',
     NUMBER_OF_RUNS: 'numberOfRuns',
     BEST_RUN_TIME: 'bestRunTime',
+    SPEEDY_RECORDS: 'vv_speedy_records', // fastest clear of each room, in ms
     UNLOCKED_IDS: 'game_unlocked_ids',
     UNLOCKS: 'game_unlocks',
     UPGRADES: 'game_upgrades',
@@ -57,7 +58,7 @@ export const HARD_RESET_KEYS = [
     KEYS.LOADOUT, KEYS.LOADOUT_CHECKPOINT,
     KEYS.PLAYER_STATE, KEYS.TRANSITION, KEYS.CURRENT_LEVEL,
     KEYS.PERMANENCE, KEYS.NARRATOR_SAID,
-    KEYS.STATS, KEYS.UNLOCKED_IDS, KEYS.UNLOCKS, KEYS.CURRENCY_RED, KEYS.HUD_SEEN,
+    KEYS.STATS, KEYS.SPEEDY_RECORDS, KEYS.UNLOCKED_IDS, KEYS.UNLOCKS, KEYS.CURRENCY_RED, KEYS.HUD_SEEN,
     'current_gun', 'current_bomb', 'current_gun_config', 'current_bomb_config',
     'base_gun', 'base_bomb', 'base_gun_config', 'base_bomb_config',
 ];

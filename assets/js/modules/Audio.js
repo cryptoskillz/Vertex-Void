@@ -100,6 +100,10 @@ export const SFX = {
         playTone(520, 'triangle', 0.1, vol);
         setTimeout(() => playTone(780, 'triangle', 0.18, vol), 110);
     },
+    // Beat the speedy timer: a quick run up the scale
+    speedy: (vol = 0.15) => {
+        [660, 880, 1100, 1320].forEach((f, i) => setTimeout(() => playTone(f, 'square', 0.08, vol), i * 60));
+    },
     ghost: (vol = 0.3) => {
         if (!Globals.audioCtx || Globals.sfxMuted) return;
         const osc = Globals.audioCtx.createOscillator();
