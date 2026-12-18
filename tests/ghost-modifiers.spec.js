@@ -34,15 +34,10 @@ test('when the ghost turns up she can bring a twist, it shows its banner, and it
     await page.waitForTimeout(500);
     await page.evaluate(async () => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
-        const normal = c => {
-            const d = Globals.levelMap[c].roomData;
-            return !d.isBoss && !d.isSecret && !d.rush && (d.enemies || []).length > 0 && !['shop', 'start', 'trophy', 'home', 'matrix'].includes(d.type) && !['trophy', 'home', 'matrix'].includes(d._type);
-        };
-        const coord = Object.keys(Globals.levelMap).find(c => c !== '0,0' && normal(c));
-        const [x, y] = coord.split(',').map(Number);
-        Object.assign(Globals.levelMap[coord], { cleared: true, savedEnemies: null, haunted: false });
-        const room = Globals.levelMap[coord].roomData;
-        Object.assign(room, { cleared: true, enemies: [], modifier: undefined, ghostModifier: undefined, type: 'normal', _type: undefined });
+        // A room of our own, so the test never depends on what the level happened to generate
+        const [x, y] = [97, 97], coord = `${x},${y}`;
+        const room = { name: 'Ghost twist test', type: 'normal', hardness: 5, doors: {}, obstacles: [], width: 800, height: 600, cleared: true, enemies: [] };
+        Globals.levelMap[coord] = { roomData: room, cleared: true, savedEnemies: null, haunted: false };
         Globals.roomData = room;
         Globals.enemies = [];
         Globals.ghostSpawned = false;
