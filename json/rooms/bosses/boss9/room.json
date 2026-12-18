@@ -136,5 +136,28 @@
                 }
             ]
         ]
+    },
+    "finale": {
+        "taunts": [
+            "all of them. again. aren't you clever.",
+            "look at their faces? you didn't, did you.",
+            "you never did know when to stop.",
+            "they forgave you. i'm not them.",
+            "is this what you wanted, love?",
+            "you'll want the switch. you always want the switch."
+        ],
+        "flee": "no. not that door. not yet!",
+        "keeper": [
+            "she ran.",
+            "a ghost, afraid of a door. now that is new.",
+            "i know every door in this place. i don't know that one. or i have forgotten it. which would be worse?",
+            "i wonder where she would go, if she went through.",
+            "THWACK! don't go looking. there are lions, and tigers, and bears there."
+        ],
+        "switch": {
+            "x": 640,
+            "y": 560,
+            "size": 32
+        }
     }
 }

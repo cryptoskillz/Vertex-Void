@@ -107,6 +107,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [x] Without the ghost timer unlocked, the Keeper asks "how long has it been?" when the ghost turns up.
 
 ## Phase 3: Ghost & secret ending
+- [x] End of the boss rush: the ghost mocks you until you hit the switch (stand on it or shoot it). The portal opens, she runs from it ("not that door. not yet!"), and the Keeper wonders aloud where she would go if she went through. The first clue to the secret ending (boss rush room JSON `finale`, `RushFinale.js`).
 - [ ] Ghost trap: buy it (10k red shards) → catch the ghost (5 seconds) → push it to the Level 10 portal → release it → second portal to the Ghost Realm. Trap timer upgrade. (The item data exists; the behaviour doesn't.)
 - [ ] Alternative: kill the ghost → equip the ghost gun → trophy room → portal to the Ghost Realm.
 - [ ] Ghost Realm level: everyone you killed; the reveal.

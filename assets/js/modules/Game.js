@@ -12,6 +12,7 @@ import { resolveLoadout, applyLoadout, saveLoadout, forgetRun, startingIds, gunI
 import { spawnEnemies, updateEnemies, updateBulletsAndShards, spawnRoomRewards, updateBombDropping, updateMovementAndDoors, updateItems, updateRemoteDetonation, updateBombInteraction, updateUse, checkRemoteExplosions, updateBombsPhysics, updateShooting, updateShield, updatePortal, updateGhost } from './Entities.js';
 import { spawnChests, updateChests } from './Chests.js';
 import { updateRoomFeatures } from './RoomFeatures.js';
+import { updateFinale } from './RushFinale.js';
 import { spawnSwitches, updateSwitches, onUpgradeSwitch } from './Switches.js';
 import { draw } from './Render.js';
 import * as Curtain from './Curtain.js';
@@ -1423,6 +1424,7 @@ export function update() {
     updateEnemies(); // Enemy movement + player collision handled inside
     updateObstacles(); // Pits, and push anything stuck in a wall back out
     updateRoomFeatures(); // Item stands, the sacrifice altar
+    updateFinale(); // The end of the boss rush: the ghost, the switch, the portal
     updateModifier(); // The room's twist, if it has one
 
     // Update Run Timer

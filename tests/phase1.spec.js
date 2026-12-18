@@ -183,7 +183,10 @@ test('boss rush: every boss in turn, and only the last one sets off the curse', 
         await expect.poll(async () => (await live()).includes(seen[i])).toBe(false);
     }
     expect(seen).toEqual(['boss2', 'boss3', 'boss4', 'boss5', 'boss6', 'boss8']);
-    await expect.poll(() => page.evaluate(() => [T.Globals.bossKilled, T.Globals.portal.active, T.Globals.roomData.nextLevel])).toEqual([true, true, 'json/levels/10.json']);
+    // The ghost comes to mock you, and the portal waits for the switch (RushFinale.js)
+    await expect.poll(() => page.evaluate(() => [T.Globals.bossKilled, T.Globals.portal.active, T.Globals.roomData._finale?.stage, T.Globals.roomData.nextLevel]), { timeout: 8000 }).toEqual([true, false, 'taunt', 'json/levels/10.json']);
+    await page.evaluate(() => { const s = T.Globals.roomData._finale.switch; Object.assign(T.Globals.player, { x: s.x, y: s.y }); });
+    await expect.poll(() => page.evaluate(() => T.Globals.portal.active)).toBe(true);
     expect(errors).toEqual([]);
 });
 

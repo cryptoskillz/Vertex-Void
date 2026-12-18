@@ -20,6 +20,7 @@ import { isChase, chaseSpeed } from './Chase.js';
 import { assemble, updateTransformers } from './Transformer.js';
 import { toughen } from './Permanence.js';
 import { updateBosses, isHolding, isStunned, familyLeft } from './Bosses.js';
+import { holdsPortal } from './RushFinale.js';
 
 // Functions will be appended below
 
@@ -1341,7 +1342,7 @@ export function updateEnemies() {
 
     const isMatrixRoom = Globals.roomData._type === 'matrix' || Globals.roomData.name === "Guns Lots of Guns";
 
-    if (Globals.roomData.isBoss && activeThreats.length === 0 && !rushPending(Globals.roomData) && !Globals.portal.active && !isMatrixRoom) {
+    if (Globals.roomData.isBoss && activeThreats.length === 0 && !rushPending(Globals.roomData) && !Globals.portal.active && !isMatrixRoom && !holdsPortal(Globals.roomData)) {
         Globals.portal.active = true;
         Globals.portal.scrapping = false; // Reset flags
         Globals.portal.finished = false;
