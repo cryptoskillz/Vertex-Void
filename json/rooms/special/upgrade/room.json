@@ -413,6 +413,25 @@
             "x": 240,
             "y": 350,
             "action": "upgrade"
+        },
+        "switch 21": {
+            "name": "Can't Be Confused",
+            "shard": "red",
+            "colour": "#fd79a8",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 3000,
+            "amountSpent": 0,
+            "maxAllowed": 1,
+            "item": null,
+            "modify": {
+                "type": "perk",
+                "attr": "unconfused",
+                "amount": 1
+            },
+            "x": 400,
+            "y": 470,
+            "action": "upgrade"
         }
     },
     "chests": {},

@@ -8,6 +8,7 @@
 //   shopDiscount - shard prices on chests and shop items 10% lower a level
 //   lucky        - rarer room rewards: uncommon and up drop 25% more often a level
 //   magnet       - shards fly to you from further away
+//   unconfused   - "Can't Be Confused": backwards rooms don't reverse your controls
 import { Globals } from './Globals.js';
 import { getUpgrades } from './Storage.js';
 

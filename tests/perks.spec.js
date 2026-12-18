@@ -1,4 +1,4 @@
-// Upgrade room perks: Starting Gun/Bomb, More Red/Green Shards, Second Chance, Shop Discount, Lucky, Magnet
+// Upgrade room perks: Starting Gun/Bomb, More Red/Green Shards, Second Chance, Shop Discount, Lucky, Magnet, Can't Be Confused
 const { test, expect } = require('@playwright/test');
 const { openGame, playLevel } = require('./helpers');
 
@@ -105,7 +105,7 @@ test('buying a perk in the upgrade room levels it up, up to its max', async ({ p
         return { levels, names: Globals.switches.filter(x => x.modify?.type === 'perk').map(x => x.name) };
     });
     expect(r.levels).toEqual([1, 2, 3, 3]);
-    expect(r.names.sort()).toEqual(['Lucky', 'Magnet', 'More Green Shards', 'More Red Shards', 'Second Chance', 'Shop Discount', 'Starting Bomb', 'Starting Gun']);
+    expect(r.names.sort()).toEqual(["Can't Be Confused", 'Lucky', 'Magnet', 'More Green Shards', 'More Red Shards', 'Second Chance', 'Shop Discount', 'Starting Bomb', 'Starting Gun']);
 });
 
 test('upgrade switches stay clear of the portal in the middle of the room', async ({ page }) => {
@@ -177,4 +177,23 @@ test('shop discount, lucky and magnet', async ({ page }) => {
         return Globals.groundItems.includes(s);
     });
     expect(got).toBe(false);
+});
+
+test("can't be confused keeps the controls the right way round in a backwards room", async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    const up = () => page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const R = await import('/assets/js/modules/RoomModifiers.js');
+        Globals.gameState = -1;
+        Globals.roomData = { ...Globals.roomData, type: 'normal', _type: 'normal', modifier: 'backwards', isBoss: false, isSecret: false };
+        Globals.keys = { KeyW: true };
+        const r = { up: R.moveKey('KeyW'), down: R.moveKey('KeyS') };
+        Globals.keys = {};
+        return r;
+    });
+    await setPerks(page, {});
+    expect(await up()).toEqual({ up: false, down: true }); // reversed
+    await setPerks(page, { unconfused: 1 });
+    expect(await up()).toEqual({ up: true, down: false });
 });
