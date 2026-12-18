@@ -78,6 +78,7 @@ window.showCredits = function () {
     // Reset State
     playedStartupSound = false;
     playedMusic = false;
+    window.cracktroMusicStarted = false;
     playedExitSound = false;
     logoFinishTime = -1;
     time = 0;
@@ -279,70 +280,7 @@ window.drawCredits = function () {
     }
 
     if (drawCube) {
-        // Rotate cube (Slower)
-        const rotX = time * 0.2;
-        const rotY = time * 0.3;
-        const scale = cubeScale; // Use dynamic scale
-
-        // Project vertices
-        const projected = cubeVertices.map(v => {
-            // Rotate
-            let x = v.x, y = v.y, z = v.z;
-
-            // Jelly Distortion (Sine wave on Y affects X/Z)
-            const jelly = Math.sin(time * 4 + y * 2) * 0.2;
-            x += jelly;
-            z += jelly;
-
-            // Rotation X
-            let y2 = y * Math.cos(rotX) - z * Math.sin(rotX);
-            let z2 = y * Math.sin(rotX) + z * Math.cos(rotX);
-            y = y2; z = z2;
-
-            // Rotation Y
-            let x2 = x * Math.cos(rotY) - z * Math.sin(rotY);
-            z2 = x * Math.sin(rotY) + z * Math.cos(rotY);
-            x = x2; z = z2;
-
-            // Perspective Project
-            const fov = 400;
-            const pz = z * scale + 500; // Push back
-            const px = (x * scale * fov) / pz + cx;
-            const py = (y * scale * fov) / pz + cy;
-
-            return { x: px, y: py, z: pz };
-        });
-
-        // Draw Faces
-        // Sort faces by Z (Painter's algorithm - simpler than full z-buffer)
-        // Calc avg Z for each face
-        const sortedFaces = cubeFaces.map((indices, i) => {
-            const avgZ = indices.reduce((sum, idx) => sum + projected[idx].z, 0) / 4;
-            return { indices, avgZ, id: i };
-        }).sort((a, b) => b.avgZ - a.avgZ);
-
-        ctx.lineWidth = 3;
-        ctx.lineJoin = "round";
-
-        sortedFaces.forEach(face => {
-            ctx.beginPath();
-            const pts = face.indices.map(i => projected[i]);
-            ctx.moveTo(pts[0].x, pts[0].y);
-            ctx.lineTo(pts[1].x, pts[1].y);
-            ctx.lineTo(pts[2].x, pts[2].y);
-            ctx.lineTo(pts[3].x, pts[3].y);
-            ctx.closePath();
-
-            // Face style
-            // Solid Green (Melon style)
-            // Light variance for shading based on Index (fake lighting)
-            const light = 50 + (face.id % 3) * 20;
-            ctx.fillStyle = `rgb(50, ${180 + light}, 50)`; // Solid Opaque Green variations
-
-            ctx.fill();
-            ctx.strokeStyle = "rgba(200, 255, 200, 0.9)";
-            ctx.stroke();
-        });
+        drawJellyCube(ctx, cx, cy, cubeScale);
 
         // QR Code (Orbiting) - Group with Cube
         if (creditQrImg && creditQrImg.complete && creditQrImg.naturalWidth > 0 && cubeScale > 5) {
@@ -401,6 +339,7 @@ window.drawCredits = function () {
         // TRIGGER MUSIC HERE
         if (!playedMusic) {
             playedMusic = true;
+            window.cracktroMusicStarted = true; // (a click before now mustn't start it early, at full volume)
             if (cracktroAudio) {
                 cracktroAudio.volume = 0; // Start Silent
                 cracktroAudio.play().then(() => {
@@ -802,3 +741,102 @@ window.drawCredits = function () {
 
     ctx.restore();
 };
+
+// --- The jelly cube: each face is a grid of small tiles, so the sides can bend as it wobbles ---
+// It squashes and stretches like it's bouncing, twists about its middle, and the wobble runs up it
+// a little behind, the way a jelly does. Lit from the top left, in Melon green.
+const JELLY_N = 7; // tiles along each edge of a face
+const CUBE_FACES = [ // a corner, then the two directions across the face (on a cube from -1 to 1)
+    { o: [-1, -1, -1], u: [2, 0, 0], v: [0, 2, 0] }, // front
+    { o: [1, -1, -1], u: [0, 0, 2], v: [0, 2, 0] },  // right
+    { o: [1, -1, 1], u: [-2, 0, 0], v: [0, 2, 0] },  // back
+    { o: [-1, -1, 1], u: [0, 0, -2], v: [0, 2, 0] }, // left
+    { o: [-1, -1, 1], u: [2, 0, 0], v: [0, 0, -2] }, // top
+    { o: [-1, 1, -1], u: [2, 0, 0], v: [0, 0, 2] },  // bottom
+];
+
+function jellyPoint(x, y, z, t) {
+    const bounce = Math.sin(t * 2.2);
+    // Squash and stretch, keeping its volume about the same
+    y *= 1 + bounce * 0.22;
+    const side = 1 - bounce * 0.11;
+    x *= side; z *= side;
+    // A twist that grows towards the top and bottom, a beat behind the bounce
+    const twist = Math.sin(t * 2.2 - 0.9) * 0.35 * y;
+    const c = Math.cos(twist), s = Math.sin(twist);
+    [x, z] = [x * c - z * s, x * s + z * c];
+    // The wobble runs up through it
+    x += Math.sin(t * 3.1 + y * 2.4) * 0.16;
+    z += Math.cos(t * 2.7 + y * 2.1) * 0.16;
+    // Soft corners: it bulges a little where the sides meet
+    const r = Math.hypot(x, y, z) || 1, round = 1 + (1.55 / r - 1) * 0.12;
+    return [x * round, y * round, z * round];
+}
+
+function drawJellyCube(ctx, cx, cy, scale) {
+    const t = time, rotX = t * 0.2, rotY = t * 0.3, fov = 400;
+    const cX = Math.cos(rotX), sX = Math.sin(rotX), cY = Math.cos(rotY), sY = Math.sin(rotY);
+    const turn = ([x, y, z]) => {
+        [y, z] = [y * cX - z * sX, y * sX + z * cX];
+        [x, z] = [x * cY - z * sY, x * sY + z * cY];
+        return [x, y, z];
+    };
+    const project = ([x, y, z]) => { const pz = z * scale + 500; return { x: (x * scale * fov) / pz + cx, y: (y * scale * fov) / pz + cy, z: pz }; };
+    const light = [-0.45, -0.65, -0.6]; // towards the viewer, from the top left
+    const tiles = [], edges = [];
+    CUBE_FACES.forEach(f => {
+        // Every point of this face's grid, bent and turned
+        const grid = [];
+        for (let i = 0; i <= JELLY_N; i++) {
+            grid.push([]);
+            for (let j = 0; j <= JELLY_N; j++) {
+                const a = i / JELLY_N, b = j / JELLY_N;
+                const p = turn(jellyPoint(f.o[0] + f.u[0] * a + f.v[0] * b, f.o[1] + f.u[1] * a + f.v[1] * b, f.o[2] + f.u[2] * a + f.v[2] * b, t));
+                grid[i].push({ w: p, s: project(p) });
+            }
+        }
+        let facing = 0;
+        for (let i = 0; i < JELLY_N; i++) for (let j = 0; j < JELLY_N; j++) {
+            const q = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]];
+            // Which way the tile faces, from its screen corners (a back tile is never seen)
+            const area = (q[1].s.x - q[0].s.x) * (q[3].s.y - q[0].s.y) - (q[1].s.y - q[0].s.y) * (q[3].s.x - q[0].s.x);
+            if (area <= 0) continue;
+            facing++;
+            const e1 = q[1].w.map((v, k) => v - q[0].w[k]), e2 = q[3].w.map((v, k) => v - q[0].w[k]);
+            const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+            const len = Math.hypot(...n) || 1;
+            const lit = Math.max(0, -(n[0] * light[0] + n[1] * light[1] + n[2] * light[2]) / len / Math.hypot(...light));
+            tiles.push({ pts: q.map(p => p.s), z: q.reduce((sum, p) => sum + p.s.z, 0) / 4, lit });
+        }
+        if (facing) { // its outline, drawn over the tiles
+            const ring = [];
+            for (let i = 0; i <= JELLY_N; i++) ring.push(grid[i][0].s);
+            for (let j = 1; j <= JELLY_N; j++) ring.push(grid[JELLY_N][j].s);
+            for (let i = JELLY_N - 1; i >= 0; i--) ring.push(grid[i][JELLY_N].s);
+            for (let j = JELLY_N - 1; j > 0; j--) ring.push(grid[0][j].s);
+            edges.push(ring);
+        }
+    });
+    tiles.sort((a, b) => b.z - a.z);
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 1;
+    tiles.forEach(tile => {
+        const g = Math.round(120 + tile.lit * 135), rb = Math.round(25 + tile.lit * 70);
+        ctx.fillStyle = ctx.strokeStyle = `rgb(${rb}, ${g}, ${rb})`;
+        ctx.beginPath();
+        tile.pts.forEach((p, k) => k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke(); // (no hairline gaps between tiles)
+    });
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(200, 255, 200, 0.9)';
+    edges.forEach(ring => {
+        ctx.beginPath();
+        ring.forEach((p, k) => k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+        ctx.closePath();
+        ctx.stroke();
+    });
+    ctx.restore();
+}
