@@ -293,6 +293,9 @@ export function checkRemoteExplosions() {
     });
 }
 
+const MAX_BOMB_FRICTION = 0.98;
+const MAX_BOMB_SPEED = 50; // above the 45 kick, so normal kicks are unchanged
+
 export function updateBombsPhysics() {
     Globals.bombs.forEach(b => {
         if (b.exploding) return; // Don't move exploding bombs
@@ -313,10 +316,17 @@ export function updateBombsPhysics() {
             b.x += b.vx;
             b.y += b.vy;
 
-            // Friction
-            const friction = b.physics?.friction ?? 0.9;
+            // Friction: below 1 or the bomb speeds up every frame (ghost bomb had 1.5 and zoomed off)
+            const friction = Math.min(Math.max(b.physics?.friction ?? 0.9, 0), MAX_BOMB_FRICTION);
             b.vx *= friction;
             b.vy *= friction;
+
+            // Speed cap, so a bomb never skips across the room in one frame
+            const speed = Math.hypot(b.vx, b.vy);
+            if (speed > MAX_BOMB_SPEED) {
+                b.vx *= MAX_BOMB_SPEED / speed;
+                b.vy *= MAX_BOMB_SPEED / speed;
+            }
 
             // Stop if too slow
             if (Math.abs(b.vx) < 0.1) b.vx = 0;
