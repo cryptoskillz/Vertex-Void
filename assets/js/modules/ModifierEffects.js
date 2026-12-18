@@ -5,12 +5,14 @@ import { freeSpot, isBlocked, isBoxy } from './Obstacles.js';
 import { speedGoalFor } from './Rewards.js';
 import { setWave, waveAmount } from './Wave.js';
 import { MODIFIERS, modifierDoes, roomModifier } from './RoomModifiers.js';
+import { perkLevel } from './Perks.js';
 
 let room = null;      // the room the state below belongs to
 let banner = null;    // waiting to be shown
 let played = 0;       // ms played in it since the freeze ended (pausing doesn't count)
 let lastFrame = 0;
 let squeezed = false; // the walls are in because of a squeeze room, not the ghost
+let shown = null;      // the modifier last seen in this room (the ghost can bring one in part way through)
 
 const SQUEEZE_MIN = 120; // the player dies when the space left is this narrow
 
@@ -78,6 +80,7 @@ export function endModifier() {
     if (squeezed) Globals.roomShrinkSize = 0;
     squeezed = false;
     room = null;
+    shown = null;
 }
 
 function updateSqueeze() {
@@ -119,14 +122,22 @@ export function updateModifier() {
         played = 0;
         // Cleared rooms are back to normal, except that the controls stay reversed
         banner = modifier && (modifier === 'backwards' || !room.cleared) ? MODIFIERS[modifier].banner : null;
+        if (modifier === 'backwards' && perkLevel('unconfused')) banner = "CAN'T BE CONFUSED"; // the upgrade
+        shown = modifier;
     }
+    // The ghost brought a twist in with her
+    if (modifier !== shown) {
+        if (modifier && modifier === room.ghostModifier) { banner = MODIFIERS[modifier].banner; played = 0; }
+        shown = modifier;
+    }
+    const ghostTwist = !!modifier && modifier === room.ghostModifier;
     // Wait for any other banner (a key bonus) to finish
     if (banner && Globals.elements.perfect?.style.display !== 'block') {
         showBanner(banner);
         banner = null;
     }
 
-    const active = !room.cleared && now >= (Globals.roomFreezeUntil || 0);
+    const active = (!room.cleared || ghostTwist) && now >= (Globals.roomFreezeUntil || 0);
     if (active) played += Math.max(0, Math.min(100, now - lastFrame));
     lastFrame = now;
 

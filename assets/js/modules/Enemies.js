@@ -15,6 +15,7 @@ import { inTrophyRoom, trophyCollection, layoutTrophyGrid, maxKillsFor, wantedPo
 import { isBlocked as obstacleBlocks, avoidance as obstacleAvoidance, isBoxy, relocateOutOfObstacles } from './Obstacles.js';
 import { rushWaves, rushPending } from './RushWaves.js';
 import { isSqueezing } from './ModifierEffects.js';
+import { rollGhostModifier } from './RoomModifiers.js';
 import { isChase, chaseSpeed } from './Chase.js';
 import { assemble, updateTransformers } from './Transformer.js';
 import { toughen } from './Permanence.js';
@@ -1408,6 +1409,7 @@ export function updateGhost() {
         const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`;
         if (Globals.levelMap[currentCoord] && !isChase()) {
             Globals.levelMap[currentCoord].haunted = true;
+            rollGhostModifier(Globals.roomData); // now and then she brings a twist (a haunted room keeps it)
         }
 
         // Spawn Ghost
