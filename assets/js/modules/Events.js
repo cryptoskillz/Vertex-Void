@@ -4,6 +4,7 @@
 // A failing listener is logged and never breaks the game loop.
 
 export const EVENTS = {
+    NEW_RUN: 'newRun',                // {}                      a fresh run (N, or back to the menu), not a restart
     RUN_STARTED: 'runStarted',        // { level }               startGame finished, play begins
     ROOM_ENTERED: 'roomEntered',      // { x, y, room, firstVisit }
     ROOM_CLEARED: 'roomCleared',      // { x, y, room }

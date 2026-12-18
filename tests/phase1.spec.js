@@ -350,6 +350,24 @@ test('the narrator speaks at the start and end of a level, and you answer', asyn
     expect(errors).toEqual([]);
 });
 
+test('a level intro plays once a run: a restart is quiet, a new run hears it again', async ({ page }) => {
+    const errors = await openGame(page);
+    const voice = page.locator('#narrator');
+    const hush = () => page.evaluate(async () => (await import('/assets/js/modules/Narrator.js')).hush());
+    await expect(voice).toBeVisible({ timeout: 10000 }); // Level 0's intro has begun
+    await hush();
+    await playLevel(page, 7);
+    await expect(voice).toHaveText("she's awake.", { timeout: 10000 });
+    await hush();
+    await playLevel(page, 7); // same run, again
+    await page.waitForTimeout(1500);
+    await expect(voice).toBeHidden();
+    await page.evaluate(async () => { const { emit, EVENTS } = await import('/assets/js/modules/Events.js'); emit(EVENTS.NEW_RUN, {}); });
+    await playLevel(page, 7);
+    await expect(voice).toHaveText("she's awake.", { timeout: 10000 });
+    expect(errors).toEqual([]);
+});
+
 test('the Keeper answers you back, THWACKs before advice, and talks about the boss', async ({ page }) => {
     const errors = await openGame(page);
     const voice = page.locator('#narrator');

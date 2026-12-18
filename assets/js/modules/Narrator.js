@@ -186,6 +186,8 @@ export async function setupNarrator() {
         if (firstVisit && ++quietRooms >= 10) sayOnce('pacifistHint');
     });
     on(EVENTS.GAME_WON, () => said.clear());
+    // A fresh run hears each level's lines again (a restart after dying doesn't: you get "not yet." instead)
+    on(EVENTS.NEW_RUN, () => [...said].filter(id => id.includes(':')).forEach(id => said.delete(id)));
 
     try {
         lines = await (await fetch('json/narration/events.json')).json();

@@ -2,7 +2,7 @@
 const { test, expect } = require('@playwright/test');
 const { openGame, loadLevel, playLevel } = require('./helpers');
 
-const POOL = { 8: ['apprentice', 'hopper'], 10: ['double', 'prickles'] };
+const POOL = { 8: ['apprentice', 'hopper'], 10: ['double', 'mrbrood', 'prickles'] };
 
 for (const level of [5, 8, 10]) test(`Level ${level}: ${POOL[level] ? 'one mini boss room, both bosses turn up, and the same seed gives the same one' : 'no mini boss'}`, async ({ page }) => {
     await openGame(page);
@@ -31,7 +31,7 @@ for (const level of [5, 8, 10]) test(`Level ${level}: ${POOL[level] ? 'one mini 
     expect(r.same).toBe(true);
 });
 
-for (const [level, id] of [[8, 'apprentice'], [8, 'hopper'], [10, 'double'], [10, 'prickles']]) test(`${id}: locks you in, attacks, and beating it pays out without the curse or a portal`, async ({ page }) => {
+for (const [level, id] of [[8, 'apprentice'], [8, 'hopper'], [10, 'double'], [10, 'prickles'], [10, 'mrbrood']]) test(`${id}: locks you in, attacks, and beating it pays out without the curse or a portal`, async ({ page }) => {
     test.setTimeout(60000);
     const errors = await openGame(page);
     await playLevel(page, level);
@@ -54,7 +54,7 @@ for (const [level, id] of [[8, 'apprentice'], [8, 'hopper'], [10, 'double'], [10
     }, id);
     await page.waitForFunction(() => mini().length === 1 && !mini()[0].frozen && Date.now() > (G.roomFreezeUntil || 0));
     expect(await page.evaluate(() => R.isRoomLocked())).toBe(true);
-    const move = { apprentice: 'bigGun', hopper: 'leap', double: 'charge', prickles: 'ring' }[id];
+    const move = { apprentice: 'bigGun', hopper: 'leap', double: 'charge', prickles: 'ring', mrbrood: 'charge' }[id];
     await page.waitForFunction(m => seen.has(m), move, { timeout: 8000 });
     expect(await page.evaluate(() => G.enemies.filter(e => e.partOf && !e.isDead).length)).toBe({ apprentice: 1, prickles: 5 }[id] || 0);
     if (id === 'double') {

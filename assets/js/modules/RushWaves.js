@@ -2,7 +2,8 @@
 //   "rush": { "delay": 1500, "waves": 3 }            - the room's own enemies 3 times, with one more
 //                                                      enemy each wave (never more than double)
 //   "rush": { "delay": 1500, "waves": [[...], ...] }  - exactly these waves; each is a list in the same
-//                                                      format as "enemies" (gauntlets and bosses too)
+//                                                      format as "enemies" (gauntlets and bosses too).
+//                                                      An entry with "chance": 0.15 only turns up that often
 // A wave is over when everything in it is dead, including anything a gauntlet made.
 // Only reads room data, so the room editor can use this file too. The spawning is in Enemies.js.
 const copy = v => JSON.parse(JSON.stringify(v));
