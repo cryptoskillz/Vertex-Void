@@ -38,7 +38,7 @@ function spawnGhost(room) {
     const name = inst.displayName || 'Miss. Player';
     Object.assign(inst, {
         maxHp: inst.hp, finale: true, cycle: room.finale.ghostCycle || CYCLE_MS,
-        ownLines: true, noShrink: true, // only her taunts, and the walls stay put (the switch is in a corner)
+        ownLines: true, // only her taunts
         lore: { displayName: name, fullName: name, nickname: 'The Departed', title: name },
         // In from the far side of the room
         x: p.x > W / 2 ? 80 : W - 80, y: p.y > H / 2 ? 120 : H - 120,
@@ -95,6 +95,15 @@ function flee(f, room, now) {
     openPortal();
 }
 
+// As her walls close in, they push the switch in ahead of them, so it is never lost in the dark
+function pushIn(s) {
+    const W = Globals.canvas.width, H = Globals.canvas.height, gap = Globals.roomShrinkSize || 0;
+    s.home = s.home || { x: s.x, y: s.y };
+    const keep = (v, max) => { const lo = gap + s.size; return lo >= max / 2 ? max / 2 : Math.max(lo, Math.min(max - lo, v)); };
+    s.x = keep(s.home.x, W);
+    s.y = keep(s.home.y, H);
+}
+
 // Each frame
 export function updateFinale(now = Date.now()) {
     const room = Globals.roomData;
@@ -116,6 +125,7 @@ export function updateFinale(now = Date.now()) {
             SFX.roomUnlock?.();
         }
         if (s) Object.assign(s, f.armed ? { hold: 'armed', locked: false } : { hold: 'down', locked: true });
+        if (s) pushIn(s);
         if (f.armed && hitSwitch(s || { x: W / 2, y: Globals.canvas.height * 0.78, size: 32 })) flee(f, room, now);
         return;
     }
