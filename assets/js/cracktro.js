@@ -888,16 +888,18 @@ function drawCrystalCube(ctx, cx, cy, scale) {
     ctx.lineWidth = 1;
     faces.forEach(f => {
         poly(f, [[0, 0], [1, 0], [1, 1], [0, 1]], SAND); // the whole face first, so no gap can ever show through
-        if (f.id % 2 === 0) {
-            // Stripes that roll across the face, some one way and some the other
-            const dir = f.id % 4 ? -1 : 1, off = (((t * 0.18 * dir) % (2 / 3)) + 2 / 3) % (2 / 3);
-            for (let k = -1; k < 4; k++) { // (enough stripes to cover the face wherever they have rolled to)
+        if (f.id < 4) {
+            // The four sides have stripes, each rolling its own way: right, down, left, up
+            const [dir, across] = [[1, false], [1, true], [-1, false], [-1, true]][f.id];
+            const off = (((t * 0.18 * dir) % (2 / 3)) + 2 / 3) % (2 / 3);
+            for (let k = -1; k < 4; k++) {
                 const a0 = Math.max(0, off + k / 3 - 1 / 3), a1 = Math.min(1, off + k / 3);
-                if (a1 > a0) poly(f, [[a0, 0], [a1, 0], [a1, 1], [a0, 1]], (k + 3) % 2 ? SAND : MINT);
+                if (a1 <= a0) continue;
+                poly(f, across ? [[0, a0], [1, a0], [1, a1], [0, a1]] : [[a0, 0], [a1, 0], [a1, 1], [a0, 1]], (k + 3) % 2 ? SAND : MINT);
             }
         } else {
-            // A pinwheel of eight blades that spins
-            const spin = t * 0.5 * (f.id % 4 === 1 ? 1 : -1);
+            // The top and bottom are pinwheels, spinning opposite ways
+            const spin = t * 0.5 * (f.id === 4 ? 1 : -1);
             for (let i = 0; i < 8; i++) poly(f, blade(spin + i * Math.PI / 4, spin + (i + 1) * Math.PI / 4), i % 2 ? SAND : MINT);
         }
     });
