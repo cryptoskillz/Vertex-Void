@@ -2,6 +2,7 @@
 // Moved out of Entities.js unchanged (Dec 2026).
 import { drawSides } from './Glasses.js';
 import { addGunUpgrades } from './Permanence.js';
+import { boostShards, luckyChance, magnetRange } from './Perks.js';
 import { turnOnMusic, turnOnSound } from './Unlocks.js';
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
@@ -763,7 +764,7 @@ export function spawnRoomRewards(dropConfig, label = null) {
         if (!conf) return;
 
         // Roll for drop
-        if (Math.random() < (conf.dropChance || 0)) {
+        if (Math.random() < luckyChance(rarity, conf.dropChance || 0)) { // "Lucky" upgrade
             // Find items of this rarity
             // Fix: Check for null items, ensure Unlock Status, and NEVER drop 'unlock' wrappers from chest logic
             const candidates = window.allItemTemplates.filter(i =>
@@ -938,6 +939,7 @@ export function spawnCurrencyShard(x, y, type, amount) {
     // Check config
     if (!Globals.gameData.redShards && type === 'red') return;
     if (!Globals.gameData.greenShards && type === 'green') return;
+    amount = boostShards(type, amount); // "More Red/Green Shards" upgrades
 
     const angle = Math.random() * Math.PI * 2;
     const offset = 30 + Math.random() * 20;
@@ -1099,6 +1101,14 @@ export function updateItems() {
         if (item.collisionHeat === undefined) item.collisionHeat = 0;
 
         const dist = Math.hypot(Globals.player.x - item.x, Globals.player.y - item.y);
+
+        // "Magnet" upgrade: shards fly to you from further away
+        const magnet = magnetRange();
+        if (magnet && item.data?.type === 'shard' && dist >= PICKUP_THRESHOLD && dist < PICKUP_THRESHOLD + magnet) {
+            const pull = 1.2;
+            item.vx += (Globals.player.x - item.x) / dist * pull;
+            item.vy += (Globals.player.y - item.y) / dist * pull;
+        }
 
         if (dist < PICKUP_THRESHOLD) {
             // Player is touching/close

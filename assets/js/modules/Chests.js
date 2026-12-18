@@ -3,6 +3,7 @@ import { Globals } from './Globals.js';
 import { Save, KEYS } from './Persistence.js';
 import { log, spawnFloatingText } from './Utils.js';
 import { SFX } from './Audio.js';
+import { shardPrice } from './Perks.js';
 import { JSON_PATHS, STATES, TILE_SIZE, BOUNDARY } from './Constants.js';
 
 export function spawnChests(roomData) {
@@ -173,7 +174,7 @@ export function updateChests() {
                             if (type.includes('red')) type = 'redshard';
                             if (type.includes('green') || type.includes('geen')) type = 'greenshard'; // handle typo
 
-                            const cost = parseInt(lockConfig.cost || 1);
+                            const cost = shardPrice(parseInt(lockConfig.cost || 1), lockConfig.unlockType); // "Shop Discount" upgrade
 
                             // Check Inventory based on Type
                             let canOpen = false;
@@ -699,7 +700,7 @@ export function drawChests() {
                 if (type.includes('red')) type = 'red';
                 else if (type.includes('green') || type.includes('geen')) type = 'green'; // handle typo
 
-                const cost = parseInt(lockConfig.cost || 1);
+                const cost = shardPrice(parseInt(lockConfig.cost || 1), lockConfig.unlockType); // "Shop Discount" upgrade
 
                 let label = "";
                 let color = "#fff";

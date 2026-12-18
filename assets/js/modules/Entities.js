@@ -7,6 +7,7 @@ import { STATES, BOUNDARY, DOOR_SIZE } from './Constants.js';
 import { saveLoadout, forgetRun, Save, KEYS } from './Persistence.js';
 import { updateUI, showCredits, saveGameStats } from './UI.js';
 import { pickupItem, calculateShardDrop } from './Pickups.js';
+import { boostShards } from './Perks.js';
 import { isBlocked as obstacleBlocks } from './Obstacles.js';
 import { inTrophyRoom } from './Trophies.js';
 import { aimVector, moveVector } from './RoomModifiers.js';
@@ -353,7 +354,7 @@ function convertItemsToScrap(cx, cy) {
 
             if (usePortalReward) {
                 // Convert to Red Shards - DIRECT AWARD (Auto-Pickup)
-                const amount = calculateShardDrop('red', 'enterPortal', null);
+                const amount = boostShards('red', calculateShardDrop('red', 'enterPortal', null));
 
                 // Add to inventory directly
                 Globals.player.inventory.redShards = (Globals.player.inventory.redShards || 0) + amount;

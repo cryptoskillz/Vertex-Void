@@ -16,6 +16,7 @@ import { isChase } from './Chase.js';
 import { updateRoomTransitions, isRoomLocked, updateRoomLock } from './Rooms.js';
 import { handleUnlocks, saveUnlockOverride } from './Unlocks.js';
 import { updateObstacles } from './Obstacles.js';
+import { spawnStartItems, trySecondChance } from './Perks.js';
 import { updateModifier, endModifier } from './ModifierEffects.js';
 
 // Placeholders for functions to be appended
@@ -1285,6 +1286,9 @@ export async function startGame(keepState = false) {
                 }
             }
 
+            // "Starting Gun" / "Starting Bomb" upgrades: free ones wait in the first room of the run
+            spawnStartItems().forEach(it => spawnFloatingText(it.x, it.y - 30, it.startItem === 'gun' ? "STARTING GUN!" : "STARTING BOMB!", "#f1c40f"));
+
             renderDebugForm();
             updateUI();
         } catch (err) {
@@ -1313,6 +1317,12 @@ export function update() {
     if (Globals.gameState === STATES.GAMEOVER || Globals.gameState === STATES.WIN || Globals.gameState === STATES.CREDITS) return;
 
     // 2. TRIGGER GAME OVER
+    // "Second Chance" upgrade: come back instead of dying
+    if (Globals.player.hp <= 0 && trySecondChance()) {
+        spawnFloatingText(Globals.player.x, Globals.player.y - 40, "SECOND CHANCE!", "#f1c40f", 2);
+        if (SFX.restart) SFX.restart();
+        updateUI();
+    }
     if (Globals.player.hp <= 0) {
         updateGameStats('death');
         Globals.player.hp = 0; // Prevent negative health

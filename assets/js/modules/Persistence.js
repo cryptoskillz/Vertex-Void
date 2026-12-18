@@ -81,6 +81,9 @@ export function saveLoadout() {
 // A page load, new run, restart or trip to the main menu starts over: the gun, bomb and their modifiers go.
 // What is kept for good (red shards, unlocks, bought upgrades, stats) has its own keys and stays.
 export function forgetRun() {
+    // A new run: the Starting Gun/Bomb upgrades drop again and Second Chance revives are back
+    Globals.startGunPending = Globals.startBombPending = true;
+    Globals.revivesUsed = 0;
     [LOADOUT_KEY, KEYS.LOADOUT_CHECKPOINT, LEGACY.gun, LEGACY.bomb, ...LEGACY.ids, ...OLD_CHECKPOINT].forEach(Save.remove);
 }
 

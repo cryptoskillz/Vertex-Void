@@ -4,6 +4,7 @@ import { Save, KEYS, getUpgrades, saveUpgrades } from './Persistence.js';
 import { log, spawnFloatingText } from './Utils.js';
 import { SFX } from './Audio.js';
 import { permanenceOn, ownsGunUpgrade, addGunUpgrades } from './Permanence.js';
+import { perkLevel } from './Perks.js';
 
 const UPGRADE_PAYMENT = 5; // shards per Space press, and per tick while Space is held
 
@@ -247,6 +248,7 @@ function rerollShop(s) {
 // What the player has of the thing an upgrade switch sells
 function currentValue(s) {
     if (s.modify.type === 'gun') return ownsGunUpgrade(s.modify.attr);
+    if (s.modify.type === 'perk') return perkLevel(s.modify.attr);
     let value = Globals.player;
     for (const p of s.modify.attr.split('.')) {
         if (value[p] === undefined) return 0;
@@ -422,6 +424,7 @@ export function drawSwitches() {
         if (isUpgrade && s.modify && s.modify.attr) {
             label = s.name;
             const currentVal = currentValue(s);
+            if (s.modify.type === 'perk' && s.maxAllowed > 1) label += ` ${currentVal}/${s.maxAllowed}`;
 
             if (typeof currentVal === 'boolean') {
                 isMaxed = currentVal === true;
