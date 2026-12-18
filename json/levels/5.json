@@ -99,7 +99,7 @@
     ],
     "layoutChance": 0.6,
     "modifiers": ["backwards", "squeeze", "large", "wobble", "wave", "dark", "ice", "wind", "wrap"],
-    "modifierChance": 0.2,
+    "modifierChance": 0.25,
     "narration": {
         "intro": [
             "you don't count them, do you."
