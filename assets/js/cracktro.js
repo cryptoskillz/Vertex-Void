@@ -802,27 +802,30 @@ function drawJellyCube(ctx, cx, cy, scale) {
                 grid[i].push({ w: p, s: project(p) });
             }
         }
-        let facing = 0;
-        for (let i = 0; i < JELLY_N; i++) for (let j = 0; j < JELLY_N; j++) {
+        // The whole face is shown or not, from its four corners and its middle, so tiles near the
+        // edge don't blink on and off as it turns away (that was the jitter at the top and bottom)
+        const N = JELLY_N, mid = grid[N >> 1][N >> 1].s;
+        const corners = [grid[0][0].s, grid[N][0].s, grid[N][N].s, grid[0][N].s];
+        let area = 0;
+        corners.forEach((p, k) => { const q = corners[(k + 1) % 4]; area += (p.x - mid.x) * (q.y - mid.y) - (q.x - mid.x) * (p.y - mid.y); });
+        const size = Math.hypot(corners[2].x - corners[0].x, corners[2].y - corners[0].y) ** 2 || 1;
+        const faceOn = area / size; // 0 edge-on, about 1 straight on
+        if (faceOn <= 0) return;
+        for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
             const q = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]];
-            // Which way the tile faces, from its screen corners (a back tile is never seen)
-            const area = (q[1].s.x - q[0].s.x) * (q[3].s.y - q[0].s.y) - (q[1].s.y - q[0].s.y) * (q[3].s.x - q[0].s.x);
-            if (area <= 0) continue;
-            facing++;
             const e1 = q[1].w.map((v, k) => v - q[0].w[k]), e2 = q[3].w.map((v, k) => v - q[0].w[k]);
             const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
             const len = Math.hypot(...n) || 1;
             const lit = Math.max(0, -(n[0] * light[0] + n[1] * light[1] + n[2] * light[2]) / len / Math.hypot(...light));
             tiles.push({ pts: q.map(p => p.s), z: q.reduce((sum, p) => sum + p.s.z, 0) / 4, lit });
         }
-        if (facing) { // its outline, drawn over the tiles
-            const ring = [];
-            for (let i = 0; i <= JELLY_N; i++) ring.push(grid[i][0].s);
-            for (let j = 1; j <= JELLY_N; j++) ring.push(grid[JELLY_N][j].s);
-            for (let i = JELLY_N - 1; i >= 0; i--) ring.push(grid[i][JELLY_N].s);
-            for (let j = JELLY_N - 1; j > 0; j--) ring.push(grid[0][j].s);
-            edges.push(ring);
-        }
+        // Its outline, drawn over the tiles, fading in as the face turns towards you
+        const ring = [];
+        for (let i = 0; i <= N; i++) ring.push(grid[i][0].s);
+        for (let j = 1; j <= N; j++) ring.push(grid[N][j].s);
+        for (let i = N - 1; i >= 0; i--) ring.push(grid[i][N].s);
+        for (let j = N - 1; j > 0; j--) ring.push(grid[0][j].s);
+        edges.push({ ring, alpha: Math.min(1, faceOn * 4) });
     });
     tiles.sort((a, b) => b.z - a.z);
     ctx.save();
@@ -838,8 +841,8 @@ function drawJellyCube(ctx, cx, cy, scale) {
         ctx.stroke(); // (no hairline gaps between tiles)
     });
     ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(200, 255, 200, 0.9)';
-    edges.forEach(ring => {
+    edges.forEach(({ ring, alpha }) => {
+        ctx.strokeStyle = `rgba(200, 255, 200, ${0.9 * alpha})`;
         ctx.beginPath();
         ring.forEach((p, k) => k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
         ctx.closePath();
