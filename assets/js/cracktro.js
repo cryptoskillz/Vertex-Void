@@ -810,7 +810,7 @@ function drawJellyCube(ctx, cx, cy, scale) {
         corners.forEach((p, k) => { const q = corners[(k + 1) % 4]; area += (p.x - mid.x) * (q.y - mid.y) - (q.x - mid.x) * (p.y - mid.y); });
         const size = Math.hypot(corners[2].x - corners[0].x, corners[2].y - corners[0].y) ** 2 || 1;
         const faceOn = area / size; // 0 edge-on, about 1 straight on
-        if (faceOn <= 0) return;
+        if (faceOn <= -0.15) return; // (a face just turning away can still show where it bends, so it is drawn a little longer: no gaps)
         for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
             const q = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]];
             const e1 = q[1].w.map((v, k) => v - q[0].w[k]), e2 = q[3].w.map((v, k) => v - q[0].w[k]);
@@ -825,7 +825,7 @@ function drawJellyCube(ctx, cx, cy, scale) {
         for (let j = 1; j <= N; j++) ring.push(grid[N][j].s);
         for (let i = N - 1; i >= 0; i--) ring.push(grid[i][N].s);
         for (let j = N - 1; j > 0; j--) ring.push(grid[0][j].s);
-        edges.push({ ring, alpha: Math.min(1, faceOn * 4) });
+        if (faceOn > 0) edges.push({ ring, alpha: Math.min(1, faceOn * 4) });
     });
     tiles.sort((a, b) => b.z - a.z);
     ctx.save();
@@ -887,10 +887,11 @@ function drawCrystalCube(ctx, cx, cy, scale) {
     ctx.lineJoin = 'round';
     ctx.lineWidth = 1;
     faces.forEach(f => {
+        poly(f, [[0, 0], [1, 0], [1, 1], [0, 1]], SAND); // the whole face first, so no gap can ever show through
         if (f.id % 2 === 0) {
             // Stripes that roll across the face, some one way and some the other
             const dir = f.id % 4 ? -1 : 1, off = (((t * 0.18 * dir) % (2 / 3)) + 2 / 3) % (2 / 3);
-            for (let k = -1; k < 3; k++) {
+            for (let k = -1; k < 4; k++) { // (enough stripes to cover the face wherever they have rolled to)
                 const a0 = Math.max(0, off + k / 3 - 1 / 3), a1 = Math.min(1, off + k / 3);
                 if (a1 > a0) poly(f, [[a0, 0], [a1, 0], [a1, 1], [a0, 1]], (k + 3) % 2 ? SAND : MINT);
             }
