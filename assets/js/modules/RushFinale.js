@@ -38,6 +38,7 @@ function spawnGhost(room) {
     const name = inst.displayName || 'Miss. Player';
     Object.assign(inst, {
         maxHp: inst.hp, finale: true, cycle: room.finale.ghostCycle || CYCLE_MS,
+        ownLines: true, noShrink: true, // only her taunts, and the walls stay put (the switch is in a corner)
         lore: { displayName: name, fullName: name, nickname: 'The Departed', title: name },
         // In from the far side of the room
         x: p.x > W / 2 ? 80 : W - 80, y: p.y > H / 2 ? 120 : H - 120,

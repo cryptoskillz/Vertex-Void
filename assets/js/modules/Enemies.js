@@ -1493,7 +1493,7 @@ export function updateGhost() {
         }
 
         // 2. SHRINK ROOM (after 2 timer cycles)
-        if (elapsed > delay * 2) {
+        if (elapsed > delay * 2 && !ghost.noShrink) { // (the boss rush finale keeps its walls, so the switch stays in reach)
             if (!ghost.hasSpokenGhostHealth) {
                 // Only speak if we actually have health bar to hide (and it's not already hidden locally)
                 if (!ghost.hideHealth) triggerSpeech(ghost, "", "HEALTH BAR BE GONE!!!!", false);

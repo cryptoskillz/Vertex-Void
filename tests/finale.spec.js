@@ -52,6 +52,11 @@ test('after the last boss the ghost mocks you, the switch opens the portal, she 
     await page.evaluate(() => { const g = G.enemies.find(e => e.type === 'ghost'); g.spawnTime -= g.cycle; G.player.x = 640; G.player.y = 600; });
     await page.waitForFunction(() => F().armed && G.switches.find(s => s.action === 'lock').hold === 'armed' && G.ghostTrapActive, null, { timeout: 3000 });
 
+    // Long after: the walls never close in on the switch, and she only ever says her own lines
+    await page.evaluate(() => { const g = G.enemies.find(e => e.type === 'ghost'); g.spawnTime -= g.cycle * 3; });
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => [G.roomShrinkSize, G.floatingTexts.filter(t => t.type === 'speech').length])).toEqual([0, 0]);
+
     // Stand on it: the portal opens and she runs... away from it
     await page.evaluate(() => { const s = G.switches.find(s => s.action === 'lock'); Object.assign(G.player, { x: s.x, y: s.y }); });
     await page.waitForFunction(() => F().stage === 'flee' && G.portal.active, null, { timeout: 3000 });
