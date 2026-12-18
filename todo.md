@@ -87,17 +87,20 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Still fits on a small laptop screen, and resizes with the window.
 
 **5. A nicer UI that builds itself.** The screen arranges itself around what you have unlocked.
-- [ ] Only show what you have: no keys, bombs, ammo or shards line until you first get one, and no SPEEDY or GHOST timer until it is in use.
-- [ ] The layout closes up and re-centres as each piece unlocks, with a short "new piece" moment when one arrives.
-- [ ] One look for the stats box, timers, streaks and minimap (today they are different fonts, colours and boxes), sitting next to the room instead of in the far corners.
-- [ ] Icons and bars for health, ammo, keys and bombs instead of lines of text.
-- [ ] Keep the debug menu and buttons apart from the game UI.
+- [x] Only show what you have: no keys, bombs, ammo or shards line until you first get one, and no SPEEDY or GHOST timer until it is in use (`HUD.js`).
+- [x] The layout closes up and re-centres as each piece unlocks, with a short "new piece" moment when one arrives.
+- [x] One look for the stats box, timers, streaks and minimap, sitting next to the room: the stats card and minimap on its left, timers and streaks in one row above it.
+- [x] Icons and bars for health, ammo, keys and bombs instead of lines of text.
+- [x] Keep the debug menu and buttons apart from the game UI: hidden until the ` key or the DEBUG button, and it remembers your choice.
+- [x] No text selection on the game page (Cmd+A no longer highlights the HUD).
+- [x] Without the ghost timer unlocked, the Keeper asks "how long has it been?" when the ghost turns up.
 
 ## Phase 3: Ghost & secret ending
 - [ ] Ghost trap: buy it (10k red shards) → catch the ghost (5 seconds) → push it to the Level 10 portal → release it → second portal to the Ghost Realm. Trap timer upgrade. (The item data exists; the behaviour doesn't.)
 - [ ] Alternative: kill the ghost → equip the ghost gun → trophy room → portal to the Ghost Realm.
 - [ ] Ghost Realm level: everyone you killed; the reveal.
 - [ ] Push/kick for objects and items (currently only bombs can be kicked).
+- [x] Ghost rooms: now and then (10% by default) the ghost brings a room modifier in with her (rotate, wobble, wave, backwards, dizzy). It goes when she does (level or game JSON `ghost.modifierChance`, `ghost.modifiers`).
 - [ ] Ghost avoids the matrix, home, start and boss rooms ("what is she scared of?").
 - [ ] Ghost won't enter a room with an indestructible enemy.
 - [ ] Ghost respawns fully healed if you get too far away (hard to kill; you coax her to chase you).
@@ -108,6 +111,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Add the ghost to the welcome screen.
 
 ## Phase 4: Pacifist route
+- [x] Groundwork: a lock switch in every room that locks its doors. It goes down with a clunk as the doors lock and pops up when the room is beaten (room JSON `lockSwitch`, or a switch with action `lock`).
 - [ ] Every room has switches you stand on for X seconds (or in sequence, or with your weight) to open the doors.
 - [ ] Boss rooms: portal opens by standing on tile(s) for a set time or in a sequence.
 - [ ] Finish the game without killing anyone → Pacifist Gun.
@@ -146,6 +150,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Blur effect when player speed is over 2× the starting speed.
 
 ## Upgrades
+- [x] Upgrade room perks, bought with red shards (`Perks.js`): Starting Gun and Starting Bomb (waiting in the first room of every run), More Red Shards, More Green Shards, Second Chance, Shop Discount, Lucky, Magnet, and Can't Be Confused (backwards rooms keep your controls the right way round).
 - [ ] Start with shield.
 - [ ] Clear the room (a one-time massive bomb; doesn't work on the ghost).
 
@@ -199,6 +204,8 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Portal bonus based on how many items are in the room.
 
 ## Editor & debug
+- [x] EDIT THIS ROOM button in the debug menu: opens the room you are in, in the room editor, in a new tab.
+- [x] Show Doors switch in the debug menu for the door outlines, off by default.
 - [ ] Pressing 0 or 9 should toggle the matching debug buttons.
 - [ ] Debug editor updates in real time while the game runs.
 - [ ] Clicking off the debug window puts focus back on the game.
@@ -218,6 +225,8 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 ---
 
 ## Done
+- [x] 18 Dec: Room drops never gave the geometry gun or the golden, red and remote bombs, even once unlocked (their unlock ids don't match their file names). They do now, and a drop avoids the gun or bomb you hold and the last 3 drops while there is something else to give.
+- [x] 18 Dec: The ghost bomb zoomed and flickered across the room (its friction was above 1). Bomb friction and speed are now capped.
 - [x] Portal warning: hitting cancel brought the warning straight back because you were still in the portal. Now you get pushed out.
 - [x] 16 Dec: Bomb lost after Level 2 → welcome screen. `initGame`/`startGame` now restore `bombType` from `current_bomb`, the same way guns are restored. Bombs are still not auto-assigned on pickup, so pacifist runs are safe.
 - [x] 16 Dec: Home/matrix door key checks were swapped in `updateUse`.
