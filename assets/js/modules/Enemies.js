@@ -2083,7 +2083,9 @@ export function drawEnemies() {
         Globals.ctx.font = `bold ${Math.max(10, en.size * 0.8)}px sans-serif`;
 
         // SKIP TEXT EYES ON GHOST (It has its own eyes) and on a gauntlet (it's a portal)
-        if (!en.spawner && en.type !== 'ghost' && en.type !== 'ghost_trophy' && en.shape !== 'rectangle' && en.shape !== 'cannon') {
+        // (nor on a body that has a head of its own on: the head has the eyes, until it is shot off)
+        const hasHead = en.partsId && Globals.enemies.some(e => e.partOf === en.partsId && e.part === 'head' && !e.isDead);
+        if (!en.spawner && !hasHead && en.type !== 'ghost' && en.type !== 'ghost_trophy' && en.shape !== 'rectangle' && en.shape !== 'cannon') {
 
             // Ensure eye color contrasts with body
             // Simple check: if body is white/very light, use black eyes? 
