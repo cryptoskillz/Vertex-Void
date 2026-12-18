@@ -1,7 +1,7 @@
 {
     "type": "boss",
     "name": "Pip, the Younger",
-    "description": "He never wanted this.",
+    "description": "He doesn't like it up him!",
     "hp": 8,
     "alwaysAngry": false,
     "angryAfterHit": 0.1,
