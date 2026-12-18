@@ -129,7 +129,7 @@ test('ghost chase: she follows through every door, the doors stay open, and the 
     // Pausing still works with her about
     await page.keyboard.press('p');
     await expect.poll(() => page.evaluate(() => T.Globals.gameState)).not.toBe(1);
-    await page.keyboard.press('p');
+    await page.keyboard.press('c'); // continue (P while paused does nothing)
     await expect.poll(() => page.evaluate(() => T.Globals.gameState)).toBe(1);
     await page.evaluate(() => { const p = T.Globals.goldenPath; for (let i = 5; i < p.length; i++) T.go(p[i]); });
     await expect.poll(() => page.evaluate(() => T.Globals.portal.active)).toBe(true);
