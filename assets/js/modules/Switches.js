@@ -447,7 +447,7 @@ function handleUpgradeSwitch(s) {
         // Spawn Item
         if (s.item) {
             const path = s.item.startsWith('/') ? s.item : `/${s.item}`;
-            fetch(`${path}?t=${Date.now()}`)
+            fetch(`${path}`)
                 .then(r => r.json())
                 .then(data => {
                     data.location = s.item;

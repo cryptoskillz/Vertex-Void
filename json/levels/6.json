@@ -68,11 +68,12 @@
     "modifierChance": 0.2,
     "narration": {
         "intro": [
-            "you've been here before.",
-            "you'll be here again."
+            "you have been here before.",
+            "you will be here again.",
+            "THWACK! the right door is the one you did not take."
         ],
         "outro": [
-            "round and round. that's the point."
+            "round and round. the wheel does not ask where it is going."
         ],
         "player": {
             "intro": "Deja vu. Cute."

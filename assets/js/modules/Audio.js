@@ -100,6 +100,11 @@ export const SFX = {
         playTone(520, 'triangle', 0.1, vol);
         setTimeout(() => playTone(780, 'triangle', 0.18, vol), 110);
     },
+    // The Keeper's THWACK: a sharp crack and a thud
+    thwack: (vol = 0.18) => {
+        playTone(1400, 'square', 0.03, vol);
+        setTimeout(() => playTone(70, 'sawtooth', 0.18, vol), 25);
+    },
     // Beat the speedy timer: a quick run up the scale
     speedy: (vol = 0.15) => {
         [660, 880, 1100, 1320].forEach((f, i) => setTimeout(() => playTone(f, 'square', 0.08, vol), i * 60));

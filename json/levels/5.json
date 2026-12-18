@@ -70,10 +70,17 @@
             "you don't count them, do you."
         ],
         "outro": [
-            "someone is."
+            "someone counts. someone always counts."
         ],
         "player": {
-            "intro": "Should I?"
+            "intro": [
+                {
+                    "you": "Should I?"
+                },
+                {
+                    "keeper": "THWACK! a man who counts nothing owes nothing. so he thinks."
+                }
+            ]
         }
     }
 }

@@ -2,6 +2,7 @@
 // Moved out of Game.js unchanged (Dec 2026).
 import { boxSides, drawDoorSides, drawRoomWalls, drawSides } from './Glasses.js';
 import { drawPlayerLine } from './Narrator.js';
+import { drawRoomFade } from './Curtain.js';
 import { drawDark, drawIce, drawWind } from './ModifierEffects.js';
 import { wantedPosterShown } from './Trophies.js';
 import { Globals } from './Globals.js';
@@ -294,6 +295,7 @@ export async function draw() {
     }
     drawWind(); // Lines blowing past, in a wind room
     drawDark(); // Only a circle of light, in a dark room
+    drawRoomFade(); // Through a door: the new room comes up out of the dark
     //drawStatsPanel();
     drawMinimap();
     if (!DEBUG_FLAGS.TEST_ROOM) drawTutorial();

@@ -68,7 +68,7 @@ export async function showNextUnlock() {
         try {
             // Handle "victory" specially or just ignore if file missing (user deleted it)
             // If file is missing, fetch throws or returns 404
-            const res = await fetch(`json/rewards/unlocks/${key}.json?t=${Date.now()}`);
+            const res = await fetch(`json/rewards/unlocks/${key}.json`);
             if (res.ok) {
                 const data = await res.json();
 

@@ -12,13 +12,15 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 
 ## Playthrough feedback (18 Dec)
 The player is the bad guy and the bosses are the good guys. This is revealed slowly, mostly through the trophy room, so the narration only hints at it. The end credits call you a psychopath, and so on.
-- [ ] Narrator interaction: the Keeper answers what the player says, at least in the first few intro levels (Level 4: "They talk a lot." / "I should silence them!" / "Nothing changes.").
-- [ ] The narrator speaks like Ummon in Dan Simmons' *The Fall of Hyperion* (riddles, questions answered with questions), which also helps hide that the Keeper is the ghost: your wife. Sample lines first, then rewrite all the narration.
-- [ ] First boss runs away scared: that was the point, it teaches you are the bad guy from the start. Remove its attack (the leap) and keep it for a possible mini game later.
-- [ ] Second boss is mad you killed his brother (the first boss), so his charge makes sense. The narration can say so.
-- [ ] Loading is a little slow in the browser (https://vertexvoid.cryptoskillz.com/).
-- [ ] Room transitions: you see the old room for a moment. Make them nicer.
-- [ ] Pits should look more like pits.
+- [x] Narrator interaction: the Keeper answers what the player says, at least in the first few intro levels (Level 4: "They talk a lot." / "I should silence them!" / "Nothing changes.").
+- [x] The narrator speaks like Ummon in Dan Simmons' *The Fall of Hyperion* (riddles, questions answered with questions), which also helps hide that the Keeper is the ghost: your wife. All the narration is rewritten: riddles, the odd slip about her, and a THWACK! before a piece of advice (the screen jumps and it cracks).
+- [x] First boss runs away scared: that was the point, it teaches you are the bad guy from the start. Its leap is gone and touching it never hurts you (`harmless`); the leap waits in `miniGameMoves` for a mini game.
+- [ ] Mini game with the first boss's leap.
+- [x] Second boss is mad you killed his brother (the first boss), so his charge makes sense. The Keeper says so when you walk into his room.
+- [x] Loading is a little slow in the browser (https://vertexvoid.cryptoskillz.com/). game.html now fetches every module and the first JSON files at once instead of one after another, and the `?t=` cache busting is gone, so the browser can use what it has.
+- [x] Room transitions: you saw the old room for a moment when you died and restarted. A black curtain now drops at once and lifts onto the new room, and each door fades the next room in.
+- [ ] End credits call you a psychopath, and so on.
+- [x] Pits look like holes now: a chipped rim, walls dropping into the dark, and a faint glow far below.
 
 ## Phase 0: Bugs & fixes (done 16 Dec 2026)
 - [x] Undefined names found by a lint pass: all fixed, lint is clean. Real crashes among them: `gameWon()` (beating the game), re-entering a haunted room, the random-grunt fallback, and the reload bar in drawPlayer. `gun`/`player` in initGame only "worked" because the page has an element with id="gun"; that dead duplicate of startGame's ammo setup was removed. God mode now also blocks damage in takeDamage.

@@ -710,3 +710,30 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     pointer-events: none;
     z-index: 10001;
 }
+
+/* THWACK: the Keeper's slap */
+#narrator.thwack {
+    color: #fff;
+    font-weight: bold;
+    letter-spacing: 2px;
+    animation: thwack 0.25s ease-out;
+}
+@keyframes thwack {
+    0% { transform: translateX(-50%) scale(1.6); }
+    100% { transform: translateX(-50%) scale(1); }
+}
+
+/* The curtain over the game while a level loads (Curtain.js): under the menus, over the room and HUD */
+#curtain {
+    position: fixed;
+    inset: 0;
+    background: #000;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 50;
+    transition: opacity 0.3s ease-out;
+}
+#curtain.shut {
+    opacity: 1;
+    transition: none; /* down at once, so the old room never shows under the new level's title */
+}

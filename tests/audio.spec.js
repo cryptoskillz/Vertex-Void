@@ -19,7 +19,7 @@ const listen = (page) => page.evaluate(() => {
         .observe(document.body, { childList: true, subtree: true, characterData: true });
 });
 const heard = (page) => page.evaluate(() => window.heard);
-const LINE = "too quiet. you'll want to hear this one.";
+const LINE = 'too quiet. a song, then. songs lead somewhere too.';
 
 test('leaving Level 0 unlocks sound effects, and they are still on after a reload', async ({ page }) => {
     const errors = await openGame(page);
