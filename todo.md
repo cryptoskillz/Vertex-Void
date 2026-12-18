@@ -11,7 +11,7 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 - [ ] WATCH (re-check if seen again): left-door key prompt seemed to fire a few pixels to the right of the door. Not reproduced on 16 Dec: all four doors unlock from the same spot (x=20 left vs x=780 right). Note the left door's "Press SPACE" / "Need Key" label is drawn 120px to the right of the player on purpose so it stays on screen, which may be what was seen. Also fixed the use range ignoring shrinking walls. If it happens again, note the room/seed and how you approached the door.
 
 ## Playthrough feedback (18 Dec)
-The player is the bad guy and the bosses are the good guys. This is revealed slowly, mostly through the trophy room, so the narration only hints at it. The end credits call you a psychopath, and so on.
+The player is the bad guy and the bosses are the good guys. This is revealed slowly, mostly through the trophy room, so the narration only hints at it. The end credits already call you a psychopath.
 - [x] Narrator interaction: the Keeper answers what the player says, at least in the first few intro levels (Level 4: "They talk a lot." / "I should silence them!" / "Nothing changes.").
 - [x] The narrator speaks like Ummon in Dan Simmons' *The Fall of Hyperion* (riddles, questions answered with questions), which also helps hide that the Keeper is the ghost: your wife. All the narration is rewritten: riddles, the odd slip about her, and a THWACK! before a piece of advice (the screen jumps and it cracks).
 - [x] First boss runs away scared: that was the point, it teaches you are the bad guy from the start. Its leap is gone and touching it never hurts you (`harmless`); the leap waits in `miniGameMoves` for a mini game.
@@ -19,7 +19,6 @@ The player is the bad guy and the bosses are the good guys. This is revealed slo
 - [x] Second boss is mad you killed his brother (the first boss), so his charge makes sense. The Keeper says so when you walk into his room.
 - [x] Loading is a little slow in the browser (https://vertexvoid.cryptoskillz.com/). game.html now fetches every module and the first JSON files at once instead of one after another, and the `?t=` cache busting is gone, so the browser can use what it has.
 - [x] Room transitions: you saw the old room for a moment when you died and restarted. A black curtain now drops at once and lifts onto the new room, and each door fades the next room in.
-- [ ] End credits call you a psychopath, and so on.
 - [x] Pits look like holes now: a chipped rim, walls dropping into the dark, and a faint glow far below.
 
 ## Phase 0: Bugs & fixes (done 16 Dec 2026)
