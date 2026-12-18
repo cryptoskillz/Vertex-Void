@@ -1,0 +1,189 @@
+{
+    "name": "Spike Garden",
+    "description": "Patches of spikes everywhere. The quick ones do not care.",
+    "hardness": 5,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "tall",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 800,
+    "height": 1040,
+    "obstacles": [
+        {
+            "type": "spike",
+            "x": 120,
+            "y": 160,
+            "w": 120,
+            "h": 80
+        },
+        {
+            "type": "spike",
+            "x": 560,
+            "y": 160,
+            "w": 120,
+            "h": 80
+        },
+        {
+            "type": "spike",
+            "x": 280,
+            "y": 280,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "spike",
+            "x": 440,
+            "y": 280,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "spike",
+            "x": 120,
+            "y": 400,
+            "w": 120,
+            "h": 80
+        },
+        {
+            "type": "spike",
+            "x": 560,
+            "y": 400,
+            "w": 120,
+            "h": 80
+        },
+        {
+            "type": "spike",
+            "x": 120,
+            "y": 560,
+            "w": 120,
+            "h": 80
+        },
+        {
+            "type": "spike",
+            "x": 560,
+            "y": 560,
+            "w": 120,
+            "h": 80
+        },
+        {
+            "type": "spike",
+            "x": 280,
+            "y": 680,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "spike",
+            "x": 440,
+            "y": 680,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "spike",
+            "x": 120,
+            "y": 800,
+            "w": 120,
+            "h": 80
+        },
+        {
+            "type": "spike",
+            "x": 560,
+            "y": 800,
+            "w": 120,
+            "h": 80
+        }
+    ],
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "speedy",
+            "shape": "triangle",
+            "mode": "normal",
+            "count": 1,
+            "x": 140,
+            "y": 100
+        },
+        {
+            "type": "grunt",
+            "variant": "speedy",
+            "shape": "triangle",
+            "mode": "normal",
+            "count": 1,
+            "x": 660,
+            "y": 100
+        },
+        {
+            "type": "grunt",
+            "variant": "speedy",
+            "shape": "triangle",
+            "mode": "normal",
+            "count": 1,
+            "x": 340,
+            "y": 500
+        },
+        {
+            "type": "grunt",
+            "variant": "speedy",
+            "shape": "triangle",
+            "mode": "normal",
+            "count": 1,
+            "x": 460,
+            "y": 500
+        },
+        {
+            "type": "grunt",
+            "variant": "speedy",
+            "shape": "triangle",
+            "mode": "normal",
+            "count": 1,
+            "x": 340,
+            "y": 540
+        },
+        {
+            "type": "grunt",
+            "variant": "speedy",
+            "shape": "triangle",
+            "mode": "normal",
+            "count": 1,
+            "x": 460,
+            "y": 540
+        },
+        {
+            "type": "grunt",
+            "variant": "speedy",
+            "shape": "triangle",
+            "mode": "normal",
+            "count": 1,
+            "x": 140,
+            "y": 940
+        },
+        {
+            "type": "grunt",
+            "variant": "speedy",
+            "shape": "triangle",
+            "mode": "normal",
+            "count": 1,
+            "x": 660,
+            "y": 940
+        }
+    ]
+}

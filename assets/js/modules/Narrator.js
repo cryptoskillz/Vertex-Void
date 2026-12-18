@@ -1,6 +1,10 @@
 // Narrator.js - The Keeper (the voice that runs this place) and the player's short answers.
 // Level JSON "narration": { "intro": [lines], "outro": [lines], "player": { "intro": line after the intro,
-//   "onKill": after the first kill, "onPickup:gun": after picking up that type of item } }
+//   "onKill": after the first kill, "onPickup:gun": after picking up that type of item },
+//   "boss": [talk] (plain strings are the Keeper's) the first time you walk into the boss room, "bossKilled": [talk] once it is dead }
+// A player line can be a whole exchange instead of one line, so the Keeper answers back:
+//   "onKill": [{ "you": "They talk a lot." }, { "keeper": "..." }]  (a plain string in the list is yours)
+// A Keeper line with THWACK! or KWATZ! in it (his slap and his shout, before advice) lands hard: the screen jumps and it cracks.
 // Lines for moments in any level are in json/narration/events.json: lists of { "keeper": line } and
 // { "you": line }. "death" is a plain list that takes turns.
 // The Keeper types in the middle of the screen, above everything. You talk under your own shape.
@@ -8,7 +12,8 @@ import { Globals } from './Globals.js';
 import { on, EVENTS } from './Events.js';
 import { STATES } from './Constants.js';
 import { Save, KEYS, getUnlockedIds } from './Storage.js';
-import { giveMusic } from './Maze.js';
+import { giveMusic, mazeMap } from './Maze.js';
+import { SFX } from './Audio.js';
 
 let lines = {};           // events.json
 let queue = [];
@@ -42,6 +47,7 @@ function next() {
     if (current.you) { timer = setTimeout(next, 1500 + current.you.length * 50); return; }
 
     const text = current.keeper, hold = 1300 + text.length * 25;
+    thwack(el, text);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
         el.textContent = text;
         timer = setTimeout(next, hold + text.length * 30);
@@ -52,6 +58,20 @@ function next() {
         timer = n < text.length ? setTimeout(type, 35, n + 1) : setTimeout(next, hold);
     };
     type(1);
+}
+
+// THWACK! or KWATZ!: the Keeper's slap, or his shout, before a piece of advice
+export const SLAP = /\b(THWACK|KWATZ)!/;
+function thwack(el, text) {
+    const hit = SLAP.test(text);
+    el.classList.toggle('thwack', hit);
+    if (!hit) return;
+    void el.offsetWidth; // start the pop again
+    SFX.thwack?.();
+    if (Globals.screenShake) {
+        Globals.screenShake.power = Math.max(Globals.screenShake.power || 0, 8);
+        Globals.screenShake.endAt = Date.now() + 220;
+    }
 }
 
 // Queue some lines: [{ keeper }, { you }]
@@ -82,9 +102,17 @@ function sayOnceEver(id) {
 const levelLines = () => Globals.gameData?.narration || {};
 const levelId = part => `${part}:${Globals.gameData?.name || ''}`;
 const keeper = list => (list || []).map(text => ({ keeper: text }));
+// One line of yours, or a back and forth: strings in a list are yours
+const talk = line => !line ? [] : Array.isArray(line)
+    ? line.map(l => typeof l === 'string' ? { you: l } : l)
+    : [typeof line === 'string' ? { you: line } : line];
 const playerLine = key => {
     const line = levelLines().player?.[key];
-    if (line) sayOnce(levelId(key), [{ you: line }]);
+    if (line) sayOnce(levelId(key), talk(line));
+};
+const levelTalk = key => {
+    const list = levelLines()[key];
+    if (list) sayOnce(levelId(key), [].concat(list).map(l => typeof l === 'string' ? { keeper: l } : l)); // strings here are the Keeper's
 };
 
 // The player's line, under their shape
@@ -113,11 +141,15 @@ export async function setupNarrator() {
         quietRooms = 0;
         askedGhostTime = false;
         if (giveMusic()) say(lines.mazeMusic);
-        sayOnce(levelId('intro'), [...keeper(levelLines().intro), { you: levelLines().player?.intro }]);
+        sayOnce(levelId('intro'), [...keeper(levelLines().intro), ...talk(levelLines().player?.intro)]);
     });
     on(EVENTS.LEVEL_COMPLETE, () => {
-        if (said.has(levelId('outro'))) return;
+        // The maze's map was only on loan: the Keeper takes it back on the way out
+        const hadMap = mazeMap() === true;
+        if (hadMap) Globals.wrongTurns = 0;
+        if (said.has(levelId('outro')) && !hadMap) return;
         hush(); // the way out cuts off anything still being said
+        if (hadMap) say(lines.mazeMapBack);
         sayOnce(levelId('outro'), keeper(levelLines().outro));
     });
     on(EVENTS.ENEMY_KILLED, () => {
@@ -126,7 +158,7 @@ export async function setupNarrator() {
         playerLine('onKill');
         if (Globals.killEnemyCount >= 100) sayOnceEver('hundredKills');
     });
-    on(EVENTS.BOSS_KILLED, () => { quietRooms = 0; });
+    on(EVENTS.BOSS_KILLED, () => { quietRooms = 0; levelTalk('bossKilled'); });
     on(EVENTS.ITEM_PICKED_UP, ({ item }) => {
         playerLine(`onPickup:${item?.type}`);
         if (/ghostt*rap/i.test(item?.location || '')) sayOnce('ghostTrap');
@@ -151,9 +183,12 @@ export async function setupNarrator() {
     on(EVENTS.ROOM_ENTERED, ({ room, firstVisit }) => {
         const type = [room?._type, room?.type].find(t => ROOM_LINES.includes(t));
         if (type) sayOnce(type);
+        if (room?._type === 'boss') levelTalk('boss');
         if (firstVisit && ++quietRooms >= 10) sayOnce('pacifistHint');
     });
     on(EVENTS.GAME_WON, () => said.clear());
+    // A fresh run hears each level's lines again (a restart after dying doesn't: you get "not yet." instead)
+    on(EVENTS.NEW_RUN, () => [...said].filter(id => id.includes(':')).forEach(id => said.delete(id)));
 
     try {
         lines = await (await fetch('json/narration/events.json')).json();

@@ -1,4 +1,7 @@
 const { test, expect } = require('@playwright/test');
+
+// The standard room is 1280 x 720: a big window shows it full size beside the sidebar
+test.use({ viewport: { width: 1920, height: 1080 } });
 const { openGame, playLevel } = require('./helpers');
 
 // Put the player in a made-up rush room, kill each wave as it comes, and note what happened
@@ -122,4 +125,56 @@ test('the room editor sets rush waves, and keeps waves written in the JSON', asy
     await page.fill('#rushDelay', '2000');
     await page.dispatchEvent('#rushDelay', 'change');
     expect((await room()).rush).toEqual({ delay: 2000, waves: before.rush.waves });
+});
+
+test('a wave entry with a chance only turns up that often: Mr Brood joins Mother Brood now and then', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(2300); // room freeze
+    const room = chance => ({
+        hardness: 9, rush: {
+            delay: 200, waves: [
+                [{ type: 'grunt', count: 1 }],
+                [{ type: 'boss4', count: 1 }, { type: 'mrbrood', count: 1, chance }],
+            ]
+        }
+    });
+    const always = await fight(page, room(1));
+    expect(always.waves).toEqual([['grunt'], ['boss4', 'mrbrood']]);
+    expect(always.banners).toEqual(['MOTHER BROOD & MR BROOD']);
+    const never = await fight(page, room(0));
+    expect(never.waves).toEqual([['grunt'], ['boss4']]);
+    expect(never.banners).toEqual(['MOTHER BROOD']);
+    // The real boss rush has him at a small chance
+    const rush = await page.evaluate(async () => (await (await fetch('/json/rooms/bosses/boss9/room.json')).json()).rush.waves.flat().find(g => g.type === 'mrbrood'));
+    expect(rush.chance).toBeGreaterThan(0);
+    expect(rush.chance).toBeLessThan(0.5);
+    expect(errors).toEqual([]);
+});
+
+test('Mother Brood wears a bow and Mr Brood a top hat, drawn without errors', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    const r = await page.evaluate(async () => {
+        const { Globals: G } = await import('/assets/js/modules/Globals.js');
+        const E = await import('/assets/js/modules/Enemies.js');
+        const { boss4, mrbrood } = G.enemyTemplates;
+        let drawn = 0;
+        const fill = G.ctx.fill.bind(G.ctx);
+        G.ctx.fill = (...a) => { drawn++; return fill(...a); };
+        const before = () => { drawn = 0; };
+        G.enemies = [{ ...JSON.parse(JSON.stringify(boss4)), x: 300, y: 300 }];
+        before(); E.drawEnemies(); const bow = drawn;
+        G.enemies = [{ ...JSON.parse(JSON.stringify(boss4)), wear: undefined, x: 300, y: 300 }];
+        before(); E.drawEnemies(); const plain = drawn;
+        G.enemies = [{ ...JSON.parse(JSON.stringify(mrbrood)), x: 300, y: 300 }];
+        before(); E.drawEnemies(); const hat = drawn;
+        G.ctx.fill = fill;
+        G.enemies = [];
+        return { bowWear: boss4.wear, hatWear: mrbrood.wear, extraForBow: bow - plain, hat: hat - plain };
+    });
+    expect(r).toMatchObject({ bowWear: 'bow', hatWear: 'tophat' });
+    expect(r.extraForBow).toBeGreaterThanOrEqual(3); // two loops and the knot
+    expect(r.hat).toBeGreaterThanOrEqual(1);
+    expect(errors).toEqual([]);
 });

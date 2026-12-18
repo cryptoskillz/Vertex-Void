@@ -19,7 +19,8 @@ export function updateDebugEditor() {
             { value: 'room', label: "Room Data" },
             { value: 'spawn', label: "Spawn Item" },
             { value: 'spawnEnemy', label: "Spawn Enemy" },
-            { value: 'spawnRoom', label: "Spawn Room" }
+            { value: 'spawnRoom', label: "Go to Room" },
+            { value: 'level', label: "Go to Level" }
         ];
 
         options.forEach(opt => {
@@ -190,7 +191,7 @@ export function renderDebugForm() {
             // 2. Shotgun
             try {
                 log("Fetching Shotgun...");
-                const res = await fetch('json/rewards/items/guns/player/shotgun.json?t=' + Date.now());
+                const res = await fetch('json/rewards/items/guns/player/shotgun.json');
                 if (res.ok) {
                     const gunData = await res.json();
                     if (!gunData.location) gunData.location = 'rewards/items/guns/player/shotgun.json';
@@ -206,7 +207,7 @@ export function renderDebugForm() {
             // 3. Golden Bomb
             try {
                 log("Fetching Golden Bomb...");
-                const res = await fetch('json/rewards/items/bombs/golden.json?t=' + Date.now());
+                const res = await fetch('json/rewards/items/bombs/golden.json');
                 if (res.ok) {
                     const bombData = await res.json();
                     if (!bombData.location) bombData.location = 'rewards/items/bombs/golden.json';
@@ -478,112 +479,31 @@ export function renderDebugForm() {
     // but refactored to use Globals.
 
 
-    // SPAWN ROOM LOGIC
+    // GO TO ROOM: every room, grouped by kind, with its name, hardness, size and file, and a search box
     if (type === 'spawnRoom') {
-        const rooms = Globals.roomManifest ? Globals.roomManifest.rooms : [];
-        if (!rooms || rooms.length === 0) {
-            debugForm.innerText = "No rooms found in manifest.";
-            return;
-        }
-
-        const container = document.createElement('div');
-        container.style.padding = "10px";
-
-        const label = document.createElement('div');
-        label.innerText = "Select Room:";
-        label.style.color = "#aaa";
-        label.style.marginBottom = "5px";
-        container.appendChild(label);
-
-        const select = document.createElement('select');
-        createInputStyle(select);
-        select.style.height = "auto";
-        select.size = 10;
-
-        rooms.forEach(r => {
-            const opt = document.createElement('option');
-            opt.value = r;
-            opt.innerText = "Room " + r;
-            select.appendChild(opt);
+        pickerForm(debugForm, createInputStyle, {
+            title: 'Rooms', button: 'GO TO ROOM', empty: 'No rooms found.',
+            load: roomCatalog,
+            go: path => {
+                log("Debug Loading Room:", path);
+                if (Globals.loadRoom) Globals.loadRoom(true, path, true); // restart in that room, keeping your stats
+            },
         });
-
-        // Append Boss Rooms (Dynamic)
-        fetch('json/rooms/bosses/manifest.json')
-            .then(res => res.json())
-            .then(data => {
-                const list = data.rooms || data.items || [];
-                list.forEach(b => {
-                    const opt = document.createElement('option');
-                    opt.value = "bosses/" + b;
-                    opt.innerText = "BOSS: " + b.toUpperCase();
-                    select.appendChild(opt);
-                });
-            })
-            .catch(e => console.warn("No boss room manifest found:", e));
-
-        // Append Shop Rooms (Dynamic)
-        fetch('json/rooms/shops/manifest.json')
-            .then(res => res.json())
-            .then(data => {
-                if (data.rooms) {
-                    data.rooms.forEach(s => {
-                        const opt = document.createElement('option');
-                        opt.value = "shops/" + s;
-                        opt.innerText = "SHOP: " + s.toUpperCase();
-                        select.appendChild(opt);
-                    });
-                }
-            })
-            .catch(e => console.warn("No shop manifest found", e));
-
-        // Append Secret Rooms (Dynamic)
-        fetch('json/rooms/secret/manifest.json')
-            .then(res => res.json())
-            .then(data => {
-                const list = data.items || data.rooms || [];
-                if (list.length > 0) {
-                    list.forEach(s => {
-                        const opt = document.createElement('option');
-                        opt.value = "secret/" + s;
-                        opt.innerText = "SECRET: " + s.toUpperCase();
-                        select.appendChild(opt);
-                    });
-                }
-            })
-            .catch(e => console.warn("No secret manifest found", e));
-
-        const loadBtn = document.createElement('button');
-        loadBtn.innerText = "GO TO ROOM";
-        createInputStyle(loadBtn);
-        loadBtn.style.background = "#3498db";
-        loadBtn.style.cursor = "pointer";
-        loadBtn.style.marginTop = "10px";
-
-        loadBtn.onclick = () => {
-            loadBtn.blur();
-            const roomId = select.value;
-            if (!roomId) return;
-
-            // Construct Path - assumig standard structure
-            const path = `json/rooms/${roomId}/room.json`;
-            log("Debug Loading Room:", path);
-
-            if (Globals.loadRoom) {
-                // isRestart=true (to reset room state), nextLevel=path, keepStats=true
-                Globals.loadRoom(true, path, true);
-            } else {
-                console.error("Globals.loadRoom not defined.");
-            }
-        };
-
-        select.ondblclick = () => loadBtn.click();
-
-        container.appendChild(select);
-        container.appendChild(loadBtn);
-        debugForm.appendChild(container);
         return;
     }
 
+    // GO TO LEVEL: each level by number and name, with its boss
+    if (type === 'level') {
+        pickerForm(debugForm, createInputStyle, {
+            title: 'Levels', button: 'GO TO LEVEL', empty: 'No levels found.',
+            load: async () => [{ label: 'Levels', items: (await levelCatalog()).map(l => ({ path: l.path, text: `${l.n}. ${l.name || 'Level ' + l.n}${l.boss ? ' · boss: ' + l.boss : ''}`, find: `${l.n} ${l.name} ${l.boss}` })) }],
+            go: path => {
+                log("Debug Loading Level:", path);
+                if (Globals.loadRoom) Globals.loadRoom(true, path, true);
+            },
+        });
+        return;
+    }
 
     // Edit Object Logic
     const target = (type === 'player') ? Globals.player : Globals.roomData;
@@ -668,4 +588,102 @@ export function renderDebugForm() {
         }
     }
     createFields(debugForm, target, '');
+}
+
+// --- Room and level lists for the debug menu (read once, then kept) ---
+const ROOM_GROUPS = [
+    { folder: 'special', label: 'Start and special rooms' },
+    { folder: 'normal', label: 'Normal rooms' },
+    { folder: 'layouts', label: 'Grid layouts' },
+    { folder: 'bosses', label: 'Boss rooms' },
+    { folder: 'shops', label: 'Shops' },
+    { folder: 'secret', label: 'Secret rooms' },
+];
+let rooms = null, levels = null;
+const getJson = url => fetch(url).then(r => r.ok ? r.json() : null).catch(() => null);
+
+async function levelCatalog() {
+    if (levels) return levels;
+    const list = [];
+    for (let n = 0; n < 50; n++) { // levels are numbered from 0 with no gaps
+        const path = `json/levels/${n}.json`, data = await getJson(path);
+        if (!data) break;
+        const bossFile = data.bossRoom && (await getJson(data.bossRoom))?.boss;
+        const bossKey = bossFile?.split('/').pop().replace('.json', '');
+        list.push({ n, path, name: data.name, bossRoom: data.bossRoom, boss: bossKey ? (Globals.enemyTemplates?.[bossKey]?.name || bossKey) : '' });
+    }
+    return (levels = list);
+}
+
+const HARD = h => !h ? '' : h <= 3 ? `easy ${h}` : h <= 6 ? `medium ${h}` : `hard ${h}`;
+
+async function roomCatalog() {
+    if (rooms) return rooms;
+    const lv = await levelCatalog();
+    const groups = await Promise.all(ROOM_GROUPS.map(async g => {
+        const m = await getJson(`json/rooms/${g.folder}/manifest.json`);
+        const ids = (m?.rooms || m?.items || []).map(r => r.includes('/') ? r : `${g.folder}/${r}`);
+        const items = await Promise.all(ids.map(async id => {
+            const path = `json/rooms/${id}/room.json`, r = await getJson(path) || {};
+            const bits = [];
+            if (g.folder === 'bosses') {
+                const level = lv.find(l => l.bossRoom === path);
+                const key = r.boss?.split('/').pop().replace('.json', '');
+                bits.push(level ? `Level ${level.n} boss` : 'Boss', key ? (Globals.enemyTemplates?.[key]?.name || key) : (r.rush ? 'boss rush' : r.name));
+            } else bits.push(r.name || id.split('/').pop());
+            if (r.shape) bits.push(r.shape);
+            if (HARD(r.hardness) && g.folder !== 'bosses') bits.push(HARD(r.hardness));
+            if (r.width && r.height) bits.push(`${r.width}×${r.height}`);
+            const text = `${bits.filter(Boolean).join(' · ')}  (${id})`;
+            return { path, text, find: `${text} ${r.description || ''}`, order: g.folder === 'bosses' ? (lv.find(l => l.bossRoom === path)?.n ?? 99) : 0 };
+        }));
+        if (g.folder === 'bosses') items.sort((x, y) => x.order - y.order);
+        return { label: g.label, items };
+    }));
+    return (rooms = groups.filter(g => g.items.length));
+}
+
+// A search box, a grouped list and a button. Double-click or Enter goes too.
+function pickerForm(form, style, { title, button, empty, load, go }) {
+    const box = document.createElement('div');
+    box.style.padding = '10px';
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.placeholder = `Search ${title.toLowerCase()}...`;
+    search.id = 'debug-search';
+    style(search);
+    const select = document.createElement('select');
+    select.id = 'debug-pick';
+    style(select);
+    select.style.height = 'auto';
+    select.size = 16;
+    const btn = document.createElement('button');
+    btn.innerText = button;
+    style(btn);
+    btn.style.background = '#3498db';
+    btn.style.cursor = 'pointer';
+    let groups = [];
+    const fill = () => {
+        const q = search.value.trim().toLowerCase();
+        select.innerHTML = '';
+        groups.forEach(g => {
+            const items = g.items.filter(i => !q || q.split(/\s+/).every(w => i.find.toLowerCase().includes(w)));
+            if (!items.length) return;
+            const og = document.createElement('optgroup');
+            og.label = `${g.label} (${items.length})`;
+            items.forEach(i => { const o = document.createElement('option'); o.value = i.path; o.innerText = i.text; og.appendChild(o); });
+            select.appendChild(og);
+        });
+        if (select.options.length) select.selectedIndex = 0;
+    };
+    const goNow = () => { btn.blur(); if (select.value) go(select.value); };
+    search.oninput = fill;
+    search.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') goNow(); }; // (typing here doesn't move the player)
+    search.onkeyup = e => e.stopPropagation();
+    select.ondblclick = goNow;
+    btn.onclick = goNow;
+    box.append(search, select, btn);
+    form.appendChild(box);
+    select.innerHTML = '<option disabled>Loading...</option>';
+    load().then(g => { groups = g; if (!g.some(x => x.items.length)) select.innerHTML = `<option disabled>${empty}</option>`; else fill(); });
 }

@@ -1,6 +1,6 @@
 {
     "type": "boss",
-    "name": "The First Boss",
+    "name": "Pip, the Younger",
     "description": "He doesn't like it up him!",
     "hp": 8,
     "alwaysAngry": false,
@@ -25,7 +25,9 @@
     },
     "special": true,
     "rest": 1600,
-    "moves": [
+    "harmless": true,
+    "moves": [],
+    "miniGameMoves": [
         {
             "type": "leap",
             "windup": 1300,

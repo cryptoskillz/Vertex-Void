@@ -1,0 +1,229 @@
+{
+    "name": "Great Hall",
+    "description": "A big room: pillars, tanks, turrets in the corners.",
+    "hardness": 6,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "double",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1600,
+    "height": 1040,
+    "obstacles": [
+        {
+            "type": "pit",
+            "x": 40,
+            "y": 40,
+            "w": 160,
+            "h": 40
+        },
+        {
+            "type": "pit",
+            "x": 1400,
+            "y": 40,
+            "w": 160,
+            "h": 40
+        },
+        {
+            "type": "pit",
+            "x": 40,
+            "y": 80,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "pit",
+            "x": 160,
+            "y": 80,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "pit",
+            "x": 1400,
+            "y": 80,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "pit",
+            "x": 1520,
+            "y": 80,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "pit",
+            "x": 80,
+            "y": 160,
+            "w": 80,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 600,
+            "y": 160,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 920,
+            "y": 160,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "pit",
+            "x": 1440,
+            "y": 160,
+            "w": 80,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 320,
+            "y": 240,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 1200,
+            "y": 240,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 320,
+            "y": 720,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 1200,
+            "y": 720,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 600,
+            "y": 800,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 920,
+            "y": 800,
+            "w": 80,
+            "h": 80
+        }
+    ],
+    "enemies": [
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 100,
+                "y": 100
+            }
+        },
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 1500,
+                "y": 100
+            }
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 500,
+            "y": 380
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 1100,
+            "y": 380
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 500,
+            "y": 660
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 1100,
+            "y": 660
+        },
+        {
+            "type": "tank",
+            "variant": "medium",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "x": 740,
+            "y": 860
+        },
+        {
+            "type": "tank",
+            "variant": "medium",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "x": 860,
+            "y": 860
+        }
+    ]
+}

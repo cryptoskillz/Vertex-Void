@@ -1,0 +1,83 @@
+{
+    "name": "Tank Shaft",
+    "description": "Two tanks coming down a shaft.",
+    "hardness": 8,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "vcorridor",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 400,
+    "height": 1040,
+    "obstacles": [
+        {
+            "type": "wall",
+            "x": 0,
+            "y": 360,
+            "w": 120,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 280,
+            "y": 640,
+            "w": 120,
+            "h": 40
+        }
+    ],
+    "enemies": [
+        {
+            "type": "tank",
+            "variant": "medium",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "x": 220,
+            "y": 180
+        },
+        {
+            "type": "grunt",
+            "variant": "gunner",
+            "shape": "star",
+            "mode": "normal",
+            "count": 1,
+            "x": 100,
+            "y": 540
+        },
+        {
+            "type": "grunt",
+            "variant": "gunner",
+            "shape": "star",
+            "mode": "normal",
+            "count": 1,
+            "x": 300,
+            "y": 540
+        },
+        {
+            "type": "tank",
+            "variant": "medium",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "x": 220,
+            "y": 860
+        }
+    ]
+}

@@ -1,0 +1,97 @@
+{
+    "name": "Long Lanes",
+    "description": "Walls make lanes. Gunners wait at the ends.",
+    "hardness": 3,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "wide",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1600,
+    "height": 640,
+    "obstacles": [
+        {
+            "type": "wall",
+            "x": 240,
+            "y": 160,
+            "w": 400,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 960,
+            "y": 160,
+            "w": 400,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 240,
+            "y": 440,
+            "w": 400,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 960,
+            "y": 440,
+            "w": 400,
+            "h": 40
+        }
+    ],
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "gunner",
+            "shape": "star",
+            "mode": "normal",
+            "count": 1,
+            "x": 100,
+            "y": 100
+        },
+        {
+            "type": "grunt",
+            "variant": "gunner",
+            "shape": "star",
+            "mode": "normal",
+            "count": 1,
+            "x": 1500,
+            "y": 100
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 380,
+            "y": 300
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 1220,
+            "y": 300
+        }
+    ]
+}

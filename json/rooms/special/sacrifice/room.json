@@ -1,0 +1,66 @@
+{
+    "name": "Sacrifice Room",
+    "description": "it wants a little of you. it pays.",
+    "hardness": 0,
+    "keyBonus": 0,
+    "grid": 40,
+    "noLayout": true,
+    "fixedSize": true,
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [
+        {
+            "type": "pit",
+            "x": 200,
+            "y": 160,
+            "w": 120,
+            "h": 80
+        },
+        {
+            "type": "pit",
+            "x": 960,
+            "y": 160,
+            "w": 120,
+            "h": 80
+        },
+        {
+            "type": "pit",
+            "x": 200,
+            "y": 480,
+            "w": 120,
+            "h": 80
+        },
+        {
+            "type": "pit",
+            "x": 960,
+            "y": 480,
+            "w": 120,
+            "h": 80
+        }
+    ],
+    "altar": {
+        "x": 640,
+        "y": 360,
+        "size": 80,
+        "uses": 6
+    },
+    "enemies": []
+}

@@ -1,0 +1,153 @@
+{
+    "name": "Corner Fort",
+    "description": "Turrets hold the corner. Tanks hold the rest.",
+    "hardness": 8,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "L",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1600,
+    "height": 1040,
+    "obstacles": [
+        {
+            "type": "wall",
+            "x": 920,
+            "y": 0,
+            "w": 680,
+            "h": 440
+        },
+        {
+            "type": "pit",
+            "x": 40,
+            "y": 600,
+            "w": 200,
+            "h": 40
+        },
+        {
+            "type": "pit",
+            "x": 40,
+            "y": 640,
+            "w": 40,
+            "h": 160
+        },
+        {
+            "type": "pit",
+            "x": 200,
+            "y": 640,
+            "w": 40,
+            "h": 160
+        },
+        {
+            "type": "pit",
+            "x": 80,
+            "y": 760,
+            "w": 120,
+            "h": 40
+        },
+        {
+            "type": "pit",
+            "x": 1360,
+            "y": 760,
+            "w": 200,
+            "h": 40
+        },
+        {
+            "type": "pit",
+            "x": 1360,
+            "y": 800,
+            "w": 40,
+            "h": 160
+        },
+        {
+            "type": "pit",
+            "x": 1520,
+            "y": 800,
+            "w": 40,
+            "h": 160
+        },
+        {
+            "type": "pit",
+            "x": 1400,
+            "y": 920,
+            "w": 120,
+            "h": 40
+        }
+    ],
+    "enemies": [
+        {
+            "type": "tank",
+            "variant": "medium",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "x": 580,
+            "y": 260
+        },
+        {
+            "type": "tank",
+            "variant": "medium",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "x": 1140,
+            "y": 660
+        },
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 140,
+                "y": 700
+            }
+        },
+        {
+            "type": "grunt",
+            "variant": "gunner",
+            "shape": "star",
+            "mode": "normal",
+            "count": 1,
+            "x": 780,
+            "y": 860
+        },
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 1460,
+                "y": 860
+            }
+        }
+    ]
+}

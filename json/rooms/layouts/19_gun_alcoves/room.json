@@ -1,0 +1,167 @@
+{
+    "name": "Gun Alcoves",
+    "description": "Turrets in the walls, all the way down.",
+    "hardness": 5,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "vcorridor",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 400,
+    "height": 1040,
+    "obstacles": [
+        {
+            "type": "wall",
+            "x": 0,
+            "y": 120,
+            "w": 80,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 0,
+            "y": 200,
+            "w": 80,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 320,
+            "y": 360,
+            "w": 80,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 320,
+            "y": 440,
+            "w": 80,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 0,
+            "y": 600,
+            "w": 80,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 0,
+            "y": 680,
+            "w": 80,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 320,
+            "y": 800,
+            "w": 80,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 320,
+            "y": 880,
+            "w": 80,
+            "h": 40
+        }
+    ],
+    "enemies": [
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 20,
+                "y": 180
+            }
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 220,
+            "y": 260
+        },
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 380,
+                "y": 420
+            }
+        },
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 20,
+                "y": 660
+            }
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 180,
+            "y": 740
+        },
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 380,
+                "y": 860
+            }
+        }
+    ]
+}

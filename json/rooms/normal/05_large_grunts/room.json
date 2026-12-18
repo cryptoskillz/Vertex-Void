@@ -1,0 +1,52 @@
+{
+    "name": "Large Grunts",
+    "description": "This is a harder room with more enemies.",
+    "hardness": 3,
+    "keyBonus": 1.0,
+    "doors": {
+        "top": {
+            "locked": 1,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 480,
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "large",
+            "shape": "square",
+            "mode": "normal",
+            "randomiseVariant": false,
+            "randomiseShape": false,
+            "randomiseColour": false,
+            "modifiers": {},
+            "count": 2,
+            "moveType": {}
+        },
+        {
+            "type": "grunt",
+            "variant": "large",
+            "shape": "square",
+            "mode": "large",
+            "randomiseVariant": false,
+            "randomiseShape": false,
+            "randomiseColour": false,
+            "modifiers": {},
+            "count": 2,
+            "moveType": {}
+        }
+    ]
+}

@@ -186,6 +186,7 @@ export function generateLore(enemy) {
 export function triggerSpeech(enemy, type, forceText = null, bypassCooldown = false) {
     const speechData = Globals.speechData;
     if ((!speechData && !forceText) || enemy.isDead) return;
+    if (enemy.ownLines) return; // it has lines of its own (the ghost at the end of the boss rush): one voice at a time
 
     const now = Date.now();
     // Cooldown Check (5 seconds), ignored if forced text or bypass flag is set

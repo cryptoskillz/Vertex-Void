@@ -1,0 +1,125 @@
+{
+    "name": "Crate Corners",
+    "description": "Four piles of crates, and someone behind each.",
+    "hardness": 1,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "std",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [
+        {
+            "type": "crate",
+            "x": 80,
+            "y": 80,
+            "w": 120,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 1080,
+            "y": 80,
+            "w": 120,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 80,
+            "y": 120,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "crate",
+            "x": 1160,
+            "y": 120,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "crate",
+            "x": 80,
+            "y": 520,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "crate",
+            "x": 1160,
+            "y": 520,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "crate",
+            "x": 120,
+            "y": 600,
+            "w": 80,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 1080,
+            "y": 600,
+            "w": 80,
+            "h": 40
+        }
+    ],
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 180,
+            "y": 180
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 1100,
+            "y": 180
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 180,
+            "y": 540
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 1100,
+            "y": 540
+        }
+    ]
+}

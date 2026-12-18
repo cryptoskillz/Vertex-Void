@@ -26,16 +26,43 @@
     },
     "miniBoss": {
         "room": "json/rooms/special/miniboss/room.json",
-        "bosses": ["double", "prickles"]
+        "bosses": ["double", "prickles", "mrbrood"]
+    },
+    "itemRoom": {
+        "active": true,
+        "chance": 1,
+        "room": "json/rooms/special/item/room.json"
+    },
+    "challengeRoom": {
+        "active": true,
+        "chance": 0.6,
+        "room": "json/rooms/special/challenge/room.json"
+    },
+    "sacrificeRoom": {
+        "active": true,
+        "chance": 0.5,
+        "room": "json/rooms/special/sacrifice/room.json"
     },
     "availablerooms": [
-        "json/rooms/normal/1_angry_tank/room.json",
-        "json/rooms/normal/2_gun_room_1/room.json",
-        "json/rooms/normal/9_very_hard_room_1/room.json",
-        "json/rooms/normal/10_1_big_enemy/room.json",
-        "json/rooms/normal/11_1_big_enemy_and_friends/room.json",
+        "json/rooms/normal/01_angry_tanks/room.json",
+        "json/rooms/normal/02_tank_and_turret/room.json",
+        "json/rooms/normal/09_every_size/room.json",
+        "json/rooms/normal/10_mega_grunt/room.json",
+        "json/rooms/normal/11_mega_and_gunners/room.json",
         "json/rooms/normal/12_gauntlet/room.json",
-        "json/rooms/normal/13_rush/room.json"
+        "json/rooms/normal/13_rush/room.json",
+        "json/rooms/layouts/15_great_hall/room.json",
+        "json/rooms/layouts/18_gauntlet_box/room.json",
+        "json/rooms/layouts/21_turret_fortress/room.json",
+        "json/rooms/layouts/22_tank_hall/room.json",
+        "json/rooms/layouts/23_massive_pillars/room.json",
+        "json/rooms/layouts/24_horde/room.json",
+        "json/rooms/layouts/25_l_fortress/room.json",
+        "json/rooms/layouts/26_spike_arena/room.json",
+        "json/rooms/layouts/27_gauntlet_pipe/room.json",
+        "json/rooms/layouts/28_tower_guns/room.json",
+        "json/rooms/layouts/29_tank_shaft/room.json",
+        "json/rooms/layouts/30_crossfire/room.json"
     ],
     "specialrooms": [
         ""
@@ -44,11 +71,11 @@
         "json/rooms/secret/stash/room.json"
     ],
     "roomSizes": [
-        [600, 450],
-        [600, 600],
-        [700, 500],
-        [900, 600],
-        [900, 700]
+        [960, 560],
+        [960, 720],
+        [1120, 600],
+        [1440, 720],
+        [1440, 840]
     ],
     "layouts": [
         "pillars",
@@ -61,13 +88,7 @@
         "bunker"
     ],
     "layoutChance": 0.7,
-    "modifiers": [
-        "backwards",
-        "squeeze",
-        "large",
-        "wobble",
-        "wave"
-    ],
+    "modifiers": ["backwards", "squeeze", "large", "rotate", "spiral", "dizzy", "wobble", "wave", "dark", "ice", "wind", "wrap"],
     "modifierChance": 0.27,
     "narration": {
         "intro": [
@@ -76,10 +97,17 @@
             "you came in with blood on your hands and asked for a gun."
         ],
         "outro": [
-            "you can stay as long as you like. you will."
+            "stay as long as you like. you will."
         ],
         "player": {
-            "intro": "And you gave me one."
+            "intro": [
+                {
+                    "you": "And you gave me one."
+                },
+                {
+                    "keeper": "i give what is asked. that is the whole of my burden."
+                }
+            ]
         }
     }
 }

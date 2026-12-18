@@ -2,6 +2,8 @@
 // Moved out of Game.js unchanged (Dec 2026).
 import { boxSides, drawDoorSides, drawRoomWalls, drawSides } from './Glasses.js';
 import { drawPlayerLine } from './Narrator.js';
+import { drawRoomFade } from './Curtain.js';
+import { drawDark, drawIce, drawWind } from './ModifierEffects.js';
 import { wantedPosterShown } from './Trophies.js';
 import { Globals } from './Globals.js';
 import { DOOR_SIZE, DOOR_THICKNESS, DEBUG_FLAGS } from './Constants.js';
@@ -17,6 +19,9 @@ import { drawObstacles } from './Obstacles.js';
 import { drawBossWarnings, drawBossEffects } from './Bosses.js';
 import { drawWave } from './Wave.js';
 import { doorOutlinesOn } from './HUD.js';
+import { fitCanvas } from './Viewport.js';
+import { drawDoorMarks, drawRoomFeatures } from './RoomFeatures.js';
+import { drawFinale } from './RushFinale.js';
 
 // --- MATRIX RAIN GLOBAL EFFECT ---
 function drawMatrixRain() {
@@ -67,6 +72,7 @@ export async function draw() {
         requestAnimationFrame(() => { draw(); });
         return;
     }
+    fitCanvas(Globals.canvas); // the room fills the window (Viewport.js)
     const aliveEnemies = Globals.enemies.filter(en => !en.isDead);
     const roomLocked = isRoomLocked();
     const doors = Globals.roomData.doors || {};
@@ -215,9 +221,12 @@ export async function draw() {
     }
 
     drawShake()
+    drawIce() // an ice room's floor
     drawRoomWalls()
     drawDoors()
+    drawDoorMarks(Globals.roomData.doors, DOOR_SIZE, DOOR_THICKNESS) // doors into item, challenge and sacrifice rooms
     drawObstacles() // Walls, crates and pits sit on the floor under everything else
+    drawRoomFeatures() // item stands, the altar
     drawBossWarnings()
     drawBossSwitch() // Draw switch underneath entities
     drawStartRoomObjects(); // New: Draw start room specific floor items
@@ -233,6 +242,7 @@ export async function draw() {
     drawItems() // Draw ground items
     drawEnemies()
     drawBossEffects()
+    drawFinale() // the ghost, mocking you
     if (Globals.screenShake.power > 0) Globals.ctx.restore();
 
     // --- PARTICLES ---
@@ -290,6 +300,9 @@ export async function draw() {
 
         }
     }
+    drawWind(); // Lines blowing past, in a wind room
+    drawDark(); // Only a circle of light, in a dark room
+    drawRoomFade(); // Through a door: the new room comes up out of the dark
     //drawStatsPanel();
     drawMinimap();
     if (!DEBUG_FLAGS.TEST_ROOM) drawTutorial();

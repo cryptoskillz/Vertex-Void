@@ -13,10 +13,11 @@
     ],
     "narration": {
         "intro": [
-            "everything you broke, again, in order."
+            "everything you broke, again, in order.",
+            "THWACK! this time, look at their faces."
         ],
         "outro": [
-            "they keep coming back. that's what this place is for."
+            "they come back. the dead are very forgiving. the living, less."
         ],
         "player": {
             "intro": "Greatest hits."

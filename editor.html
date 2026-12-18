@@ -30,6 +30,11 @@
         canvas {
             background: #000;
             border: 2px solid #555;
+            /* Big rooms (a double room is 1600 x 1040) shrink to fit; the editor maps the mouse back */
+            width: auto;
+            height: auto;
+            max-width: calc(100vw - 360px);
+            max-height: calc(100vh - 90px);
             cursor: crosshair;
             box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
         }
@@ -249,7 +254,7 @@
                     type="checkbox" id="snapToggle" checked>Snap </label><span id="cursor-coords"
                 style="margin-left: 10px; color: #aaa; font-size: 11px;">0,
                 0</span>
-        </div><canvas id="editorCanvas" width="800" height="600"></canvas>
+        </div><canvas id="editorCanvas" width="1280" height="720"></canvas>
     </div>
     <div id="sidebar">
         <div class="sidebar-content">
@@ -269,9 +274,9 @@
                             <div class="full-width"><label style="display:inline; cursor:pointer;"><input
                                         type="checkbox" id="roomAllDoorsUnlocked" style="width:auto;">All Doors
                                     Unlocked </label></div>
-                            <div><label>Width</label><input type="number" id="roomWidth" value="800" step="50">
+                            <div><label>Width</label><input type="number" id="roomWidth" value="1280" step="40">
                             </div>
-                            <div><label>Height</label><input type="number" id="roomHeight" value="600" step="50">
+                            <div><label>Height</label><input type="number" id="roomHeight" value="720" step="40">
                             </div>
                             <div class="full-width"><button onclick="updateRoomSize()" style="margin-top:5px;">Apply
                                     Dimensions</button></div>
@@ -304,6 +309,10 @@
                             <div class="full-width"><label>Layout preset</label><select id="layoutPreset"></select></div>
                             <div><button onclick="applyLayoutPreset()">Apply Preset</button></div>
                             <div><button onclick="clearObstacles()">Clear All</button></div>
+                            <div><button onclick="flipRoom('x')" title="Mirror the room left to right">Mirror ⇆</button></div>
+                            <div><button onclick="flipRoom('y')" title="Flip the room top to bottom">Flip ⇅</button></div>
+                            <div class="full-width"><button onclick="checkLayout()" title="Can every door reach every other door? Is any enemy inside an obstacle?">Check Layout</button></div>
+                            <div class="full-width"><label style="display:inline; cursor:pointer;" title="The game may mirror and flip this room for variety. Keep it on the 40px grid."><input type="checkbox" id="roomMirror" style="width:auto;">Game may mirror and flip it</label></div>
                         </div>
                         <small style="color:#777; font-size:9px;">Walls block everything, pits and metal spikes hurt the player; bombs only break crates. Drag to move, drag the corner square to resize, right click for duplicate/delete. Shaded strips are door lanes: keep them clear.</small>
                     </div>

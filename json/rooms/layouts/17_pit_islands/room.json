@@ -1,0 +1,137 @@
+{
+    "name": "Pit Islands",
+    "description": "A turret behind a pit, and a prize across the spikes.",
+    "hardness": 5,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "wide",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1600,
+    "height": 640,
+    "obstacles": [
+        {
+            "type": "pit",
+            "x": 120,
+            "y": 120,
+            "w": 200,
+            "h": 40
+        },
+        {
+            "type": "pit",
+            "x": 120,
+            "y": 160,
+            "w": 40,
+            "h": 160
+        },
+        {
+            "type": "pit",
+            "x": 280,
+            "y": 160,
+            "w": 40,
+            "h": 160
+        },
+        {
+            "type": "pit",
+            "x": 160,
+            "y": 280,
+            "w": 120,
+            "h": 40
+        },
+        {
+            "type": "spike",
+            "x": 1280,
+            "y": 320,
+            "w": 200,
+            "h": 40
+        },
+        {
+            "type": "spike",
+            "x": 1280,
+            "y": 360,
+            "w": 40,
+            "h": 160
+        },
+        {
+            "type": "spike",
+            "x": 1440,
+            "y": 360,
+            "w": 40,
+            "h": 160
+        },
+        {
+            "type": "spike",
+            "x": 1320,
+            "y": 480,
+            "w": 120,
+            "h": 40
+        }
+    ],
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "gunner",
+            "shape": "star",
+            "mode": "normal",
+            "count": 1,
+            "x": 500,
+            "y": 180
+        },
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 220,
+                "y": 220
+            }
+        },
+        {
+            "type": "grunt",
+            "variant": "gunner",
+            "shape": "star",
+            "mode": "normal",
+            "count": 1,
+            "x": 1100,
+            "y": 460
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 820,
+            "y": 500
+        }
+    ],
+    "treasure": [
+        {
+            "x": 1380,
+            "y": 420
+        }
+    ]
+}

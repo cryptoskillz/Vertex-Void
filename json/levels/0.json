@@ -13,11 +13,22 @@
     ],
     "narration": {
         "intro": [
+            "listen.",
             "you can hear me?",
-            "go through the portal."
+            "a door that waits is still a door. go through."
         ],
         "outro": [
-            "good. it remembers how to walk."
-        ]
+            "good. the feet remember what the head forgets."
+        ],
+        "player": {
+            "intro": [
+                {
+                    "you": "Who's there?"
+                },
+                {
+                    "keeper": "who asks?"
+                }
+            ]
+        }
     }
 }

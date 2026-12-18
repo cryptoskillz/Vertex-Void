@@ -1,0 +1,88 @@
+{
+    "name": "Big Trouble",
+    "description": "Something very big, between the pillars.",
+    "hardness": 7,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "std",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [
+        {
+            "type": "wall",
+            "x": 200,
+            "y": 120,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 1000,
+            "y": 120,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 200,
+            "y": 520,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 1000,
+            "y": 520,
+            "w": 80,
+            "h": 80
+        }
+    ],
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "massive",
+            "shape": "hexagon",
+            "mode": "normal",
+            "count": 1,
+            "x": 620,
+            "y": 220
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 420,
+            "y": 580
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 860,
+            "y": 580
+        }
+    ]
+}

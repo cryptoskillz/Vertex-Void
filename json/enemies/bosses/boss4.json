@@ -1,7 +1,7 @@
 {
     "type": "boss",
-    "name": "The third Boss",
-    "description": "When you gotta go, you gotta go.",
+    "name": "Mother Brood",
+    "description": "Every piece of her is a child.",
     "hp": 20,
     "alwaysAngry": false,
     "angryAfterHit": 0,
@@ -16,6 +16,7 @@
     "deathType": "fadeaway",
     "deathDuration": 30,
     "shape": "circle",
+    "wear": "bow",
     "gun": "",
     "solid": true,
     "moveType": {

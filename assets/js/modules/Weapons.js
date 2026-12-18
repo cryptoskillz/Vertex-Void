@@ -2,11 +2,16 @@
 // Moved out of Entities.js unchanged (Dec 2026).
 import { drawSides } from './Glasses.js';
 import { shotVector } from './RoomModifiers.js';
+import { windDrift, wrapBullet } from './ModifierEffects.js';
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 import { SFX } from './Audio.js';
 import { takeDamage } from './Entities.js';
 import { bulletHitsObstacle } from './Obstacles.js';
+
+// Curve: the gun's "curve" times this is the bend per frame (radians); no bullet bends more than CURVE_MAX
+const CURVE_RATE = 0.2;
+const CURVE_MAX = Math.PI / 2;
 
 // Global Helper for spawning bullets (Player OR Enemy)
 export function spawnBullet(x, y, vx, vy, weaponSource, ownerType = "player", owner = null) {
@@ -24,7 +29,8 @@ export function spawnBullet(x, y, vx, vy, weaponSource, ownerType = "player", ow
         y: y,
         vx: vx,
         vy: vy,
-        life: bulletConfig.range || 60,
+        // Rooms grew to 1280x720 (Viewport.js), so every shot reaches a little further (game.json "bulletRangeScale")
+        life: Math.round((bulletConfig.range || 60) * (Globals.gameData?.bulletRangeScale ?? 1)),
         damage: bulletConfig.damage || 1,
         size: (bulletConfig.size || 5),
         curve: bulletConfig.curve || 0,
@@ -342,8 +348,13 @@ export function updateBulletsAndShards(aliveEnemies) {
 
         } else if (b.curve) {
             // --- GENERIC CURVE ---
+            // A gentle bend that stops at a quarter turn, so a curving bullet never loops back
+            // round to you, and more range always means it reaches further
+            const turned = b.turned || 0;
+            const step = Math.sign(b.curve) * Math.min(Math.abs(b.curve) * CURVE_RATE, CURVE_MAX - Math.abs(turned));
+            b.turned = turned + step;
             const currentAngle = Math.atan2(b.vy, b.vx);
-            const newAngle = currentAngle + b.curve;
+            const newAngle = currentAngle + step;
             const speed = Math.hypot(b.vx, b.vy);
             b.vx = Math.cos(newAngle) * speed;
             b.vy = Math.sin(newAngle) * speed;
@@ -351,6 +362,10 @@ export function updateBulletsAndShards(aliveEnemies) {
 
         b.x += b.vx;
         b.y += b.vy;
+        // A wind room blows the bullets along too
+        const [windX, windY] = windDrift();
+        b.x += windX;
+        b.y += windY;
 
         if (b.animated) {
             if (b.spinAngle === undefined) b.spinAngle = 0;
@@ -373,7 +388,9 @@ export function updateBulletsAndShards(aliveEnemies) {
 
         // --- WALL COLLISION ---
         if (b.x < 0 || b.x > Globals.canvas.width || b.y < 0 || b.y > Globals.canvas.height) {
-            if (Globals.gun.Bullet?.wallBounce) {
+            if (wrapBullet(b)) {
+                // A wrap room: it comes back in on the other side
+            } else if (Globals.gun.Bullet?.wallBounce) {
                 if (b.x < 0 || b.x > Globals.canvas.width) b.vx *= -1;
                 if (b.y < 0 || b.y > Globals.canvas.height) b.vy *= -1;
             } else {

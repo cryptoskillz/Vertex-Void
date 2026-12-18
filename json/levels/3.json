@@ -11,14 +11,33 @@
     ],
     "narration": {
         "intro": [
-            "find the secrets.",
+            "KWATZ! find the secrets.",
             "you were always good at hiding things."
         ],
         "outro": [
-            "keep going. it only gets louder."
+            "keep going. the quiet is behind you now."
         ],
         "player": {
-            "intro": "Was I?"
-        }
+            "intro": [
+                {
+                    "you": "Was I?"
+                },
+                {
+                    "keeper": "you hid the best one from yourself."
+                }
+            ]
+        },
+        "boss": [
+            "this one does not run.",
+            "you took his brother.",
+            "a debt walks in on its own feet.",
+            {
+                "you": "He started it."
+            },
+            "did he?"
+        ],
+        "bossKilled": [
+            "two brothers. one room each. count them, if you can."
+        ]
     }
 }

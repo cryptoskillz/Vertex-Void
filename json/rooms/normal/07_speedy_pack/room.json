@@ -1,0 +1,40 @@
+{
+    "name": "Speedy Pack",
+    "description": "These enemies are fast!",
+    "hardness": 3,
+    "keyBonus": 1.0,
+    "doors": {
+        "top": {
+            "locked": 1,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 960,
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "speedy",
+            "shape": "small",
+            "mode": "normal",
+            "randomiseVariant": false,
+            "randomiseShape": true,
+            "randomiseColour": false,
+            "modifiers": {},
+            "count": 8,
+            "moveType": {}
+        }
+    ]
+}

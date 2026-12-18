@@ -1,6 +1,6 @@
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
-import { STATES, DEBUG_FLAGS, JSON_PATHS } from './Constants.js';
+import { STATES, DEBUG_FLAGS, JSON_PATHS, INVENTORY_DEFAULTS } from './Constants.js';
 import { log, deepMerge, triggerSpeech, spawnFloatingText } from './Utils.js';
 import { SFX, introMusic, unlockAudio, fadeIn, fadeOut } from './Audio.js';
 import { handleGlobalInputs } from './Input.js';
@@ -11,8 +11,11 @@ import { generateLevel } from './Level.js';
 import { resolveLoadout, applyLoadout, saveLoadout, forgetRun, startingIds, gunId, bombId, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, getUpgrades, hardReset } from './Persistence.js';
 import { spawnEnemies, updateEnemies, updateBulletsAndShards, spawnRoomRewards, updateBombDropping, updateMovementAndDoors, updateItems, updateRemoteDetonation, updateBombInteraction, updateUse, checkRemoteExplosions, updateBombsPhysics, updateShooting, updateShield, updatePortal, updateGhost } from './Entities.js';
 import { spawnChests, updateChests } from './Chests.js';
+import { updateRoomFeatures } from './RoomFeatures.js';
+import { updateFinale } from './RushFinale.js';
 import { spawnSwitches, updateSwitches, onUpgradeSwitch } from './Switches.js';
 import { draw } from './Render.js';
+import * as Curtain from './Curtain.js';
 import { isChase } from './Chase.js';
 import { updateRoomTransitions, isRoomLocked, updateRoomLock } from './Rooms.js';
 import { handleUnlocks, saveUnlockOverride } from './Unlocks.js';
@@ -53,6 +56,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
     if (loadingEl && Globals.isLevelTransition) loadingEl.style.display = 'flex';
 
     if (Globals.isInitializing) return;
+    if (isRestart || nextLevel) Curtain.close(); // the old room stays hidden until the new one is drawn
     Globals.isInitializing = true;
 
     // Stats Init
@@ -240,13 +244,13 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
 
     try {
         // 1. Load Game Config First
-        let gData = await fetch(JSON_PATHS.GAME + '?t=' + Date.now()).then(res => res.json()).catch(() => ({ perfectGoal: 3, NoRooms: 11 }));
+        let gData = await fetch(JSON_PATHS.GAME).then(res => res.json()).catch(() => ({ perfectGoal: 3, NoRooms: 11 }));
 
         // 1b. Load Lore & Speech Data
         try {
             const [lData, sData] = await Promise.all([
-                fetch(JSON_PATHS.ENEMIES.LORE_NAMES + '?t=' + Date.now()).then(r => r.json()).catch(() => null),
-                fetch(JSON_PATHS.ENEMIES.LORE_SPEECH + '?t=' + Date.now()).then(r => r.json()).catch(() => null)
+                fetch(JSON_PATHS.ENEMIES.LORE_NAMES).then(r => r.json()).catch(() => null),
+                fetch(JSON_PATHS.ENEMIES.LORE_SPEECH).then(r => r.json()).catch(() => null)
             ]);
             Globals.loreData = lData;
             Globals.speechData = sData;
@@ -319,7 +323,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
                 if (normalized.startsWith('/')) normalized = normalized.substring(1);
 
                 const url = `${JSON_PATHS.ROOT}${normalized}`;
-                const levelRes = await fetch(`${url}?t=${Date.now()}`);
+                const levelRes = await fetch(`${url}`);
                 if (levelRes.ok) {
                     // Update Persistence so Restart (0) uses this level
                     Save.set(KEYS.CURRENT_LEVEL, levelFile);
@@ -360,9 +364,9 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             log("Using Cached Manifests (Instant Load)");
         } else {
             [manData, mData, itemMan] = await Promise.all([
-                fetch(JSON_PATHS.MANIFESTS.PLAYERS + '?t=' + Date.now()).then(res => res.json()),
-                fetch(JSON_PATHS.MANIFESTS.ROOMS + '?t=' + Date.now()).then(res => res.json()).catch(() => ({ rooms: [] })),
-                fetch(JSON_PATHS.MANIFESTS.ITEMS + '?t=' + Date.now()).then(res => res.json()).catch(() => ({ items: [] }))
+                fetch(JSON_PATHS.MANIFESTS.PLAYERS).then(res => res.json()),
+                fetch(JSON_PATHS.MANIFESTS.ROOMS).then(res => res.json()).catch(() => ({ rooms: [] })),
+                fetch(JSON_PATHS.MANIFESTS.ITEMS).then(res => res.json()).catch(() => ({ items: [] }))
             ]);
             Globals.CACHE.manifests = { manData, mData, itemMan };
         }
@@ -482,7 +486,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             if (itemMan && itemMan.items) {
                 log("Loading Items Manifest:", itemMan.items.length);
                 const itemPromises = itemMan.items.map(i =>
-                    fetch(`${JSON_PATHS.ROOT}rewards/items/${i}.json?t=` + Date.now())
+                    fetch(`${JSON_PATHS.ROOT}rewards/items/${i}.json`)
                         .then(r => r.json())
                         .then(obj => {
                             if (!obj.location) obj.location = `rewards/items/${i}.json`;
@@ -513,14 +517,14 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             // Load ALL potential unlocks so they exist for Matrix room testing
             // Standard "drop" logic in Entities.js will filter out locked ones based on localStorage.
             if (true) {
-                const unlockManRes = await fetch(`${JSON_PATHS.ROOT}rewards/unlocks/manifest.json?t=` + Date.now());
+                const unlockManRes = await fetch(`${JSON_PATHS.ROOT}rewards/unlocks/manifest.json`);
                 const unlockMan = await unlockManRes.json();
                 const allUnlockIds = unlockMan.unlocks || [];
 
                 log(`Loading ${allUnlockIds.length} potential unlocks from manifest...`);
 
                 const unlockPromises = allUnlockIds.map(id =>
-                    fetch(`${JSON_PATHS.ROOT}rewards/unlocks/${id}.json?t=` + Date.now())
+                    fetch(`${JSON_PATHS.ROOT}rewards/unlocks/${id}.json`)
                         .then(r => r.json())
                         .then(async data => {
                             if (data.spawnable && data.json) {
@@ -597,7 +601,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
                 if (!item || !item.location) return;
                 try {
                     const url = item.location.startsWith(JSON_PATHS.ROOT) ? item.location : `${JSON_PATHS.ROOT}${item.location}`;
-                    const res = await fetch(`${url}?t=${Date.now()}`);
+                    const res = await fetch(`${url}`);
                     const config = await res.json();
 
                     // Check Top Level (Bombs/Modifiers) OR Bullet Level (Guns)
@@ -684,7 +688,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         Globals.availablePlayers = [];
         if (manData && manData.players) {
             const playerPromises = manData.players.map(p =>
-                fetch(`/json/players/${p.file}?t=` + Date.now())
+                fetch(`/json/players/${p.file}`)
                     .then(res => res.json())
                     .then(data => ({ ...data, file: p.file })) // Keep file ref if needed
             );
@@ -804,7 +808,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             // Handle relative paths from JSON (e.g. "rooms/start.json")
             // Ensure we don't double stack "json/" if valid path provided
             const url = path.startsWith('http') || path.startsWith('/') || path.startsWith('json/') ? path : `json/${path}`;
-            return fetch(url + '?t=' + Date.now())
+            return fetch(url)
                 .then(res => {
                     if (!res.ok) throw new Error("404");
                     return res.json();
@@ -851,7 +855,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         if (available.length === 0 && !Globals.gameData.startRoom && !Globals.gameData.bossRoom) {
             // FALLBACK: Load from old manifest
             try {
-                const m = await fetch(JSON_PATHS.MANIFESTS.ROOMS + '?t=' + Date.now()).then(res => res.json());
+                const m = await fetch(JSON_PATHS.MANIFESTS.ROOMS).then(res => res.json());
                 if (m.rooms) {
                     m.rooms.forEach(r => roomProtos.push(loadRoomFile(`rooms/${r}/room.json`, 'normal')));
                     // Also try to load start/boss legacy
@@ -893,6 +897,11 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         }
         bosses = bosses.filter(p => p && p.trim() !== "");
         bosses.forEach(path => roomProtos.push(loadRoomFile(path, 'boss')));
+        // Optional side rooms: item, challenge and sacrifice (Level.js places them)
+        [['itemRoom', 'item'], ['challengeRoom', 'challenge'], ['sacrificeRoom', 'sacrifice']].forEach(([key, type]) => {
+            const cfg = Globals.gameData[key];
+            if (cfg && cfg.active) roomProtos.push(loadRoomFile(cfg.room || `json/rooms/special/${type}/room.json`, type));
+        });
         // C. Shop Room
         if (Globals.gameData.shop && Globals.gameData.shop.active && Globals.gameData.shop.room) {
             roomProtos.push(loadRoomFile(Globals.gameData.shop.room, 'shop'));
@@ -916,9 +925,9 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
 
         // 4. Pre-load ALL enemy templates
         Globals.enemyTemplates = {};
-        const enemyManifest = await fetch('json/enemies/manifest.json?t=' + Date.now()).then(res => res.json()).catch(() => ({ enemies: [] }));
+        const enemyManifest = await fetch('json/enemies/manifest.json').then(res => res.json()).catch(() => ({ enemies: [] }));
         const ePromises = enemyManifest.enemies.map(id =>
-            fetch(`json/enemies/${id}.json?t=` + Date.now())
+            fetch(`json/enemies/${id}.json`)
                 .then(res => res.json())
                 .then(data => {
                     // Use the last part of the path as the key (e.g. "special/firstboss" -> "firstboss")
@@ -1032,6 +1041,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             log("Waiting for user input (Welcome Screen)...");
             Globals.gameState = STATES.START;
             Globals.elements.welcome.style.display = 'flex';
+            Curtain.open();
             //document.getElementById('welcome').style.display = 'flex';
             updateWelcomeScreen();
         }
@@ -1198,7 +1208,8 @@ export async function startGame(keepState = false) {
                 } else if (typeof u.value === 'string' && (u.value.toLowerCase() === 'true' || u.value.toLowerCase() === 'false')) {
                     current[last] = u.value.toLowerCase() === 'true';
                 } else {
-                    current[last] = (parseFloat(current[last]) || 0) + (parseFloat(u.value) || 1);
+                    const base = current[last] ?? (parts[0] === 'inventory' ? INVENTORY_DEFAULTS[last] : undefined);
+                    current[last] = (parseFloat(base) || 0) + (parseFloat(u.value) || 1);
                 }
 
                 // Special linking syncs
@@ -1412,6 +1423,8 @@ export function update() {
     updateBulletsAndShards(aliveEnemies); // Pass enemies for homing check
     updateEnemies(); // Enemy movement + player collision handled inside
     updateObstacles(); // Pits, and push anything stuck in a wall back out
+    updateRoomFeatures(); // Item stands, the sacrifice altar
+    updateFinale(); // The end of the boss rush: the ghost, the switch, the portal
     updateModifier(); // The room's twist, if it has one
 
     // Update Run Timer
@@ -1688,6 +1701,7 @@ Globals.restartGame = restartGame;
 
 export async function newRun(targetLevel = null, keepWeapons = false) {
     await waitForInit();
+    emit(EVENTS.NEW_RUN, {});
     if (!keepWeapons) {
         forgetRun();
     }
@@ -1719,6 +1733,7 @@ Globals.newRun = newRun;
 
 // keepLoadout: on the way to the next level, rather than back to the menu
 export function goToWelcome(keepLoadout = false) {
+    if (!keepLoadout) emit(EVENTS.NEW_RUN, {});
     // Cover the canvas straight away so the old room doesn't flash while the welcome level loads
     const loadingEl = document.getElementById('loading');
     if (loadingEl) loadingEl.style.display = 'flex';

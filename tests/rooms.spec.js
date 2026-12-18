@@ -43,6 +43,7 @@ test('Level 5 rooms come in several sizes, with layouts that keep the doors clea
             [0, h / 2 - LANE / 2, DEPTH, LANE], [w - DEPTH, h / 2 - LANE / 2, DEPTH, LANE],
             [w / 2 - 30, h / 2 - 30, 60, 60],
         ];
+        if (!r.layout) return; // hand-made grid rooms are checked by walking them (layouts.spec.js)
         r.obstacles.forEach(o => {
             if (lanes.some(([x, y, lw, lh]) => o.x < x + lw && o.x + o.w > x && o.y < y + lh && o.y + o.h > y)) blocked.push({ layout: r.layout, w, h, o });
         });
@@ -233,7 +234,7 @@ test('rooms with an enemy too big for the gaps stay open', async ({ page }) => {
     await openGame(page);
     await loadLevel(page, 5);
     const { rooms } = await sampleRooms(page, 100);
-    const big = rooms.filter(r => /big_enemy/.test(r.id));
+    const big = rooms.filter(r => /mega_/.test(r.id));
     expect(big.length).toBeGreaterThan(10);
     expect(big.filter(r => r.obstacles.length)).toEqual([]);
     expect(rooms.some(r => r.obstacles.length)).toBe(true);

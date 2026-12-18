@@ -1,0 +1,161 @@
+{
+    "name": "The Ring",
+    "description": "A ring of wall, with a way in on each side.",
+    "hardness": 3,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "std",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [
+        {
+            "type": "wall",
+            "x": 360,
+            "y": 120,
+            "w": 200,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 720,
+            "y": 120,
+            "w": 200,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 360,
+            "y": 160,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "wall",
+            "x": 880,
+            "y": 160,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "wall",
+            "x": 360,
+            "y": 440,
+            "w": 40,
+            "h": 160
+        },
+        {
+            "type": "wall",
+            "x": 880,
+            "y": 440,
+            "w": 40,
+            "h": 160
+        },
+        {
+            "type": "wall",
+            "x": 400,
+            "y": 560,
+            "w": 160,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 720,
+            "y": 560,
+            "w": 160,
+            "h": 40
+        }
+    ],
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 140,
+            "y": 100
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 1140,
+            "y": 100
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 460,
+            "y": 220
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 820,
+            "y": 220
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 460,
+            "y": 500
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 820,
+            "y": 500
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 140,
+            "y": 620
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 1140,
+            "y": 620
+        }
+    ]
+}

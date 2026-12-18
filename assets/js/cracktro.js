@@ -47,24 +47,10 @@ window.triggerCracktroExit = function () {
 // Melon style greetings - DEFAULT / FALLBACK
 let scrollerText = "               GREETS TO:   CRYPTO SKILLZ   -   THE CODERS   -   THE HACKERS   -   THE GAMERS   -   ALL BITCOINERS   -   POWERED BY RAW CODE AND SINE WAVES   -   THANKS FOR PLAYING!               ";
 
-// 3D Cube Vertices
-const cubeVertices = [
-    { x: -1, y: -1, z: -1 }, { x: 1, y: -1, z: -1 }, { x: 1, y: 1, z: -1 }, { x: -1, y: 1, z: -1 },
-    { x: -1, y: -1, z: 1 }, { x: 1, y: -1, z: 1 }, { x: 1, y: 1, z: 1 }, { x: -1, y: 1, z: 1 }
-];
-// Faces (indices of vertices)
-const cubeFaces = [
-    [0, 1, 2, 3], // Front
-    [1, 5, 6, 2], // Right
-    [5, 4, 7, 6], // Back
-    [4, 0, 3, 7], // Left
-    [3, 2, 6, 7], // Top
-    [4, 5, 1, 0]  // Bottom
-];
 
 // Explicitly attach to window
 window.showCredits = function () {
-    console.log("Credits: showCredits called (Melon Mode + Jelly Cube)");
+    console.log("Credits: showCredits called (Melon Mode + Crystal Cube)");
 
     if (window.setGameState && window.gameStates) {
         window.setGameState(window.gameStates.CREDITS);
@@ -78,6 +64,7 @@ window.showCredits = function () {
     // Reset State
     playedStartupSound = false;
     playedMusic = false;
+    window.cracktroMusicStarted = false;
     playedExitSound = false;
     logoFinishTime = -1;
     time = 0;
@@ -100,6 +87,7 @@ window.showCredits = function () {
             if (data && data.scrollerText) {
                 scrollerText = data.scrollerText;
             }
+
         })
         .catch(err => console.warn("Failed to load cracktro.json, using default scroller."));
 
@@ -253,7 +241,7 @@ window.drawCredits = function () {
     const EXIT_T_BAR_EXIT = 0.0; // Bar moves Left immediately
     const EXIT_T_LOGO = 0.2;     // Logo Up when edge hits (~0.15s)
 
-    // 3. JELLY 3D CUBE (CONDITIONAL: 4s After Logo / 2s After Text)
+    // 3. CRYSTAL 3D CUBE (CONDITIONAL: 4s After Logo / 2s After Text)
     // HIDE IF EXITING (Old) -> ANIMATE OUT (New)
     // Only draw if NOT exiting OR if exiting but not yet fully gone
     let cubeScale = 120;
@@ -279,70 +267,7 @@ window.drawCredits = function () {
     }
 
     if (drawCube) {
-        // Rotate cube (Slower)
-        const rotX = time * 0.2;
-        const rotY = time * 0.3;
-        const scale = cubeScale; // Use dynamic scale
-
-        // Project vertices
-        const projected = cubeVertices.map(v => {
-            // Rotate
-            let x = v.x, y = v.y, z = v.z;
-
-            // Jelly Distortion (Sine wave on Y affects X/Z)
-            const jelly = Math.sin(time * 4 + y * 2) * 0.2;
-            x += jelly;
-            z += jelly;
-
-            // Rotation X
-            let y2 = y * Math.cos(rotX) - z * Math.sin(rotX);
-            let z2 = y * Math.sin(rotX) + z * Math.cos(rotX);
-            y = y2; z = z2;
-
-            // Rotation Y
-            let x2 = x * Math.cos(rotY) - z * Math.sin(rotY);
-            z2 = x * Math.sin(rotY) + z * Math.cos(rotY);
-            x = x2; z = z2;
-
-            // Perspective Project
-            const fov = 400;
-            const pz = z * scale + 500; // Push back
-            const px = (x * scale * fov) / pz + cx;
-            const py = (y * scale * fov) / pz + cy;
-
-            return { x: px, y: py, z: pz };
-        });
-
-        // Draw Faces
-        // Sort faces by Z (Painter's algorithm - simpler than full z-buffer)
-        // Calc avg Z for each face
-        const sortedFaces = cubeFaces.map((indices, i) => {
-            const avgZ = indices.reduce((sum, idx) => sum + projected[idx].z, 0) / 4;
-            return { indices, avgZ, id: i };
-        }).sort((a, b) => b.avgZ - a.avgZ);
-
-        ctx.lineWidth = 3;
-        ctx.lineJoin = "round";
-
-        sortedFaces.forEach(face => {
-            ctx.beginPath();
-            const pts = face.indices.map(i => projected[i]);
-            ctx.moveTo(pts[0].x, pts[0].y);
-            ctx.lineTo(pts[1].x, pts[1].y);
-            ctx.lineTo(pts[2].x, pts[2].y);
-            ctx.lineTo(pts[3].x, pts[3].y);
-            ctx.closePath();
-
-            // Face style
-            // Solid Green (Melon style)
-            // Light variance for shading based on Index (fake lighting)
-            const light = 50 + (face.id % 3) * 20;
-            ctx.fillStyle = `rgb(50, ${180 + light}, 50)`; // Solid Opaque Green variations
-
-            ctx.fill();
-            ctx.strokeStyle = "rgba(200, 255, 200, 0.9)";
-            ctx.stroke();
-        });
+        drawCrystalCube(ctx, cx, cy, cubeScale);
 
         // QR Code (Orbiting) - Group with Cube
         if (creditQrImg && creditQrImg.complete && creditQrImg.naturalWidth > 0 && cubeScale > 5) {
@@ -401,6 +326,7 @@ window.drawCredits = function () {
         // TRIGGER MUSIC HERE
         if (!playedMusic) {
             playedMusic = true;
+            window.cracktroMusicStarted = true; // (a click before now mustn't start it early, at full volume)
             if (cracktroAudio) {
                 cracktroAudio.volume = 0; // Start Silent
                 cracktroAudio.play().then(() => {
@@ -802,3 +728,78 @@ window.drawCredits = function () {
 
     ctx.restore();
 };
+
+// The cube's six faces: a corner, then the two directions across the face (on a cube from -1 to 1)
+const CUBE_FACES = [
+    { o: [-1, -1, -1], u: [2, 0, 0], v: [0, 2, 0] }, // front
+    { o: [1, -1, -1], u: [0, 0, 2], v: [0, 2, 0] },  // right
+    { o: [1, -1, 1], u: [-2, 0, 0], v: [0, 2, 0] },  // back
+    { o: [-1, -1, 1], u: [0, 0, -2], v: [0, 2, 0] }, // left
+    { o: [-1, -1, 1], u: [2, 0, 0], v: [0, 0, -2] }, // top
+    { o: [-1, 1, -1], u: [2, 0, 0], v: [0, 0, 2] },  // bottom
+];
+
+// --- The crystal cube: rigid and flat shaded, its faces painted in mint and sand, some in stripes and
+// some as pinwheels, after Melon Design's Crystal intro ---
+const MINT = [144, 240, 200], SAND = [255, 228, 160];
+
+function drawCrystalCube(ctx, cx, cy, scale) {
+    const t = time, rotX = t * 0.35, rotY = t * 0.5, rotZ = t * 0.15, fov = 400;
+    const turn = ([x, y, z]) => {
+        [y, z] = [y * Math.cos(rotX) - z * Math.sin(rotX), y * Math.sin(rotX) + z * Math.cos(rotX)];
+        [x, z] = [x * Math.cos(rotY) - z * Math.sin(rotY), x * Math.sin(rotY) + z * Math.cos(rotY)];
+        [x, y] = [x * Math.cos(rotZ) - y * Math.sin(rotZ), x * Math.sin(rotZ) + y * Math.cos(rotZ)];
+        return [x, y, z];
+    };
+    const project = ([x, y, z]) => { const pz = z * scale + 500; return { x: (x * scale * fov) / pz + cx, y: (y * scale * fov) / pz + cy, z: pz }; };
+    const light = [-0.45, -0.65, -0.6], ll = Math.hypot(...light);
+    const faces = CUBE_FACES.map((f, id) => {
+        const at = (a, b) => turn([0, 1, 2].map(k => f.o[k] + f.u[k] * a + f.v[k] * b));
+        const c = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)], s = c.map(project);
+        const area = (s[1].x - s[0].x) * (s[3].y - s[0].y) - (s[1].y - s[0].y) * (s[3].x - s[0].x);
+        const e1 = c[1].map((v, k) => v - c[0][k]), e2 = c[3].map((v, k) => v - c[0][k]);
+        const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+        const lit = Math.max(0, -(n[0] * light[0] + n[1] * light[1] + n[2] * light[2]) / (Math.hypot(...n) || 1) / ll);
+        return { id, area, lit, pt: (a, b) => project(at(a, b)), z: s.reduce((sum, p) => sum + p.z, 0) / 4 };
+    }).filter(f => f.area > 0).sort((a, b) => b.z - a.z);
+    const shade = (col, lit) => `rgb(${col.map(v => Math.round(v * (0.55 + 0.45 * lit))).join(',')})`;
+    const poly = (f, pts, col) => {
+        ctx.fillStyle = ctx.strokeStyle = shade(col, f.lit);
+        ctx.beginPath();
+        pts.forEach(([a, b], k) => { const p = f.pt(a, b); k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+    };
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 1;
+    faces.forEach(f => {
+        poly(f, [[0, 0], [1, 0], [1, 1], [0, 1]], SAND); // the whole face first, so no gap can ever show through
+        if (f.id < 4) {
+            // The four sides have stripes, each rolling its own way: right, down, left, up
+            const [dir, across] = [[1, false], [1, true], [-1, false], [-1, true]][f.id];
+            const off = (((t * 0.18 * dir) % (2 / 3)) + 2 / 3) % (2 / 3);
+            for (let k = -1; k < 4; k++) {
+                const a0 = Math.max(0, off + k / 3 - 1 / 3), a1 = Math.min(1, off + k / 3);
+                if (a1 <= a0) continue;
+                poly(f, across ? [[0, a0], [1, a0], [1, a1], [0, a1]] : [[a0, 0], [a1, 0], [a1, 1], [a0, 1]], (k + 3) % 2 ? SAND : MINT);
+            }
+        } else {
+            // The top and bottom are pinwheels, spinning opposite ways
+            const spin = t * 0.625 * (f.id === 4 ? 1 : -1);
+            for (let i = 0; i < 8; i++) poly(f, blade(spin + i * Math.PI / 4, spin + (i + 1) * Math.PI / 4), i % 2 ? SAND : MINT);
+        }
+    });
+    ctx.restore();
+}
+
+// One blade of a pinwheel: from the middle of the face out to its edge, between two angles
+function blade(a0, a1) {
+    const edge = a => { const c = Math.cos(a), s = Math.sin(a), k = 0.5 / Math.max(Math.abs(c), Math.abs(s)); return [0.5 + c * k, 0.5 + s * k]; };
+    const pts = [[0.5, 0.5], edge(a0)];
+    // Any corner of the face the blade reaches past
+    for (let c = Math.ceil((a0 - Math.PI / 4) / (Math.PI / 2)); Math.PI / 4 + c * Math.PI / 2 < a1; c++) pts.push(edge(Math.PI / 4 + c * Math.PI / 2));
+    pts.push(edge(a1));
+    return pts;
+}

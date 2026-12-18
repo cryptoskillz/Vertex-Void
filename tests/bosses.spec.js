@@ -26,25 +26,29 @@ async function fight(page, level, id) {
     return errors;
 }
 
-test('Boss 2 marks a spot, lands there, and is dazed: shoving it then is safe and beats it without a gun', async ({ page }) => {
+test('Boss 2 is too scared to fight: it runs from you, never hurts you, and a shove beats it without a gun', async ({ page }) => {
     test.setTimeout(60000);
     const errors = await fight(page, 2, 'boss2');
-    await page.waitForFunction(() => B.doing('leap', 'windup'), null, { timeout: 8000 });
-    const mark = await page.evaluate(() => { const a = B.boss().act; B.G.player.x = 600; return { x: a.x, y: a.y }; });
-    expect(Math.abs(mark.x - 200)).toBeLessThan(60);
-    await page.waitForFunction(() => B.doing(null, 'stun'), null, { timeout: 5000 });
-    expect(await page.evaluate(() => [B.boss().x, B.boss().y])).toEqual([mark.x, mark.y]);
-    // Stand on it: it gets hurt, you don't
     const r = await page.evaluate(async () => {
-        const p = B.G.player, b = B.boss(), hp = p.hp, was = b.hp;
+        const p = B.G.player, b = B.boss();
+        Object.assign(p, { x: 400, y: 300 });
+        Object.assign(b, { x: 460, y: 300 });
+        const start = Math.hypot(b.x - p.x, b.y - p.y);
+        await new Promise(r => setTimeout(r, 600));
+        const ran = Math.hypot(b.x - p.x, b.y - p.y) - start;
+        // Stand on it: it gets hurt, you don't
         p.invuln = false; p.invulnUntil = 0;
-        Object.assign(p, { x: b.x + 30, y: b.y });
+        const hp = p.hp, was = b.hp;
+        Object.assign(p, { x: b.x + 10, y: b.y });
         await new Promise(r => setTimeout(r, 700));
         p.invuln = true;
-        return { lost: hp - p.hp, dealt: was - b.hp };
+        return { ran, lost: hp - p.hp, dealt: was - b.hp, moves: b.moves.length, attacked: !!b.act?.move };
     });
+    expect(r.ran).toBeGreaterThan(0);
     expect(r.lost).toBe(0);
     expect(r.dealt).toBeGreaterThan(1);
+    expect(r.moves).toBe(0);
+    expect(r.attacked).toBe(false);
     expect(errors).toEqual([]);
 });
 
@@ -132,7 +136,7 @@ test('the Guardian: shields stop bullets, grow back once at half health, and go 
     expect(errors).toEqual([]);
 });
 
-test('Deja Vu runs along your path, then hides among fakes that vanish with it', async ({ page }) => {
+test('Echo runs along your path, then hides among fakes that trace it too and vanish with it', async ({ page }) => {
     test.setTimeout(60000);
     const errors = await fight(page, 6, 'boss6');
     await page.evaluate(() => { let d = 4; window.walk = setInterval(() => { const p = B.G.player; p.x += d; if (p.x > 600 || p.x < 150) d = -d; }, 16); });
@@ -145,6 +149,20 @@ test('Deja Vu runs along your path, then hides among fakes that vanish with it',
     const fakes = () => page.evaluate(() => B.G.enemies.filter(e => e.decoy && !e.isDead).length);
     await page.waitForFunction(() => B.G.enemies.filter(e => e.decoy && !e.isDead).length === 3, null, { timeout: 8000 }); // (they pop when they touch you)
     expect(await page.evaluate(() => B.all().length)).toBe(1);
+
+    // All four echoes trace your path: the fakes hold still, then follow it one behind the other to its end
+    await page.evaluate(() => { let d = 4; window.walk = setInterval(() => { const p = B.G.player; p.x += d; if (p.x > 600 || p.x < 150) d = -d; }, 16); });
+    await page.waitForFunction(() => B.doing('echo', 'windup') && B.G.enemies.some(e => e.decoy && !e.isDead), null, { timeout: 20000 }); // (some may have popped on you)
+    const traced = await page.evaluate(() => B.G.enemies.filter(e => e.decoy && !e.isDead).map(e => ({ step: e.act?.step, n: e.act?.path.length, wait: e.act?.wait, end: e.act?.path.at(-1) })));
+    expect(traced.every(t => t.step === 'trace')).toBe(true);
+    expect(new Set(traced.map(t => t.wait)).size).toBe(traced.length);
+    const end = await page.evaluate(() => B.boss().act.path.at(-1));
+    traced.forEach(t => { expect(t.n).toBeGreaterThan(10); expect(t.end).toEqual(end); });
+    await page.evaluate(() => clearInterval(walk));
+    await page.waitForFunction(() => B.doing(null, 'stun'), null, { timeout: 10000 });
+    const after = await page.evaluate(() => B.G.enemies.filter(e => e.decoy && !e.isDead).map(e => ({ act: e.act ?? null, x: e.x, y: e.y })));
+    after.forEach(d => { expect(d.act).toBeNull(); expect(Math.hypot(d.x - end.x, d.y - end.y)).toBeLessThan(1); });
+
     await page.evaluate(() => { B.boss().hp = 0; });
     await expect.poll(async () => [await fakes(), await page.evaluate(() => B.G.portal.active)]).toEqual([0, true]);
     expect(errors).toEqual([]);
@@ -160,13 +178,14 @@ test('the Keystone: the BIG GUN locks on, hurts and blows a hole in the floor; s
     await expect.poll(() => page.evaluate(() => (B.G.roomData.obstacles || []).filter(o => o.boss).length)).toBe(1);
 
     // Holes never block a door, the portal or each other, however many it tries to make
+    let centre;
     const holes = await page.evaluate(() => {
         for (let i = 0; i < 500; i++) B.Bosses.makePit(Math.random() * B.G.canvas.width, Math.random() * B.G.canvas.height, 80, 6);
-        return B.G.roomData.obstacles.map(o => [o.x, o.y, o.w]);
-    });
+        return { list: B.G.roomData.obstacles.map(o => [o.x, o.y, o.w]), cx: B.G.canvas.width / 2, cy: B.G.canvas.height / 2 };
+    }).then(r => { centre = r; return r.list; });
     expect(holes.length).toBeLessThanOrEqual(6);
     holes.forEach(([x, y, w], i) => {
-        expect(Math.max(Math.abs(x + w / 2 - 400), Math.abs(y + w / 2 - 300))).toBeGreaterThan(w / 2 + 50);
+        expect(Math.max(Math.abs(x + w / 2 - centre.cx), Math.abs(y + w / 2 - centre.cy))).toBeGreaterThan(w / 2 + 50); // clear of the portal
         holes.slice(i + 1).forEach(([x2, y2]) => expect(Math.max(Math.abs(x - x2), Math.abs(y - y2))).toBeGreaterThanOrEqual(w + 50));
     });
 

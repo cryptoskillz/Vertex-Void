@@ -4,6 +4,65 @@
 <head>
     <title>Vertex Void</title>
     <link rel="stylesheet" href="assets/css/style.css">
+    <!-- Fetch every module and the first JSON at once, instead of one import after another
+         (tests/load.spec.js checks this list has every module in it) -->
+    <link rel="modulepreload" href="assets/js/main.js">
+    <link rel="modulepreload" href="assets/js/modules/Audio.js">
+    <link rel="modulepreload" href="assets/js/modules/Bank.js">
+    <link rel="modulepreload" href="assets/js/modules/Bombs.js">
+    <link rel="modulepreload" href="assets/js/modules/Bosses.js">
+    <link rel="modulepreload" href="assets/js/modules/Chase.js">
+    <link rel="modulepreload" href="assets/js/modules/Chests.js">
+    <link rel="modulepreload" href="assets/js/modules/Constants.js">
+    <link rel="modulepreload" href="assets/js/modules/Curtain.js">
+    <link rel="modulepreload" href="assets/js/modules/Debug.js">
+    <link rel="modulepreload" href="assets/js/modules/Enemies.js">
+    <link rel="modulepreload" href="assets/js/modules/Entities.js">
+    <link rel="modulepreload" href="assets/js/modules/Events.js">
+    <link rel="modulepreload" href="assets/js/modules/Game.js">
+    <link rel="modulepreload" href="assets/js/modules/Gift.js">
+    <link rel="modulepreload" href="assets/js/modules/Glasses.js">
+    <link rel="modulepreload" href="assets/js/modules/Globals.js">
+    <link rel="modulepreload" href="assets/js/modules/HUD.js">
+    <link rel="modulepreload" href="assets/js/modules/Input.js">
+    <link rel="modulepreload" href="assets/js/modules/Level.js">
+    <link rel="modulepreload" href="assets/js/modules/Maze.js">
+    <link rel="modulepreload" href="assets/js/modules/ModifierEffects.js">
+    <link rel="modulepreload" href="assets/js/modules/Narrator.js">
+    <link rel="modulepreload" href="assets/js/modules/Obstacles.js">
+    <link rel="modulepreload" href="assets/js/modules/Perks.js">
+    <link rel="modulepreload" href="assets/js/modules/Permanence.js">
+    <link rel="modulepreload" href="assets/js/modules/Persistence.js">
+    <link rel="modulepreload" href="assets/js/modules/Pickups.js">
+    <link rel="modulepreload" href="assets/js/modules/Render.js">
+    <link rel="modulepreload" href="assets/js/modules/Rewards.js">
+    <link rel="modulepreload" href="assets/js/modules/RoomLayouts.js">
+    <link rel="modulepreload" href="assets/js/modules/RoomGrid.js">
+    <link rel="modulepreload" href="assets/js/modules/RoomFeatures.js">
+    <link rel="modulepreload" href="assets/js/modules/RushFinale.js">
+    <link rel="modulepreload" href="assets/js/modules/Viewport.js">
+    <link rel="modulepreload" href="assets/js/modules/RoomModifiers.js">
+    <link rel="modulepreload" href="assets/js/modules/Rooms.js">
+    <link rel="modulepreload" href="assets/js/modules/RushWaves.js">
+    <link rel="modulepreload" href="assets/js/modules/Storage.js">
+    <link rel="modulepreload" href="assets/js/modules/Switches.js">
+    <link rel="modulepreload" href="assets/js/modules/Transformer.js">
+    <link rel="modulepreload" href="assets/js/modules/Trophies.js">
+    <link rel="modulepreload" href="assets/js/modules/UI.js">
+    <link rel="modulepreload" href="assets/js/modules/Unlocks.js">
+    <link rel="modulepreload" href="assets/js/modules/Utils.js">
+    <link rel="modulepreload" href="assets/js/modules/Wave.js">
+    <link rel="modulepreload" href="assets/js/modules/Weapons.js">
+    <link rel="preload" href="json/game.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/enemies/lore/names.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/enemies/lore/speech.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/narration/events.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/levels/0.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/players/manifest.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/rooms/normal/manifest.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/rewards/items/manifest.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/rewards/unlocks/manifest.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/enemies/manifest.json" as="fetch" crossorigin="anonymous">
     <script>
         // Auto-Focus Canvas on first key press if not focused
         window.addEventListener('keydown', (e) => {
@@ -70,7 +129,7 @@
     <div id="ui">
         <div id="hud-top" class="hud-row">
             <div id="speedy-timer" class="hud-chip hud-piece" data-piece="speedy" style="--accent:#3498db" title="Clear the room before this runs out">
-                <span class="hud-label">SPEEDY</span><span class="hud-val" id="st-val">00.00</span>
+                <span class="hud-label">SPEEDY</span><span class="hud-val" id="st-val">00.00</span><span class="hud-sub" id="st-best"></span>
             </div>
             <div id="ghost-timer" class="hud-chip hud-piece" data-piece="ghost" style="--accent:#e74c3c" title="Time spent with the ghost">
                 <span class="hud-label">GHOST</span><span class="hud-val" id="gt-val">00.00</span>
@@ -96,6 +155,10 @@
                 <div class="hud-line" data-line="hp">
                     <span class="hud-icon hud-icon-heart"></span>
                     <div class="hud-bar" id="hp-bar"><div class="hud-fill"></div><span class="hud-bar-text" id="hp"></span></div>
+                </div>
+                <div class="hud-line hud-piece" data-piece="shield" data-line="shield" title="Shield">
+                    <span class="hud-icon hud-icon-shield"></span>
+                    <div class="hud-bar hud-bar-thin" id="shield-bar"><div class="hud-fill"></div><span class="hud-bar-text" id="shield"></span></div>
                 </div>
                 <div class="hud-line hud-piece" data-piece="gun" data-line="gun">
                     <span class="hud-icon hud-icon-gun"></span>
@@ -181,6 +244,7 @@
             style="color: #ecf0f1; font-family: monospace; text-align: center; max-width: 400px; line-height: 1.5; margin-bottom: 20px; font-size: 18px;">
             Inventory: <span id="bankInvVal" style="color: #2ecc71;">0</span><br>
             Vault: <span id="bankVaultVal" style="color: #fdcb6e;">0</span><br>
+            Red: <span id="bankRedVal" style="color: #e74c3c;">0</span><br>
             <span id="bankMessage"></span>
         </p>
 
@@ -203,6 +267,9 @@
             <button onclick="bankWithdraw(document.getElementById('bankAmount').value)"
                 style="padding: 10px 20px; font-size: 18px; cursor: pointer; background: #f39c12; color: white; border: 2px solid #fdcb6e; font-family: monospace;">(W)
                 WITHDRAW</button>
+            <button onclick="bankConvert()"
+                style="padding: 10px 20px; font-size: 18px; cursor: pointer; background: #c0392b; color: white; border: 2px solid #e74c3c; font-family: monospace;">(C)
+                10 GREEN → 1 RED</button>
             <button onclick="bankClose()"
                 style="padding: 10px 20px; font-size: 18px; cursor: pointer; background: #666; color: white; border: 2px solid #888; font-family: monospace;">(ESC)
                 CLOSE</button>

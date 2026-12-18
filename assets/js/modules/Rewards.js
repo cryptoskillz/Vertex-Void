@@ -10,6 +10,7 @@
 //   speedGoal        - when a room sets no speedGoal (or 0): base + perHp * the room's total enemy hp (ms).
 //                      A gauntlet counts its full set of minions; a rush room adds up all its waves and delays
 import { Globals } from './Globals.js';
+import { Save, KEYS } from './Storage.js';
 import { rushWaves } from './RushWaves.js';
 import { roomModifier } from './RoomModifiers.js';
 
@@ -103,6 +104,26 @@ export function speedGoalFor(room = Globals.roomData) {
     return room._speedGoal || 0;
 }
 
+// Fastest speedy clear of each room (kept between runs). A record belongs to the room as you played it:
+// its template, size, layout and twist, so a bigger copy of a room, or the same room in the dark,
+// keeps a record of its own.
+export const recordKey = (room) => {
+    const id = room?.templateId || room?.name || '';
+    if (!id) return '';
+    return [id, `${room.width || 800}x${room.height || 600}`, room.layout || '', room.modifier || ''].join('|');
+};
+export const speedyRecord = (room = Globals.roomData) => Save.json(KEYS.SPEEDY_RECORDS, {})[recordKey(room)];
+// Logs a clear time; true when it beats the old record
+export function logSpeedyRecord(ms, room = Globals.roomData) {
+    const key = recordKey(room);
+    if (!key) return false;
+    const all = Save.json(KEYS.SPEEDY_RECORDS, {});
+    if (all[key] !== undefined && all[key] <= ms) return false;
+    all[key] = ms;
+    Save.set(KEYS.SPEEDY_RECORDS, all);
+    return true;
+}
+
 // Health of an enemy type, before it spawns
 function templateHp(type, variant, mode) {
     const cfg = Globals.gameData?.enemyConfig || {};
@@ -125,7 +146,10 @@ export function setAutoSpeedGoal(room = Globals.roomData, enemies = Globals.enem
     const hp = (enemies || []).filter(e => e && !e.isDead && e.type !== 'ghost')
         .reduce((sum, e) => sum + (e.maxHp || e.hp || 0) + minionHp(e.spawner), 0);
     if (hp <= 0) return;
-    const goal = waveHp => (cfg.base ?? 4000) + (cfg.perHp ?? 150) * waveHp;
+    // A bigger room takes longer to cross: the base time grows with the room's size (perArea, per 1280x720 room)
+    const area = ((room.width || 1280) * (room.height || 720)) / (1280 * 720);
+    const base = (cfg.base ?? 4000) * (1 + ((cfg.perArea ?? 0) * (area - 1)));
+    const goal = waveHp => base + (cfg.perHp ?? 150) * waveHp;
     // Later waves of a rush haven't spawned yet, so go by their entries, plus the wait before each
     const later = rushWaves(room).slice(1).reduce((ms, wave) => ms + (room.rush.delay ?? 1500) + goal(wave.reduce((sum, g) =>
         sum + (g.count ?? 1) * ((g.modifiers?.hp ?? templateHp(g.type, g.variant, g.mode)) + minionHp(g.modifiers?.spawner || Globals.enemyTemplates?.[g.type]?.spawner)), 0)), 0);

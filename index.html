@@ -95,13 +95,9 @@
             if (window.gameAudio && window.gameAudio.state === 'suspended') {
                 window.gameAudio.resume();
             }
-            // 2. HTML5 Music Track (If blocked)
-            if (window.cracktroAudio && window.cracktroAudio.paused) {
-                // Only play if we have actually started the music phase (volume > 0 or intended)
-                // Just calling play() is safe, the logic in cracktro.js manages volume fade-in.
-                // However, directly playing might jump to full volume if we aren't careful?
-                // Actually cracktro.js sets volume to 0.6 initially, then 0 for fade in.
-                // If we are late, volume might be 0.6.
+            // 2. The music, if the browser blocked it. Only once its moment has come: before that,
+            //    playing it would start it at full volume, and then it drops to fade in properly
+            if (window.cracktroAudio && window.cracktroMusicStarted && window.cracktroAudio.paused) {
                 window.cracktroAudio.play().catch(e => { });
             }
         }
@@ -121,14 +117,25 @@
             }
         });
 
-        // Loop
-        function loop() {
+        // Loop: everything moves a fixed amount a frame, so it runs at 60 frames a second whatever
+        // the screen does (a 120Hz screen would otherwise play it at double speed)
+        const STEP = 1000 / 60;
+        let lastFrame = 0, owed = 0;
+        function loop(now = performance.now()) {
+            requestAnimationFrame(loop);
+            owed = Math.min(owed + (lastFrame ? now - lastFrame : STEP), STEP * 4); // (a hidden tab doesn't race to catch up)
+            lastFrame = now;
+            if (owed < STEP - 1) return; // not time yet
+            owed = Math.max(0, owed - STEP);
+            tick();
+        }
+        function tick() {
             if (window.updateCredits) window.updateCredits();
 
             // Check for exit completion
             if (window.cracktroExitComplete) {
-                window.goToWelcome();
-                return; // Stop loop
+                if (!window.leaving) { window.leaving = true; window.goToWelcome(); }
+                return;
             }
 
             // Clear Screen
@@ -137,11 +144,6 @@
 
             if (window.drawCredits) window.drawCredits();
 
-            // Show Overlay only when ready - REMOVED BY REQUEST
-            // const ov = document.getElementById('overlay');
-            // if (ov) ov.display = 'none';
-
-            requestAnimationFrame(loop);
         }
 
         // Start
@@ -162,13 +164,20 @@
                     console.log("Audio Context Resumed");
                 }).catch(e => console.error(e));
             }
-            // 2. HTML5 Music Track (Try to start if context failed or as backup)
-            if (window.cracktroAudio) {
-                window.cracktroAudio.play().catch(e => { });
-            }
 
             // Start Cracktro
             if (window.showCredits) window.showCredits();
+            // Unlock the music while we still have the click or key press: play it silently for a
+            // moment and stop it. Some browsers (Safari) only let a track play later, from the
+            // animation, if it was first started by the player's own press.
+            const music = window.cracktroAudio;
+            if (music) {
+                music.muted = true;
+                music.play().then(() => {
+                    if (!window.cracktroMusicStarted) { music.pause(); music.currentTime = 0; }
+                    music.muted = false;
+                }).catch(() => { music.muted = false; });
+            }
             loop();
         }
 
@@ -184,7 +193,7 @@
     </script>
 
     <!-- Load Cracktro Logic -->
-    <script src="assets/js/cracktro.js?v=67"></script>
+    <script src="assets/js/cracktro.js?v=68"></script>
 </body>
 
 </html>

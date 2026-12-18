@@ -12,8 +12,8 @@ let roomData = {
     keyBonus: 1.0,
     hardness: 1,
     allDoorsUnlocked: 0,
-    width: 800,
-    height: 600,
+    width: 1280, // the standard room (Viewport.js STANDARD_ROOM): 32 x 18 tiles
+    height: 720,
     // no "item": room-clear drops come from hardness (game.json rewards.roomClear) unless set
     doors: {
         top: { active: 0, locked: 0, secret: false },
@@ -40,7 +40,9 @@ let loadedAssets = {
 };
 
 let selectedEntity = null; // The template we want to place
-let tileSize = 50; // Grid size
+let tileSize = 40; // Grid size: the game's 40px tiles (Constants.js TILE_SIZE)
+const snapCentre = v => Math.round((v - tileSize / 2) / tileSize) * tileSize + tileSize / 2; // enemies stand on tile centres
+let roomGrid = null;             // mirroring and the layout checks (assets/js/modules/RoomGrid.js)
 
 // Dragging & Selection
 let isDragging = false;
@@ -107,6 +109,7 @@ window.onload = async function () {
     document.getElementById('roomHardness').addEventListener('change', updateRoomConfig);
     document.getElementById('roomSizes').addEventListener('change', updateRoomConfig);
     document.getElementById('roomNoLayout').addEventListener('change', updateRoomConfig);
+    document.getElementById('roomMirror').addEventListener('change', updateRoomConfig);
     document.getElementById('roomModifier').addEventListener('change', updateRoomConfig);
     document.getElementById('rushWaves').addEventListener('change', updateRoomConfig);
     document.getElementById('rushDelay').addEventListener('change', updateRoomConfig);
@@ -120,6 +123,7 @@ window.onload = async function () {
     });
     try {
         roomLayouts = await import('./modules/RoomLayouts.js');
+        roomGrid = await import('./modules/RoomGrid.js');
         const sel = document.getElementById('layoutPreset');
         Object.keys(roomLayouts.LAYOUTS).forEach(name => {
             const opt = document.createElement('option');
@@ -195,6 +199,7 @@ function updateRoomConfig() {
     const sizes = parseSizes(document.getElementById('roomSizes').value);
     if (sizes.length) roomData.sizes = sizes; else delete roomData.sizes;
     if (document.getElementById('roomNoLayout').checked) roomData.noLayout = true; else delete roomData.noLayout;
+    if (document.getElementById('roomMirror').checked) { roomData.mirror = true; roomData.grid = tileSize; } else { delete roomData.mirror; }
     const modifier = document.getElementById('roomModifier').value;
     if (modifier) roomData.modifier = modifier; else delete roomData.modifier;
     // Rush: a number of waves, or wave lists written in the JSON (kept as they are)
@@ -590,11 +595,14 @@ function selectTool(asset) {
 }
 
 // --- CANVAS INTERACTION ---
-// --- CANVAS INTERACTION ---
+// How much the canvas is shrunk on screen (1 when the room fits); the border (2px a side) is not room
+const canvasScale = (rect = canvas.getBoundingClientRect()) => Math.min(1, Math.max(0.1, (rect.width - 4) / canvas.width));
 function handleCanvasClick(e) {
     const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    // The canvas is shrunk to fit the window for big rooms: turn the mouse back into room pixels
+    const scale = canvasScale(rect);
+    const x = (e.clientX - rect.left) / scale;
+    const y = (e.clientY - rect.top) / scale;
 
     if (e.button === 0 && obstacleTool) { // Drawing an obstacle
         drawingObstacle = { type: obstacleTool, x0: snapValue(x), y0: snapValue(y), x1: snapValue(x), y1: snapValue(y) };
@@ -654,8 +662,8 @@ function handleCanvasClick(e) {
 
         // 2. Place New Entity (if no existing entity clicked)
         const snap = document.getElementById('snapToggle').checked;
-        const finalX = snap ? Math.round(x / 25) * 25 : x;
-        const finalY = snap ? Math.round(y / 25) * 25 : y;
+        const finalX = snap ? snapCentre(x) : x;
+        const finalY = snap ? snapCentre(y) : y;
 
         if (!selectedEntity) return;
 
@@ -703,8 +711,10 @@ function handleCanvasClick(e) {
 
 function handleCanvasMove(e) {
     const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    // The canvas is shrunk to fit the window for big rooms: turn the mouse back into room pixels
+    const scale = canvasScale(rect);
+    const x = (e.clientX - rect.left) / scale;
+    const y = (e.clientY - rect.top) / scale;
 
     // Obstacle being drawn or moved
     if (drawingObstacle) {
@@ -731,8 +741,8 @@ function handleCanvasMove(e) {
         let rawY = y - dragOffset.y;
 
         if (snap) {
-            draggedEntity.x = Math.round(rawX / 25) * 25;
-            draggedEntity.y = Math.round(rawY / 25) * 25;
+            draggedEntity.x = snapCentre(rawX);
+            draggedEntity.y = snapCentre(rawY);
         } else {
             draggedEntity.x = rawX;
             draggedEntity.y = rawY;
@@ -824,7 +834,7 @@ function renderRewardPreview() {
 
 // --- OBSTACLES ---
 function snapValue(v) {
-    return document.getElementById('snapToggle').checked ? Math.round(v / 25) * 25 : Math.round(v);
+    return document.getElementById('snapToggle').checked ? Math.round(v / tileSize) * tileSize : Math.round(v);
 }
 
 function obstacleAt(x, y) {
@@ -883,7 +893,7 @@ window.addEventListener('mousedown', e => {
 
 // Copy something one grid step down and right (or up/left at the edge), on top and ready to drag
 function duplicatePlaced(target) {
-    const step = document.getElementById('snapToggle').checked ? 25 : 20;
+    const step = document.getElementById('snapToggle').checked ? tileSize : 20;
     const list = listOf(target);
     const copy = JSON.parse(JSON.stringify(target));
     const shift = (v, size, max) => v + step + size <= max ? v + step : Math.max(0, v - step);
@@ -918,6 +928,28 @@ window.applyLayoutPreset = function () {
     roomData.obstacles = roomLayouts.LAYOUTS[name](roomData.width, roomData.height, Math.random);
     showToast(`Applied "${name}" (apply again for a new roll)`, "success");
     draw();
+};
+
+// Flip the room being edited left-right (x) or top-bottom (y): obstacles, enemies, chests and doors.
+// Also tells you if the layout now blocks a door or has an enemy inside an obstacle (the same checks as the tests).
+window.flipRoom = function (axis) {
+    if (!roomGrid) return showToast("Mirroring didn't load", "error");
+    roomGrid.mirrorRoom(roomData, axis === 'x', axis === 'y');
+    delete roomData.flipped;
+    processLoadedRoom(roomData);
+    checkLayout();
+};
+
+window.checkLayout = function () {
+    if (!roomGrid) return;
+    const size = en => (loadedAssets.enemies.find(e => e.id === en.type || e.name === en.type)?.size || 25) * (enemyConfig.variantStats?.[en.variant]?.size || 1);
+    const blocked = roomGrid.unreachableDoors(roomData), inside = roomGrid.enemiesInObstacles(roomData, size), off = roomData.grid ? roomGrid.offGrid(roomData) : [];
+    const problems = [
+        ...blocked.map(p => `no way between the ${p.replace('-', ' and ')} doors`),
+        ...inside.map(e => `${e.type} at ${e.x},${e.y} starts inside a ${e.obstacle.type}`),
+        ...(off.length ? [`${off.length} obstacle(s) off the 40px grid`] : []),
+    ];
+    showToast(problems.length ? problems.join('; ') : 'Layout OK: every door reaches every other door', problems.length ? 'error' : 'success');
 };
 
 window.clearObstacles = function () {
@@ -1276,6 +1308,7 @@ function processLoadedRoom(data) {
     document.getElementById('roomHardness').value = roomData.hardness ?? 1;
     document.getElementById('roomSizes').value = (roomData.sizes || []).map(([w, h]) => `${w}x${h}`).join(', ');
     document.getElementById('roomNoLayout').checked = !!roomData.noLayout;
+    document.getElementById('roomMirror').checked = !!roomData.mirror;
     document.getElementById('roomModifier').value = roomData.modifier || '';
     const customWaves = Array.isArray(roomData.rush?.waves);
     document.getElementById('rushWaves').value = customWaves ? roomData.rush.waves.length : (roomData.rush?.waves || 0);

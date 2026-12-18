@@ -1,0 +1,41 @@
+{
+    "type": "miniboss",
+    "hp": 26,
+    "alwaysAngry": false,
+    "angryAfterHit": 0,
+    "damage": 1,
+    "knockback": 100,
+    "shake": 2,
+    "speed": 1,
+    "size": 36,
+    "hitColor": "#ffffff",
+    "deathType": "fadeaway",
+    "deathDuration": 30,
+    "gun": "",
+    "solid": true,
+    "moveType": {
+        "type": "track",
+        "x": 0,
+        "y": 0
+    },
+    "special": true,
+    "name": "Mr Brood",
+    "description": "He'd like a word about his wife.",
+    "shape": "circle",
+    "color": "#2c3e7a",
+    "wear": "tophat",
+    "rest": 900,
+    "moves": [
+        {
+            "type": "leap",
+            "windup": 1000,
+            "radius": 80
+        },
+        {
+            "type": "charge",
+            "windup": 900,
+            "speed": 9,
+            "stun": 1500
+        }
+    ]
+}

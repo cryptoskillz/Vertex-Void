@@ -1,0 +1,141 @@
+{
+    "name": "Challenge Room",
+    "description": "you didn't have to come in here. you did.",
+    "hardness": 8,
+    "keyBonus": 1.0,
+    "grid": 40,
+    "noLayout": true,
+    "fixedSize": true,
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [
+        {
+            "type": "wall",
+            "x": 280,
+            "y": 200,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 920,
+            "y": 200,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 280,
+            "y": 440,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 920,
+            "y": 440,
+            "w": 80,
+            "h": 80
+        }
+    ],
+    "item": {
+        "common": {
+            "count": 1,
+            "dropChance": 1
+        },
+        "uncommon": {
+            "count": 1,
+            "dropChance": 1
+        },
+        "rare": {
+            "count": 1,
+            "dropChance": 0.75
+        },
+        "legendary": {
+            "count": 1,
+            "dropChance": 0.25
+        }
+    },
+    "enemies": [],
+    "rush": {
+        "delay": 1500,
+        "waves": [
+            [
+                {
+                    "type": "grunt",
+                    "variant": "speedy",
+                    "shape": "triangle",
+                    "count": 4,
+                    "moveType": {}
+                },
+                {
+                    "type": "grunt",
+                    "variant": "gunner",
+                    "shape": "star",
+                    "count": 2,
+                    "moveType": {}
+                }
+            ],
+            [
+                {
+                    "type": "tank",
+                    "variant": "medium",
+                    "shape": "square",
+                    "count": 2,
+                    "moveType": {}
+                },
+                {
+                    "type": "grunt",
+                    "variant": "medium",
+                    "shape": "diamond",
+                    "mode": "angry",
+                    "count": 3,
+                    "moveType": {}
+                }
+            ],
+            [
+                {
+                    "type": "gauntlet",
+                    "count": 1,
+                    "x": 640,
+                    "y": 180,
+                    "moveType": {
+                        "type": "static"
+                    }
+                },
+                {
+                    "type": "grunt",
+                    "variant": "large",
+                    "shape": "square",
+                    "count": 2,
+                    "moveType": {}
+                },
+                {
+                    "type": "grunt",
+                    "variant": "speedy",
+                    "shape": "triangle",
+                    "count": 3,
+                    "moveType": {}
+                }
+            ]
+        ]
+    }
+}

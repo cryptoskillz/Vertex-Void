@@ -77,6 +77,33 @@ test('an upgrade payment is never more than you have or more than is left to pay
     expect(r).toEqual({ normal: [95, 25], frames: 15, held: 90, poor: [0, 23], broke: [0, 20], nearlyDone: [98, 0] });
 });
 
+test('holding Space on an upgrade pays faster and more the longer it is held', async ({ page }) => {
+    await enterUpgradeRoom(page);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const S = await import('/assets/js/modules/Switches.js');
+        Globals.gameState = -1; // stop the game loop: step by hand
+        const s = Globals.switches[0], inv = Globals.player.inventory;
+        Object.assign(Globals.player, { x: s.x, y: s.y });
+        s.item = null; s.defaultCost = 100000;
+        inv.redShards = 50000; s.amountSpent = 0; s.cooldown = 0;
+        Globals.spaceHeld = false; S.updateSwitches();
+        Globals.spaceHeld = true; S.updateSwitches();
+        s.heldSince -= 4000; // held for 4 seconds
+        s.cooldown = 0;
+        const before = inv.redShards;
+        S.updateSwitches();
+        const paid = before - inv.redShards, every = s.cooldown;
+        Globals.spaceHeld = false; S.updateSwitches();
+        return { paid, every, start: S.holdSpeed(0), late: S.holdSpeed(60000), let_go: s.heldSince };
+    });
+    expect(r.start).toEqual({ payment: 5, every: 15 });
+    expect(r.paid).toBe(20);
+    expect(r.every).toBe(4);
+    expect(r.late).toEqual({ payment: 100, every: 4 });
+    expect(r.let_go).toBe(0);
+});
+
 test('the home door says No House Key, even while a ghost is talking', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 4);

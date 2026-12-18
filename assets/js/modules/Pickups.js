@@ -8,7 +8,7 @@ import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText } from './Utils.js';
 import { SFX } from './Audio.js';
-import { JSON_PATHS } from './Constants.js';
+import { JSON_PATHS, INVENTORY_DEFAULTS } from './Constants.js';
 import { gunId, bombId, itemId, saveLoadout, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks } from './Persistence.js';
 
 // Tell the player an item can't be taken: sound, a short shake of the item and a label,
@@ -168,7 +168,7 @@ export async function pickupItem(item, index) {
             config = JSON.parse(JSON.stringify(data.savedConfig));
         } else if (location && (!config.damage && !config.modifiers && !config.timer && !config.value)) {
             log("Fetching full config from location:", location);
-            const res = await fetch(`${JSON_PATHS.ROOT}${location}?t=${Date.now()}`);
+            const res = await fetch(`${JSON_PATHS.ROOT}${location}`);
             config = await res.json();
         }
 
@@ -328,6 +328,14 @@ export async function pickupItem(item, index) {
                     let applied = false;
                     const baseTarget = target === 'player' ? '' : target.substring(7) + '.'; // e.g. "inventory."
 
+                    // A shield item puts a whole shield on you, also after the last one broke
+                    const givesShield = target === 'player' && Object.keys(data.modifiers).some(k => k.startsWith('shield.'));
+                    const sh = Globals.player.shield;
+                    if (givesShield && sh?.active && sh.hp >= (sh.maxHp || 0)) {
+                        cantPickUp(item, "SHIELD FULL");
+                        return;
+                    }
+
                     for (const key in data.modifiers) {
                         let val = data.modifiers[key];
                         // Map 'bombs' shorthand to 'inventory.bombs'
@@ -385,6 +393,8 @@ export async function pickupItem(item, index) {
                                     }
                                 }
 
+                                // A "+100 max" on a cap the player JSON left out adds to the default cap, not to 0
+                                if (isRelative && current[leaf] === undefined && parts[0] === 'inventory' && INVENTORY_DEFAULTS[leaf] !== undefined) current[leaf] = INVENTORY_DEFAULTS[leaf];
                                 if (isRelative && typeof current[leaf] === 'number') {
                                     current[leaf] += val;
                                 } else {
@@ -418,6 +428,12 @@ export async function pickupItem(item, index) {
                             // }
                         }
                     }
+                    if (givesShield && Globals.player.shield) {
+                        const sh = Globals.player.shield;
+                        sh.maxHp = sh.maxHp || 10;
+                        sh.hp = sh.maxHp;
+                        sh.lastHit = 0;
+                    }
                     if (applied) spawnFloatingText(Globals.player.x, Globals.player.y - 40, "+PLAYER MOD", "#3498db");
                 }
             }
@@ -439,7 +455,7 @@ async function giveUnlockedItem(item, details) {
     const path = details.item || (details.json?.startsWith('rewards/items/') ? details.json : null);
     if (!path) return;
     try {
-        const res = await fetch(`${JSON_PATHS.ROOT}${path}?t=${Date.now()}`);
+        const res = await fetch(`${JSON_PATHS.ROOT}${path}`);
         if (!res.ok) throw new Error(`${path}: ${res.status}`);
         const data = await res.json();
         if (!data.location) data.location = path;
@@ -560,7 +576,7 @@ let unlockQueue = [];
 export async function spawnUnlockItem(x, y, isBossDrop = false, rarityFilter = null) {
     try {
         // 1. Fetch Manifest
-        const res = await fetch(`${JSON_PATHS.ROOT}rewards/unlocks/manifest.json?t=${Date.now()}`);
+        const res = await fetch(`${JSON_PATHS.ROOT}rewards/unlocks/manifest.json`);
         if (!res.ok) return;
         const manifest = await res.json();
         const allUnlocks = manifest.unlocks || [];
@@ -594,7 +610,7 @@ export async function spawnUnlockItem(x, y, isBossDrop = false, rarityFilter = n
                 return { id, d: Globals.unlockDetailsCache[id] };
             }
             try {
-                const dRes = await fetch(`${JSON_PATHS.ROOT}rewards/unlocks/${id}.json?t=${Date.now()}`);
+                const dRes = await fetch(`${JSON_PATHS.ROOT}rewards/unlocks/${id}.json`);
                 if (dRes.ok) {
                     const d = await dRes.json();
                     Globals.unlockDetailsCache[id] = d;
@@ -846,7 +862,7 @@ export function spawnRoomRewards(dropConfig, label = null) {
                 try {
                     // Normalize path: Ensure no double slashed, but handle simple relative paths
                     const url = path;
-                    const res = await fetch(`${url}?t=${Date.now()}`);
+                    const res = await fetch(`${url}`);
                     if (res.ok) {
                         const itemData = await res.json();
                         // Inject location property for special drops so pickupItem can save it!
@@ -1019,6 +1035,7 @@ export function updateItems() {
 
     for (let i = Globals.groundItems.length - 1; i >= 0; i--) {
         const item = Globals.groundItems[i];
+        if (item.vanishing) continue; // an item room's other choice, on its way out: no pushing, no picking up
 
         // 1. Physics (Float/Slide)
         if (item.vx === undefined) { item.vx = 0; item.vy = 0; }
@@ -1204,6 +1221,15 @@ export function drawItems() {
         // Hover effect
         const bob = Math.sin(Date.now() / 300) * 3;
         Globals.ctx.translate(0, bob);
+
+        // An item room's other choice going away: it rises, spins, shrinks and fades (RoomFeatures.js)
+        if (item.vanishing) {
+            const p = Math.min(1, (Date.now() - item.vanishing) / 900), ease = p * p;
+            Globals.ctx.globalAlpha = 1 - ease;
+            Globals.ctx.translate(0, -50 * p);
+            Globals.ctx.rotate(p * Math.PI * 4);
+            Globals.ctx.scale(1 - 0.9 * ease, 1 - 0.9 * ease);
+        }
 
         // Check Matrix Theme (from room config or name)
         const isMatrix = (Globals.roomData && (Globals.roomData.name === "Guns Lots of Guns" || (Globals.roomData.item && Globals.roomData.item.matrix))) || (item.data && item.data.rarity === 'matrix');

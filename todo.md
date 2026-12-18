@@ -10,6 +10,17 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 ## Bugs: To Check
 - [ ] WATCH (re-check if seen again): left-door key prompt seemed to fire a few pixels to the right of the door. Not reproduced on 16 Dec: all four doors unlock from the same spot (x=20 left vs x=780 right). Note the left door's "Press SPACE" / "Need Key" label is drawn 120px to the right of the player on purpose so it stays on screen, which may be what was seen. Also fixed the use range ignoring shrinking walls. If it happens again, note the room/seed and how you approached the door.
 
+## Playthrough feedback (18 Dec)
+The player is the bad guy and the bosses are the good guys. This is revealed slowly, mostly through the trophy room, so the narration only hints at it. The end credits already call you a psychopath.
+- [x] Narrator interaction: the Keeper answers what the player says, at least in the first few intro levels (Level 4: "They talk a lot." / "I should silence them!" / "Nothing changes.").
+- [x] The narrator speaks like Ummon in Dan Simmons' *The Fall of Hyperion* (riddles, questions answered with questions), which also helps hide that the Keeper is the ghost: your wife. All the narration is rewritten: riddles, the odd slip about her, and a THWACK! before a piece of advice (the screen jumps and it cracks).
+- [x] First boss runs away scared: that was the point, it teaches you are the bad guy from the start. Its leap is gone and touching it never hurts you (`harmless`); the leap waits in `miniGameMoves` for a mini game.
+- [ ] Mini game with the first boss's leap.
+- [x] Second boss is mad you killed his brother (the first boss), so his charge makes sense. The Keeper says so when you walk into his room.
+- [x] Loading is a little slow in the browser (https://vertexvoid.cryptoskillz.com/). game.html now fetches every module and the first JSON files at once instead of one after another, and the `?t=` cache busting is gone, so the browser can use what it has.
+- [x] Room transitions: you saw the old room for a moment when you died and restarted. A black curtain now drops at once and lifts onto the new room, and each door fades the next room in.
+- [x] Pits look like holes now: a chipped rim, walls dropping into the dark, and a faint glow far below.
+
 ## Phase 0: Bugs & fixes (done 16 Dec 2026)
 - [x] Undefined names found by a lint pass: all fixed, lint is clean. Real crashes among them: `gameWon()` (beating the game), re-entering a haunted room, the random-grunt fallback, and the reload bar in drawPlayer. `gun`/`player` in initGame only "worked" because the page has an element with id="gun"; that dead duplicate of startGame's ammo setup was removed. God mode now also blocks damage in takeDamage.
 - [x] N/R pressed while a level was still loading were ignored (initGame drops calls during a load), and the game-over overlay could stay up after play resumed. newRun/restartGame now wait for the load, and entering play always hides the overlay. Test helper waits for the game to settle.
@@ -60,31 +71,31 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [x] Mini bosses on later levels (8 and 10): each level has two possible ones, and the seed picks which one you get and which room it is in.
 - [x] Boss rush (Level 9) uses the new versions, with a check that it is still beatable in one go.
 
-**2. More special rooms.** Built so far: backwards, squeeze, large, rotate, spiral, dizzy, wobble, wave, rush.
-- [ ] Make % of rooms in a level special: I am seeing too many reverse controls. (Set the share per level, and spread the types so one doesn't keep coming up. Today `modifierChance` rolls for each room on its own.)
-- [ ] Make sure at least one special room is on each level. Any type, none favoured. (Today rotate, spiral and dizzy are only on Level 8.)
-- [ ] Dark: you only see a circle around you; shots light the way.
-- [ ] Ice: you keep sliding.
-- [ ] Wind: everything, bullets included, drifts one way.
-- [ ] Wrap: leave one side, come back on the other.
+**2. More special rooms.** Built so far: backwards, squeeze, large, rotate, spiral, dizzy, wobble, wave, rush, dark, ice, wind, wrap.
+- [x] Make % of rooms in a level special: I am seeing too many reverse controls. `modifierChance` is now the share of a level's rooms that get a twist, and the types are dealt from a shuffled deck, so each comes up once before any comes up twice.
+- [x] Make sure at least one special room is on each level. Any type, none favoured. `minModifiers` (1 in `game.json`) and a default list of every type. Levels 1 to 3 and the boss rush have no rooms with enemies, so they have none. Rotate, spiral and dizzy are on Level 10 now too, and the ghost chase leaves out the ones that close the walls.
+- [x] Dark: you only see a circle around you; shots light the way.
+- [x] Ice: you keep sliding.
+- [x] Wind: everything, bullets included, drifts one way.
+- [x] Wrap: leave one side, come back on the other (bullets too, once).
 - [ ] Mirror: a copy of you moves the opposite way, and it can be hit too.
 - [ ] Scroll: extra-large room you scroll through (also the missing Level 8 room).
 - [ ] Mixed twists: pairs that work together, like spiral.
 
 **3. More room types and layouts.** Use the ideas that make The Binding of Isaac's rooms work, with our own rooms, not copies of its layouts.
-- [ ] Rooms on a tile grid, so obstacles line up and make readable shapes.
-- [ ] Layout and enemies designed together (a turret behind a pit, a tank in a corridor) instead of a random layout under random enemies.
-- [ ] Many small hand-made rooms per difficulty, each mirrored or flipped for variety. First target: 30.
-- [ ] New room shapes: narrow corridor, tall, wide, double-size, L.
-- [ ] Things to find in a room: a pickup behind crates or across a pit, worth a bomb or a risk.
-- [ ] New room types: challenge room (optional, better loot), item room (one choice of two), sacrifice room (health for loot).
-- [ ] Every layout is checked by a test: each door can reach every other door, and no enemy starts inside an obstacle.
-- [ ] Room editor: snap to grid, mirror and flip.
+- [x] Rooms on a tile grid, so obstacles line up and make readable shapes.
+- [x] Layout and enemies designed together (a turret behind a pit, a tank in a corridor) instead of a random layout under random enemies.
+- [x] Many small hand-made rooms per difficulty, each mirrored or flipped for variety. First target: 30.
+- [x] New room shapes: narrow corridor, tall, wide, double-size, L.
+- [x] Things to find in a room: a pickup behind crates or across a pit, worth a bomb or a risk. (Across spikes rather than a pit, since a pit can't be crossed.)
+- [x] New room types: challenge room (optional, better loot), item room (one choice of two), sacrifice room (health for loot).
+- [x] Every layout is checked by a test: each door can reach every other door, and no enemy starts inside an obstacle.
+- [x] Room editor: snap to grid, mirror and flip.
 
 **4. Bigger rooms that fit the screen.** Most rooms are 800x600 and some are 400 wide, so on a large screen the room is a small box in the middle.
-- [ ] Rooms bigger in general, with the size worked out from the screen.
-- [ ] Decide how: scale the picture up, make the room itself larger, or both. A larger room also changes difficulty (enemy speed, bullet range, speedy timer), and a seed should still give the same run on every screen.
-- [ ] Still fits on a small laptop screen, and resizes with the window.
+- [x] Rooms bigger in general, with the size worked out from the screen.
+- [x] Decide how: scale the picture up, make the room itself larger, or both. A larger room also changes difficulty (enemy speed, bullet range, speedy timer), and a seed should still give the same run on every screen. (Both: rooms are 1280x720 in the game everywhere, the picture scales to fit.)
+- [x] Still fits on a small laptop screen, and resizes with the window.
 
 **5. A nicer UI that builds itself.** The screen arranges itself around what you have unlocked.
 - [x] Only show what you have: no keys, bombs, ammo or shards line until you first get one, and no SPEEDY or GHOST timer until it is in use (`HUD.js`).
@@ -96,6 +107,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [x] Without the ghost timer unlocked, the Keeper asks "how long has it been?" when the ghost turns up.
 
 ## Phase 3: Ghost & secret ending
+- [x] End of the boss rush: the ghost mocks you until you hit the switch (stand on it or shoot it). The portal opens, she runs from it ("not that door. not yet!"), and the Keeper wonders aloud where she would go if she went through. The first clue to the secret ending (boss rush room JSON `finale`, `RushFinale.js`).
 - [ ] Ghost trap: buy it (10k red shards) → catch the ghost (5 seconds) → push it to the Level 10 portal → release it → second portal to the Ghost Realm. Trap timer upgrade. (The item data exists; the behaviour doesn't.)
 - [ ] Alternative: kill the ghost → equip the ghost gun → trophy room → portal to the Ghost Realm.
 - [ ] Ghost Realm level: everyone you killed; the reveal.
@@ -127,7 +139,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [x] Gauntlet enemy: a spawn pad that makes enemies on a timer until you destroy it (`json/enemies/gauntlet.json`). Goes in any room.
 - [ ] Special rooms:
   - [x] Rush room: waves of enemies, doors locked until the last wave is dead (room JSON `rush`, see `RushWaves.js`).
-  - [ ] More planned in Phase 2 (dark, ice, wind, wrap, mirror, scroll).
+  - [x] Dark, ice, wind and wrap (Phase 2). Mirror and scroll are still to do.
   - [x] Large: you grow the longer you stay, up to just fitting the gaps, and shrink back when it's cleared (room JSON `modifier`).
   - [x] Squeeze (same as Small, room JSON `modifier`): the room shrinks the longer you stay; if you don't kill everything before it reaches nothing, you die.
   - [x] Rotate: rotates while you're inside (room JSON `modifier`).
@@ -225,6 +237,15 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 ---
 
 ## Done
+- [x] 18 Dec: 3D glasses: the 360 and geometry gun barrels draw cleanly.
+- [x] 18 Dec: A shield pickup always gives a full shield ("SHIELD FULL" if it already is); it shows on the stats card once that is unlocked.
+- [x] 18 Dec: Ice rooms have a dark icy blue floor that melts back when the room is beaten.
+- [x] 18 Dec: Speedy bonus: the timer stops and glows green, a "SPEEDY!" burst plays, and your best time per room is saved. The best belongs to the room as you played it (template, size, layout and twist), so another copy of a room keeps its own.
+- [x] 18 Dec: The narrator takes the maze map back when the level ends.
+- [x] 18 Dec: Piggy bank: a button (or C) turns 10 green shards into 1 red.
+- [x] 18 Dec: Curve: bullets bend gently, and a range boost always adds range.
+- [x] 18 Dec: Max Green Shards +100 really lets you carry 200: the square and triangle kept their caps outside the inventory, and a +100 on a missing cap now adds to the default. Tested for all three players and the upgrade room's permanent version.
+- [x] 18 Dec: A picked-up shield was a dark blue ring on a dark floor, so it looked like nothing happened. It is now a light blue glowing bubble that flashes when hit, and the stats card has a shield bar (strength, or BROKEN / RECHARGING).
 - [x] 18 Dec: Pause stops the music and Continue brings it back. P while paused only plays the can't-do-it sound.
 - [x] 18 Dec: The 21 shop-only modifiers (bullet damage, pierce, crit, wall bounce and the rest, and the max key, bomb and shard items) had no unlock, so bosses never gave them and they never dropped. Each has an unlock now, and joins the drops once unlocked.
 - [x] 18 Dec: Room drops never gave the geometry gun or the golden, red and remote bombs, even once unlocked (their unlock ids don't match their file names). They do now, and a drop avoids the gun or bomb you hold and the last 3 drops while there is something else to give.

@@ -99,7 +99,7 @@ async function resolveChestData() {
             else if (!filePath.startsWith('json/')) fetchUrl = 'json/' + filePath;
 
 
-            const res = await fetch(fetchUrl + '?t=' + Date.now());
+            const res = await fetch(fetchUrl);
             if (res.ok) {
                 const itemData = await res.json();
 
@@ -600,7 +600,7 @@ async function spawnItem(path, x, y, basePath = 'rewards/items/') {
 
     try {
         const url = fullPath.endsWith('.json') ? `${JSON_PATHS.ROOT}${fullPath}` : `${JSON_PATHS.ROOT}${fullPath}.json`;
-        const res = await fetch(`${url}?t=${Date.now()}`);
+        const res = await fetch(`${url}`);
         const itemData = await res.json();
         if (itemData.spawnable === false) return;
 

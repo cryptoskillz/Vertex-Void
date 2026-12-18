@@ -4,11 +4,12 @@ import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { BOUNDARY } from './Constants.js';
 import { log, generateLore, showBanner, spawnFloatingText } from './Utils.js';
-import { introMusic } from './Audio.js';
+import { introMusic, SFX } from './Audio.js';
 import { updateUI } from './UI.js';
 import { renderDebugForm } from './Debug.js';
 import { spawnEnemies, spawnRoomRewards } from './Entities.js';
 import { spawnChests } from './Chests.js';
+import { enterRoomFeatures } from './RoomFeatures.js';
 import { spawnSwitches } from './Switches.js';
 import { relocateOutOfObstacles } from './Obstacles.js';
 import { updateRush } from './Enemies.js';
@@ -17,7 +18,7 @@ import { aimVector, moveVector } from './RoomModifiers.js';
 import { endModifier } from './ModifierEffects.js';
 import { isMaze, isWrongTurn, wrongTurn, refillRooms } from './Maze.js';
 import { isChase } from './Chase.js';
-import { roomClearDrops, bonusDrops, keyBonusDrops, roomHardness, streakHardness, speedGoalFor, setAutoSpeedGoal } from './Rewards.js';
+import { roomClearDrops, bonusDrops, keyBonusDrops, roomHardness, streakHardness, speedGoalFor, setAutoSpeedGoal, logSpeedyRecord } from './Rewards.js';
 
 // Position player on opposite side of door (exactly on the boundary and centered on the DOOR)
 export function spawnPlayer(dx, dy, data) {
@@ -139,7 +140,8 @@ export function changeRoom(dx, dy) {
                 data: i.data,
                 vx: i.vx, vy: i.vy,
                 color: i.color,
-                pickupCooldown: i.pickupCooldown
+                pickupCooldown: i.pickupCooldown,
+                stand: i.stand, choice: i.choice, treasure: i.treasure, // item room stands, hidden pickups
             }));
             log(`Saved ${Globals.groundItems.length} items in ${currentCoord}`);
         } else {
@@ -375,6 +377,7 @@ export function changeRoom(dx, dy) {
         Globals.canvas.height = Globals.roomData.height || 600;
 
         spawnPlayer(dx, dy, Globals.roomData);
+        enterRoomFeatures(Globals.roomData, firstVisit); // treasure, item stands
         if (lost) Object.assign(Globals.player, { x: Globals.canvas.width / 2, y: Globals.canvas.height / 2 }); // not through a door
 
         // REMOVE OLD FREEZE LOGIC
@@ -781,18 +784,18 @@ export function updateRoomLock() {
         const speedyLimitMs = speedGoalFor(Globals.roomData);
         log(`Room Cleared! TimeTaken: ${timeTakenMs}ms, Limit: ${speedyLimitMs}ms (Start: ${freezeEnd}, Now: ${Date.now()})`);
 
+        // The speedy timer stops here: the HUD shows the time this room was cleared in
+        Globals.roomData._clearMs = timeTakenMs;
+
         // Fix: check timeTakenMs > 100 to avoid glitch "instant clears"
         if (speedyLimitMs > 0 && timeTakenMs > 100 && timeTakenMs <= speedyLimitMs) {
             log("SPEEDY BONUS AWARDED!");
             Globals.speedyBonusCount++;
             Globals.speedyBonusSessionCount++;
-            if (Globals.gameData.rewards) {
-                const dropped = spawnRoomRewards(bonusDrops('speedy', Globals.roomData));
-                if (dropped) {
-                    spawnFloatingText(Globals.player.x, Globals.player.y - 40, "SPEEDY BONUS!", "#3498db");
-                    // Do not reset streak? Speedy is timer based. No streak.
-                }
-            }
+            Globals.roomData._speedy = true;
+            const record = logSpeedyRecord(timeTakenMs, Globals.roomData);
+            speedyEffect(timeTakenMs, record);
+            if (Globals.gameData.rewards) spawnRoomRewards(bonusDrops('speedy', Globals.roomData));
         } else {
             log("Speedy Bonus Missed (or disabled).");
         }
@@ -877,4 +880,17 @@ export function triggerPerfectText() {
     Globals.elements.perfect.offsetHeight;
     Globals.elements.perfect.style.animation = null;
     setTimeout(() => Globals.elements.perfect.style.display = 'none', 2000);
+}
+
+// Beat the speedy timer: a blue burst round the player, a chime, and the time (a new record says so)
+function speedyEffect(ms, record) {
+    const { x, y } = Globals.player;
+    const time = (ms / 1000).toFixed(2) + 's';
+    for (let i = 0; i < 40; i++) {
+        const a = (i / 40) * Math.PI * 2, v = 4 + Math.random() * 5;
+        Globals.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, maxLife: 0.7, size: 3 + Math.random() * 3, color: i % 2 ? '#3498db' : '#9be7ff' });
+    }
+    if (SFX.speedy) SFX.speedy();
+    showBanner(record ? 'NEW RECORD!' : 'SPEEDY!');
+    spawnFloatingText(x, y - 40, `SPEEDY ${time}${record ? ' RECORD!' : ''}`, record ? '#f1c40f' : '#3498db');
 }

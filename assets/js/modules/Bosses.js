@@ -3,7 +3,7 @@
 //       leap    - marks the spot you are on, then lands there ("radius", "pit": true leaves a hole)
 //       charge  - shows the line, then runs along it until it hits something ("speed")
 //       ring    - swells, then fires "count" bullets all around ("speed", "size")
-//       echo    - shows the path you just took, then runs along it ("speed")
+//       echo    - shows the path you just took, then runs along it ("speed"); its fakes follow it one by one
 //       decoys  - leaves "count" fakes around you and hides among them
 //       bigGun  - a laser follows you, locks, then a shell goes off there ("radius", "shards", "pit")
 //     "needs"/"without": a part name; the move is only used while that part is / isn't still on
@@ -12,6 +12,8 @@
 //   "ring":   { "count", "radius", "spin", ...any limb fields }  shield pieces that circle it
 //   "split":  { "at": 0.5, "into": 2, "times": 2, "scale": 0.7 }  breaks into smaller ones
 //   "poop":   { "every", "timer", "radius", "damage", "max" }  drops bombs. Shoot one to set it off: only then does it hurt them
+// "harmless": true  touching it never hurts you (the first boss is too scared to fight back).
+//   Its old leap waits in "miniGameMoves", which nothing reads yet.
 // After a move with "stun" it is dazed: it takes double damage and touching it doesn't hurt you.
 import { Globals } from './Globals.js';
 import { BOUNDARY } from './Constants.js';
@@ -25,11 +27,22 @@ import { assemble } from './Transformer.js';
 
 const FRAME = 1000 / 60;
 const TRAIL_MS = 2500; // how much of your path an echo remembers
+const ECHO_GAP = 220; // ms between each fake setting off along it
 const uid = () => Math.random().toString(36).slice(2);
 const copy = v => JSON.parse(JSON.stringify(v));
 const alive = fn => Globals.enemies.filter(e => !e.isDead && fn(e));
 const partsOf = en => alive(e => e.partOf && e.partOf === en.partsId);
 const hasPart = (en, part) => partsOf(en).some(p => p.part === part);
+const fakesOf = en => partsOf(en).filter(p => p.decoy);
+
+// Along a list of points, as far as "left" allows; the points passed are used up
+function walkPath(en, path, left) {
+    while (left > 0 && path.length) {
+        const to = path[0], d = Math.hypot(to.x - en.x, to.y - en.y);
+        if (d <= left) { en.x = to.x; en.y = to.y; path.shift(); left -= d; }
+        else { en.x += (to.x - en.x) / d * left; en.y += (to.y - en.y) / d * left; left = 0; }
+    }
+}
 
 export const isStunned = en => en.act?.step === 'stun';
 export const isHolding = en => !!en.act && en.act.step !== 'rest'; // doing a move: no ordinary walking
@@ -128,15 +141,20 @@ const MOVES = {
     },
     echo: {
         windup: 1100,
-        start(en, a) { a.path = (en.trail || []).map(p => clampToRoom(p.x, p.y, en.size / 2, en)); a.path.push(clampToRoom(Globals.player.x, Globals.player.y, en.size / 2, en)); },
+        start(en, a) {
+            a.path = (en.trail || []).map(p => clampToRoom(p.x, p.y, en.size / 2, en));
+            a.path.push(clampToRoom(Globals.player.x, Globals.player.y, en.size / 2, en));
+            // Its fakes hold still while you look, then follow the same path, one behind the other
+            fakesOf(en).forEach((d, i) => { d.act = { step: 'trace', t: 0, path: a.path.map(p => ({ ...p })), wait: (i + 1) * ECHO_GAP }; });
+        },
         run(en, a, f, m) {
-            let left = (m.speed || 10) * f;
-            while (left > 0 && a.path.length) {
-                const to = a.path[0], d = Math.hypot(to.x - en.x, to.y - en.y);
-                if (d <= left) { en.x = to.x; en.y = to.y; a.path.shift(); left -= d; }
-                else { en.x += (to.x - en.x) / d * left; en.y += (to.y - en.y) / d * left; left = 0; }
-            }
-            return !a.path.length || a.t > 4000;
+            const v = (m.speed || 10) * f;
+            walkPath(en, a.path, v);
+            const fakes = fakesOf(en).filter(d => d.act?.step === 'trace' && d.act.path.length);
+            fakes.forEach(d => { d.act.t += f * FRAME; if (d.act.t >= d.act.wait) walkPath(d, d.act.path, v); });
+            const done = (!a.path.length && !fakes.length) || a.t > 4000 + fakesOf(en).length * ECHO_GAP;
+            if (done) fakesOf(en).forEach(d => { if (d.act?.step === 'trace') d.act = null; });
+            return done;
         },
     },
     decoys: {
@@ -353,6 +371,7 @@ export function updateBosses(now = Date.now()) {
             if (en.moves) updateMoves(en, ms);
             if (en.poop && !en.frozen) updatePoop(en, ms);
         }
+        if (en.act?.move?.type !== 'echo') fakesOf(en).forEach(d => { if (d.act?.step === 'trace') d.act = null; }); // cut short: they walk again
         placeParts(en, waiting ? 0 : ms);
         en.hideHealth = partsOf(en).some(p => p.decoy); // its health bar would give it away
     });

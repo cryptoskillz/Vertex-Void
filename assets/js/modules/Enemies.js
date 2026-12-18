@@ -20,6 +20,7 @@ import { isChase, chaseSpeed } from './Chase.js';
 import { assemble, updateTransformers } from './Transformer.js';
 import { toughen } from './Permanence.js';
 import { updateBosses, isHolding, isStunned, familyLeft } from './Bosses.js';
+import { holdsPortal } from './RushFinale.js';
 
 // Functions will be appended below
 
@@ -86,6 +87,9 @@ export function applyEnemyConfig(inst, group) {
         modeStats: {}
     };
 
+    // 0. Rooms grew to 1280x720, so enemies cover ground a little faster (enemyConfig "speedScale")
+    if (config.speedScale && inst.speed) inst.speed *= config.speedScale;
+
     // 1. Randomise Variant
     if (group.randomise || group.randomiseVariant) {
         group.variant = config.variants[Math.floor(Math.random() * config.variants.length)];
@@ -123,8 +127,12 @@ export function applyEnemyConfig(inst, group) {
 
     // Apply moveType if present in group (explicit logic)
     if (group.moveType) {
-        inst.moveType = group.moveType;
         if (group.moveType.type) inst.moveType = group.moveType.type;
+        else {
+            // Only a place to start: it keeps its own way of moving (Pip still runs in the boss rush)
+            const own = inst.moveType;
+            inst.moveType = { ...(own && typeof own === 'object' ? own : own ? { type: own } : {}), ...group.moveType };
+        }
     }
 
     // 2b. Special Case for Turret Object Schema (New)
@@ -566,7 +574,7 @@ export function spawnEnemies() {
     // A rush room starts with its first wave
     const waves = rushWaves(Globals.roomData);
     if (waves.length) Globals.roomData._rush = { wave: 1 };
-    const entries = waves[0] || Globals.roomData.enemies;
+    const entries = waves[0]?.filter(g => g.chance == null || Globals.random() < g.chance) || Globals.roomData.enemies;
     if (entries && Array.isArray(entries)) {
         log(`Spawning enemies for room: ${Globals.roomData.name}`, entries);
         entries.forEach(group => spawnGroup(group, freezeUntil));
@@ -651,15 +659,20 @@ export function updateRush(now = Date.now()) {
     if (!rush.nextAt) {
         rush.nextAt = now + (room.rush.delay ?? 1500);
         // A boss gets announced by name
-        const boss = waves[rush.wave].map(g => Globals.enemyTemplates[g.type]).find(t => t?.type === 'boss');
-        showBanner(boss ? boss.name : `WAVE ${rush.wave + 1}/${waves.length}`);
+        // An entry with "chance" only turns up now and then (Mr Brood with his wife); the seed decides
+        rush.groups = waves[rush.wave].filter(g => g.chance == null || Globals.random() < g.chance);
+        const bosses = rush.groups.map(g => Globals.enemyTemplates[g.type]).filter(t => t?.type === 'boss' || t?.type === 'miniboss');
+        showBanner(bosses.some(t => t.type === 'boss') ? bosses.map(t => t.name).join(' & ') : `WAVE ${rush.wave + 1}/${waves.length}`);
         return;
     }
     if (now < rush.nextAt) return;
 
     rush.nextAt = null;
     const p = Globals.player;
-    const wave = waves[rush.wave++].flatMap(group => {
+    const groups = rush.groups || waves[rush.wave].filter(g => g.chance == null);
+    rush.wave++;
+    rush.groups = null;
+    const wave = groups.flatMap(group => {
         const fixed = [group, group.moveType || {}].some(o => o.x || o.y);
         const spawned = spawnGroup(group, now + 700); // frozen (drawn white) for a moment: the spawn flash
         // Nobody appears on top of the player
@@ -975,7 +988,7 @@ export function updateEnemies() {
             if (en.gun && typeof en.gun === 'string' && !en.gunConfig) {
                 if (!en.gunLoading) {
                     en.gunLoading = true;
-                    fetch(en.gun + '?t=' + Date.now())
+                    fetch(en.gun)
                         .then(r => r.json())
                         .then(d => {
                             en.gunConfig = d;
@@ -1033,7 +1046,7 @@ export function updateEnemies() {
                         // But shared block is safer. Let's rely on falling through.
                     }
                 }
-                if (!isStunned(en)) playerHit(en, true, true, true);
+                if (!isStunned(en) && !en.harmless) playerHit(en, true, true, true); // "harmless": it only runs
             }
         }
 
@@ -1301,7 +1314,7 @@ export function updateEnemies() {
                                     : ("json" + (cleanPath.startsWith('/') ? cleanPath : '/' + cleanPath));
                                 log("Loading Special Ghost Item:", cleanPath, "->", url);
 
-                                const res = await fetch(`${url}?t=${Date.now()}`);
+                                const res = await fetch(`${url}`);
                                 if (res.ok) {
                                     const itemData = await res.json();
                                     Globals.groundItems.push({
@@ -1333,7 +1346,7 @@ export function updateEnemies() {
 
     const isMatrixRoom = Globals.roomData._type === 'matrix' || Globals.roomData.name === "Guns Lots of Guns";
 
-    if (Globals.roomData.isBoss && activeThreats.length === 0 && !rushPending(Globals.roomData) && !Globals.portal.active && !isMatrixRoom) {
+    if (Globals.roomData.isBoss && activeThreats.length === 0 && !rushPending(Globals.roomData) && !Globals.portal.active && !isMatrixRoom && !holdsPortal(Globals.roomData)) {
         Globals.portal.active = true;
         Globals.portal.scrapping = false; // Reset flags
         Globals.portal.finished = false;
@@ -1348,7 +1361,7 @@ const GHOST_FREE_ROOM_TYPES = ['boss', 'shop', 'home', 'matrix', 'start'];
 
 function isGhostFreeRoom(room) {
     if (!room) return false;
-    if (room.isBoss) return true;
+    if (room.isBoss) return room._finale?.stage !== 'taunt'; // (but she comes for you at the end of the boss rush)
     return GHOST_FREE_ROOM_TYPES.includes(room.type) || GHOST_FREE_ROOM_TYPES.includes(room._type);
 }
 
@@ -1469,7 +1482,7 @@ export function updateGhost() {
     if (ghost) {
         // Use logic from Game Data (roomGhostTimer)
         const ghostConfig = Globals.gameData.ghost || { roomGhostTimer: 10000 };
-        const delay = ghostConfig.roomGhostTimer;
+        const delay = ghost.cycle || ghostConfig.roomGhostTimer; // (the boss rush finale has a cycle of its own)
         const elapsed = Date.now() - (ghost.spawnTime || 0);
 
         // 1. LOCK DOORS (after 1 timer cycle)
@@ -1560,6 +1573,55 @@ function drawSpawnPad(ctx, en) {
             const k = i / 16, a = arm * Math.PI * 2 / 3 + k * 3.5 - t * (2 + 3 * charge);
             ctx.lineTo(en.x + Math.cos(a) * k * en.size * 0.6, en.y + Math.sin(a) * k * en.size * 0.6);
         }
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+// Enemy JSON "wear": what it has on. "bow" (Mother Brood), "tophat" (Mr Brood: a top hat and a moustache)
+function drawWear(ctx, en, x, y, size) {
+    if (!en.wear || en.isDead && !en.onShow && en.deathTimer < 10) return;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    if (en.wear === 'bow') {
+        const cx = x + size * 0.45, cy = y - size * 0.85, s = Math.max(7, size * 0.55);
+        ctx.fillStyle = '#ff6fb5';
+        ctx.strokeStyle = '#8e1c55';
+        ctx.lineWidth = Math.max(1.5, s * 0.12);
+        for (const side of [-1, 1]) { // the two loops
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + side * s, cy - s * 0.6);
+            ctx.quadraticCurveTo(cx + side * s * 1.2, cy, cx + side * s, cy + s * 0.6);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        }
+        ctx.beginPath(); // the knot
+        ctx.arc(cx, cy, s * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    } else if (en.wear === 'tophat') {
+        const w = size * 1.25, h = size * 0.95, brimY = y - size * 0.82;
+        ctx.fillStyle = '#16161c';
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 2;
+        ctx.fillRect(x - w * 0.36, brimY - h, w * 0.72, h); // the crown
+        ctx.fillStyle = '#8e1c1c';
+        ctx.fillRect(x - w * 0.36, brimY - h * 0.32, w * 0.72, h * 0.18); // the band
+        ctx.fillStyle = '#16161c';
+        ctx.beginPath(); // the brim
+        ctx.ellipse(x, brimY, w * 0.62, size * 0.12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#2b1a12'; // the moustache, curled at both ends
+        ctx.lineWidth = Math.max(2, size * 0.12);
+        ctx.lineCap = 'round';
+        const my = y + size * 0.5, mw = size * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(x, my);
+        ctx.quadraticCurveTo(x - mw * 0.5, my + size * 0.18, x - mw, my - size * 0.08);
+        ctx.moveTo(x, my);
+        ctx.quadraticCurveTo(x + mw * 0.5, my + size * 0.18, x + mw, my - size * 0.08);
         ctx.stroke();
     }
     ctx.restore();
@@ -1844,7 +1906,7 @@ export function drawEnemies() {
 
 
         // DRAWING SHAPE
-        const size = en.size + sizeMod;
+        const size = Math.max(1, en.size + sizeMod); // (a tiny enemy pulsing must not go below nothing)
         const currentY = en.y + bounceY;
 
         // 3D Effect (Extrusion)
@@ -2021,7 +2083,9 @@ export function drawEnemies() {
         Globals.ctx.font = `bold ${Math.max(10, en.size * 0.8)}px sans-serif`;
 
         // SKIP TEXT EYES ON GHOST (It has its own eyes) and on a gauntlet (it's a portal)
-        if (!en.spawner && en.type !== 'ghost' && en.type !== 'ghost_trophy' && en.shape !== 'rectangle' && en.shape !== 'cannon') {
+        // (nor on a body that has a head of its own on: the head has the eyes, until it is shot off)
+        const hasHead = en.partsId && Globals.enemies.some(e => e.partOf === en.partsId && e.part === 'head' && !e.isDead);
+        if (!en.spawner && !hasHead && en.type !== 'ghost' && en.type !== 'ghost_trophy' && en.shape !== 'rectangle' && en.shape !== 'cannon') {
 
             // Ensure eye color contrasts with body
             // Simple check: if body is white/very light, use black eyes? 
@@ -2068,6 +2132,7 @@ export function drawEnemies() {
 
             Globals.ctx.fillText(eyes, eyeX, eyeY);
         }
+        drawWear(Globals.ctx, en, en.x, en.y + bounceY, en.size);
 
         Globals.ctx.restore();
     });

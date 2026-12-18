@@ -25,8 +25,8 @@
     "isBoss": true,
     "enemies": [],
     "doors": {},
-    "width": 800,
-    "height": 600,
+    "width": 1280,
+    "height": 720,
     "unlocks": [],
     "unlockItem": {
         "active": true,
@@ -52,8 +52,8 @@
                     "type": "boss2",
                     "count": 1,
                     "moveType": {
-                        "x": 400,
-                        "y": 130
+                        "x": 640,
+                        "y": 156
                     },
                     "modifiers": {
                         "hp": 12,
@@ -66,8 +66,8 @@
                     "type": "boss3",
                     "count": 1,
                     "moveType": {
-                        "x": 400,
-                        "y": 130
+                        "x": 640,
+                        "y": 156
                     },
                     "modifiers": {
                         "hp": 15
@@ -79,11 +79,20 @@
                     "type": "boss4",
                     "count": 1,
                     "moveType": {
-                        "x": 400,
-                        "y": 130
+                        "x": 640,
+                        "y": 156
                     },
                     "modifiers": {
                         "hp": 20
+                    }
+                },
+                {
+                    "type": "mrbrood",
+                    "count": 1,
+                    "chance": 0.15,
+                    "moveType": {
+                        "x": 250,
+                        "y": 130
                     }
                 }
             ],
@@ -92,8 +101,8 @@
                     "type": "boss5",
                     "count": 1,
                     "moveType": {
-                        "x": 400,
-                        "y": 130
+                        "x": 640,
+                        "y": 156
                     },
                     "modifiers": {
                         "hp": 20
@@ -105,8 +114,8 @@
                     "type": "boss6",
                     "count": 1,
                     "moveType": {
-                        "x": 400,
-                        "y": 130
+                        "x": 640,
+                        "y": 156
                     },
                     "modifiers": {
                         "hp": 25
@@ -118,8 +127,8 @@
                     "type": "boss8",
                     "count": 1,
                     "moveType": {
-                        "x": 400,
-                        "y": 130
+                        "x": 640,
+                        "y": 156
                     },
                     "modifiers": {
                         "hp": 30
@@ -127,5 +136,23 @@
                 }
             ]
         ]
+    },
+    "finale": {
+        "taunts": [
+            "all of them. again. aren't you clever.",
+            "look at their faces? you didn't, did you.",
+            "you never did know when to stop.",
+            "they forgave you. i'm not them.",
+            "is this what you wanted, love?",
+            "you'll want the switch. you always want the switch."
+        ],
+        "flee": "no. not that door. not yet!",
+        "keeper": [
+            "she ran.",
+            "a ghost, afraid of a door. now that is new.",
+            "i know every door in this place. i don't know that one. or i have forgotten it. which would be worse?",
+            "KWATZ! don't go looking. there are lions, and tigers, and bears there."
+        ],
+        "ghostCycle": 8000
     }
 }

@@ -1,16 +1,16 @@
 {
     "rooms": [
-        "normal/1_angry_tank",
-        "normal/2_gun_room_1",
-        "normal/3_easy_room_1",
-        "normal/4_easy_room_2",
-        "normal/5_hard_room_1",
-        "normal/6_lots_of_turrets",
-        "normal/7_fast_room_1",
-        "normal/8_treasure_room_1",
-        "normal/9_very_hard_room_1",
-        "normal/10_1_big_enemy",
-        "normal/11_1_big_enemy_and_friends",
+        "normal/01_angry_tanks",
+        "normal/02_tank_and_turret",
+        "normal/03_two_small_grunts",
+        "normal/04_two_grunts",
+        "normal/05_large_grunts",
+        "normal/06_lots_of_turrets",
+        "normal/07_speedy_pack",
+        "normal/08_treasure_swarm",
+        "normal/09_every_size",
+        "normal/10_mega_grunt",
+        "normal/11_mega_and_gunners",
         "normal/12_gauntlet",
         "normal/13_rush"
     ]

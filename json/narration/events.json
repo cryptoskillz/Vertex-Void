@@ -5,19 +5,25 @@
         },
         {
             "you": "Didn't we all."
+        },
+        {
+            "keeper": "had. yes. had."
         }
     ],
     "hundredKills": [
         {
-            "keeper": "a hundred."
+            "keeper": "a hundred. a number is a small grave."
         },
         {
             "you": "Feels like more."
+        },
+        {
+            "keeper": "it is."
         }
     ],
     "lingering": [
         {
-            "keeper": "don't stay too long. she notices."
+            "keeper": "KWATZ! do not stay. she notices."
         }
     ],
     "firstGhost": [
@@ -27,12 +33,12 @@
     ],
     "ghostTime": [
         {
-            "keeper": "how long has it been?"
+            "keeper": "how long has it been? longer for some than for others."
         }
     ],
     "death": [
         "not yet.",
-        "again.",
+        "again. there is only again.",
         "you don't get to leave that way."
     ],
     "trophy": [
@@ -41,6 +47,9 @@
         },
         {
             "you": "It's a collection."
+        },
+        {
+            "keeper": "a collection of whom?"
         }
     ],
     "home": [
@@ -51,7 +60,7 @@
             "you": "It's my house."
         },
         {
-            "keeper": "it was hers too."
+            "keeper": "it was ours. ... it was hers too."
         }
     ],
     "matrix": [
@@ -60,16 +69,22 @@
         },
         {
             "you": "Everything's for me."
+        },
+        {
+            "keeper": "so says every hungry thing."
         }
     ],
     "shop": [
         {
             "you": "Finally, someone civil."
+        },
+        {
+            "keeper": "civil. he does not know you yet."
         }
     ],
     "pacifistHint": [
         {
-            "keeper": "...oh?"
+            "keeper": "...oh? the hand that stays is also a hand."
         }
     ],
     "pacifistEnding": [
@@ -82,22 +97,27 @@
     ],
     "mazeMusic": [
         {
-            "keeper": "too quiet. you'll want to hear this one."
+            "keeper": "too quiet. a song, then. songs lead somewhere too."
         }
     ],
     "mazeMap": [
         {
-            "keeper": "still lost? here. a map. try not to walk in circles."
+            "keeper": "still lost? THWACK! here. a map is only someone else's walking."
+        }
+    ],
+    "mazeMapBack": [
+        {
+            "keeper": "out already? i'll take that map back. it was never yours."
         }
     ],
     "gift:key": [
         {
-            "keeper": "locked in? a gift. for you."
+            "keeper": "locked in? a gift. a key is a question that fits a lock."
         }
     ],
     "gift:bomb": [
         {
-            "keeper": "no way out? a gift. mind your fingers."
+            "keeper": "no way out? a gift. then make a way. mind your fingers."
         }
     ],
     "ghostTrap": [
@@ -106,6 +126,9 @@
         },
         {
             "you": "Worked last time."
+        },
+        {
+            "keeper": "did it?"
         }
     ]
 }

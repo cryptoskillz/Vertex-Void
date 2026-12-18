@@ -26,8 +26,8 @@
     "boss": "json/enemies/bosses/boss8.json",
     "enemies": [],
     "doors": {},
-    "width": 800,
-    "height": 600,
+    "width": 1280,
+    "height": 720,
     "unlocks": [],
     "unlockItem": {
         "active": true,

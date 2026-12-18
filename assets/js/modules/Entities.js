@@ -4,6 +4,7 @@ import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText, triggerSpeech } from './Utils.js';
 import { SFX } from './Audio.js';
 import { STATES, BOUNDARY, DOOR_SIZE } from './Constants.js';
+import { SHIELD_COLOUR } from './HUD.js';
 import { saveLoadout, forgetRun, Save, KEYS } from './Persistence.js';
 import { updateUI, showCredits, saveGameStats } from './UI.js';
 import { pickupItem, calculateShardDrop } from './Pickups.js';
@@ -42,6 +43,8 @@ export function updateUse() {
                 let bankedShards = Save.int(KEYS.PIGGY_BANK);
                 if (Globals.elements.bankInvVal) Globals.elements.bankInvVal.innerText = Globals.player.inventory.greenShards || 0;
                 if (Globals.elements.bankVaultVal) Globals.elements.bankVaultVal.innerText = bankedShards;
+                const bankRed = document.getElementById('bankRedVal');
+                if (bankRed) bankRed.innerText = Globals.player.inventory.redShards || 0;
 
                 Globals.elements.bankModal.style.display = 'flex';
                 Globals.gameState = STATES.BANK; // Prevent other inputs
@@ -846,18 +849,11 @@ export function drawPlayer() {
     const now = Date.now();
     // 4. --- PLAYER ---
     log(Globals.player.gun)
-    // Gun Rendering (Barrels)
+    // Gun Rendering (Barrels). Collected first and drawn below: with the 3D glasses on, every side
+    // goes under every top, or a gun with many barrels (360, geometry) is a muddle of sides.
+    const barrels = [];
     if (Globals.gun && Globals.gun.Bullet && !Globals.gun.Bullet.NoBullets) {
-        // Helper to draw a single barrel at a given angle
-        const drawBarrel = (angle, color = "#555") => {
-            Globals.ctx.save();
-            Globals.ctx.translate(Globals.player.x, Globals.player.y);
-            Globals.ctx.rotate(angle);
-            boxSides(Globals.ctx, 0, -4, Globals.player.size + 10, 8, color, 10);
-            Globals.ctx.fillStyle = color;
-            Globals.ctx.fillRect(0, -4, Globals.player.size + 10, 8); // Extend 10px beyond center
-            Globals.ctx.restore();
-        };
+        const drawBarrel = (angle) => barrels.push(angle);
 
         // 1. Main Barrel (Based on Last Shooting Direction, then Movement)
         let aimAngle = 0;
@@ -908,6 +904,16 @@ export function drawPlayer() {
         }
     }
 
+    const barrel = (angle, draw) => {
+        Globals.ctx.save();
+        Globals.ctx.translate(Globals.player.x, Globals.player.y);
+        Globals.ctx.rotate(angle);
+        draw();
+        Globals.ctx.restore();
+    };
+    const BARREL = "#555";
+    barrels.forEach(a => barrel(a, () => boxSides(Globals.ctx, 0, -4, Globals.player.size + 10, 8, BARREL, 10)));
+
     const isInv = Globals.player.invuln || now < (Globals.player.invulnUntil || 0);
     Globals.ctx.fillStyle = isInv ? (Globals.player.invulColour || 'rgba(255,255,255,0.7)') : (Globals.player.colour || '#5dade2');
 
@@ -918,6 +924,12 @@ export function drawPlayer() {
         else c.arc(x, y, size, 0, Math.PI * 2);
     }, Globals.player.colour || '#5dade2');
 
+    // Barrel tops, then the body on top of them
+    barrels.forEach(a => barrel(a, () => {
+        Globals.ctx.fillStyle = BARREL;
+        Globals.ctx.fillRect(0, -4, Globals.player.size + 10, 8); // Extend 10px beyond center
+    }));
+    Globals.ctx.fillStyle = isInv ? (Globals.player.invulColour || 'rgba(255,255,255,0.7)') : (Globals.player.colour || '#5dade2');
     Globals.ctx.beginPath();
     if (Globals.player.shape === 'square') {
         // Draw Square centered
@@ -936,23 +948,26 @@ export function drawPlayer() {
     }
 
     // --- SHIELD RENDERING ---
-    if (Globals.player.shield?.active && Globals.player.shield.hp > 0) {
-        Globals.ctx.save();
-        Globals.ctx.beginPath();
-        // Outer ring
-        Globals.ctx.arc(Globals.player.x, Globals.player.y, Globals.player.size + 8, 0, Math.PI * 2);
-        Globals.ctx.strokeStyle = Globals.player.shield.colour || "blue";
-        Globals.ctx.lineWidth = 3;
-
-        // Opacity based on HP health
-        Globals.ctx.globalAlpha = 0.4 + (0.6 * (Globals.player.shield.hp / Globals.player.shield.maxHp));
-        Globals.ctx.stroke();
-
-        // Inner fill (faint)
-        Globals.ctx.fillStyle = Globals.player.shield.colour || "blue";
-        Globals.ctx.globalAlpha = 0.1;
-        Globals.ctx.fill();
-        Globals.ctx.restore();
+    // A glowing bubble round you: brighter and thicker the more it has left, and it flashes when hit
+    const shield = Globals.player.shield;
+    if (shield?.active && shield.hp > 0) {
+        const p = Globals.player, ctx = Globals.ctx, colour = shield.colour || SHIELD_COLOUR;
+        const left = Math.max(0, Math.min(1, shield.hp / (shield.maxHp || 1)));
+        const hit = Date.now() - (shield.lastHit || 0) < 150;
+        const r = p.size + 9 + Math.sin(Date.now() / 250) * 1.5;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = colour;
+        ctx.globalAlpha = hit ? 0.35 : 0.12;
+        ctx.fill();
+        ctx.strokeStyle = hit ? 'white' : colour;
+        ctx.lineWidth = 2 + 2 * left;
+        ctx.shadowColor = colour;
+        ctx.shadowBlur = 12;
+        ctx.globalAlpha = 0.5 + 0.5 * left;
+        ctx.stroke();
+        ctx.restore();
     }
 
     // --- SHIELD BAR (Above Reload/Cooldown) ---
@@ -969,7 +984,7 @@ export function drawPlayer() {
 
         // Progress (HP)
         const shieldPct = Math.max(0, Math.min(Globals.player.shield.hp / Globals.player.shield.maxHp, 1));
-        Globals.ctx.fillStyle = Globals.player.shield.colour || "blue"; // Use shield color
+        Globals.ctx.fillStyle = Globals.player.shield.colour || SHIELD_COLOUR; // Use shield color
         Globals.ctx.fillRect(barX, barY, barW * shieldPct, barH);
 
         // Border
