@@ -10,9 +10,12 @@ const UPGRADE_PAYMENT = 5; // shards per Space press, and per tick while Space i
 
 export function spawnSwitches(roomData) {
     Globals.switches = [];
-    if (!roomData.switches) return;
+    if (!roomData) return;
+    if (roomData.switches) spawnConfigSwitches(roomData.switches);
+    addLockSwitch(roomData);
+}
 
-    const config = roomData.switches;
+function spawnConfigSwitches(config) {
     let list = [];
 
     // Dictionary Support (Object of Objects)
@@ -73,6 +76,105 @@ export function spawnSwitches(roomData) {
     });
 }
 
+// --- Lock switch ---
+// Every room that shuts its doors on you gets one. It goes down with a clunk as the doors lock, and
+// pops back up with a chime when the room is beaten and they open. For now it only follows the doors;
+// pacifist and puzzle rooms will later let it drive them.
+// Room JSON: "lockSwitch": false leaves it out, { "x", "y" } places it, and a switch in "switches"
+// with "action": "lock" replaces it.
+const LOCK_SWITCH_SIZE = 30;
+
+// Will this room lock its doors when you walk in?
+export function roomLocksDoors(room) {
+    if (!room || room.type === 'trophy' || room._type === 'trophy' || room.isSecret) return false;
+    const enemies = Array.isArray(room.enemies) ? room.enemies.length : Object.keys(room.enemies || {}).length;
+    return enemies > 0 || !!room.rush?.waves?.length || !!room.isBoss;
+}
+
+function addLockSwitch(room) {
+    if (room.lockSwitch === false || !roomLocksDoors(room)) return;
+    const own = Globals.switches.find(s => s.action === 'lock');
+    if (own) return Object.assign(own, { locked: false, state: 'idle' });
+    const spot = room.lockSwitch?.x && room.lockSwitch?.y ? room.lockSwitch : lockSwitchSpot(room);
+    Globals.switches.push({
+        x: spot.x, y: spot.y, size: room.lockSwitch?.size || LOCK_SWITCH_SIZE,
+        action: 'lock', locked: false, state: 'idle', cooldown: 0, isPressed: false, name: 'LOCK'
+    });
+}
+
+// As near a corner as it can be: clear of obstacles, chests, other switches, the door lanes and the
+// portal in the middle of the room
+function lockSwitchSpot(room) {
+    const w = room.width || 800, h = room.height || 600, r = LOCK_SWITCH_SIZE / 2 + 12, edge = 45;
+    const things = [...listOf(room.chests), ...Globals.switches].filter(t => t && t.x !== undefined);
+    const doorAt = d => room.doors?.[d] || {};
+    const doors = [
+        [doorAt('top').x ?? w / 2, 0], [doorAt('bottom').x ?? w / 2, h],
+        [0, doorAt('left').y ?? h / 2], [w, doorAt('right').y ?? h / 2]
+    ];
+    const free = (x, y) =>
+        !(room.obstacles || []).some(o => o && !o.destroyed && x + r > o.x && x - r < o.x + o.w && y + r > o.y && y - r < o.y + o.h) &&
+        !things.some(t => Math.hypot(t.x - x, t.y - y) < r + (t.size || 40));
+    const fits = (x, y) => free(x, y) &&
+        !(Math.abs(x - w / 2) < 110 + r && Math.abs(y - h / 2) < 130 + r) &&
+        !doors.some(([dx, dy]) => Math.hypot(dx - x, dy - y) < 110);
+    const corner = (x, y) => Math.min(x, w - x) + Math.min(y, h - y);
+    let best = null;
+    for (const ok of [fits, free]) { // a cramped room may have to use the middle
+        for (let x = edge; x <= w - edge; x += 10) {
+            for (let y = edge; y <= h - edge; y += 10) {
+                if (ok(x, y) && (!best || corner(x, y) < corner(best.x, best.y))) best = { x, y };
+            }
+        }
+        if (best) return best;
+    }
+    return { x: edge + 25, y: edge + 25 };
+}
+
+function listOf(config) {
+    if (!config) return [];
+    if (Array.isArray(config)) return config;
+    return config.x === undefined ? Object.values(config) : [config];
+}
+
+function updateLockSwitch(s) {
+    const locked = !!(Globals.isRoomLocked && Globals.isRoomLocked());
+    if (locked === s.locked) return;
+    s.locked = locked;
+    s.state = locked ? 'active' : 'idle';
+    if (locked) SFX.roomLock?.(); else SFX.roomUnlock?.();
+    log(locked ? "Lock switch: doors locked" : "Lock switch: doors open");
+}
+
+function drawLockSwitch(ctx, s) {
+    const { x, y, size, locked } = s;
+    const offset = locked ? 0 : -4; // down while the doors are shut
+    if (!locked) {
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.fillRect(x - size / 2 + 4, y - size / 2 + 4, size, size);
+    }
+    const colour = locked ? '#c0392b' : '#27ae60';
+    boxSides(ctx, x - size / 2, y - size / 2 + offset, size, size, colour, locked ? 4 : 12);
+    ctx.fillStyle = colour;
+    ctx.fillRect(x - size / 2, y - size / 2 + offset, size, size);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
+    ctx.strokeRect(x - size / 2, y - size / 2 + offset, size, size);
+    // A padlock: shackle closed when locked, swung open when not
+    const cx = x, cy = y + offset + 3;
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (locked) ctx.arc(cx, cy - 4, 4, Math.PI, 0);
+    else ctx.arc(cx + 4, cy - 7, 4, Math.PI, 0);
+    ctx.stroke();
+    ctx.fillStyle = 'white';
+    ctx.fillRect(cx - 6, cy - 4, 12, 9);
+    ctx.font = "8px 'Press Start 2P'";
+    ctx.textAlign = "center";
+    ctx.fillText(locked ? 'LOCKED' : 'OPEN', x, y + size / 2 + 12);
+}
+
 // Is the player standing on a switch that Space buys from?
 export function onUpgradeSwitch() {
     const p = Globals.player;
@@ -82,6 +184,7 @@ export function onUpgradeSwitch() {
 export function updateSwitches() {
     Globals.switches.forEach(s => {
         if (s.cooldown > 0) s.cooldown--;
+        if (s.action === 'lock') return updateLockSwitch(s);
 
         // Collision with Player
         const p = Globals.player;
@@ -384,6 +487,7 @@ export function drawSwitches() {
     const ctx = Globals.ctx;
     ctx.save();
     Globals.switches.forEach(s => {
+        if (s.action === 'lock') return drawLockSwitch(ctx, s);
         const x = s.x;
         const y = s.y;
         const size = s.size;
