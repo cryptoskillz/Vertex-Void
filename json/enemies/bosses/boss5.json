@@ -1,7 +1,7 @@
 {
     "type": "boss",
-    "name": "The Guardian (Boss 5)!",
-    "description": "The big bad.",
+    "name": "Halo, the Warden",
+    "description": "She guards something. Not from you. For you.",
     "hp": 20,
     "alwaysAngry": false,
     "angryAfterHit": 0.1,

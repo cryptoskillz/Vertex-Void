@@ -49,6 +49,7 @@ test('the Keeper turns locked music on in the maze, and it stays unlocked', asyn
     await playLevel(page, 5);
     await page.waitForTimeout(1000);
     expect(await audio(page)).toMatchObject({ music: false, unlocked: false });
+    await page.evaluate(async () => (await import('/assets/js/modules/Narrator.js')).hush()); // skip the earlier levels' talk
     await listen(page);
     await playLevel(page, 6);
     await expect.poll(() => audio(page)).toMatchObject({ music: true, playing: true, track: '74.mp3', unlocked: true });

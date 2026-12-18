@@ -1,7 +1,7 @@
 {
     "type": "boss",
-    "name": "The First Boss Brother!",
-    "description": "He kind of likes it up him",
+    "name": "Bran, the Elder",
+    "description": "You took his brother.",
     "hp": 10,
     "alwaysAngry": true,
     "angryAfterHit": 0.1,
