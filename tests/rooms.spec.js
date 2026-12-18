@@ -43,6 +43,7 @@ test('Level 5 rooms come in several sizes, with layouts that keep the doors clea
             [0, h / 2 - LANE / 2, DEPTH, LANE], [w - DEPTH, h / 2 - LANE / 2, DEPTH, LANE],
             [w / 2 - 30, h / 2 - 30, 60, 60],
         ];
+        if (!r.layout) return; // hand-made grid rooms are checked by walking them (layouts.spec.js)
         r.obstacles.forEach(o => {
             if (lanes.some(([x, y, lw, lh]) => o.x < x + lw && o.x + o.w > x && o.y < y + lh && o.y + o.h > y)) blocked.push({ layout: r.layout, w, h, o });
         });

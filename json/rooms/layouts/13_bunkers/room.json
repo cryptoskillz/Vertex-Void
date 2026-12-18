@@ -1,0 +1,143 @@
+{
+    "name": "Bunkers",
+    "description": "Gunners dug in behind crates.",
+    "hardness": 4,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "std",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [
+        {
+            "type": "crate",
+            "x": 160,
+            "y": 120,
+            "w": 160,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 960,
+            "y": 120,
+            "w": 160,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 160,
+            "y": 160,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "crate",
+            "x": 1080,
+            "y": 160,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "crate",
+            "x": 160,
+            "y": 480,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "crate",
+            "x": 1080,
+            "y": 480,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "crate",
+            "x": 200,
+            "y": 560,
+            "w": 120,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 960,
+            "y": 560,
+            "w": 120,
+            "h": 40
+        }
+    ],
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "gunner",
+            "shape": "star",
+            "mode": "normal",
+            "count": 1,
+            "x": 260,
+            "y": 220
+        },
+        {
+            "type": "grunt",
+            "variant": "gunner",
+            "shape": "star",
+            "mode": "normal",
+            "count": 1,
+            "x": 1020,
+            "y": 220
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 500,
+            "y": 340
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 780,
+            "y": 340
+        },
+        {
+            "type": "grunt",
+            "variant": "gunner",
+            "shape": "star",
+            "mode": "normal",
+            "count": 1,
+            "x": 260,
+            "y": 500
+        },
+        {
+            "type": "grunt",
+            "variant": "gunner",
+            "shape": "star",
+            "mode": "normal",
+            "count": 1,
+            "x": 1020,
+            "y": 500
+        }
+    ]
+}

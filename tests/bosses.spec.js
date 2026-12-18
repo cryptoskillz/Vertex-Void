@@ -164,13 +164,14 @@ test('the Keystone: the BIG GUN locks on, hurts and blows a hole in the floor; s
     await expect.poll(() => page.evaluate(() => (B.G.roomData.obstacles || []).filter(o => o.boss).length)).toBe(1);
 
     // Holes never block a door, the portal or each other, however many it tries to make
+    let centre;
     const holes = await page.evaluate(() => {
         for (let i = 0; i < 500; i++) B.Bosses.makePit(Math.random() * B.G.canvas.width, Math.random() * B.G.canvas.height, 80, 6);
-        return B.G.roomData.obstacles.map(o => [o.x, o.y, o.w]);
-    });
+        return { list: B.G.roomData.obstacles.map(o => [o.x, o.y, o.w]), cx: B.G.canvas.width / 2, cy: B.G.canvas.height / 2 };
+    }).then(r => { centre = r; return r.list; });
     expect(holes.length).toBeLessThanOrEqual(6);
     holes.forEach(([x, y, w], i) => {
-        expect(Math.max(Math.abs(x + w / 2 - 400), Math.abs(y + w / 2 - 300))).toBeGreaterThan(w / 2 + 50);
+        expect(Math.max(Math.abs(x + w / 2 - centre.cx), Math.abs(y + w / 2 - centre.cy))).toBeGreaterThan(w / 2 + 50); // clear of the portal
         holes.slice(i + 1).forEach(([x2, y2]) => expect(Math.max(Math.abs(x - x2), Math.abs(y - y2))).toBeGreaterThanOrEqual(w + 50));
     });
 

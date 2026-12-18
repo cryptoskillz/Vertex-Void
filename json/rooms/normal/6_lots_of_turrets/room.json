@@ -21,8 +21,8 @@
             "active": 1
         }
     },
-    "width": 500,
-    "height": 500,
+    "width": 800,
+    "height": 600,
     "enemies": [
         {
             "type": "tank",
@@ -38,8 +38,8 @@
             "count": 1,
             "turret": {
                 "active": true,
-                "x": 300,
-                "y": 300
+                "x": 480,
+                "y": 360
             }
         },
         {
@@ -56,8 +56,8 @@
             "count": 1,
             "turret": {
                 "active": true,
-                "x": 400,
-                "y": 300
+                "x": 640,
+                "y": 360
             }
         },
         {
@@ -74,8 +74,8 @@
             "count": 1,
             "turret": {
                 "active": true,
-                "x": 200,
-                "y": 300
+                "x": 320,
+                "y": 360
             }
         },
         {
@@ -92,8 +92,8 @@
             "count": 1,
             "turret": {
                 "active": true,
-                "x": 300,
-                "y": 400
+                "x": 480,
+                "y": 480
             }
         },
         {
@@ -108,8 +108,8 @@
             "count": 1,
             "turret": {
                 "active": true,
-                "x": 300,
-                "y": 200
+                "x": 480,
+                "y": 240
             }
         }
     ]

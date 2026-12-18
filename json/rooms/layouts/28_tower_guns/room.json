@@ -1,0 +1,223 @@
+{
+    "name": "Gun Tower",
+    "description": "Turrets stacked up a tall room, pits in front of each.",
+    "hardness": 8,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "tall",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 800,
+    "height": 1040,
+    "obstacles": [
+        {
+            "type": "pit",
+            "x": 80,
+            "y": 80,
+            "w": 120,
+            "h": 40
+        },
+        {
+            "type": "pit",
+            "x": 80,
+            "y": 120,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "pit",
+            "x": 160,
+            "y": 120,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "pit",
+            "x": 120,
+            "y": 160,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "pit",
+            "x": 600,
+            "y": 320,
+            "w": 120,
+            "h": 40
+        },
+        {
+            "type": "pit",
+            "x": 600,
+            "y": 360,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "pit",
+            "x": 680,
+            "y": 360,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "pit",
+            "x": 640,
+            "y": 400,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "pit",
+            "x": 80,
+            "y": 600,
+            "w": 120,
+            "h": 40
+        },
+        {
+            "type": "pit",
+            "x": 80,
+            "y": 640,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "pit",
+            "x": 160,
+            "y": 640,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "pit",
+            "x": 120,
+            "y": 680,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "pit",
+            "x": 600,
+            "y": 840,
+            "w": 120,
+            "h": 40
+        },
+        {
+            "type": "pit",
+            "x": 600,
+            "y": 880,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "pit",
+            "x": 680,
+            "y": 880,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "pit",
+            "x": 640,
+            "y": 920,
+            "w": 40,
+            "h": 40
+        }
+    ],
+    "enemies": [
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 140,
+                "y": 140
+            }
+        },
+        {
+            "type": "grunt",
+            "variant": "large",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "x": 380,
+            "y": 260
+        },
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 660,
+                "y": 380
+            }
+        },
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 140,
+                "y": 660
+            }
+        },
+        {
+            "type": "grunt",
+            "variant": "large",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "x": 380,
+            "y": 780
+        },
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 660,
+                "y": 900
+            }
+        }
+    ]
+}

@@ -21,8 +21,8 @@
             "active": 1
         }
     },
-    "width": 800,
-    "height": 600,
+    "width": 1280,
+    "height": 720,
     "enemies": [],
     "rush": {
         "delay": 1500,
@@ -40,8 +40,8 @@
                 {
                     "type": "gauntlet",
                     "count": 1,
-                    "x": 400,
-                    "y": 170,
+                    "x": 640,
+                    "y": 204,
                     "moveType": {
                         "type": "static"
                     }

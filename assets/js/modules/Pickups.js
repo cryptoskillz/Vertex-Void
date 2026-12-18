@@ -1035,6 +1035,7 @@ export function updateItems() {
 
     for (let i = Globals.groundItems.length - 1; i >= 0; i--) {
         const item = Globals.groundItems[i];
+        if (item.vanishing) continue; // an item room's other choice, on its way out: no pushing, no picking up
 
         // 1. Physics (Float/Slide)
         if (item.vx === undefined) { item.vx = 0; item.vy = 0; }
@@ -1220,6 +1221,15 @@ export function drawItems() {
         // Hover effect
         const bob = Math.sin(Date.now() / 300) * 3;
         Globals.ctx.translate(0, bob);
+
+        // An item room's other choice going away: it rises, spins, shrinks and fades (RoomFeatures.js)
+        if (item.vanishing) {
+            const p = Math.min(1, (Date.now() - item.vanishing) / 900), ease = p * p;
+            Globals.ctx.globalAlpha = 1 - ease;
+            Globals.ctx.translate(0, -50 * p);
+            Globals.ctx.rotate(p * Math.PI * 4);
+            Globals.ctx.scale(1 - 0.9 * ease, 1 - 0.9 * ease);
+        }
 
         // Check Matrix Theme (from room config or name)
         const isMatrix = (Globals.roomData && (Globals.roomData.name === "Guns Lots of Guns" || (Globals.roomData.item && Globals.roomData.item.matrix))) || (item.data && item.data.rarity === 'matrix');

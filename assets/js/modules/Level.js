@@ -4,6 +4,14 @@ import { log } from './Utils.js';
 import { applyLayout } from './Obstacles.js';
 import { spreadModifiers } from './RoomModifiers.js';
 import { isMaze } from './Maze.js';
+import { mirrorRoom } from './RoomGrid.js';
+
+// Optional side rooms, and the room type each one's template is tagged with
+const EXTRA_ROOMS = [
+    { key: 'itemRoom', type: 'item' },
+    { key: 'challengeRoom', type: 'challenge' },
+    { key: 'sacrificeRoom', type: 'sacrifice' },
+];
 
 // The start room is only ever the first room (0,0) of a level, and never a boss room
 export function isStartRoom(room = Globals.roomData, roomX = Globals.player?.roomX, roomY = Globals.player?.roomY) {
@@ -369,6 +377,41 @@ export function generateLevel(length, attempt = 0) {
         }
     }
 
+    // Optional rooms off the side of the level (level JSON "itemRoom", "challengeRoom", "sacrificeRoom":
+    // { "active": true, "chance": 0.5 }). Each takes a dead end off the golden path, or grows a new one.
+    const extraCoords = {}, extraHosts = {};
+    const taken = c => c === "0,0" || c === Globals.bossCoord || c === upgradeCoord || c === shopCoord || !!extraCoords[c];
+    EXTRA_ROOMS.forEach(({ key, type }) => {
+        const cfg = Globals.gameData[key];
+        if (!cfg || !cfg.active) return;
+        const tmpl = Object.values(Globals.roomTemplates).find(t => t._type === type);
+        if (!tmpl) return;
+        if (cfg.chance !== undefined && Globals.random() >= cfg.chance) return;
+        const neighbours = c => { const [x, y] = c.split(',').map(Number); return dirs.filter(d => fullMapCoords.includes(`${x + d.dx},${y + d.dy}`)).length; };
+        const ends = fullMapCoords.filter(c => {
+            if (taken(c) || Globals.goldenPath.includes(c)) return false;
+            const [x, y] = c.split(',').map(Number);
+            return neighbours(c) === 1 && Math.abs(x) + Math.abs(y) > 1 && reachable(x, y);
+        });
+        let spot = ends.length ? ends[Math.floor(Globals.random() * ends.length)] : null;
+        if (!spot) {
+            // Grow a new dead end off the golden path
+            for (const host of Globals.goldenPath.slice(1, -1)) {
+                const [hx, hy] = host.split(',').map(Number);
+                spot = dirs.map(d => `${hx + d.dx},${hy + d.dy}`).find(c => !fullMapCoords.includes(c) && !taken(c) && neighbours(c) === 1) || null;
+                if (spot) { fullMapCoords.push(spot); break; }
+            }
+        }
+        if (spot) {
+            extraCoords[spot] = tmpl;
+            // Its one way in (rooms placed later may end up beside it, but never get a door into it)
+            const [sx, sy] = spot.split(',').map(Number);
+            extraHosts[spot] = dirs.map(d => `${sx + d.dx},${sy + d.dy}`).find(c => fullMapCoords.includes(c));
+            log(`${type} room placed at:`, spot);
+        }
+    });
+    Globals.extraRooms = Object.fromEntries(Object.entries(extraCoords).map(([c, t]) => [c, t._type]));
+
     // 3. New Special Room Logic (Trophy Hub)
     let trophyCoord = null;
 
@@ -379,7 +422,7 @@ export function generateLevel(length, attempt = 0) {
 
         // Find best candidate for trophy room (limit distance to not be too close to start)
         const candidates = fullMapCoords.filter(c => {
-            if (c === "0,0" || c === Globals.bossCoord || c === shopCoord || c === upgradeCoord) return false;
+            if (c === "0,0" || c === Globals.bossCoord || c === shopCoord || c === upgradeCoord || extraCoords[c]) return false;
             if (!canHost(c)) return false;
             const [hx, hy] = c.split(',').map(Number);
 
@@ -500,6 +543,7 @@ export function generateLevel(length, attempt = 0) {
                 if (c === "0,0" || c === Globals.bossCoord || c === shopCoord || c === upgradeCoord) return false;
             if (!canHost(c)) return false;
                 if (Globals.secretRooms[c]) return false; // home and matrix walls can't be bombed, so it could be unreachable
+                if (extraCoords[c]) return false; // side rooms keep their one door
 
                 const [x, y] = c.split(',').map(Number);
 
@@ -551,7 +595,7 @@ export function generateLevel(length, attempt = 0) {
     // picks which boss and which room, not right by the start
     const mini = Globals.gameData.miniBoss;
     const miniTmpl = mini?.bosses?.length && Object.values(Globals.roomTemplates).find(t => t._type === 'miniboss');
-    const miniSpots = !miniTmpl ? [] : fullMapCoords.filter(c => c !== '0,0' && c !== upgradeCoord && c !== Globals.bossCoord && c !== shopCoord && !Globals.secretRooms[c]);
+    const miniSpots = !miniTmpl ? [] : fullMapCoords.filter(c => c !== '0,0' && c !== upgradeCoord && c !== Globals.bossCoord && c !== shopCoord && !extraCoords[c] && !Globals.secretRooms[c]);
     const miniFar = miniSpots.filter(c => distances[c] > 1);
     const miniPool = miniFar.length ? miniFar : miniSpots;
     const miniCoord = miniPool.length ? miniPool[Math.floor(Globals.random() * miniPool.length)] : null;
@@ -573,6 +617,8 @@ export function generateLevel(length, attempt = 0) {
         } else if (coord === shopCoord) {
             template = shopTmpl;
             log("Generating Shop at:", coord);
+        } else if (extraCoords[coord]) {
+            template = extraCoords[coord];
         } else if (Globals.secretRooms && Globals.secretRooms[coord]) {
             // Secret Room Template
             const tmplPath = Globals.secretRooms[coord];
@@ -627,6 +673,8 @@ export function generateLevel(length, attempt = 0) {
         if (!roomInstance._type || roomInstance._type === 'normal') {
             applySizeVariant(roomInstance, template);
             applyLayout(roomInstance);
+            // Hand-made grid rooms can be flipped either way, so the same room turns up in four forms
+            if (roomInstance.mirror) mirrorRoom(roomInstance, Globals.random() < 0.5, Globals.random() < 0.5);
             if (isMaze()) roomInstance.name = `${roomInstance.name || ''} deja vu`.trim();
         }
         if (coord === miniCoord) {
@@ -662,7 +710,7 @@ export function generateLevel(length, attempt = 0) {
     });
 
     // Hand out the level's room twists (the mini boss room never gets one)
-    spreadModifiers(fullMapCoords.filter(c => c !== miniCoord && c !== "0,0").map(c => Globals.levelMap[c]?.roomData));
+    spreadModifiers(fullMapCoords.filter(c => c !== miniCoord && c !== "0,0" && !extraCoords[c]).map(c => Globals.levelMap[c]?.roomData));
 
     // 4. Pre-stitch doors between all adjacent rooms
     for (let coord in Globals.levelMap) {
@@ -796,6 +844,21 @@ export function generateLevel(length, attempt = 0) {
     }
 
     if (Globals.gameData.noShortcuts) closeShortcuts(dirs);
+    // Doors into the optional side rooms are marked, so you know what you are walking into
+    Object.entries(extraCoords).forEach(([c, tmpl]) => {
+        const [x, y] = c.split(',').map(Number);
+        dirs.forEach(d => {
+            const from = `${x - d.dx},${y - d.dy}`;
+            const door = Globals.levelMap[from]?.roomData.doors?.[d.name];
+            if (!door) return;
+            if (from === extraHosts[c]) { door.leadsTo = tmpl._type; return; }
+            // Not its way in: a wall on both sides
+            door.active = 0;
+            door.unbombable = true;
+            const back = Globals.levelMap[c].roomData.doors?.[d.opposite];
+            if (back) { back.active = 0; back.unbombable = true; }
+        });
+    });
     if (isMaze()) closeLoops(dirs);
 
     log("Level Generated upfront with", Object.keys(Globals.levelMap).length, "rooms.");

@@ -29,7 +29,8 @@ export function spawnBullet(x, y, vx, vy, weaponSource, ownerType = "player", ow
         y: y,
         vx: vx,
         vy: vy,
-        life: bulletConfig.range || 60,
+        // Rooms grew to 1280x720 (Viewport.js), so every shot reaches a little further (game.json "bulletRangeScale")
+        life: Math.round((bulletConfig.range || 60) * (Globals.gameData?.bulletRangeScale ?? 1)),
         damage: bulletConfig.damage || 1,
         size: (bulletConfig.size || 5),
         curve: bulletConfig.curve || 0,

@@ -11,6 +11,7 @@ import { generateLevel } from './Level.js';
 import { resolveLoadout, applyLoadout, saveLoadout, forgetRun, startingIds, gunId, bombId, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, getUpgrades, hardReset } from './Persistence.js';
 import { spawnEnemies, updateEnemies, updateBulletsAndShards, spawnRoomRewards, updateBombDropping, updateMovementAndDoors, updateItems, updateRemoteDetonation, updateBombInteraction, updateUse, checkRemoteExplosions, updateBombsPhysics, updateShooting, updateShield, updatePortal, updateGhost } from './Entities.js';
 import { spawnChests, updateChests } from './Chests.js';
+import { updateRoomFeatures } from './RoomFeatures.js';
 import { spawnSwitches, updateSwitches, onUpgradeSwitch } from './Switches.js';
 import { draw } from './Render.js';
 import * as Curtain from './Curtain.js';
@@ -895,6 +896,11 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         }
         bosses = bosses.filter(p => p && p.trim() !== "");
         bosses.forEach(path => roomProtos.push(loadRoomFile(path, 'boss')));
+        // Optional side rooms: item, challenge and sacrifice (Level.js places them)
+        [['itemRoom', 'item'], ['challengeRoom', 'challenge'], ['sacrificeRoom', 'sacrifice']].forEach(([key, type]) => {
+            const cfg = Globals.gameData[key];
+            if (cfg && cfg.active) roomProtos.push(loadRoomFile(cfg.room || `json/rooms/special/${type}/room.json`, type));
+        });
         // C. Shop Room
         if (Globals.gameData.shop && Globals.gameData.shop.active && Globals.gameData.shop.room) {
             roomProtos.push(loadRoomFile(Globals.gameData.shop.room, 'shop'));
@@ -1416,6 +1422,7 @@ export function update() {
     updateBulletsAndShards(aliveEnemies); // Pass enemies for homing check
     updateEnemies(); // Enemy movement + player collision handled inside
     updateObstacles(); // Pits, and push anything stuck in a wall back out
+    updateRoomFeatures(); // Item stands, the sacrifice altar
     updateModifier(); // The room's twist, if it has one
 
     // Update Run Timer

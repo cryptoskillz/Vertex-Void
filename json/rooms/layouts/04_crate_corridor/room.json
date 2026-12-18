@@ -1,0 +1,88 @@
+{
+    "name": "Crate Corridor",
+    "description": "A long room, crates down the middle.",
+    "hardness": 1,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "corridor",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 320,
+    "obstacles": [
+        {
+            "type": "crate",
+            "x": 200,
+            "y": 120,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "crate",
+            "x": 400,
+            "y": 120,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "crate",
+            "x": 840,
+            "y": 120,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "crate",
+            "x": 1040,
+            "y": 120,
+            "w": 40,
+            "h": 80
+        }
+    ],
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 340,
+            "y": 100
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 540,
+            "y": 220
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 940,
+            "y": 220
+        }
+    ]
+}

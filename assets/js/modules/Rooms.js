@@ -9,6 +9,7 @@ import { updateUI } from './UI.js';
 import { renderDebugForm } from './Debug.js';
 import { spawnEnemies, spawnRoomRewards } from './Entities.js';
 import { spawnChests } from './Chests.js';
+import { enterRoomFeatures } from './RoomFeatures.js';
 import { spawnSwitches } from './Switches.js';
 import { relocateOutOfObstacles } from './Obstacles.js';
 import { updateRush } from './Enemies.js';
@@ -139,7 +140,8 @@ export function changeRoom(dx, dy) {
                 data: i.data,
                 vx: i.vx, vy: i.vy,
                 color: i.color,
-                pickupCooldown: i.pickupCooldown
+                pickupCooldown: i.pickupCooldown,
+                stand: i.stand, choice: i.choice, treasure: i.treasure, // item room stands, hidden pickups
             }));
             log(`Saved ${Globals.groundItems.length} items in ${currentCoord}`);
         } else {
@@ -375,6 +377,7 @@ export function changeRoom(dx, dy) {
         Globals.canvas.height = Globals.roomData.height || 600;
 
         spawnPlayer(dx, dy, Globals.roomData);
+        enterRoomFeatures(Globals.roomData, firstVisit); // treasure, item stands
         if (lost) Object.assign(Globals.player, { x: Globals.canvas.width / 2, y: Globals.canvas.height / 2 }); // not through a door
 
         // REMOVE OLD FREEZE LOGIC

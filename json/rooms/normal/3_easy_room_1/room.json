@@ -21,8 +21,8 @@
             "active": 1
         }
     },
-    "width": 400,
-    "height": 600,
+    "width": 640,
+    "height": 720,
     "enemies": [
         {
             "type": "grunt",

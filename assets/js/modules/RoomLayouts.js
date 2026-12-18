@@ -1,7 +1,7 @@
 // Room layout presets: obstacle lists for a w x h room.
 // No game-state imports, so the room editor can use this file too.
 // Each preset keeps the door lanes, and the room centre (where the portal and rewards appear), clear.
-import { BOUNDARY } from './Constants.js';
+import { BOUNDARY, TILE_SIZE } from './Constants.js';
 
 export const LANE = 70;        // half-width of the clear lane kept in front of each door
 export const DOOR_DEPTH = 130; // how far into the room the door lanes are kept clear
@@ -17,7 +17,17 @@ export function inDoorLane(o, w, h) {
     return lanes.some(l => o.x < l.x + l.w && o.x + o.w > l.x && o.y < l.y + l.h && o.y + o.h > l.y);
 }
 
-const rect = (type, x, y, w, h) => ({ type, x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) });
+// Everything sits on the 40px tile grid, so obstacles line up into readable shapes
+// (shrunk onto the tiles inside it, never grown, so it can't spread into a door lane; at least one tile)
+const T = TILE_SIZE;
+const span = (a, len) => {
+    const start = Math.ceil(a / T) * T, end = Math.floor((a + len) / T) * T;
+    return end - start >= T ? [start, end - start] : [Math.round((a + len / 2 - T / 2) / T) * T, T];
+};
+const rect = (type, x, y, w, h) => {
+    const [sx, sw] = span(x, w), [sy, sh] = span(y, h);
+    return { type, x: sx, y: sy, w: sw, h: sh };
+};
 
 // Scatter n small obstacles of a type at random, off the door lanes and not touching each other
 function scatter(type, n, w, h, rnd, size = 40) {

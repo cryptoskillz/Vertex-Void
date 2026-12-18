@@ -5,6 +5,7 @@
     "modifierChance": 0,
     "minModifiers": 1,
     "enemyConfig": {
+        "speedScale": 1.1,
         "variants": [
             "speedy",
             "small",
@@ -461,8 +462,9 @@
             "max": 1.6
         },
         "speedGoal": {
-            "base": 4000,
+            "base": 5000,
             "perHp": 150,
+            "perArea": 0.6,
             "roundTo": 1000
         },
         "bonuses": {
@@ -484,6 +486,7 @@
             }
         }
     },
+    "bulletRangeScale": 1.35,
     "debug": {
         "startBoss": false,
         "player": true,

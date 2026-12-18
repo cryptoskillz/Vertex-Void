@@ -86,6 +86,9 @@ export function applyEnemyConfig(inst, group) {
         modeStats: {}
     };
 
+    // 0. Rooms grew to 1280x720, so enemies cover ground a little faster (enemyConfig "speedScale")
+    if (config.speedScale && inst.speed) inst.speed *= config.speedScale;
+
     // 1. Randomise Variant
     if (group.randomise || group.randomiseVariant) {
         group.variant = config.variants[Math.floor(Math.random() * config.variants.length)];

@@ -28,6 +28,21 @@
         "room": "json/rooms/special/miniboss/room.json",
         "bosses": ["double", "prickles"]
     },
+    "itemRoom": {
+        "active": true,
+        "chance": 1,
+        "room": "json/rooms/special/item/room.json"
+    },
+    "challengeRoom": {
+        "active": true,
+        "chance": 0.6,
+        "room": "json/rooms/special/challenge/room.json"
+    },
+    "sacrificeRoom": {
+        "active": true,
+        "chance": 0.5,
+        "room": "json/rooms/special/sacrifice/room.json"
+    },
     "availablerooms": [
         "json/rooms/normal/1_angry_tank/room.json",
         "json/rooms/normal/2_gun_room_1/room.json",
@@ -35,7 +50,19 @@
         "json/rooms/normal/10_1_big_enemy/room.json",
         "json/rooms/normal/11_1_big_enemy_and_friends/room.json",
         "json/rooms/normal/12_gauntlet/room.json",
-        "json/rooms/normal/13_rush/room.json"
+        "json/rooms/normal/13_rush/room.json",
+        "json/rooms/layouts/15_great_hall/room.json",
+        "json/rooms/layouts/18_gauntlet_box/room.json",
+        "json/rooms/layouts/21_turret_fortress/room.json",
+        "json/rooms/layouts/22_tank_hall/room.json",
+        "json/rooms/layouts/23_massive_pillars/room.json",
+        "json/rooms/layouts/24_horde/room.json",
+        "json/rooms/layouts/25_l_fortress/room.json",
+        "json/rooms/layouts/26_spike_arena/room.json",
+        "json/rooms/layouts/27_gauntlet_pipe/room.json",
+        "json/rooms/layouts/28_tower_guns/room.json",
+        "json/rooms/layouts/29_tank_shaft/room.json",
+        "json/rooms/layouts/30_crossfire/room.json"
     ],
     "specialrooms": [
         ""
@@ -44,11 +71,11 @@
         "json/rooms/secret/stash/room.json"
     ],
     "roomSizes": [
-        [600, 450],
-        [600, 600],
-        [700, 500],
-        [900, 600],
-        [900, 700]
+        [960, 560],
+        [960, 720],
+        [1120, 600],
+        [1440, 720],
+        [1440, 840]
     ],
     "layouts": [
         "pillars",

@@ -83,19 +83,19 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Mixed twists: pairs that work together, like spiral.
 
 **3. More room types and layouts.** Use the ideas that make The Binding of Isaac's rooms work, with our own rooms, not copies of its layouts.
-- [ ] Rooms on a tile grid, so obstacles line up and make readable shapes.
-- [ ] Layout and enemies designed together (a turret behind a pit, a tank in a corridor) instead of a random layout under random enemies.
-- [ ] Many small hand-made rooms per difficulty, each mirrored or flipped for variety. First target: 30.
-- [ ] New room shapes: narrow corridor, tall, wide, double-size, L.
-- [ ] Things to find in a room: a pickup behind crates or across a pit, worth a bomb or a risk.
-- [ ] New room types: challenge room (optional, better loot), item room (one choice of two), sacrifice room (health for loot).
-- [ ] Every layout is checked by a test: each door can reach every other door, and no enemy starts inside an obstacle.
-- [ ] Room editor: snap to grid, mirror and flip.
+- [x] Rooms on a tile grid, so obstacles line up and make readable shapes.
+- [x] Layout and enemies designed together (a turret behind a pit, a tank in a corridor) instead of a random layout under random enemies.
+- [x] Many small hand-made rooms per difficulty, each mirrored or flipped for variety. First target: 30.
+- [x] New room shapes: narrow corridor, tall, wide, double-size, L.
+- [x] Things to find in a room: a pickup behind crates or across a pit, worth a bomb or a risk. (Across spikes rather than a pit, since a pit can't be crossed.)
+- [x] New room types: challenge room (optional, better loot), item room (one choice of two), sacrifice room (health for loot).
+- [x] Every layout is checked by a test: each door can reach every other door, and no enemy starts inside an obstacle.
+- [x] Room editor: snap to grid, mirror and flip.
 
 **4. Bigger rooms that fit the screen.** Most rooms are 800x600 and some are 400 wide, so on a large screen the room is a small box in the middle.
-- [ ] Rooms bigger in general, with the size worked out from the screen.
-- [ ] Decide how: scale the picture up, make the room itself larger, or both. A larger room also changes difficulty (enemy speed, bullet range, speedy timer), and a seed should still give the same run on every screen.
-- [ ] Still fits on a small laptop screen, and resizes with the window.
+- [x] Rooms bigger in general, with the size worked out from the screen.
+- [x] Decide how: scale the picture up, make the room itself larger, or both. A larger room also changes difficulty (enemy speed, bullet range, speedy timer), and a seed should still give the same run on every screen. (Both: rooms are 1280x720 in the game everywhere, the picture scales to fit.)
+- [x] Still fits on a small laptop screen, and resizes with the window.
 
 **5. A nicer UI that builds itself.** The screen arranges itself around what you have unlocked.
 - [x] Only show what you have: no keys, bombs, ammo or shards line until you first get one, and no SPEEDY or GHOST timer until it is in use (`HUD.js`).

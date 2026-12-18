@@ -25,8 +25,8 @@
     "isBoss": true,
     "enemies": [],
     "doors": {},
-    "width": 800,
-    "height": 600,
+    "width": 1280,
+    "height": 720,
     "unlocks": [],
     "unlockItem": {
         "active": true,
@@ -52,8 +52,8 @@
                     "type": "boss2",
                     "count": 1,
                     "moveType": {
-                        "x": 400,
-                        "y": 130
+                        "x": 640,
+                        "y": 156
                     },
                     "modifiers": {
                         "hp": 12,
@@ -66,8 +66,8 @@
                     "type": "boss3",
                     "count": 1,
                     "moveType": {
-                        "x": 400,
-                        "y": 130
+                        "x": 640,
+                        "y": 156
                     },
                     "modifiers": {
                         "hp": 15
@@ -79,8 +79,8 @@
                     "type": "boss4",
                     "count": 1,
                     "moveType": {
-                        "x": 400,
-                        "y": 130
+                        "x": 640,
+                        "y": 156
                     },
                     "modifiers": {
                         "hp": 20
@@ -92,8 +92,8 @@
                     "type": "boss5",
                     "count": 1,
                     "moveType": {
-                        "x": 400,
-                        "y": 130
+                        "x": 640,
+                        "y": 156
                     },
                     "modifiers": {
                         "hp": 20
@@ -105,8 +105,8 @@
                     "type": "boss6",
                     "count": 1,
                     "moveType": {
-                        "x": 400,
-                        "y": 130
+                        "x": 640,
+                        "y": 156
                     },
                     "modifiers": {
                         "hp": 25
@@ -118,8 +118,8 @@
                     "type": "boss8",
                     "count": 1,
                     "moveType": {
-                        "x": 400,
-                        "y": 130
+                        "x": 640,
+                        "y": 156
                     },
                     "modifiers": {
                         "hp": 30

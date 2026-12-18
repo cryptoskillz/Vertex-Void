@@ -19,6 +19,8 @@ import { drawObstacles } from './Obstacles.js';
 import { drawBossWarnings, drawBossEffects } from './Bosses.js';
 import { drawWave } from './Wave.js';
 import { doorOutlinesOn } from './HUD.js';
+import { fitCanvas } from './Viewport.js';
+import { drawDoorMarks, drawRoomFeatures } from './RoomFeatures.js';
 
 // --- MATRIX RAIN GLOBAL EFFECT ---
 function drawMatrixRain() {
@@ -69,6 +71,7 @@ export async function draw() {
         requestAnimationFrame(() => { draw(); });
         return;
     }
+    fitCanvas(Globals.canvas); // the room fills the window (Viewport.js)
     const aliveEnemies = Globals.enemies.filter(en => !en.isDead);
     const roomLocked = isRoomLocked();
     const doors = Globals.roomData.doors || {};
@@ -220,7 +223,9 @@ export async function draw() {
     drawIce() // an ice room's floor
     drawRoomWalls()
     drawDoors()
+    drawDoorMarks(Globals.roomData.doors, DOOR_SIZE, DOOR_THICKNESS) // doors into item, challenge and sacrifice rooms
     drawObstacles() // Walls, crates and pits sit on the floor under everything else
+    drawRoomFeatures() // item stands, the altar
     drawBossWarnings()
     drawBossSwitch() // Draw switch underneath entities
     drawStartRoomObjects(); // New: Draw start room specific floor items

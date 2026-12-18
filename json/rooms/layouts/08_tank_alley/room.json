@@ -1,0 +1,79 @@
+{
+    "name": "Tank Alley",
+    "description": "A narrow room with a tank in it. Nowhere to go but past.",
+    "hardness": 3,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "vcorridor",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 400,
+    "height": 1040,
+    "obstacles": [
+        {
+            "type": "wall",
+            "x": 0,
+            "y": 240,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 320,
+            "y": 240,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 0,
+            "y": 680,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 320,
+            "y": 680,
+            "w": 80,
+            "h": 80
+        }
+    ],
+    "enemies": [
+        {
+            "type": "tank",
+            "variant": "medium",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "x": 180,
+            "y": 260
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 220,
+            "y": 780
+        }
+    ]
+}

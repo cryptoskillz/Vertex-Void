@@ -1,0 +1,125 @@
+{
+    "name": "Pillar Hall",
+    "description": "Pillars to hide behind. They are quick.",
+    "hardness": 2,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "std",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [
+        {
+            "type": "wall",
+            "x": 440,
+            "y": 120,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 760,
+            "y": 120,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 240,
+            "y": 160,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 960,
+            "y": 160,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 240,
+            "y": 480,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 960,
+            "y": 480,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 440,
+            "y": 520,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 760,
+            "y": 520,
+            "w": 80,
+            "h": 80
+        }
+    ],
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "speedy",
+            "shape": "triangle",
+            "mode": "normal",
+            "count": 1,
+            "x": 380,
+            "y": 260
+        },
+        {
+            "type": "grunt",
+            "variant": "speedy",
+            "shape": "triangle",
+            "mode": "normal",
+            "count": 1,
+            "x": 900,
+            "y": 260
+        },
+        {
+            "type": "grunt",
+            "variant": "speedy",
+            "shape": "triangle",
+            "mode": "normal",
+            "count": 1,
+            "x": 380,
+            "y": 460
+        },
+        {
+            "type": "grunt",
+            "variant": "speedy",
+            "shape": "triangle",
+            "mode": "normal",
+            "count": 1,
+            "x": 900,
+            "y": 460
+        }
+    ]
+}

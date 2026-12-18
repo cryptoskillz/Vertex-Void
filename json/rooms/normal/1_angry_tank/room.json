@@ -21,8 +21,8 @@
             "active": 1
         }
     },
-    "width": 600,
-    "height": 600,
+    "width": 960,
+    "height": 720,
     "enemies": [
         {
             "type": "tank",

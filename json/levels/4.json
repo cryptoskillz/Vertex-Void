@@ -21,12 +21,27 @@
         "active": true,
         "room": "json/rooms/shops/shop_1/room.json"
     },
+    "itemRoom": {
+        "active": true,
+        "chance": 1,
+        "room": "json/rooms/special/item/room.json"
+    },
     "upgradeRoom": {
         "room": "json/rooms/special/upgrade/room.json"
     },
     "availablerooms": [
         "json/rooms/normal/3_easy_room_1/room.json",
-        "json/rooms/normal/4_easy_room_2/room.json"
+        "json/rooms/normal/4_easy_room_2/room.json",
+        "json/rooms/layouts/01_crate_corners/room.json",
+        "json/rooms/layouts/02_pillar_hall/room.json",
+        "json/rooms/layouts/03_pit_turrets/room.json",
+        "json/rooms/layouts/04_crate_corridor/room.json",
+        "json/rooms/layouts/05_spike_steps/room.json",
+        "json/rooms/layouts/06_crate_stash/room.json",
+        "json/rooms/layouts/07_long_lanes/room.json",
+        "json/rooms/layouts/08_tank_alley/room.json",
+        "json/rooms/layouts/09_four_pits/room.json",
+        "json/rooms/layouts/10_the_ring/room.json"
     ],
     "specialrooms": [
         ""
@@ -35,11 +50,11 @@
         "json/rooms/secret/stash/room.json"
     ],
     "roomSizes": [
-        [600, 450],
-        [600, 600],
-        [700, 500],
-        [900, 600],
-        [900, 700]
+        [960, 560],
+        [960, 720],
+        [1120, 600],
+        [1440, 720],
+        [1440, 840]
     ],
     "layouts": [
         "pillars",

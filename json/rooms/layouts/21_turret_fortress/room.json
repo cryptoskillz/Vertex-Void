@@ -1,0 +1,185 @@
+{
+    "name": "Turret Fortress",
+    "description": "Four turrets behind four pits. And they are angry.",
+    "hardness": 7,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "std",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [
+        {
+            "type": "pit",
+            "x": 120,
+            "y": 120,
+            "w": 160,
+            "h": 40
+        },
+        {
+            "type": "pit",
+            "x": 1000,
+            "y": 120,
+            "w": 160,
+            "h": 40
+        },
+        {
+            "type": "pit",
+            "x": 120,
+            "y": 160,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "pit",
+            "x": 1120,
+            "y": 160,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "pit",
+            "x": 120,
+            "y": 480,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "pit",
+            "x": 1120,
+            "y": 480,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "pit",
+            "x": 160,
+            "y": 560,
+            "w": 120,
+            "h": 40
+        },
+        {
+            "type": "pit",
+            "x": 1000,
+            "y": 560,
+            "w": 120,
+            "h": 40
+        }
+    ],
+    "enemies": [
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 100,
+                "y": 100
+            }
+        },
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 1180,
+                "y": 100
+            }
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "diamond",
+            "mode": "angry",
+            "count": 1,
+            "x": 380,
+            "y": 260
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "diamond",
+            "mode": "angry",
+            "count": 1,
+            "x": 900,
+            "y": 260
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "diamond",
+            "mode": "angry",
+            "count": 1,
+            "x": 380,
+            "y": 460
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "diamond",
+            "mode": "angry",
+            "count": 1,
+            "x": 900,
+            "y": 460
+        },
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 100,
+                "y": 620
+            }
+        },
+        {
+            "type": "tank",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "modifiers": {
+                "fireRate": 0.5
+            },
+            "turret": {
+                "active": true,
+                "x": 1180,
+                "y": 620
+            }
+        }
+    ]
+}

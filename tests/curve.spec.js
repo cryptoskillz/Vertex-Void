@@ -7,6 +7,7 @@ async function flight(page, curve, range) {
         const { Globals } = await import('/assets/js/modules/Globals.js');
         const W = await import('/assets/js/modules/Weapons.js');
         Globals.gameData.pause = true; // the game loop leaves the bullets alone; we move them here
+        Globals.gameData.bulletRangeScale = 1; // measure the curve itself, not the bigger-room range boost
         Globals.enemies = [];
         Globals.bullets = [];
         const x = 100, y = Globals.canvas.height / 2;

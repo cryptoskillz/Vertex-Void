@@ -1,0 +1,143 @@
+{
+    "name": "Tank Hall",
+    "description": "Tanks down a long hall, gunners on the walls.",
+    "hardness": 8,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "wide",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1600,
+    "height": 640,
+    "obstacles": [
+        {
+            "type": "wall",
+            "x": 200,
+            "y": 120,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "wall",
+            "x": 520,
+            "y": 120,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "wall",
+            "x": 1040,
+            "y": 120,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "wall",
+            "x": 1360,
+            "y": 120,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "wall",
+            "x": 200,
+            "y": 400,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "wall",
+            "x": 520,
+            "y": 400,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "wall",
+            "x": 1040,
+            "y": 400,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "wall",
+            "x": 1360,
+            "y": 400,
+            "w": 40,
+            "h": 120
+        }
+    ],
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "gunner",
+            "shape": "star",
+            "mode": "normal",
+            "count": 1,
+            "x": 100,
+            "y": 100
+        },
+        {
+            "type": "grunt",
+            "variant": "gunner",
+            "shape": "star",
+            "mode": "normal",
+            "count": 1,
+            "x": 1500,
+            "y": 100
+        },
+        {
+            "type": "tank",
+            "variant": "medium",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "x": 380,
+            "y": 300
+        },
+        {
+            "type": "tank",
+            "variant": "medium",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "x": 1220,
+            "y": 300
+        },
+        {
+            "type": "grunt",
+            "variant": "gunner",
+            "shape": "star",
+            "mode": "normal",
+            "count": 1,
+            "x": 100,
+            "y": 540
+        },
+        {
+            "type": "grunt",
+            "variant": "gunner",
+            "shape": "star",
+            "mode": "normal",
+            "count": 1,
+            "x": 1500,
+            "y": 540
+        }
+    ]
+}

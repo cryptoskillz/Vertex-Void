@@ -1,4 +1,7 @@
 const { test, expect } = require('@playwright/test');
+
+// The standard room is 1280 x 720: a big window shows it full size beside the sidebar
+test.use({ viewport: { width: 1920, height: 1080 } });
 const { openGame, playLevel } = require('./helpers');
 
 // Put the player in a made-up rush room, kill each wave as it comes, and note what happened

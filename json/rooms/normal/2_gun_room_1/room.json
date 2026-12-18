@@ -21,8 +21,8 @@
             "active": 1
         }
     },
-    "width": 500,
-    "height": 600,
+    "width": 800,
+    "height": 720,
     "enemies": [
         {
             "type": "tank",
@@ -45,7 +45,7 @@
             "count": 1,
             "moveType": {
                 "type": "static",
-                "x": 300
+                "x": 480
             }
         }
     ]

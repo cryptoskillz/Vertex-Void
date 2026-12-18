@@ -1,0 +1,97 @@
+{
+    "name": "Boxed Gauntlet",
+    "description": "The gauntlet sits in a box of crates. Bomb it open, or wait.",
+    "hardness": 6,
+    "keyBonus": 1,
+    "grid": 40,
+    "mirror": true,
+    "shape": "std",
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [
+        {
+            "type": "crate",
+            "x": 120,
+            "y": 80,
+            "w": 200,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 120,
+            "y": 120,
+            "w": 40,
+            "h": 160
+        },
+        {
+            "type": "crate",
+            "x": 280,
+            "y": 120,
+            "w": 40,
+            "h": 160
+        },
+        {
+            "type": "crate",
+            "x": 160,
+            "y": 240,
+            "w": 120,
+            "h": 40
+        }
+    ],
+    "enemies": [
+        {
+            "type": "gauntlet",
+            "variant": "medium",
+            "shape": "hexagon",
+            "mode": "normal",
+            "count": 1,
+            "x": 220,
+            "y": 180
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 1060,
+            "y": 180
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 260,
+            "y": 540
+        },
+        {
+            "type": "grunt",
+            "variant": "medium",
+            "shape": "circle",
+            "mode": "normal",
+            "count": 1,
+            "x": 1060,
+            "y": 540
+        }
+    ]
+}

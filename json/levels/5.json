@@ -21,6 +21,21 @@
         "active": true,
         "room": "json/rooms/shops/shop_1/room.json"
     },
+    "itemRoom": {
+        "active": true,
+        "chance": 1,
+        "room": "json/rooms/special/item/room.json"
+    },
+    "challengeRoom": {
+        "active": true,
+        "chance": 0.5,
+        "room": "json/rooms/special/challenge/room.json"
+    },
+    "sacrificeRoom": {
+        "active": true,
+        "chance": 0.4,
+        "room": "json/rooms/special/sacrifice/room.json"
+    },
     "upgradeRoom": {
         "room": "json/rooms/special/upgrade/room.json"
     },
@@ -37,7 +52,27 @@
         "json/rooms/normal/10_1_big_enemy/room.json",
         "json/rooms/normal/11_1_big_enemy_and_friends/room.json",
         "json/rooms/normal/12_gauntlet/room.json",
-        "json/rooms/normal/13_rush/room.json"
+        "json/rooms/normal/13_rush/room.json",
+        "json/rooms/layouts/01_crate_corners/room.json",
+        "json/rooms/layouts/02_pillar_hall/room.json",
+        "json/rooms/layouts/03_pit_turrets/room.json",
+        "json/rooms/layouts/04_crate_corridor/room.json",
+        "json/rooms/layouts/05_spike_steps/room.json",
+        "json/rooms/layouts/06_crate_stash/room.json",
+        "json/rooms/layouts/07_long_lanes/room.json",
+        "json/rooms/layouts/08_tank_alley/room.json",
+        "json/rooms/layouts/09_four_pits/room.json",
+        "json/rooms/layouts/10_the_ring/room.json",
+        "json/rooms/layouts/11_turret_moat/room.json",
+        "json/rooms/layouts/12_tank_pipe/room.json",
+        "json/rooms/layouts/13_bunkers/room.json",
+        "json/rooms/layouts/14_spike_garden/room.json",
+        "json/rooms/layouts/15_great_hall/room.json",
+        "json/rooms/layouts/16_l_ambush/room.json",
+        "json/rooms/layouts/17_pit_islands/room.json",
+        "json/rooms/layouts/18_gauntlet_box/room.json",
+        "json/rooms/layouts/19_gun_alcoves/room.json",
+        "json/rooms/layouts/20_spike_prize/room.json"
     ],
     "specialrooms": [
         ""
@@ -46,11 +81,11 @@
         "json/rooms/secret/stash/room.json"
     ],
     "roomSizes": [
-        [600, 450],
-        [600, 600],
-        [700, 500],
-        [900, 600],
-        [900, 700]
+        [960, 560],
+        [960, 720],
+        [1120, 600],
+        [1440, 720],
+        [1440, 840]
     ],
     "layouts": [
         "pillars",
