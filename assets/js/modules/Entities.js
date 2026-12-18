@@ -4,6 +4,7 @@ import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText, triggerSpeech } from './Utils.js';
 import { SFX } from './Audio.js';
 import { STATES, BOUNDARY, DOOR_SIZE } from './Constants.js';
+import { SHIELD_COLOUR } from './HUD.js';
 import { saveLoadout, forgetRun, Save, KEYS } from './Persistence.js';
 import { updateUI, showCredits, saveGameStats } from './UI.js';
 import { pickupItem, calculateShardDrop } from './Pickups.js';
@@ -936,23 +937,26 @@ export function drawPlayer() {
     }
 
     // --- SHIELD RENDERING ---
-    if (Globals.player.shield?.active && Globals.player.shield.hp > 0) {
-        Globals.ctx.save();
-        Globals.ctx.beginPath();
-        // Outer ring
-        Globals.ctx.arc(Globals.player.x, Globals.player.y, Globals.player.size + 8, 0, Math.PI * 2);
-        Globals.ctx.strokeStyle = Globals.player.shield.colour || "blue";
-        Globals.ctx.lineWidth = 3;
-
-        // Opacity based on HP health
-        Globals.ctx.globalAlpha = 0.4 + (0.6 * (Globals.player.shield.hp / Globals.player.shield.maxHp));
-        Globals.ctx.stroke();
-
-        // Inner fill (faint)
-        Globals.ctx.fillStyle = Globals.player.shield.colour || "blue";
-        Globals.ctx.globalAlpha = 0.1;
-        Globals.ctx.fill();
-        Globals.ctx.restore();
+    // A glowing bubble round you: brighter and thicker the more it has left, and it flashes when hit
+    const shield = Globals.player.shield;
+    if (shield?.active && shield.hp > 0) {
+        const p = Globals.player, ctx = Globals.ctx, colour = shield.colour || SHIELD_COLOUR;
+        const left = Math.max(0, Math.min(1, shield.hp / (shield.maxHp || 1)));
+        const hit = Date.now() - (shield.lastHit || 0) < 150;
+        const r = p.size + 9 + Math.sin(Date.now() / 250) * 1.5;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = colour;
+        ctx.globalAlpha = hit ? 0.35 : 0.12;
+        ctx.fill();
+        ctx.strokeStyle = hit ? 'white' : colour;
+        ctx.lineWidth = 2 + 2 * left;
+        ctx.shadowColor = colour;
+        ctx.shadowBlur = 12;
+        ctx.globalAlpha = 0.5 + 0.5 * left;
+        ctx.stroke();
+        ctx.restore();
     }
 
     // --- SHIELD BAR (Above Reload/Cooldown) ---
@@ -969,7 +973,7 @@ export function drawPlayer() {
 
         // Progress (HP)
         const shieldPct = Math.max(0, Math.min(Globals.player.shield.hp / Globals.player.shield.maxHp, 1));
-        Globals.ctx.fillStyle = Globals.player.shield.colour || "blue"; // Use shield color
+        Globals.ctx.fillStyle = Globals.player.shield.colour || SHIELD_COLOUR; // Use shield color
         Globals.ctx.fillRect(barX, barY, barW * shieldPct, barH);
 
         // Border

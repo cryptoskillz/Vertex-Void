@@ -19,7 +19,7 @@
     },
     "shield": {
         "active": false,
-        "colour": "blue",
+        "colour": "#4fc3f7",
         "hp": 10,
         "maxHp": 10,
         "regenActive": false,

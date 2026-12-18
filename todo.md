@@ -225,6 +225,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 ---
 
 ## Done
+- [x] 18 Dec: A picked-up shield was a dark blue ring on a dark floor, so it looked like nothing happened. It is now a light blue glowing bubble that flashes when hit, and the stats card has a shield bar (strength, or BROKEN / RECHARGING).
 - [x] 18 Dec: Pause stops the music and Continue brings it back. P while paused only plays the can't-do-it sound.
 - [x] 18 Dec: The 21 shop-only modifiers (bullet damage, pierce, crit, wall bounce and the rest, and the max key, bomb and shard items) had no unlock, so bosses never gave them and they never dropped. Each has an unlock now, and joins the drops once unlocked.
 - [x] 18 Dec: Room drops never gave the geometry gun or the golden, red and remote bombs, even once unlocked (their unlock ids don't match their file names). They do now, and a drop avoids the gun or bomb you hold and the last 3 drops while there is something else to give.

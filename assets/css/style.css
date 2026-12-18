@@ -226,6 +226,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .hud-icon { width: 16px; height: 16px; flex: none; display: inline-flex; }
 .hud-icon-heart { color: #e74c3c; }
 .hud-icon-gun { color: #bdc3c7; }
+.hud-icon-shield { color: #4fc3f7; }
+#shield-bar { flex: 1; }
 .hud-stack { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
 .hud-name {
     font-size: 11px;

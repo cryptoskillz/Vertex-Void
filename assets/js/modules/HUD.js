@@ -13,6 +13,7 @@ export const ICONS = {
     heart: svg('<path fill="currentColor" d="M8 14.5 1.6 8.2A3.9 3.9 0 0 1 8 3.3a3.9 3.9 0 0 1 6.4 4.9Z"/>'),
     gun: svg('<path fill="currentColor" d="M1 5h12v2h2v2h-2v1H8l-1 4H4l1-4H1Z"/>'),
     key: svg('<circle cx="5" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M8 7h7v2h-1.5v2.5h-2V9H8Z"/>'),
+    shield: svg('<path fill="currentColor" d="M8 1 14 3.5V8c0 3.4-2.6 6-6 7-3.4-1-6-3.6-6-7V3.5Z"/>'),
     bomb: svg('<circle cx="7" cy="10" r="5" fill="currentColor"/><path d="M10 5.5 12 3.5" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="2.8" r="1.4" fill="#f39c12"/>'),
 };
 
@@ -89,6 +90,7 @@ function iconRow(icon, have, max, color) {
     return `<span class="hud-slot on" style="color:${color}">${icon}</span><span class="hud-count">${have}${max ? `<small>/${max}</small>` : ''}</span>`;
 }
 
+export const SHIELD_COLOUR = '#4fc3f7'; // when the shield doesn't say
 const hpColor = (frac) => frac > 0.6 ? '#2ecc71' : frac > 0.3 ? '#f1c40f' : '#e74c3c';
 
 // ---------- the stats card ----------
@@ -101,6 +103,8 @@ function buildOnce() {
     if (heart) heart.innerHTML = ICONS.heart;
     const gun = document.querySelector('.hud-icon-gun');
     if (gun) gun.innerHTML = ICONS.gun;
+    const shield = document.querySelector('.hud-icon-shield');
+    if (shield) shield.innerHTML = ICONS.shield;
 }
 
 export function renderStats({ show, bombColor }) {
@@ -118,6 +122,17 @@ export function renderStats({ show, bombColor }) {
     setFill(document.getElementById('hp-bar'), frac, hpColor(frac));
     setText(document.getElementById('hp'), `${Math.ceil(p.hp)} / ${p.maxHp}`);
     document.getElementById('hp-bar')?.classList.toggle('hud-low', p.hp < 3);
+
+    // Shield: its strength, once you have one
+    const sh = p.shield;
+    const hasShield = !!sh?.active;
+    setPiece(panel.querySelector('[data-piece="shield"]'), hasShield);
+    if (hasShield) {
+        const max = sh.maxHp || 1, left = Math.max(0, sh.hp || 0);
+        setFill(document.getElementById('shield-bar'), left / max, sh.colour || SHIELD_COLOUR);
+        setText(document.getElementById('shield'), left > 0 ? `${Math.ceil(left)} / ${max}` : (sh.regenActive ? 'RECHARGING' : 'BROKEN'));
+        document.getElementById('shield-bar')?.classList.toggle('hud-dim', left <= 0);
+    }
 
     // Gun and ammo: the gun line once you have held a gun, the ammo bar once you have held one with limited ammo
     const hasGun = !!Globals.gun?.name;
