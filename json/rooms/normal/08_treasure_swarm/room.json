@@ -1,8 +1,26 @@
 {
-    "name": "Easy Room 1",
-    "description": "Just a few small enemies to get you warmed up.",
-    "hardness": 1,
+    "name": "Treasure Swarm",
+    "description": "Lots of loot in here",
+    "hardness": 4,
     "keyBonus": 1.0,
+    "item": {
+        "common": {
+            "count": 1,
+            "dropChance": 1
+        },
+        "uncommon": {
+            "count": 0,
+            "dropChance": 0
+        },
+        "rare": {
+            "count": 0,
+            "dropChance": 0
+        },
+        "legendary": {
+            "count": 1,
+            "dropChance": 0.35
+        }
+    },
     "doors": {
         "top": {
             "locked": 1,
@@ -21,8 +39,8 @@
             "active": 1
         }
     },
-    "width": 640,
-    "height": 720,
+    "width": 800,
+    "height": 600,
     "enemies": [
         {
             "type": "grunt",
@@ -31,9 +49,9 @@
             "mode": "normal",
             "randomiseVariant": false,
             "randomiseShape": false,
-            "randomiseColour": false,
+            "randomiseColour": true,
             "modifiers": {},
-            "count": 2,
+            "count": 20,
             "moveType": {}
         }
     ]

@@ -1,8 +1,12 @@
 {
     "rooms": [
-        "room_a",
         "start",
-        "testit",
-        "upgrade"
+        "item",
+        "challenge",
+        "sacrifice",
+        "miniboss",
+        "upgrade",
+        "room_a",
+        "testit"
     ]
 }

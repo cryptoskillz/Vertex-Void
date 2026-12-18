@@ -30,8 +30,8 @@
         "room": "json/rooms/special/upgrade/room.json"
     },
     "availablerooms": [
-        "json/rooms/normal/3_easy_room_1/room.json",
-        "json/rooms/normal/4_easy_room_2/room.json",
+        "json/rooms/normal/03_two_small_grunts/room.json",
+        "json/rooms/normal/04_two_grunts/room.json",
         "json/rooms/layouts/01_crate_corners/room.json",
         "json/rooms/layouts/02_pillar_hall/room.json",
         "json/rooms/layouts/03_pit_turrets/room.json",

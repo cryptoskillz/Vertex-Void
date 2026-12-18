@@ -234,7 +234,7 @@ test('rooms with an enemy too big for the gaps stay open', async ({ page }) => {
     await openGame(page);
     await loadLevel(page, 5);
     const { rooms } = await sampleRooms(page, 100);
-    const big = rooms.filter(r => /big_enemy/.test(r.id));
+    const big = rooms.filter(r => /mega_/.test(r.id));
     expect(big.length).toBeGreaterThan(10);
     expect(big.filter(r => r.obstacles.length)).toEqual([]);
     expect(rooms.some(r => r.obstacles.length)).toBe(true);

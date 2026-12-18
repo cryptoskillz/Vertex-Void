@@ -10,7 +10,7 @@ test('room rewards follow hardness, and bonuses pay more in harder rooms', async
         const value = t => !t ? 0 : ['common', 'uncommon', 'rare', 'legendary'].reduce((s, k, i) => s + (t[k] ? (t[k].count ?? 1) * t[k].dropChance * [1, 2, 4, 8][i] : 0), 0);
         const ladder = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(h => value(Rw.roomClearDrops({ hardness: h })));
         const zeroItem = { common: { count: 1, dropChance: 0 }, uncommon: { count: 1, dropChance: 0 }, rare: { count: 1, dropChance: 0 }, legendary: { count: 1, dropChance: 0 } };
-        const treasure = await (await fetch('/json/rooms/normal/8_treasure_room_1/room.json')).json();
+        const treasure = await (await fetch('/json/rooms/normal/08_treasure_swarm/room.json')).json();
         const perfect = Globals.gameData.rewards.perfect;
         return {
             ladder,

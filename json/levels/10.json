@@ -44,11 +44,11 @@
         "room": "json/rooms/special/sacrifice/room.json"
     },
     "availablerooms": [
-        "json/rooms/normal/1_angry_tank/room.json",
-        "json/rooms/normal/2_gun_room_1/room.json",
-        "json/rooms/normal/9_very_hard_room_1/room.json",
-        "json/rooms/normal/10_1_big_enemy/room.json",
-        "json/rooms/normal/11_1_big_enemy_and_friends/room.json",
+        "json/rooms/normal/01_angry_tanks/room.json",
+        "json/rooms/normal/02_tank_and_turret/room.json",
+        "json/rooms/normal/09_every_size/room.json",
+        "json/rooms/normal/10_mega_grunt/room.json",
+        "json/rooms/normal/11_mega_and_gunners/room.json",
         "json/rooms/normal/12_gauntlet/room.json",
         "json/rooms/normal/13_rush/room.json",
         "json/rooms/layouts/15_great_hall/room.json",

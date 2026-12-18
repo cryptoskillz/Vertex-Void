@@ -1,7 +1,7 @@
 {
-    "name": "Easy Room 2",
-    "description": "A few more enemies to keep you on your toes.",
-    "hardness": 2,
+    "name": "Speedy Pack",
+    "description": "These enemies are fast!",
+    "hardness": 3,
     "keyBonus": 1.0,
     "doors": {
         "top": {
@@ -22,18 +22,18 @@
         }
     },
     "width": 1280,
-    "height": 600,
+    "height": 960,
     "enemies": [
         {
             "type": "grunt",
-            "variant": "medium",
-            "shape": "square",
+            "variant": "speedy",
+            "shape": "small",
             "mode": "normal",
             "randomiseVariant": false,
-            "randomiseShape": false,
+            "randomiseShape": true,
             "randomiseColour": false,
             "modifiers": {},
-            "count": 2,
+            "count": 8,
             "moveType": {}
         }
     ]

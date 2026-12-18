@@ -14,7 +14,7 @@ test('the room editor lists every room folder and draws obstacles into the JSON'
     await page.selectOption('#entityTypeSelector', 'room');
     await expect(page.locator('#entity-list')).toContainText('bosses/boss1');
     await expect(page.locator('#entity-list')).toContainText('shops/shop_1');
-    await expect(page.locator('#entity-list')).toContainText('normal/1_angry_tank');
+    await expect(page.locator('#entity-list')).toContainText('normal/01_angry_tanks');
 
     // Drag out a wall
     await page.click('#obstacleTools button[data-tool="wall"]');

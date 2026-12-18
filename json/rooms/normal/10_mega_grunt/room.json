@@ -1,7 +1,7 @@
 {
-    "name": "Fast Room 1",
-    "description": "These enemies are fast!",
-    "hardness": 3,
+    "name": "Mega Grunt",
+    "description": "He's too big!",
+    "hardness": 6,
     "keyBonus": 1.0,
     "doors": {
         "top": {
@@ -22,19 +22,18 @@
         }
     },
     "width": 1280,
-    "height": 960,
+    "height": 720,
     "enemies": [
         {
             "type": "grunt",
-            "variant": "speedy",
-            "shape": "small",
+            "variant": "mega",
+            "shape": "square",
             "mode": "normal",
             "randomiseVariant": false,
-            "randomiseShape": true,
+            "randomiseShape": false,
             "randomiseColour": false,
             "modifiers": {},
-            "count": 8,
-            "moveType": {}
+            "count": 1
         }
     ]
 }
