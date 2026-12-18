@@ -104,8 +104,14 @@ export function speedGoalFor(room = Globals.roomData) {
     return room._speedGoal || 0;
 }
 
-// Fastest speedy clear of each room (kept between runs, keyed by the room's template)
-const recordKey = (room) => room?.templateId || room?.name || '';
+// Fastest speedy clear of each room (kept between runs). A record belongs to the room as you played it:
+// its template, size, layout and twist, so a bigger copy of a room, or the same room in the dark,
+// keeps a record of its own.
+export const recordKey = (room) => {
+    const id = room?.templateId || room?.name || '';
+    if (!id) return '';
+    return [id, `${room.width || 800}x${room.height || 600}`, room.layout || '', room.modifier || ''].join('|');
+};
 export const speedyRecord = (room = Globals.roomData) => Save.json(KEYS.SPEEDY_RECORDS, {})[recordKey(room)];
 // Logs a clear time; true when it beats the old record
 export function logSpeedyRecord(ms, room = Globals.roomData) {

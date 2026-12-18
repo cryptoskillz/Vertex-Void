@@ -10,6 +10,16 @@ Spec: `game.md` · Status: [ ] to do · [x] done
 ## Bugs: To Check
 - [ ] WATCH (re-check if seen again): left-door key prompt seemed to fire a few pixels to the right of the door. Not reproduced on 16 Dec: all four doors unlock from the same spot (x=20 left vs x=780 right). Note the left door's "Press SPACE" / "Need Key" label is drawn 120px to the right of the player on purpose so it stays on screen, which may be what was seen. Also fixed the use range ignoring shrinking walls. If it happens again, note the room/seed and how you approached the door.
 
+## Playthrough feedback (18 Dec)
+The player is the bad guy and the bosses are the good guys. This is revealed slowly, mostly through the trophy room, so the narration only hints at it. The end credits call you a psychopath, and so on.
+- [ ] Narrator interaction: the Keeper answers what the player says, at least in the first few intro levels (Level 4: "They talk a lot." / "I should silence them!" / "Nothing changes.").
+- [ ] The narrator speaks like Ummon in Dan Simmons' *The Fall of Hyperion* (riddles, questions answered with questions), which also helps hide that the Keeper is the ghost: your wife. Sample lines first, then rewrite all the narration.
+- [ ] First boss runs away scared: that was the point, it teaches you are the bad guy from the start. Remove its attack (the leap) and keep it for a possible mini game later.
+- [ ] Second boss is mad you killed his brother (the first boss), so his charge makes sense. The narration can say so.
+- [ ] Loading is a little slow in the browser (https://vertexvoid.cryptoskillz.com/).
+- [ ] Room transitions: you see the old room for a moment. Make them nicer.
+- [ ] Pits should look more like pits.
+
 ## Phase 0: Bugs & fixes (done 16 Dec 2026)
 - [x] Undefined names found by a lint pass: all fixed, lint is clean. Real crashes among them: `gameWon()` (beating the game), re-entering a haunted room, the random-grunt fallback, and the reload bar in drawPlayer. `gun`/`player` in initGame only "worked" because the page has an element with id="gun"; that dead duplicate of startGame's ammo setup was removed. God mode now also blocks damage in takeDamage.
 - [x] N/R pressed while a level was still loading were ignored (initGame drops calls during a load), and the game-over overlay could stay up after play resumed. newRun/restartGame now wait for the load, and entering play always hides the overlay. Test helper waits for the game to settle.
@@ -228,7 +238,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [x] 18 Dec: 3D glasses: the 360 and geometry gun barrels draw cleanly.
 - [x] 18 Dec: A shield pickup always gives a full shield ("SHIELD FULL" if it already is); it shows on the stats card once that is unlocked.
 - [x] 18 Dec: Ice rooms have a dark icy blue floor that melts back when the room is beaten.
-- [x] 18 Dec: Speedy bonus: the timer stops and glows green, a "SPEEDY!" burst plays, and your best time per room is saved.
+- [x] 18 Dec: Speedy bonus: the timer stops and glows green, a "SPEEDY!" burst plays, and your best time per room is saved. The best belongs to the room as you played it (template, size, layout and twist), so another copy of a room keeps its own.
 - [x] 18 Dec: The narrator takes the maze map back when the level ends.
 - [x] 18 Dec: Piggy bank: a button (or C) turns 10 green shards into 1 red.
 - [x] 18 Dec: Curve: bullets bend gently, and a range boost always adds range.
