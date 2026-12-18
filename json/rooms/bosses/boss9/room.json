@@ -85,6 +85,15 @@
                     "modifiers": {
                         "hp": 20
                     }
+                },
+                {
+                    "type": "mrbrood",
+                    "count": 1,
+                    "chance": 0.15,
+                    "moveType": {
+                        "x": 250,
+                        "y": 130
+                    }
                 }
             ],
             [

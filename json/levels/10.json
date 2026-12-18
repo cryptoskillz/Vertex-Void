@@ -26,7 +26,7 @@
     },
     "miniBoss": {
         "room": "json/rooms/special/miniboss/room.json",
-        "bosses": ["double", "prickles"]
+        "bosses": ["double", "prickles", "mrbrood"]
     },
     "availablerooms": [
         "json/rooms/normal/1_angry_tank/room.json",

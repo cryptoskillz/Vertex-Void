@@ -16,6 +16,7 @@
     "deathType": "fadeaway",
     "deathDuration": 30,
     "shape": "circle",
+    "wear": "bow",
     "gun": "",
     "solid": true,
     "moveType": {

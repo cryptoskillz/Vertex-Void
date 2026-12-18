@@ -566,7 +566,7 @@ export function spawnEnemies() {
     // A rush room starts with its first wave
     const waves = rushWaves(Globals.roomData);
     if (waves.length) Globals.roomData._rush = { wave: 1 };
-    const entries = waves[0] || Globals.roomData.enemies;
+    const entries = waves[0]?.filter(g => g.chance == null || Globals.random() < g.chance) || Globals.roomData.enemies;
     if (entries && Array.isArray(entries)) {
         log(`Spawning enemies for room: ${Globals.roomData.name}`, entries);
         entries.forEach(group => spawnGroup(group, freezeUntil));
@@ -651,15 +651,20 @@ export function updateRush(now = Date.now()) {
     if (!rush.nextAt) {
         rush.nextAt = now + (room.rush.delay ?? 1500);
         // A boss gets announced by name
-        const boss = waves[rush.wave].map(g => Globals.enemyTemplates[g.type]).find(t => t?.type === 'boss');
-        showBanner(boss ? boss.name : `WAVE ${rush.wave + 1}/${waves.length}`);
+        // An entry with "chance" only turns up now and then (Mr Brood with his wife); the seed decides
+        rush.groups = waves[rush.wave].filter(g => g.chance == null || Globals.random() < g.chance);
+        const bosses = rush.groups.map(g => Globals.enemyTemplates[g.type]).filter(t => t?.type === 'boss' || t?.type === 'miniboss');
+        showBanner(bosses.some(t => t.type === 'boss') ? bosses.map(t => t.name).join(' & ') : `WAVE ${rush.wave + 1}/${waves.length}`);
         return;
     }
     if (now < rush.nextAt) return;
 
     rush.nextAt = null;
     const p = Globals.player;
-    const wave = waves[rush.wave++].flatMap(group => {
+    const groups = rush.groups || waves[rush.wave].filter(g => g.chance == null);
+    rush.wave++;
+    rush.groups = null;
+    const wave = groups.flatMap(group => {
         const fixed = [group, group.moveType || {}].some(o => o.x || o.y);
         const spawned = spawnGroup(group, now + 700); // frozen (drawn white) for a moment: the spawn flash
         // Nobody appears on top of the player
@@ -1565,6 +1570,55 @@ function drawSpawnPad(ctx, en) {
     ctx.restore();
 }
 
+// Enemy JSON "wear": what it has on. "bow" (Mother Brood), "tophat" (Mr Brood: a top hat and a moustache)
+function drawWear(ctx, en, x, y, size) {
+    if (!en.wear || en.isDead && !en.onShow && en.deathTimer < 10) return;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    if (en.wear === 'bow') {
+        const cx = x + size * 0.45, cy = y - size * 0.85, s = Math.max(7, size * 0.55);
+        ctx.fillStyle = '#ff6fb5';
+        ctx.strokeStyle = '#8e1c55';
+        ctx.lineWidth = Math.max(1.5, s * 0.12);
+        for (const side of [-1, 1]) { // the two loops
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + side * s, cy - s * 0.6);
+            ctx.quadraticCurveTo(cx + side * s * 1.2, cy, cx + side * s, cy + s * 0.6);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        }
+        ctx.beginPath(); // the knot
+        ctx.arc(cx, cy, s * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    } else if (en.wear === 'tophat') {
+        const w = size * 1.25, h = size * 0.95, brimY = y - size * 0.82;
+        ctx.fillStyle = '#16161c';
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 2;
+        ctx.fillRect(x - w * 0.36, brimY - h, w * 0.72, h); // the crown
+        ctx.fillStyle = '#8e1c1c';
+        ctx.fillRect(x - w * 0.36, brimY - h * 0.32, w * 0.72, h * 0.18); // the band
+        ctx.fillStyle = '#16161c';
+        ctx.beginPath(); // the brim
+        ctx.ellipse(x, brimY, w * 0.62, size * 0.12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#2b1a12'; // the moustache, curled at both ends
+        ctx.lineWidth = Math.max(2, size * 0.12);
+        ctx.lineCap = 'round';
+        const my = y + size * 0.5, mw = size * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(x, my);
+        ctx.quadraticCurveTo(x - mw * 0.5, my + size * 0.18, x - mw, my - size * 0.08);
+        ctx.moveTo(x, my);
+        ctx.quadraticCurveTo(x + mw * 0.5, my + size * 0.18, x + mw, my - size * 0.08);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
 export function drawEnemies() {
 
     // Helper for 3D/Shape Drawing
@@ -2068,6 +2122,7 @@ export function drawEnemies() {
 
             Globals.ctx.fillText(eyes, eyeX, eyeY);
         }
+        drawWear(Globals.ctx, en, en.x, en.y + bounceY, en.size);
 
         Globals.ctx.restore();
     });
