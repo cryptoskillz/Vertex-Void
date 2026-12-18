@@ -75,8 +75,9 @@ function setSway(amount) {
 // --- Dark: a circle of light round you, and round your shots ---
 let dark = 0; // how dark the room is, 0 to 1
 let shade = null; // the darkness, drawn on its own canvas and laid over the room
-const LIGHT = 130;      // radius of your light
+const LIGHT = 130;      // radius of your light, with the Torch upgrade
 const SHOT_LIGHT = 80;  // and of each of your shots
+const NO_TORCH = 0.4;   // without the torch, all of it is this much smaller: dark rooms are hard
 const ENEMY_SHOT_LIGHT = 22; // enemy shots glow a little, so you can see them coming
 
 export function drawDark() {
@@ -97,8 +98,9 @@ export function drawDark() {
         c.fillStyle = g;
         c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
     };
-    light(player.x, player.y, LIGHT + (player.size || 15));
-    (Globals.bullets || []).forEach(b => light(b.x, b.y, b.ownerType === 'enemy' ? ENEMY_SHOT_LIGHT : SHOT_LIGHT));
+    const k = perkLevel('torch') ? 1 : NO_TORCH;
+    light(player.x, player.y, LIGHT * k + (player.size || 15));
+    (Globals.bullets || []).forEach(b => light(b.x, b.y, b.ownerType === 'enemy' ? ENEMY_SHOT_LIGHT : SHOT_LIGHT * k));
     ctx.drawImage(shade, 0, 0);
 }
 export const darkness = () => dark;
@@ -299,6 +301,7 @@ export function updateModifier() {
         // Cleared rooms are back to normal, except that the controls stay reversed
         banner = modifier && (modifier === 'backwards' || !room.cleared) ? MODIFIERS[modifier].banner : null;
         if (modifier === 'backwards' && perkLevel('unconfused')) banner = "CAN'T BE CONFUSED"; // the upgrade
+        if (modifier === 'dark' && perkLevel('torch')) banner = 'LIGHT YOUR TORCH'; // the upgrade
         shown = modifier;
     }
     // The ghost brought a twist in with her

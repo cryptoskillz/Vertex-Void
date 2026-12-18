@@ -432,6 +432,25 @@
             "x": 400,
             "y": 470,
             "action": "upgrade"
+        },
+        "switch 22": {
+            "name": "Torch",
+            "shard": "red",
+            "colour": "#f39c12",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 2500,
+            "amountSpent": 0,
+            "maxAllowed": 1,
+            "item": null,
+            "modify": {
+                "type": "perk",
+                "attr": "torch",
+                "amount": 1
+            },
+            "x": 400,
+            "y": 555,
+            "action": "upgrade"
         }
     },
     "chests": {},

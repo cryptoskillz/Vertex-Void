@@ -40,6 +40,8 @@ const bright = (page, x, y) => page.evaluate(async ([x, y]) => {
 
 test('a dark room is black but for a circle round you and your shots, and the lights come up when it is beaten', async ({ page }) => {
     const errors = await openGame(page);
+    // (with the Torch upgrade: without it the circle is much smaller, see perks.spec.js)
+    await page.evaluate(async () => (await import('/assets/js/modules/Persistence.js')).saveUpgrades([{ type: 'perk', attr: 'torch', value: 1 }]));
     await playLevel(page, 5);
     await page.waitForTimeout(500);
     // Something to look at (the floor is too dark to tell): an enemy far off, and you
@@ -49,7 +51,7 @@ test('a dark room is black but for a circle round you and your shots, and the li
     const far = await bright(page, 685, 450), near = await bright(page, 400, 300);
     expect(far).toBeGreaterThan(30);
     await enterRoom(page, { modifier: 'dark', enemies });
-    await expect.poll(async () => (await state(page)).banner).toBe('LIGHTS OUT');
+    await expect.poll(async () => (await state(page)).banner).toBe('LIGHT YOUR TORCH');
     await expect.poll(() => bright(page, 685, 450), { timeout: 4000 }).toBeLessThan(far * 0.1);
     // Round you it is as light as ever
     expect(await bright(page, 400, 300)).toBeGreaterThan(near * 0.9);
