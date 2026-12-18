@@ -26,25 +26,29 @@ async function fight(page, level, id) {
     return errors;
 }
 
-test('Boss 2 marks a spot, lands there, and is dazed: shoving it then is safe and beats it without a gun', async ({ page }) => {
+test('Boss 2 is too scared to fight: it runs from you, never hurts you, and a shove beats it without a gun', async ({ page }) => {
     test.setTimeout(60000);
     const errors = await fight(page, 2, 'boss2');
-    await page.waitForFunction(() => B.doing('leap', 'windup'), null, { timeout: 8000 });
-    const mark = await page.evaluate(() => { const a = B.boss().act; B.G.player.x = 600; return { x: a.x, y: a.y }; });
-    expect(Math.abs(mark.x - 200)).toBeLessThan(60);
-    await page.waitForFunction(() => B.doing(null, 'stun'), null, { timeout: 5000 });
-    expect(await page.evaluate(() => [B.boss().x, B.boss().y])).toEqual([mark.x, mark.y]);
-    // Stand on it: it gets hurt, you don't
     const r = await page.evaluate(async () => {
-        const p = B.G.player, b = B.boss(), hp = p.hp, was = b.hp;
+        const p = B.G.player, b = B.boss();
+        Object.assign(p, { x: 400, y: 300 });
+        Object.assign(b, { x: 460, y: 300 });
+        const start = Math.hypot(b.x - p.x, b.y - p.y);
+        await new Promise(r => setTimeout(r, 600));
+        const ran = Math.hypot(b.x - p.x, b.y - p.y) - start;
+        // Stand on it: it gets hurt, you don't
         p.invuln = false; p.invulnUntil = 0;
-        Object.assign(p, { x: b.x + 30, y: b.y });
+        const hp = p.hp, was = b.hp;
+        Object.assign(p, { x: b.x + 10, y: b.y });
         await new Promise(r => setTimeout(r, 700));
         p.invuln = true;
-        return { lost: hp - p.hp, dealt: was - b.hp };
+        return { ran, lost: hp - p.hp, dealt: was - b.hp, moves: b.moves.length, attacked: !!b.act?.move };
     });
+    expect(r.ran).toBeGreaterThan(0);
     expect(r.lost).toBe(0);
     expect(r.dealt).toBeGreaterThan(1);
+    expect(r.moves).toBe(0);
+    expect(r.attacked).toBe(false);
     expect(errors).toEqual([]);
 });
 

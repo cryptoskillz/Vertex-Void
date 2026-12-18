@@ -101,14 +101,14 @@ export function startingIds(player = {}) {
 export async function fetchItemConfig(kind, id) {
     if (!id) return null;
     try {
-        const res = await fetch(`${JSON_PATHS.ROOT}rewards/items/${ITEM_DIRS[kind]}/${id}.json?t=${Date.now()}`);
+        const res = await fetch(`${JSON_PATHS.ROOT}rewards/items/${ITEM_DIRS[kind]}/${id}.json`);
         if (!res.ok) return null;
         let data = await res.json();
         if (data.location) {
             let loc = data.location;
             if (loc.startsWith('items/')) loc = 'rewards/' + loc;
             loc = loc.replace(/^\/?json\//, '');
-            const real = await fetch(`${JSON_PATHS.ROOT}${loc}?t=${Date.now()}`);
+            const real = await fetch(`${JSON_PATHS.ROOT}${loc}`);
             if (real.ok) data = await real.json();
         }
         return data;

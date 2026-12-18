@@ -975,7 +975,7 @@ export function updateEnemies() {
             if (en.gun && typeof en.gun === 'string' && !en.gunConfig) {
                 if (!en.gunLoading) {
                     en.gunLoading = true;
-                    fetch(en.gun + '?t=' + Date.now())
+                    fetch(en.gun)
                         .then(r => r.json())
                         .then(d => {
                             en.gunConfig = d;
@@ -1033,7 +1033,7 @@ export function updateEnemies() {
                         // But shared block is safer. Let's rely on falling through.
                     }
                 }
-                if (!isStunned(en)) playerHit(en, true, true, true);
+                if (!isStunned(en) && !en.harmless) playerHit(en, true, true, true); // "harmless": it only runs
             }
         }
 
@@ -1301,7 +1301,7 @@ export function updateEnemies() {
                                     : ("json" + (cleanPath.startsWith('/') ? cleanPath : '/' + cleanPath));
                                 log("Loading Special Ghost Item:", cleanPath, "->", url);
 
-                                const res = await fetch(`${url}?t=${Date.now()}`);
+                                const res = await fetch(`${url}`);
                                 if (res.ok) {
                                     const itemData = await res.json();
                                     Globals.groundItems.push({

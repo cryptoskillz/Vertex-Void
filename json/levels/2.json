@@ -13,13 +13,31 @@
     ],
     "narration": {
         "intro": [
-            "you will require some help."
+            "THWACK! take what you are given.",
+            "ask nothing of the one who gives it."
         ],
         "outro": [
-            "they gave you that. remember who gave you that."
+            "the gun was a gift. gifts are debts that smile."
         ],
         "player": {
-            "onPickup:gun": "Oh, that's nice."
-        }
+            "onPickup:gun": [
+                {
+                    "you": "Oh, that's nice."
+                },
+                {
+                    "keeper": "nice. a knife is nice to the hand that holds it."
+                }
+            ]
+        },
+        "boss": [
+            "it runs. ask why a thing runs from you.",
+            {
+                "you": "Because I'm winning?"
+            },
+            "because it knows you."
+        ],
+        "bossKilled": [
+            "it ran. you followed. remember which of you was afraid."
+        ]
     }
 }

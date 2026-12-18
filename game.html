@@ -4,6 +4,61 @@
 <head>
     <title>Vertex Void</title>
     <link rel="stylesheet" href="assets/css/style.css">
+    <!-- Fetch every module and the first JSON at once, instead of one import after another
+         (tests/load.spec.js checks this list has every module in it) -->
+    <link rel="modulepreload" href="assets/js/main.js">
+    <link rel="modulepreload" href="assets/js/modules/Audio.js">
+    <link rel="modulepreload" href="assets/js/modules/Bank.js">
+    <link rel="modulepreload" href="assets/js/modules/Bombs.js">
+    <link rel="modulepreload" href="assets/js/modules/Bosses.js">
+    <link rel="modulepreload" href="assets/js/modules/Chase.js">
+    <link rel="modulepreload" href="assets/js/modules/Chests.js">
+    <link rel="modulepreload" href="assets/js/modules/Constants.js">
+    <link rel="modulepreload" href="assets/js/modules/Curtain.js">
+    <link rel="modulepreload" href="assets/js/modules/Debug.js">
+    <link rel="modulepreload" href="assets/js/modules/Enemies.js">
+    <link rel="modulepreload" href="assets/js/modules/Entities.js">
+    <link rel="modulepreload" href="assets/js/modules/Events.js">
+    <link rel="modulepreload" href="assets/js/modules/Game.js">
+    <link rel="modulepreload" href="assets/js/modules/Gift.js">
+    <link rel="modulepreload" href="assets/js/modules/Glasses.js">
+    <link rel="modulepreload" href="assets/js/modules/Globals.js">
+    <link rel="modulepreload" href="assets/js/modules/HUD.js">
+    <link rel="modulepreload" href="assets/js/modules/Input.js">
+    <link rel="modulepreload" href="assets/js/modules/Level.js">
+    <link rel="modulepreload" href="assets/js/modules/Maze.js">
+    <link rel="modulepreload" href="assets/js/modules/ModifierEffects.js">
+    <link rel="modulepreload" href="assets/js/modules/Narrator.js">
+    <link rel="modulepreload" href="assets/js/modules/Obstacles.js">
+    <link rel="modulepreload" href="assets/js/modules/Perks.js">
+    <link rel="modulepreload" href="assets/js/modules/Permanence.js">
+    <link rel="modulepreload" href="assets/js/modules/Persistence.js">
+    <link rel="modulepreload" href="assets/js/modules/Pickups.js">
+    <link rel="modulepreload" href="assets/js/modules/Render.js">
+    <link rel="modulepreload" href="assets/js/modules/Rewards.js">
+    <link rel="modulepreload" href="assets/js/modules/RoomLayouts.js">
+    <link rel="modulepreload" href="assets/js/modules/RoomModifiers.js">
+    <link rel="modulepreload" href="assets/js/modules/Rooms.js">
+    <link rel="modulepreload" href="assets/js/modules/RushWaves.js">
+    <link rel="modulepreload" href="assets/js/modules/Storage.js">
+    <link rel="modulepreload" href="assets/js/modules/Switches.js">
+    <link rel="modulepreload" href="assets/js/modules/Transformer.js">
+    <link rel="modulepreload" href="assets/js/modules/Trophies.js">
+    <link rel="modulepreload" href="assets/js/modules/UI.js">
+    <link rel="modulepreload" href="assets/js/modules/Unlocks.js">
+    <link rel="modulepreload" href="assets/js/modules/Utils.js">
+    <link rel="modulepreload" href="assets/js/modules/Wave.js">
+    <link rel="modulepreload" href="assets/js/modules/Weapons.js">
+    <link rel="preload" href="json/game.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/enemies/lore/names.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/enemies/lore/speech.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/narration/events.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/levels/0.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/players/manifest.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/rooms/normal/manifest.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/rewards/items/manifest.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/rewards/unlocks/manifest.json" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="json/enemies/manifest.json" as="fetch" crossorigin="anonymous">
     <script>
         // Auto-Focus Canvas on first key press if not focused
         window.addEventListener('keydown', (e) => {

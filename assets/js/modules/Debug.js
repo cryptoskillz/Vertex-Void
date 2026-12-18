@@ -190,7 +190,7 @@ export function renderDebugForm() {
             // 2. Shotgun
             try {
                 log("Fetching Shotgun...");
-                const res = await fetch('json/rewards/items/guns/player/shotgun.json?t=' + Date.now());
+                const res = await fetch('json/rewards/items/guns/player/shotgun.json');
                 if (res.ok) {
                     const gunData = await res.json();
                     if (!gunData.location) gunData.location = 'rewards/items/guns/player/shotgun.json';
@@ -206,7 +206,7 @@ export function renderDebugForm() {
             // 3. Golden Bomb
             try {
                 log("Fetching Golden Bomb...");
-                const res = await fetch('json/rewards/items/bombs/golden.json?t=' + Date.now());
+                const res = await fetch('json/rewards/items/bombs/golden.json');
                 if (res.ok) {
                     const bombData = await res.json();
                     if (!bombData.location) bombData.location = 'rewards/items/bombs/golden.json';

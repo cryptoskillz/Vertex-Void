@@ -333,20 +333,59 @@ test('the upgrade room only sells gun modifiers in Permanence Mode', async ({ pa
 test('the narrator speaks at the start and end of a level, and you answer', async ({ page }) => {
     const errors = await openGame(page);
     const voice = page.locator('#narrator');
-    await expect(voice).toHaveText('go through the portal.', { timeout: 10000 });
+    await expect(voice).toHaveText('a door that waits is still a door. go through.', { timeout: 15000 });
     await playLevel(page, 7);
     await expect(voice).toHaveText("she's awake.", { timeout: 10000 });
     await page.evaluate(async () => {
         const { emit, EVENTS } = await import('/assets/js/modules/Events.js');
         emit(EVENTS.LEVEL_COMPLETE, {});
     });
-    await expect(voice).toHaveText("run. or don't. she's patient.");
+    await expect(voice).toHaveText("run. or don't. i was always... she was always patient.");
     await page.evaluate(async () => {
         const { emit, EVENTS } = await import('/assets/js/modules/Events.js');
         emit(EVENTS.PLAYER_DIED);
     });
     await expect(voice).toHaveText('not yet.');
     await expect(voice).toBeHidden({ timeout: 5000 });
+    expect(errors).toEqual([]);
+});
+
+test('the Keeper answers you back, THWACKs before advice, and talks about the boss', async ({ page }) => {
+    const errors = await openGame(page);
+    const voice = page.locator('#narrator');
+    await playLevel(page, 4);
+    await page.evaluate(async () => {
+        (await import('/assets/js/modules/Narrator.js')).hush(); // skip the level intro
+        window.heard = '';
+        new MutationObserver(() => { window.heard += document.getElementById('narrator').textContent + '\n'; }).observe(document.getElementById('narrator'), { childList: true, characterData: true, subtree: true });
+        const { emit, EVENTS } = await import('/assets/js/modules/Events.js');
+        emit(EVENTS.ENEMY_KILLED, {});
+    });
+    // Your lines show under you, the Keeper's in the middle: his answers come in between
+    await expect(voice).toHaveText('nothing changes.', { timeout: 30000 });
+    const heard = await page.evaluate(() => window.heard);
+    expect(heard).toContain('which are you?');
+    expect(heard).toContain('the silence will go on talking.');
+
+    await playLevel(page, 5);
+    await page.evaluate(async () => {
+        const N = await import('/assets/js/modules/Narrator.js');
+        N.hush();
+        N.say([{ keeper: 'THWACK! listen.' }]);
+    });
+    await expect(voice).toHaveClass(/thwack/);
+    await page.evaluate(async () => (await import('/assets/js/modules/Narrator.js')).say([{ keeper: 'quiet now.' }]));
+    await expect(voice).not.toHaveClass(/thwack/, { timeout: 10000 });
+
+    // The brother's room: the Keeper says why he is angry
+    await playLevel(page, 3);
+    await page.evaluate(async () => {
+        (await import('/assets/js/modules/Narrator.js')).hush();
+        const { Globals: G } = await import('/assets/js/modules/Globals.js'), R = await import('/assets/js/modules/Rooms.js');
+        G.player.invuln = true;
+        G.goldenPath.slice(1).forEach(to => { const [x, y] = to.split(',').map(Number); R.changeRoom(x - G.player.roomX, y - G.player.roomY); });
+    });
+    await expect(voice).toContainText('you took his brother', { timeout: 15000 });
     expect(errors).toEqual([]);
 });
 
@@ -525,6 +564,7 @@ for (const [what, shut, kind, gift] of [
         await openGame(page);
         await playLevel(page, 5);
         await tools(page);
+        await page.evaluate(async () => (await import('/assets/js/modules/Narrator.js')).hush()); // skip the level intros
         const gifts = () => page.evaluate(g => T.Globals.groundItems.filter(i => (i.data.location || '').includes(g)).length, gift);
         await page.evaluate(() => { T.Globals.groundItems = []; T.Globals.player.inventory.keys = T.Globals.player.inventory.bombs = 0; });
         const enter = () => page.evaluate(async () => (await import('/assets/js/modules/Events.js')).emit('roomEntered', {}));
@@ -771,6 +811,7 @@ test('maze: no minimap until the fifth wrong door, then the Keeper hands it over
             T.go(Globals.goldenPath[i + 1]);
         }
     });
+    await page.evaluate(async () => (await import('/assets/js/modules/Narrator.js')).hush()); // skip the level intros
     for (let n = 1; n <= 4; n++) expect(await lose()).toBe('0,0');
     await page.waitForTimeout(200);
     await expect(map).toBeHidden();

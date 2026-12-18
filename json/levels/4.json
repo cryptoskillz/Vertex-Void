@@ -50,13 +50,29 @@
     "narration": {
         "intro": [
             "these ones can talk now.",
-            "listen to them, if you like."
+            "a mouth is a door. what comes through it?"
         ],
         "outro": [
             "how many was that?"
         ],
         "player": {
-            "onKill": "They talk a lot."
+            "onKill": [
+                {
+                    "you": "They talk a lot."
+                },
+                {
+                    "keeper": "the river talks. the stone does not. which are you?"
+                },
+                {
+                    "you": "I should silence them!"
+                },
+                {
+                    "keeper": "silence them. the silence will go on talking."
+                },
+                {
+                    "keeper": "nothing changes."
+                }
+            ]
         }
     }
 }

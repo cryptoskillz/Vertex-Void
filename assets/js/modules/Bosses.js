@@ -12,6 +12,8 @@
 //   "ring":   { "count", "radius", "spin", ...any limb fields }  shield pieces that circle it
 //   "split":  { "at": 0.5, "into": 2, "times": 2, "scale": 0.7 }  breaks into smaller ones
 //   "poop":   { "every", "timer", "radius", "damage", "max" }  drops bombs. Shoot one to set it off: only then does it hurt them
+// "harmless": true  touching it never hurts you (the first boss is too scared to fight back).
+//   Its old leap waits in "miniGameMoves", which nothing reads yet.
 // After a move with "stun" it is dazed: it takes double damage and touching it doesn't hurt you.
 import { Globals } from './Globals.js';
 import { BOUNDARY } from './Constants.js';

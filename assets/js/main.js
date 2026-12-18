@@ -6,12 +6,14 @@ import { SFX } from './modules/Audio.js';
 import { forgetRun } from './modules/Persistence.js';
 import { setupNarrator } from './modules/Narrator.js';
 import { setupGifts } from './modules/Gift.js';
+import { setupCurtain } from './modules/Curtain.js';
 
 window.addEventListener('load', () => {
     console.log("Main.js loaded - Initializing Game...");
     Globals.initDOM();
     setupNarrator();
     setupGifts();
+    setupCurtain();
 
     // Setup Input Callbacks
     setupInput({

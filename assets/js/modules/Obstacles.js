@@ -240,16 +240,8 @@ export function drawObstacles() {
     obstacles.forEach(o => { if (o.type !== 'pit') boxSides(ctx, o.x, o.y, o.w, o.h, ...(SIDES[o.type] || SIDES.wall)); });
     for (const o of obstacles) {
         if (o.type === 'pit') {
-            const g = ctx.createRadialGradient(o.x + o.w / 2, o.y + o.h / 2, 2, o.x + o.w / 2, o.y + o.h / 2, Math.max(o.w, o.h) / 1.4);
-            g.addColorStop(0, '#000');
-            g.addColorStop(0.7, '#0b0614');
-            g.addColorStop(1, `rgba(120, 60, 200, ${0.35 + 0.15 * Math.sin(t * 2)})`);
-            ctx.fillStyle = g;
-            ctx.fillRect(o.x, o.y, o.w, o.h);
+            drawPit(ctx, o, t);
             drawPitSides(ctx, o);
-            ctx.strokeStyle = 'rgba(160, 100, 255, 0.5)';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(o.x + 1, o.y + 1, o.w - 2, o.h - 2);
         } else if (o.type === 'spike') {
             drawSpikes(ctx, o, t);
         } else if (o.type === 'crate') {
@@ -269,6 +261,70 @@ export function drawObstacles() {
             ctx.lineWidth = 2;
             ctx.strokeRect(o.x + 1, o.y + 1, o.w - 2, o.h - 2);
         }
+    }
+    ctx.restore();
+}
+
+// A hole in the floor: a chipped rim, the far wall dropping away into the dark,
+// narrower side walls, and a faint glow of the void a long way down
+function drawPit(ctx, o, t) {
+    const { x, y, w, h } = o;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(x, y, w, h);
+    const back = Math.min(h * 0.45, 46), side = Math.min(w * 0.18, 18);
+    const wall = (points, x0, y0, x1, y1, from) => {
+        const g = ctx.createLinearGradient(x0, y0, x1, y1);
+        g.addColorStop(0, from);
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        points.forEach(([px, py]) => ctx.lineTo(px, py));
+        ctx.fill();
+    };
+    // The far wall (top) catches the most light, the sides less
+    wall([[x, y], [x + w, y], [x + w - side, y + back], [x + side, y + back]], 0, y, 0, y + back, '#6e5644');
+    wall([[x, y], [x + side, y + back], [x + side, y + h], [x, y + h]], x, 0, x + side, 0, '#3a2c22');
+    wall([[x + w, y], [x + w, y + h], [x + w - side, y + h], [x + w - side, y + back]], x + w, 0, x + w - side, 0, '#3a2c22');
+    // Layers of rock on the far wall, fading as they go down
+    ctx.lineWidth = 1;
+    for (let i = 1; i <= 3; i++) {
+        const k = i / 4, ly = y + back * k * k * 1.3;
+        if (ly >= y + back) break;
+        ctx.strokeStyle = `rgba(20, 12, 8, ${0.7 - k * 0.5})`;
+        ctx.beginPath();
+        ctx.moveTo(x + side * k * 1.3, ly);
+        ctx.lineTo(x + w - side * k * 1.3, ly);
+        ctx.stroke();
+    }
+    // The void, far below
+    const cx = x + w / 2, cy = y + h / 2 + back / 3, r = Math.max(w, h) / 2.2;
+    const glow = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
+    glow.addColorStop(0, `rgba(110, 50, 190, ${0.18 + 0.08 * Math.sin(t * 2)})`);
+    glow.addColorStop(1, 'rgba(110, 50, 190, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x + side, y + back, w - side * 2, h - back);
+    // The near edge throws a shadow onto the drop
+    const near = ctx.createLinearGradient(0, y + h - 8, 0, y + h);
+    near.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    near.addColorStop(1, 'rgba(0, 0, 0, 0.9)');
+    ctx.fillStyle = near;
+    ctx.fillRect(x, y + h - 8, w, 8);
+    // A worn rim, a little lighter than the floor, with chips out of it (the same chips every frame)
+    ctx.strokeStyle = '#6b5442';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip(); // chips bite into the rim, never into the floor around it
+    ctx.fillStyle = '#000';
+    let seed = Math.abs(Math.round(x * 31 + y * 17 + w * 7 + h)) || 1;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const chips = Math.round((w + h) / 30);
+    for (let i = 0; i < chips; i++) {
+        const along = rand(), size = 3 + rand() * 4, edge = Math.floor(rand() * 4);
+        const [px, py] = [[x + along * w, y], [x + w, y + along * h], [x + along * w, y + h], [x, y + along * h]][edge];
+        ctx.fillRect(px - size / 2, py - size / 2, size, size);
     }
     ctx.restore();
 }

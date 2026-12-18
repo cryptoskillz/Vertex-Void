@@ -1,7 +1,7 @@
 {
     "type": "boss",
-    "name": "The Transformer",
-    "description": "Take it apart.",
+    "name": "The Unmade",
+    "description": "Take it apart. It lets you.",
     "hp": 40,
     "alwaysAngry": false,
     "angryAfterHit": 0,

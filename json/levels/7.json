@@ -51,10 +51,20 @@
             "she's awake."
         ],
         "outro": [
-            "run. or don't. she's patient."
+            "run. or don't. i was always... she was always patient."
         ],
         "player": {
-            "intro": "Who?"
+            "intro": [
+                {
+                    "you": "Who?"
+                },
+                {
+                    "keeper": "who wakes when you sleep? who waits when you go?"
+                },
+                {
+                    "keeper": "run."
+                }
+            ]
         }
     }
 }

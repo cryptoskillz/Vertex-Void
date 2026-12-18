@@ -14,13 +14,23 @@
     "narration": {
         "intro": [
             "you found it again.",
-            "interesting."
+            "or it found you. which one is the finder?"
         ],
         "outro": [
-            "nothing here yet. there will be."
+            "an empty room. empty rooms are the fullest. you will see."
         ],
         "player": {
-            "intro": "Again?"
+            "intro": [
+                {
+                    "you": "Again?"
+                },
+                {
+                    "keeper": "again is the only word this place knows."
+                },
+                {
+                    "keeper": "there is no first time. walk."
+                }
+            ]
         }
     }
 }

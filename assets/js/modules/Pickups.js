@@ -168,7 +168,7 @@ export async function pickupItem(item, index) {
             config = JSON.parse(JSON.stringify(data.savedConfig));
         } else if (location && (!config.damage && !config.modifiers && !config.timer && !config.value)) {
             log("Fetching full config from location:", location);
-            const res = await fetch(`${JSON_PATHS.ROOT}${location}?t=${Date.now()}`);
+            const res = await fetch(`${JSON_PATHS.ROOT}${location}`);
             config = await res.json();
         }
 
@@ -455,7 +455,7 @@ async function giveUnlockedItem(item, details) {
     const path = details.item || (details.json?.startsWith('rewards/items/') ? details.json : null);
     if (!path) return;
     try {
-        const res = await fetch(`${JSON_PATHS.ROOT}${path}?t=${Date.now()}`);
+        const res = await fetch(`${JSON_PATHS.ROOT}${path}`);
         if (!res.ok) throw new Error(`${path}: ${res.status}`);
         const data = await res.json();
         if (!data.location) data.location = path;
@@ -576,7 +576,7 @@ let unlockQueue = [];
 export async function spawnUnlockItem(x, y, isBossDrop = false, rarityFilter = null) {
     try {
         // 1. Fetch Manifest
-        const res = await fetch(`${JSON_PATHS.ROOT}rewards/unlocks/manifest.json?t=${Date.now()}`);
+        const res = await fetch(`${JSON_PATHS.ROOT}rewards/unlocks/manifest.json`);
         if (!res.ok) return;
         const manifest = await res.json();
         const allUnlocks = manifest.unlocks || [];
@@ -610,7 +610,7 @@ export async function spawnUnlockItem(x, y, isBossDrop = false, rarityFilter = n
                 return { id, d: Globals.unlockDetailsCache[id] };
             }
             try {
-                const dRes = await fetch(`${JSON_PATHS.ROOT}rewards/unlocks/${id}.json?t=${Date.now()}`);
+                const dRes = await fetch(`${JSON_PATHS.ROOT}rewards/unlocks/${id}.json`);
                 if (dRes.ok) {
                     const d = await dRes.json();
                     Globals.unlockDetailsCache[id] = d;
@@ -862,7 +862,7 @@ export function spawnRoomRewards(dropConfig, label = null) {
                 try {
                     // Normalize path: Ensure no double slashed, but handle simple relative paths
                     const url = path;
-                    const res = await fetch(`${url}?t=${Date.now()}`);
+                    const res = await fetch(`${url}`);
                     if (res.ok) {
                         const itemData = await res.json();
                         // Inject location property for special drops so pickupItem can save it!

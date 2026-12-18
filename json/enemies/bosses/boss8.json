@@ -1,7 +1,7 @@
 {
     "type": "boss",
     "name": "The Keystone",
-    "description": "It has a BIG GUN.",
+    "description": "Hold it up, and the rest stands.",
     "hp": 30,
     "alwaysAngry": false,
     "angryAfterHit": 0.1,

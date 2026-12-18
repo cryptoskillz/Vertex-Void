@@ -70,10 +70,17 @@
             "you came in with blood on your hands and asked for a gun."
         ],
         "outro": [
-            "you can stay as long as you like. you will."
+            "stay as long as you like. you will."
         ],
         "player": {
-            "intro": "And you gave me one."
+            "intro": [
+                {
+                    "you": "And you gave me one."
+                },
+                {
+                    "keeper": "i give what is asked. that is the whole of my burden."
+                }
+            ]
         }
     }
 }
