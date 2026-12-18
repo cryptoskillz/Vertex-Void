@@ -169,6 +169,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 ## Items, guns & bombs
 - [ ] Only drop unlocked items.
 - [ ] Epic rarity.
+- [ ] Food items that make you bigger.
 - [ ] Item ideas: `speed+`, `luck+`, `randomstat+`, kick bombs, `fps` item (special item is `game.json`).
 - [ ] Guns: critical, freeze, angry, cosine, shard gun (earned by pushing 50 items into the portal).
 - [ ] Bombs: the blast should travel outwards (wave speed) so you can outrun it instead of being hit instantly.
@@ -179,6 +180,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 
 ## Enemies & NPCs
 - [ ] Very big enemies spawn outside the room.
+- [ ] New mini boss, the Room Master: can use all the room effects (twists, ice, walls closing in and so on).
 - [ ] Stay angry when hit.
 - [ ] Shopkeeper NPC.
 - [ ] Speech attribute on enemies (entry, boss, death); show text under the enemy, not at the top of the screen.
