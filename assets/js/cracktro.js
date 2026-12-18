@@ -899,7 +899,7 @@ function drawCrystalCube(ctx, cx, cy, scale) {
             }
         } else {
             // The top and bottom are pinwheels, spinning opposite ways
-            const spin = t * 0.5 * (f.id === 4 ? 1 : -1);
+            const spin = t * 0.625 * (f.id === 4 ? 1 : -1);
             for (let i = 0; i < 8; i++) poly(f, blade(spin + i * Math.PI / 4, spin + (i + 1) * Math.PI / 4), i % 2 ? SAND : MINT);
         }
     });
