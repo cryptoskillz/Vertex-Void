@@ -1,7 +1,7 @@
-// The cracktro (index.html, cracktro.js): 60 frames a second on any screen, a jelly cube, and the music
+// The cracktro (index.html, cracktro.js): 60 frames a second on any screen, the Crystal cube, and the music
 const { test, expect } = require('@playwright/test');
 
-test('the cracktro runs at 60 steps a second even on a 120Hz screen, and the jelly cube bends', async ({ page }) => {
+test('the cracktro runs at 60 steps a second even on a 120Hz screen, and the Crystal cube turns', async ({ page }) => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto('/index.html');
@@ -22,31 +22,21 @@ test('the cracktro runs at 60 steps a second even on a 120Hz screen, and the jel
     });
     expect(Math.abs(r.at120 - 120)).toBeLessThanOrEqual(2);
     expect(Math.abs(r.at60 - 120)).toBeLessThanOrEqual(2);
-    // The cube: many small tiles, and its outline moves from one moment to the next
-    const shape = await page.evaluate(() => {
-        const ctx = window.gameCtx, c = window.gameCanvas;
-        let fills = 0;
-        const fill = ctx.fill.bind(ctx);
-        ctx.fill = (...a) => { fills++; return fill(...a); };
-        const shot = () => { ctx.clearRect(0, 0, c.width, c.height); drawJellyCube(ctx, c.width / 2, c.height / 2, 120); return ctx.getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v).length; };
-        const a = shot(); const tiles = fills;
-        updateCredits(); updateCredits(); updateCredits(); updateCredits(); updateCredits(); updateCredits();
-        const b = shot();
-        ctx.fill = fill;
-        return { tiles, a, b };
-    });
-    expect(shape.tiles).toBeGreaterThan(50);
-    // The other look: the Crystal cube, rigid with striped and pinwheel faces
+    // The cube: the Crystal cube, rigid with striped and pinwheel faces, its patterns moving
     const crystal = await page.evaluate(async () => {
         const ctx = window.gameCtx, c = window.gameCanvas;
         ctx.clearRect(0, 0, c.width, c.height);
         drawCrystalCube(ctx, c.width / 2, c.height / 2, 120);
-        const config = await (await fetch('/json/cracktro.json')).json();
-        return { painted: ctx.getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v).length, cube: config.cube };
+        const a = ctx.getImageData(0, 0, c.width, c.height).data;
+        updateCredits(); updateCredits(); updateCredits();
+        ctx.clearRect(0, 0, c.width, c.height);
+        drawCrystalCube(ctx, c.width / 2, c.height / 2, 120);
+        const b = ctx.getImageData(0, 0, c.width, c.height).data;
+        return { painted: a.filter((v, i) => i % 4 === 3 && v).length, moved: a.some((v, i) => v !== b[i]), jelly: typeof window.drawJellyCube };
     });
     expect(crystal.painted).toBeGreaterThan(10000);
-    expect(['jelly', 'crystal', 'both']).toContain(crystal.cube);
-    expect(shape.a).not.toBe(shape.b);
+    expect(crystal.moved).toBe(true);
+    expect(crystal.jelly).toBe('undefined');
     expect(errors).toEqual([]);
 });
 

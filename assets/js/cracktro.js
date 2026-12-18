@@ -9,7 +9,6 @@ let scrollerX = 800;
 let playedStartupSound = false; // Track if sound played
 let logoFinishTime = -1; // Track when animation finishes for sequencing
 let cracktroAudio = null; // Music track
-let cubeStyle = 'jelly'; // json/cracktro.json "cube": "jelly" (soft, like Play-Doh), "crystal" (rigid, striped, after Melon Design's Crystal intro) or "both" side by side
 
 // Add to global state at top of file
 let playedMusic = false;
@@ -48,24 +47,10 @@ window.triggerCracktroExit = function () {
 // Melon style greetings - DEFAULT / FALLBACK
 let scrollerText = "               GREETS TO:   CRYPTO SKILLZ   -   THE CODERS   -   THE HACKERS   -   THE GAMERS   -   ALL BITCOINERS   -   POWERED BY RAW CODE AND SINE WAVES   -   THANKS FOR PLAYING!               ";
 
-// 3D Cube Vertices
-const cubeVertices = [
-    { x: -1, y: -1, z: -1 }, { x: 1, y: -1, z: -1 }, { x: 1, y: 1, z: -1 }, { x: -1, y: 1, z: -1 },
-    { x: -1, y: -1, z: 1 }, { x: 1, y: -1, z: 1 }, { x: 1, y: 1, z: 1 }, { x: -1, y: 1, z: 1 }
-];
-// Faces (indices of vertices)
-const cubeFaces = [
-    [0, 1, 2, 3], // Front
-    [1, 5, 6, 2], // Right
-    [5, 4, 7, 6], // Back
-    [4, 0, 3, 7], // Left
-    [3, 2, 6, 7], // Top
-    [4, 5, 1, 0]  // Bottom
-];
 
 // Explicitly attach to window
 window.showCredits = function () {
-    console.log("Credits: showCredits called (Melon Mode + Jelly Cube)");
+    console.log("Credits: showCredits called (Melon Mode + Crystal Cube)");
 
     if (window.setGameState && window.gameStates) {
         window.setGameState(window.gameStates.CREDITS);
@@ -102,7 +87,6 @@ window.showCredits = function () {
             if (data && data.scrollerText) {
                 scrollerText = data.scrollerText;
             }
-            if (data && data.cube) cubeStyle = data.cube; // "jelly" or "crystal"
 
         })
         .catch(err => console.warn("Failed to load cracktro.json, using default scroller."));
@@ -257,7 +241,7 @@ window.drawCredits = function () {
     const EXIT_T_BAR_EXIT = 0.0; // Bar moves Left immediately
     const EXIT_T_LOGO = 0.2;     // Logo Up when edge hits (~0.15s)
 
-    // 3. JELLY 3D CUBE (CONDITIONAL: 4s After Logo / 2s After Text)
+    // 3. CRYSTAL 3D CUBE (CONDITIONAL: 4s After Logo / 2s After Text)
     // HIDE IF EXITING (Old) -> ANIMATE OUT (New)
     // Only draw if NOT exiting OR if exiting but not yet fully gone
     let cubeScale = 120;
@@ -283,11 +267,7 @@ window.drawCredits = function () {
     }
 
     if (drawCube) {
-        if (cubeStyle === 'both') { // side by side, to choose between them
-            drawJellyCube(ctx, cx - 190, cy, cubeScale * 0.7);
-            drawCrystalCube(ctx, cx + 190, cy, cubeScale * 0.7);
-        } else if (cubeStyle === 'crystal') drawCrystalCube(ctx, cx, cy, cubeScale);
-        else drawJellyCube(ctx, cx, cy, cubeScale);
+        drawCrystalCube(ctx, cx, cy, cubeScale);
 
         // QR Code (Orbiting) - Group with Cube
         if (creditQrImg && creditQrImg.complete && creditQrImg.naturalWidth > 0 && cubeScale > 5) {
@@ -749,10 +729,8 @@ window.drawCredits = function () {
     ctx.restore();
 };
 
-// --- The jelly cube: each face is a grid of small tiles, so the sides can bend as it wobbles ---
-// Soft like Play-Doh: it squashes and stretches, bulges as it squashes, and has rounded corners. Lit from the top left, in Melon green.
-const JELLY_N = 7; // tiles along each edge of a face
-const CUBE_FACES = [ // a corner, then the two directions across the face (on a cube from -1 to 1)
+// The cube's six faces: a corner, then the two directions across the face (on a cube from -1 to 1)
+const CUBE_FACES = [
     { o: [-1, -1, -1], u: [2, 0, 0], v: [0, 2, 0] }, // front
     { o: [1, -1, -1], u: [0, 0, 2], v: [0, 2, 0] },  // right
     { o: [1, -1, 1], u: [-2, 0, 0], v: [0, 2, 0] },  // back
@@ -760,96 +738,6 @@ const CUBE_FACES = [ // a corner, then the two directions across the face (on a 
     { o: [-1, -1, 1], u: [2, 0, 0], v: [0, 0, -2] }, // top
     { o: [-1, 1, -1], u: [2, 0, 0], v: [0, 0, 2] },  // bottom
 ];
-
-function jellyPoint(x, y, z, t) {
-    // Like Play-Doh: slow and soft. It squashes and stretches, its sides bulge out as it squashes,
-    // and its corners are rounded off
-    const bounce = Math.sin(t * 1.6);
-    y *= 1 + bounce * 0.12;
-    const squashed = Math.max(0, -bounce);
-    const side = (1 - bounce * 0.06) * (1 + squashed * 0.1 * (1 - y * y));
-    x *= side; z *= side;
-    // A little lazy twist, a beat behind the squash
-    const twist = Math.sin(t * 1.6 - 1.1) * 0.05 * y;
-    const c = Math.cos(twist), s = Math.sin(twist);
-    [x, z] = [x * c - z * s, x * s + z * c];
-    x += Math.sin(t * 2.1 + y * 1.4) * 0.015;
-    z += Math.cos(t * 1.9 + y * 1.2) * 0.015;
-    // Rounded corners
-    const r = Math.hypot(x, y, z) || 1, round = 1 + (1.5 / r - 1) * 0.1;
-    return [x * round, y * round, z * round];
-}
-
-function drawJellyCube(ctx, cx, cy, scale) {
-    const t = time, rotX = t * 0.2, rotY = t * 0.3, fov = 400;
-    const cX = Math.cos(rotX), sX = Math.sin(rotX), cY = Math.cos(rotY), sY = Math.sin(rotY);
-    const turn = ([x, y, z]) => {
-        [y, z] = [y * cX - z * sX, y * sX + z * cX];
-        [x, z] = [x * cY - z * sY, x * sY + z * cY];
-        return [x, y, z];
-    };
-    const project = ([x, y, z]) => { const pz = z * scale + 500; return { x: (x * scale * fov) / pz + cx, y: (y * scale * fov) / pz + cy, z: pz }; };
-    const light = [-0.45, -0.65, -0.6]; // towards the viewer, from the top left
-    const tiles = [], edges = [];
-    CUBE_FACES.forEach(f => {
-        // Every point of this face's grid, bent and turned
-        const grid = [];
-        for (let i = 0; i <= JELLY_N; i++) {
-            grid.push([]);
-            for (let j = 0; j <= JELLY_N; j++) {
-                const a = i / JELLY_N, b = j / JELLY_N;
-                const p = turn(jellyPoint(f.o[0] + f.u[0] * a + f.v[0] * b, f.o[1] + f.u[1] * a + f.v[1] * b, f.o[2] + f.u[2] * a + f.v[2] * b, t));
-                grid[i].push({ w: p, s: project(p) });
-            }
-        }
-        // The whole face is shown or not, from its four corners and its middle, so tiles near the
-        // edge don't blink on and off as it turns away (that was the jitter at the top and bottom)
-        const N = JELLY_N, mid = grid[N >> 1][N >> 1].s;
-        const corners = [grid[0][0].s, grid[N][0].s, grid[N][N].s, grid[0][N].s];
-        let area = 0;
-        corners.forEach((p, k) => { const q = corners[(k + 1) % 4]; area += (p.x - mid.x) * (q.y - mid.y) - (q.x - mid.x) * (p.y - mid.y); });
-        const size = Math.hypot(corners[2].x - corners[0].x, corners[2].y - corners[0].y) ** 2 || 1;
-        const faceOn = area / size; // 0 edge-on, about 1 straight on
-        if (faceOn <= -0.15) return; // (a face just turning away can still show where it bends, so it is drawn a little longer: no gaps)
-        for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-            const q = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]];
-            const e1 = q[1].w.map((v, k) => v - q[0].w[k]), e2 = q[3].w.map((v, k) => v - q[0].w[k]);
-            const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
-            const len = Math.hypot(...n) || 1;
-            const lit = Math.max(0, -(n[0] * light[0] + n[1] * light[1] + n[2] * light[2]) / len / Math.hypot(...light));
-            tiles.push({ pts: q.map(p => p.s), z: q.reduce((sum, p) => sum + p.s.z, 0) / 4, lit });
-        }
-        // Its outline, drawn over the tiles, fading in as the face turns towards you
-        const ring = [];
-        for (let i = 0; i <= N; i++) ring.push(grid[i][0].s);
-        for (let j = 1; j <= N; j++) ring.push(grid[N][j].s);
-        for (let i = N - 1; i >= 0; i--) ring.push(grid[i][N].s);
-        for (let j = N - 1; j > 0; j--) ring.push(grid[0][j].s);
-        if (faceOn > 0) edges.push({ ring, alpha: Math.min(1, faceOn * 4) });
-    });
-    tiles.sort((a, b) => b.z - a.z);
-    ctx.save();
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 1;
-    tiles.forEach(tile => {
-        const g = Math.round(120 + tile.lit * 135), rb = Math.round(25 + tile.lit * 70);
-        ctx.fillStyle = ctx.strokeStyle = `rgb(${rb}, ${g}, ${rb})`;
-        ctx.beginPath();
-        tile.pts.forEach((p, k) => k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke(); // (no hairline gaps between tiles)
-    });
-    ctx.lineWidth = 3;
-    edges.forEach(({ ring, alpha }) => {
-        ctx.strokeStyle = `rgba(200, 255, 200, ${0.9 * alpha})`;
-        ctx.beginPath();
-        ring.forEach((p, k) => k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-        ctx.closePath();
-        ctx.stroke();
-    });
-    ctx.restore();
-}
 
 // --- The crystal cube: rigid and flat shaded, its faces painted in mint and sand, some in stripes and
 // some as pinwheels, after Melon Design's Crystal intro ---
