@@ -1,4 +1,4 @@
-// The end of the boss rush: the ghost mocks you until you hit the switch, then runs from the portal (RushFinale.js)
+// The end of the boss rush: the ghost comes for you and mocks you until the switch comes up and you hit it, then runs from the portal (RushFinale.js)
 const { test, expect } = require('@playwright/test');
 const { openGame, playLevel } = require('./helpers');
 
@@ -23,21 +23,39 @@ test('after the last boss the ghost mocks you, the switch opens the portal, she 
     await page.waitForFunction(() => {
         G.player.x = 200; G.player.y = 300;
         G.enemies.filter(e => !e.isDead && e.type === 'boss').forEach(e => { e.hp = 0; });
-        return G.bossKilled && !G.enemies.some(e => !e.isDead && !e.indestructible) && F()?.stage === 'taunt';
+        return G.bossKilled && !G.enemies.some(e => !e.isDead && !e.indestructible && e.type !== 'ghost') && F()?.stage === 'taunt';
     }, null, { timeout: 60000, polling: 200 });
 
-    // She talks, she isn't an enemy, and the portal stays shut while she does
-    const first = await page.evaluate(() => ({ line: F().line, portal: G.portal.active, ghosts: G.enemies.filter(e => e.type === 'ghost').length, taunts: G.roomData.finale.taunts }));
+    // She is the real ghost now: she chases you, she can be shot, she talks, and the portal stays shut
+    await page.evaluate(() => { const g = G.enemies.find(e => e.type === 'ghost'); g.damage = 0; Object.assign(G.player, { x: 640, y: 360 }); Object.assign(g, { x: 1100, y: 360 }); });
+    const before = await page.evaluate(() => ({ x: G.enemies.find(e => e.type === 'ghost').x, hp: G.enemies.find(e => e.type === 'ghost').hp }));
+    await page.evaluate(() => { const g = G.enemies.find(e => e.type === 'ghost'); for (let i = 0; i < 3; i++) G.bullets.push({ x: g.x, y: g.y, vx: 0, vy: 0, size: 5, damage: 1, life: 60, ownerType: 'player' }); });
+    await page.waitForTimeout(800);
+    const first = await page.evaluate(() => {
+        const g = G.enemies.find(e => e.type === 'ghost'), s = G.switches.find(s => s.action === 'lock');
+        return { line: F().line, portal: G.portal.active, ghosts: G.enemies.filter(e => e.type === 'ghost' && e.finale).length, x: g.x, hp: g.hp, taunts: G.roomData.finale.taunts, sw: [s.hold, s.locked], armed: F().armed };
+    });
     expect(first.taunts).toContain(first.line);
     expect(first.portal).toBe(false);
-    expect(first.ghosts).toBe(0);
-    await page.waitForFunction(() => F().i > 1, null, { timeout: 10000 });
-    expect(await page.evaluate(() => G.portal.active)).toBe(false);
+    expect(first.ghosts).toBe(1);
+    expect(first.x).toBeLessThan(before.x); // coming for you
+    expect(first.hp).toBeLessThan(before.hp); // shot
+    expect(first.sw).toEqual(['down', true]);
+    expect(first.armed).toBe(false);
 
-    // Stand on the switch: the portal opens and she runs for it... away from it
-    await page.evaluate(() => { const s = F().switch; Object.assign(G.player, { x: s.x, y: s.y }); });
+    // Standing on the switch while it is down does nothing
+    await page.evaluate(() => { const s = G.switches.find(s => s.action === 'lock'); Object.assign(G.player, { x: s.x, y: s.y }); });
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => [F().stage, G.portal.active])).toEqual(['taunt', false]);
+
+    // Her second cycle (hurried along): the room goes red, the switch comes up red, and the music is hers
+    await page.evaluate(() => { const g = G.enemies.find(e => e.type === 'ghost'); g.spawnTime -= g.cycle; G.player.x = 640; G.player.y = 600; });
+    await page.waitForFunction(() => F().armed && G.switches.find(s => s.action === 'lock').hold === 'armed' && G.ghostTrapActive, null, { timeout: 3000 });
+
+    // Stand on it: the portal opens and she runs... away from it
+    await page.evaluate(() => { const s = G.switches.find(s => s.action === 'lock'); Object.assign(G.player, { x: s.x, y: s.y }); });
     await page.waitForFunction(() => F().stage === 'flee' && G.portal.active, null, { timeout: 3000 });
-    expect(await page.evaluate(() => F().line)).toBe(await page.evaluate(() => G.roomData.finale.flee));
+    expect(await page.evaluate(() => [F().line, G.enemies.some(e => e.type === 'ghost')])).toEqual([await page.evaluate(() => G.roomData.finale.flee), false]);
     await page.evaluate(() => { G.player.x = 200; G.player.y = 300; }); // (off the portal)
     await page.waitForFunction(() => F().stage === 'gone', null, { timeout: 6000 });
     await expect(page.locator('#narrator')).toContainText('she ran', { timeout: 8000 });
@@ -55,18 +73,24 @@ test('the switch can be shot, and the finale lines read in the right voices', as
         const { Globals: G } = await import('/assets/js/modules/Globals.js');
         const F = await import('/assets/js/modules/RushFinale.js');
         G.roomData = { isBoss: true, finale: { taunts: ['go on then.'], flee: 'not yet!', keeper: ['she ran.'] } };
-        G.enemies = []; G.bossKilled = true; G.portal.active = false;
-        G.player.x = 50; G.player.y = 50;
+        G.enemies = []; G.bossKilled = true; G.portal.active = false; G.bullets = [];
+        G.switches = [{ x: 60, y: 60, size: 30, action: 'lock', locked: true, state: 'active' }];
+        G.player.x = 600; G.player.y = 400;
         const t = Date.now();
         F.updateFinale(t);
-        F.updateFinale(t + 1300); // she has arrived
-        const s = G.roomData._finale.switch;
+        const g = G.enemies.find(e => e.type === 'ghost' && e.finale);
+        const s = G.switches[0];
         G.bullets.push({ x: s.x, y: s.y, size: 5, ownerType: 'player' });
-        F.updateFinale(t + 2000);
-        const r = { stage: G.roomData._finale.stage, portal: G.portal.active, held: F.holdsPortal() };
-        G.portal.active = false; G.bullets = [];
+        F.updateFinale(t + 100); // down: the shot does nothing
+        const early = G.roomData._finale.stage;
+        g.spawnTime -= g.cycle + 1;
+        F.updateFinale(t + 200); // up it comes
+        G.bullets.push({ x: s.x, y: s.y, size: 5, ownerType: 'player' });
+        F.updateFinale(t + 300);
+        const r = { early, ghost: !!g, stage: G.roomData._finale.stage, portal: G.portal.active, held: F.holdsPortal() };
+        G.portal.active = false; G.bullets = []; G.enemies = []; G.ghostSpawned = false;
         return r;
     });
-    expect(shot).toEqual({ stage: 'flee', portal: true, held: false });
+    expect(shot).toEqual({ early: 'taunt', ghost: true, stage: 'flee', portal: true, held: false });
     expect(errors).toEqual([]);
 });

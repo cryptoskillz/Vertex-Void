@@ -127,8 +127,12 @@ export function applyEnemyConfig(inst, group) {
 
     // Apply moveType if present in group (explicit logic)
     if (group.moveType) {
-        inst.moveType = group.moveType;
         if (group.moveType.type) inst.moveType = group.moveType.type;
+        else {
+            // Only a place to start: it keeps its own way of moving (Pip still runs in the boss rush)
+            const own = inst.moveType;
+            inst.moveType = { ...(own && typeof own === 'object' ? own : own ? { type: own } : {}), ...group.moveType };
+        }
     }
 
     // 2b. Special Case for Turret Object Schema (New)
@@ -1357,7 +1361,7 @@ const GHOST_FREE_ROOM_TYPES = ['boss', 'shop', 'home', 'matrix', 'start'];
 
 function isGhostFreeRoom(room) {
     if (!room) return false;
-    if (room.isBoss) return true;
+    if (room.isBoss) return room._finale?.stage !== 'taunt'; // (but she comes for you at the end of the boss rush)
     return GHOST_FREE_ROOM_TYPES.includes(room.type) || GHOST_FREE_ROOM_TYPES.includes(room._type);
 }
 
@@ -1478,7 +1482,7 @@ export function updateGhost() {
     if (ghost) {
         // Use logic from Game Data (roomGhostTimer)
         const ghostConfig = Globals.gameData.ghost || { roomGhostTimer: 10000 };
-        const delay = ghostConfig.roomGhostTimer;
+        const delay = ghost.cycle || ghostConfig.roomGhostTimer; // (the boss rush finale has a cycle of its own)
         const elapsed = Date.now() - (ghost.spawnTime || 0);
 
         // 1. LOCK DOORS (after 1 timer cycle)

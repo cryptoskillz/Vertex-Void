@@ -1,37 +1,57 @@
-// RushFinale.js - The end of the boss rush: the ghost comes to mock you, and the portal waits on a switch.
+// RushFinale.js - The end of the boss rush: the ghost comes for you, mocks you, and the portal waits on a switch.
 // Room JSON "finale": {
-//   "taunts": [lines she says, in turn, until you hit the switch],
-//   "flee":   the line she says when the portal opens (and she runs),
-//   "keeper": [the Keeper's lines once she has gone],
-//   "switch": { "x", "y", "size" }  (defaults: low in the middle of the room)
+//   "taunts":     [lines she says, in turn, until you hit the switch],
+//   "flee":       the line she says when the portal opens (and she runs),
+//   "keeper":     [the Keeper's lines once she has gone],
+//   "ghostCycle": ms in each of her cycles here (default 8000)
 // }
-// It starts once the last boss is dead. The portal stays shut until you stand on the switch or shoot it.
-// She isn't an enemy: she can't hurt you, you can't hurt her, and she doesn't count as a threat.
+// It starts once the last boss is dead. She is the real ghost: the room becomes hers (she chases you,
+// she can be shot, and after her first cycle the room goes red, the doors lock and her music plays).
+// The room's lock switch stays down until then. When the room goes red it pops up, red, and standing
+// on it or shooting it opens the portal, and she runs.
 import { Globals } from './Globals.js';
 import { SFX } from './Audio.js';
 import { say } from './Narrator.js';
 
-const ARRIVE_MS = 1200;   // she fades in
-const FIRST_LINE_MS = 600; // the switch works once she has started talking
+const CYCLE_MS = 8000;     // her cycle here: the room goes red (and the switch comes up) after one
 const LINE_MS = 2600;      // each taunt, plus a little per letter
 const STARTLE_MS = 700;    // the "!" before she runs
 const WHITE = '#F8F8FF';
 
 const stateOf = room => room?._finale;
+const ghostOf = () => Globals.enemies.find(e => e.type === 'ghost' && e.finale && !e.isDead);
+const lockSwitch = () => (Globals.switches || []).find(s => s.action === 'lock');
 
 // Is the finale keeping the portal shut?
 export function holdsPortal(room = Globals.roomData) {
     return !!room?.finale && stateOf(room)?.stage !== 'gone' && stateOf(room)?.stage !== 'flee';
 }
 
-function start(room, now) {
-    const W = Globals.canvas.width, H = Globals.canvas.height, sw = room.finale.switch || {};
-    room._finale = {
-        stage: 'arrive', at: now, i: 0, line: null, lineUntil: 0,
-        ghost: { x: W / 2, y: H * 0.18, alpha: 0, size: 50 },
-        switch: { x: sw.x ?? W / 2, y: sw.y ?? Math.round(H * 0.78), size: sw.size ?? 32, pressed: false },
-    };
+// Is the finale's switch up, ready to be hit?
+export function switchArmed(room = Globals.roomData) {
+    return stateOf(room)?.stage === 'taunt' && !!stateOf(room).armed;
+}
+
+function spawnGhost(room) {
+    const W = Globals.canvas.width, H = Globals.canvas.height, p = Globals.player;
+    const inst = JSON.parse(JSON.stringify(Globals.enemyTemplates?.ghost || { type: 'ghost', hp: 2000000, speed: 1.2, damage: 1000, size: 50, shape: 'ghost', color: WHITE, moveType: { type: 'track' } }));
+    const name = inst.displayName || 'Miss. Player';
+    Object.assign(inst, {
+        maxHp: inst.hp, finale: true, cycle: room.finale.ghostCycle || CYCLE_MS,
+        lore: { displayName: name, fullName: name, nickname: 'The Departed', title: name },
+        // In from the far side of the room
+        x: p.x > W / 2 ? 80 : W - 80, y: p.y > H / 2 ? 120 : H - 120,
+        frozen: false, invulnerable: false, spawnTime: Date.now(),
+    });
+    Globals.enemies.push(inst);
+    Globals.ghostSpawned = true;
     SFX.ghost();
+    return inst;
+}
+
+function start(room, now) {
+    room._finale = { stage: 'taunt', at: now, i: 0, line: null, lineUntil: now + 900, armed: false };
+    spawnGhost(room);
 }
 
 function nextTaunt(f, room, now) {
@@ -54,6 +74,26 @@ function hitSwitch(s) {
     return !!shot;
 }
 
+// She runs: out of the enemies, and off the nearer side of the room
+function flee(f, room, now) {
+    const ghost = ghostOf(), W = Globals.canvas.width;
+    f.stage = 'flee';
+    f.at = now;
+    f.line = room.finale.flee || null;
+    f.lineUntil = now + STARTLE_MS + 1800;
+    if (ghost) {
+        f.ghost = { x: ghost.x, y: ghost.y, size: ghost.size || 50, alpha: 0.9 };
+        Globals.enemies = Globals.enemies.filter(e => e !== ghost);
+    }
+    Globals.ghostSpawned = false;
+    f.run = { dir: (f.ghost?.x ?? W / 2) < W / 2 ? -1 : 1, v: 0 };
+    const s = lockSwitch();
+    if (s) Object.assign(s, { hold: 'pressed', locked: true });
+    SFX.doorUnlocked();
+    SFX.scream?.();
+    openPortal();
+}
+
 // Each frame
 export function updateFinale(now = Date.now()) {
     const room = Globals.roomData;
@@ -64,34 +104,25 @@ export function updateFinale(now = Date.now()) {
         start(room, now);
         f = stateOf(room);
     }
-    const g = f.ghost, t = now - f.at, W = Globals.canvas.width, H = Globals.canvas.height;
+    const W = Globals.canvas.width, s = lockSwitch();
 
-    if (f.stage === 'arrive' || f.stage === 'taunt') {
-        // She drifts about the top of the room, out of reach
-        const tx = W / 2 + Math.sin(now / 1300) * W * 0.25, ty = H * 0.26 + Math.sin(now / 700) * 25;
-        g.x += (tx - g.x) * 0.05;
-        g.y += (ty - g.y) * 0.05;
-        g.alpha = Math.min(0.85, t / ARRIVE_MS);
-        if (f.stage === 'arrive' && t >= ARRIVE_MS) { f.stage = 'taunt'; f.at = now; nextTaunt(f, room, now); return; }
-        if (f.stage === 'taunt') {
-            if (now >= f.lineUntil) nextTaunt(f, room, now);
-            if (t >= FIRST_LINE_MS && hitSwitch(f.switch)) {
-                f.switch.pressed = true;
-                f.stage = 'flee';
-                f.at = now;
-                f.line = room.finale.flee || null;
-                f.lineUntil = now + STARTLE_MS + 1800;
-                f.run = { dir: g.x < W / 2 ? -1 : 1, v: 0 }; // out the nearer side, away from the portal
-                SFX.doorUnlocked();
-                SFX.scream?.();
-                openPortal();
-            }
+    if (f.stage === 'taunt') {
+        if (now >= f.lineUntil) nextTaunt(f, room, now);
+        const ghost = ghostOf();
+        // Her second cycle: the room has gone red (or she's gone), so up comes the switch
+        if (!f.armed && (!ghost || ghost.locksRoom || now - (ghost.spawnTime || now) > ghost.cycle)) {
+            f.armed = true;
+            SFX.roomUnlock?.();
         }
+        if (s) Object.assign(s, f.armed ? { hold: 'armed', locked: false } : { hold: 'down', locked: true });
+        if (f.armed && hitSwitch(s || { x: W / 2, y: Globals.canvas.height * 0.78, size: 32 })) flee(f, room, now);
         return;
     }
 
     if (f.stage === 'flee') {
-        if (t < STARTLE_MS) { g.shake = 6; return; } // she sees it
+        const g = f.ghost;
+        if (!g) { f.stage = 'gone'; f.line = null; say((room.finale.keeper || []).map(text => ({ keeper: text }))); return; }
+        if (now - f.at < STARTLE_MS) { g.shake = 6; return; } // she sees it
         g.shake = 0;
         f.run.v = Math.min(22, f.run.v + 0.8);
         g.x += f.run.dir * f.run.v;
@@ -142,33 +173,18 @@ function drawLine(ctx, text, x, y) {
     ctx.restore();
 }
 
-function drawSwitch(ctx, s, now) {
-    const pulse = s.pressed ? 0 : (Math.sin(now / 250) + 1) / 2;
-    ctx.save();
-    ctx.fillStyle = '#2c3e50';
-    ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = s.pressed ? '#27ae60' : '#c0392b';
-    ctx.beginPath(); ctx.arc(s.x, s.y + (s.pressed ? 3 : 0), s.size * 0.7, 0, Math.PI * 2); ctx.fill();
-    if (!s.pressed) {
-        ctx.strokeStyle = `rgba(231, 76, 60, ${0.3 + 0.5 * pulse})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(s.x, s.y, s.size + 6 + pulse * 8, 0, Math.PI * 2); ctx.stroke();
-    }
-    ctx.restore();
-}
-
-// On the floor, under the player
-export function drawFinaleSwitch(now = Date.now()) {
-    const f = stateOf(Globals.roomData);
-    if (f && Globals.ctx) drawSwitch(Globals.ctx, f.switch, now);
-}
-
-// Over the enemies
+// Over the enemies: her lines over the ghost while she taunts, and her running away
 export function drawFinale(now = Date.now()) {
     const f = stateOf(Globals.roomData), ctx = Globals.ctx;
     if (!f || !ctx || f.stage === 'gone') return;
-    drawGhost(ctx, f.ghost, now);
+    if (f.stage === 'taunt') {
+        const g = ghostOf();
+        if (g && f.line && now < f.lineUntil) drawLine(ctx, f.line, g.x, g.y - (g.size || 50) * 1.3);
+        return;
+    }
     const g = f.ghost;
-    if (f.stage === 'flee' && now - f.at < STARTLE_MS) drawLine(ctx, '!', g.x, g.y - g.size * 1.3);
+    if (!g) return;
+    drawGhost(ctx, g, now);
+    if (now - f.at < STARTLE_MS) drawLine(ctx, '!', g.x, g.y - g.size * 1.3);
     else if (f.line && now < f.lineUntil) drawLine(ctx, f.line, g.x, g.y - g.size * 1.3);
 }

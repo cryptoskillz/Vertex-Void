@@ -21,7 +21,7 @@ import { drawWave } from './Wave.js';
 import { doorOutlinesOn } from './HUD.js';
 import { fitCanvas } from './Viewport.js';
 import { drawDoorMarks, drawRoomFeatures } from './RoomFeatures.js';
-import { drawFinale, drawFinaleSwitch } from './RushFinale.js';
+import { drawFinale } from './RushFinale.js';
 
 // --- MATRIX RAIN GLOBAL EFFECT ---
 function drawMatrixRain() {
@@ -233,7 +233,6 @@ export async function draw() {
     drawHomeRoomObjects();
     drawInactiveRoomPortals();
     drawSwitches();
-    drawFinaleSwitch(); // the end of the boss rush
     drawPortal(); // Draw portal on floor
     drawPlayer()
     drawPlayerLine();

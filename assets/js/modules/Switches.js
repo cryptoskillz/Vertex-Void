@@ -8,6 +8,13 @@ import { perkLevel } from './Perks.js';
 
 const UPGRADE_PAYMENT = 5; // shards per Space press, and per tick while Space is held
 
+// Holding Space pays faster the longer it is held: payments come quicker (every 15 frames at first,
+// every 4 after about 2.5 s) and get bigger (5 shards, doubling every 1.5 s, up to 100 a time)
+export function holdSpeed(heldMs) {
+    const secs = Math.max(0, heldMs) / 1000;
+    return { payment: UPGRADE_PAYMENT * Math.min(20, 2 ** Math.floor(secs / 1.5)), every: Math.max(4, 15 - Math.floor(secs * 4.4)) };
+}
+
 export function spawnSwitches(roomData) {
     Globals.switches = [];
     if (!roomData) return;
@@ -138,6 +145,7 @@ function listOf(config) {
 }
 
 function updateLockSwitch(s) {
+    if (s.hold) return; // something else has it (the boss rush finale)
     const locked = !!(Globals.isRoomLocked && Globals.isRoomLocked());
     if (locked === s.locked) return;
     s.locked = locked;
@@ -150,7 +158,8 @@ function updateLockSwitch(s) {
 function drawLockSwitch(ctx, s) {
     const { x, y, size, locked } = s;
     const offset = locked ? 0 : -3; // down while the doors are shut
-    const colour = locked ? '#6e2a24' : '#2a5e3d';
+    // (up and bright red when it is there to be hit: the boss rush finale)
+    const colour = s.hold === 'armed' ? `rgb(${200 + 40 * Math.sin(Date.now() / 200)}, 50, 40)` : locked ? '#6e2a24' : '#2a5e3d';
     if (!locked) {
         ctx.fillStyle = 'rgba(0,0,0,0.25)';
         ctx.fillRect(x - size / 2 + 3, y - size / 2 + 3, size, size);
@@ -186,6 +195,8 @@ export function updateSwitches() {
         // Upgrades: standing on one only selects it. Space pays, and holding Space keeps paying.
         // Space must go down while on the switch, so walking over with it held spends nothing.
         if (s.action === 'upgrade') {
+            // How long Space has been held on it: the longer, the faster it pays (see holdSpeed)
+            s.heldSince = Globals.spaceHeld && s.isPressed && s.ready ? (s.heldSince || Date.now()) : 0;
             if (!Globals.spaceHeld) s.ready = s.isPressed;
             else if (!s.isPressed) s.ready = false;
             else if (s.ready && s.cooldown <= 0 && !handleUpgradeSwitch(s)) s.ready = false; // couldn't pay: wait for a new press
@@ -372,7 +383,8 @@ function handleUpgradeSwitch(s) {
     // 2. Define payment
     const shardType = s.shard || 'red';
     const inventoryKey = shardType === 'red' ? 'redShards' : 'greenShards';
-    let payment = UPGRADE_PAYMENT;
+    const speed = holdSpeed(s.heldSince ? Date.now() - s.heldSince : 0);
+    let payment = speed.payment;
     let currentShards = Globals.player.inventory[inventoryKey] || 0;
 
     // Cap payment by how much they actually HAVE and what's left to pay
@@ -409,7 +421,7 @@ function handleUpgradeSwitch(s) {
     }
 
     s.state = 'active';
-    s.cooldown = 15; // Time between payments while Space is held
+    s.cooldown = speed.every; // Time between payments while Space is held (shorter the longer it is)
     if (SFX && SFX.doorUnlocked) SFX.doorUnlocked();
 
     // 3. Check if condition met to drop item
