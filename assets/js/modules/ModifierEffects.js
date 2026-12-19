@@ -261,6 +261,7 @@ export function endModifier() {
     squeezed = false;
     pulse = null;
     box = { l: 0, t: 0, r: 0, b: 0 };
+    warp = 0;
     room = null;
     shown = null;
 }
@@ -308,8 +309,13 @@ function squeezeShape() {
     sh.l = Math.min(sh.l, W - SQUEEZE_LEFT.w - sh.r); sh.t = Math.min(sh.t, H - SQUEEZE_LEFT.h - sh.b);
     return sh;
 }
+let warp = 0; // how hard the room is warping: from how fast the squeeze is moving
+export const squeezeWarp = () => warp;
 function setBox(target, k) {
+    const was = box.l + box.t + box.r + box.b;
     box = { l: target.l * k, t: target.t * k, r: target.r * k, b: target.b * k };
+    const moved = Math.abs(box.l + box.t + box.r + box.b - was);
+    warp = Math.max(moved, warp * 0.85); // eases off after it stops
     keepInBox();
 }
 // Everyone stays in what is left of the room, and shots that leave it are gone (as at any wall)
@@ -402,7 +408,7 @@ export function updateModifier() {
     }
     if (squeezing) updateSqueeze();
     else if (box.l + box.t + box.r + box.b >= 1) setBox(box, 0.9); // beaten: the room opens back up
-    else box = { l: 0, t: 0, r: 0, b: 0 };
+    else { box = { l: 0, t: 0, r: 0, b: 0 }; warp = 0; }
 
     if (modifierDoes('rotate', modifier) && active) updateRotate();
     else if (angle && room.cleared) {

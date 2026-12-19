@@ -3,7 +3,7 @@
 import { boxSides, drawDoorSides, drawRoomWalls, drawSides } from './Glasses.js';
 import { drawPlayerLine } from './Narrator.js';
 import { drawRoomFade } from './Curtain.js';
-import { drawDark, drawIce, drawWind, drawMirror, drawSqueezeEdge, squeezeBox } from './ModifierEffects.js';
+import { drawDark, drawIce, drawWind, drawMirror, drawSqueezeEdge, squeezeBox, squeezeWarp } from './ModifierEffects.js';
 import { wantedPosterShown } from './Trophies.js';
 import { Globals } from './Globals.js';
 import { DOOR_SIZE, DOOR_THICKNESS, DEBUG_FLAGS } from './Constants.js';
@@ -73,7 +73,7 @@ export async function draw() {
         return;
     }
     fitCanvas(Globals.canvas, Globals.roomData?.scroll ? Globals.player : null); // the room fills the window; a scroll room follows you (Viewport.js)
-    squeezeView(Globals.canvas, squeezeBox()); // a squeeze room: only what is left of it shows
+    squeezeView(Globals.canvas, squeezeBox(), squeezeWarp()); // a squeeze room: only what is left of it shows
     const aliveEnemies = Globals.enemies.filter(en => !en.isDead);
     const roomLocked = isRoomLocked();
     const doors = Globals.roomData.doors || {};

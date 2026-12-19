@@ -67,11 +67,19 @@ function showAround(canvas, follow) {
 // A squeeze room (ModifierEffects.js): the page shows only what is left of the room, so the room really is
 // smaller on the screen, and the HUD (placed around viewRect) moves in with it.
 // box: how far in each side is, in room units.
-export function squeezeView(canvas, box) {
+export function squeezeView(canvas, box, warp = 0) {
     if (!canvas || canvas.dataset.view) return; // (a scroll room has its own window)
+    // The warp: a rippling distortion while it moves, as strong as the squeeze is fast
+    const map = document.getElementById('squeeze-warp-map');
+    if (map && warp > 0.5) {
+        map.setAttribute('scale', Math.min(40, warp * 1.2).toFixed(1));
+        document.getElementById('squeeze-warp-noise')?.setAttribute('seed', String(Math.floor(Date.now() / 60) % 100));
+        if (canvas.style.filter !== 'url("#squeeze-warp")') canvas.style.filter = 'url("#squeeze-warp")';
+    } else if (canvas.style.filter) canvas.style.filter = '';
     const on = box && (box.l || box.t || box.r || box.b);
     if (!on) {
         if (canvas.dataset.squeeze) { delete canvas.dataset.squeeze; canvas.style.clipPath = ''; }
+        if (canvas.style.filter && !(warp > 0.5)) canvas.style.filter = '';
         return;
     }
     const s = Number(canvas.dataset.scale) || 1;
