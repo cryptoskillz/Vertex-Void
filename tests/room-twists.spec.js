@@ -1,6 +1,6 @@
 // The last room twists: mixed twists (two at once), mirror, and scroll (RoomModifiers.js, ModifierEffects.js, Viewport.js)
 const { test, expect } = require('@playwright/test');
-const { openGame, playLevel } = require('./helpers');
+const { openGame, playLevel, pickUp } = require('./helpers');
 
 test.use({ viewport: { width: 1920, height: 1080 } });
 
@@ -121,5 +121,34 @@ test('the timers keep the same width as they tick, so the HUD row stays still', 
         await page.waitForTimeout(90);
     }
     expect([...widths]).toHaveLength(1);
+    expect(errors).toEqual([]);
+});
+
+test('an enemy frozen by your shot looks icy (not the white of "can\'t be hurt") and still takes damage', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 2);
+    await page.waitForTimeout(500);
+    await pickUp(page, 'rewards/items/guns/player/peashooter.json');
+    await enterRoom(page, { width: 800, height: 600, enemies: [{ type: 'grunt', count: 1, x: 600, y: 250, moveType: { type: 'static', x: 600, y: 250 } }] });
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const E = await import('/assets/js/modules/Enemies.js');
+        const en = Globals.enemies[0];
+        Object.assign(en, { frozen: false, freezeEnd: 0, invulnerable: false, hp: 20 });
+        Object.assign(Globals.gun.Bullet, { freezeChance: 1, freezeDuration: 5000, damage: 1 });
+        Globals.keys.ArrowRight = true;
+        for (let i = 0; i < 60 && en.hp > 17; i++) await new Promise(r => setTimeout(r, 100));
+        Globals.keys.ArrowRight = false;
+        await new Promise(r => setTimeout(r, 300)); // (past the hit flash)
+        const c = Globals.ctx;
+        c.fillStyle = '#000'; c.fillRect(0, 0, Globals.canvas.width, Globals.canvas.height);
+        E.drawEnemies();
+        const [rr, g, b] = c.getImageData(Math.round(en.x - en.size / 2), Math.round(en.y + en.size / 2), 1, 1).data;
+        return { hp: en.hp, frozen: en.frozen, iced: en.iced, rgb: [rr, g, b] };
+    });
+    expect(r.hp).toBeLessThanOrEqual(17);
+    expect([r.frozen, r.iced]).toEqual([true, true]);
+    expect(r.rgb[2]).toBeGreaterThan(200); // blue...
+    expect(r.rgb[0]).toBeLessThan(180);    // ...not white
     expect(errors).toEqual([]);
 });

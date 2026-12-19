@@ -766,6 +766,7 @@ export function updateEnemies() {
             if (!isEffectFrozen) {
                 en.frozen = false;
                 en.invulnerable = false;
+                en.iced = false;
             }
         }
 
@@ -1186,6 +1187,7 @@ export function updateEnemies() {
 
                 if (en.type !== 'ghost' && Math.random() < (Globals.gun.Bullet?.freezeChance || 0)) {
                     en.frozen = true;
+                    en.iced = true; // frozen by your shot: it can still be hurt, so it looks icy, not white (see drawEnemies)
                     en.freezeEnd = now + (Globals.gun.Bullet?.freezeDuration || 1000);
                 }
 
@@ -1894,9 +1896,13 @@ export function drawEnemies() {
 
         // Visual Feedback: White for hit, Blue for frozen, Red for normal
         // Improved: Use invulColour if frozen/invulnerable
+        const iced = en.iced && en.frozen && !en.invulnerable; // frozen by a shot, and still hurtable
         if (en.hitTimer > 0) {
-            Globals.ctx.fillStyle = en.invulColour || "white";
+            // (an iced one flashes its own colour, so a hit shows against the ice)
+            Globals.ctx.fillStyle = iced ? (en.color || "#e74c3c") : (en.invulColour || "white");
             en.hitTimer--; // Countdown the hit flash
+        } else if (iced) {
+            Globals.ctx.fillStyle = "#7fd3f7"; // ice blue: not the white of "can't be hurt"
         } else if (en.frozen || en.invulnerable) {
             Globals.ctx.fillStyle = en.invulColour || "#85c1e9"; // Use invulColour (white) if set, else fallback
         } else {
