@@ -299,6 +299,8 @@ export function setupGamepad() {
     // A real key press (not one the pad made) puts the prompts back to keys
     window.addEventListener('keydown', e => {
         if (!e.isTrusted || !Globals.usingPad) return;
+        // Not Shift, Cmd and the like on their own, or a shortcut (Cmd+Shift+4 to take a screenshot of the pad's menu)
+        if (/^(Shift|Control|Alt|Meta|OS|CapsLock|Fn)/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
         Globals.usingPad = false;
         if (Globals.gameState === STATES.START && Globals.availablePlayers?.length) updateWelcomeScreen();
     });

@@ -180,13 +180,15 @@ export function reachMap() {
     return { cols, rows, reach };
 }
 
-// Can you get at something at (x, y), size r? (Some of the floor it covers, or right next to it, is reachable.)
+// Can you get at something at (x, y), size r? Some of the floor it covers is reachable. (Only what it covers:
+// a minion pressed against the inside of a crate wall must not count as reaching the floor outside it.)
 export function canReach(x, y, r = 15, map = reachMap()) {
-    const { cols, rows, reach } = map, span = Math.ceil((r + CELL) / CELL);
+    const { cols, rows, reach } = map, near = r + CELL / 2, span = Math.ceil(near / CELL);
     const c0 = Math.floor(x / CELL), r0 = Math.floor(y / CELL);
     for (let dr = -span; dr <= span; dr++) for (let dc = -span; dc <= span; dc++) {
         const c = c0 + dc, rr = r0 + dr;
-        if (c >= 0 && rr >= 0 && c < cols && rr < rows && reach[rr * cols + c]) return true;
+        if (c < 0 || rr < 0 || c >= cols || rr >= rows || !reach[rr * cols + c]) continue;
+        if (Math.hypot(c * CELL + CELL / 2 - x, rr * CELL + CELL / 2 - y) <= near) return true;
     }
     return false;
 }

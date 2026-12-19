@@ -982,8 +982,10 @@ test('an enemy boxed in by crates stays there; with no bomb to get at it, the Ke
         Globals.roomData.cleared = false;
         Globals.levelMap[`${Globals.player.roomX},${Globals.player.roomY}`].cleared = false;
         Object.assign(pad, { x: 300, y: 300 });
-        Globals.enemies = [pad];
-        return { movedOut, walled: !O.canReach(300, 300, pad.size) };
+        // Minions pressed against the inside walls are walled in too
+        const minions = [[300 - 25, 300 - 25], [300 + 25, 300 + 25], [300 - 25, 300 + 25]].map(([x, y]) => ({ type: 'grunt', x, y, size: 25, hp: 1 }));
+        Globals.enemies = [pad, ...minions];
+        return { movedOut, walled: !O.canReach(300, 300, pad.size) && minions.every(m => !O.canReach(m.x, m.y, m.size)) };
     });
     expect(r).toEqual({ movedOut: false, walled: true });
     // A bomb lying where you can pick it up: no help
