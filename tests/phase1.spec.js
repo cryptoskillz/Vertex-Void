@@ -607,13 +607,28 @@ for (const [what, shut, kind, gift] of [
         expect(await gifts()).toBe(0); // not stuck
         await page.evaluate(shut => { for (const d of Object.values(T.Globals.roomData.doors)) if (d.active) Object.assign(d, { locked: 0, hidden: false, unbombable: false }, shut); }, shut);
         await enter();
-        await expect.poll(gifts).toBe(1);
-        await expect(page.locator('#narrator')).toContainText('a gift', { timeout: 15000 });
+        await expect(page.locator('#narrator')).toContainText(kind === 'key' ? 'how fitting' : 'nowhere left', { timeout: 5000 }); // he laughs first
+        expect(await gifts()).toBe(0);
+        await expect.poll(gifts, { timeout: 10000 }).toBe(1); // then leaves it
+        await expect(page.locator('#narrator')).toContainText('a gift', { timeout: 20000 });
         await enter();
         await page.waitForTimeout(900);
         expect(await gifts()).toBe(1); // the first one is still there
     });
 }
+
+test('stuck without leaving the room (your last bomb on the wrong wall): the Keeper still notices and helps', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await tools(page);
+    await page.evaluate(async () => (await import('/assets/js/modules/Narrator.js')).hush());
+    await page.evaluate(() => {
+        T.Globals.groundItems = []; T.Globals.player.inventory.keys = T.Globals.player.inventory.bombs = 0;
+        T.Globals.roomData.cleared = true;
+        for (const d of Object.values(T.Globals.roomData.doors)) if (d.active) Object.assign(d, { locked: 0, hidden: true, unbombable: false });
+    }); // no room change, no event: only his looking about finds it
+    await expect.poll(() => page.evaluate(() => T.Globals.groundItems.filter(i => /bomb/.test(i.data.location || '')).length), { timeout: 15000 }).toBe(1);
+});
 
 test('trying key doors three times without a key earns one key a level', async ({ page }) => {
     await openGame(page);

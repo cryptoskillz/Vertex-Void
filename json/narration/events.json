@@ -118,6 +118,28 @@
             "keeper": "out already? i'll take that map back. it was never yours."
         }
     ],
+    "stuck:key": [
+        {
+            "keeper": "stuck. how fitting."
+        },
+        {
+            "you": "There's always a door."
+        },
+        {
+            "keeper": "and you never have the key."
+        }
+    ],
+    "stuck:bomb": [
+        {
+            "keeper": "nowhere left to go. ha."
+        },
+        {
+            "you": "You could help."
+        },
+        {
+            "keeper": "i could."
+        }
+    ],
     "gift:key": [
         {
             "keeper": "locked in? a gift. a key is a question that fits a lock."
