@@ -432,7 +432,8 @@ test('every level has narration, and every event line has text', () => {
     }
     const { death, ...events } = read('json/narration/events.json');
     expect(death.every(l => typeof l === 'string')).toBe(true);
-    Object.entries(events).forEach(([k, list]) => expect(list.every(l => l.keeper || l.you), k).toBe(true));
+    // A list of lines, or (stuck / gift) a list of exchanges said in turn
+    Object.entries(events).forEach(([k, list]) => expect(list.flat().every(l => l.keeper || l.you), k).toBe(true));
 });
 
 test('maze: no mix of wrong and right doors reaches the boss without the perfect path', async ({ page }) => {
@@ -607,13 +608,59 @@ for (const [what, shut, kind, gift] of [
         expect(await gifts()).toBe(0); // not stuck
         await page.evaluate(shut => { for (const d of Object.values(T.Globals.roomData.doors)) if (d.active) Object.assign(d, { locked: 0, hidden: false, unbombable: false }, shut); }, shut);
         await enter();
-        await expect.poll(gifts).toBe(1);
-        await expect(page.locator('#narrator')).toContainText('a gift', { timeout: 15000 });
+        await expect(page.locator('#narrator')).toContainText(kind === 'key' ? 'how fitting' : 'nowhere left', { timeout: 5000 }); // he laughs first
+        expect(await gifts()).toBe(0);
+        await expect.poll(gifts, { timeout: 10000 }).toBe(1); // then leaves it
+        await expect(page.locator('#narrator')).toContainText('a gift', { timeout: 20000 });
         await enter();
         await page.waitForTimeout(900);
         expect(await gifts()).toBe(1); // the first one is still there
     });
 }
+
+test('stuck without leaving the room (your last bomb on the wrong wall): the Keeper still notices and helps', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await tools(page);
+    await page.evaluate(async () => (await import('/assets/js/modules/Narrator.js')).hush());
+    await page.evaluate(() => {
+        T.Globals.groundItems = []; T.Globals.player.inventory.keys = T.Globals.player.inventory.bombs = 0;
+        T.Globals.roomData.cleared = true;
+        for (const d of Object.values(T.Globals.roomData.doors)) if (d.active) Object.assign(d, { locked: 0, hidden: true, unbombable: false });
+    }); // no room change, no event: only his looking about finds it
+    await expect.poll(() => page.evaluate(() => T.Globals.groundItems.filter(i => /bomb/.test(i.data.location || '')).length), { timeout: 15000 }).toBe(1);
+});
+
+test('the Keeper gives four times a level, says the fourth is the last, then leaves you to your fate', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await tools(page);
+    const r = await page.evaluate(async () => {
+        const { on, emit, EVENTS } = await import('/assets/js/modules/Events.js');
+        const got = []; on(EVENTS.GIFT, e => got.push(e.last));
+        const { Globals } = T;
+        Globals.player.inventory.keys = Globals.player.inventory.bombs = 0;
+        Globals.roomData.cleared = true;
+        for (const d of Object.values(Globals.roomData.doors)) if (d.active) Object.assign(d, { locked: 0, hidden: true, unbombable: false });
+        // Each one wasted: thrown away
+        for (let i = 0; i < 6; i++) {
+            Globals.groundItems = [];
+            emit(EVENTS.ROOM_ENTERED, {});
+            const t = Date.now();
+            while (Date.now() - t < 6000 && Globals.groundItems.length === 0) await new Promise(r => setTimeout(r, 100));
+            if (!Globals.groundItems.length) break;
+        }
+        return got;
+    });
+    expect(r).toEqual([false, false, false, true]);
+    // What he says with the last one
+    await page.evaluate(async () => {
+        (await import('/assets/js/modules/Narrator.js')).hush();
+        const { emit, EVENTS } = await import('/assets/js/modules/Events.js');
+        emit(EVENTS.GIFT, { kind: 'bomb', last: true });
+    });
+    await expect(page.locator('#narrator')).toContainText('your fate', { timeout: 15000 });
+});
 
 test('trying key doors three times without a key earns one key a level', async ({ page }) => {
     await openGame(page);
@@ -776,19 +823,22 @@ test('maze: a wrong door turns that room red on the minimap, and beaten rooms fi
         out.open = rooms.every(r => !r.locked);
         out.red = colour(wrong);
         out.trail = i > 1 ? colour(path[i - 1]) : '#ffd700';
-        // Beating them again doesn't pay again
+        // Beating one again rolls its rewards again (every chance comes up here), and it is beaten for good
         Globals.groundItems = [];
         Globals.enemies.forEach(e => { e.isDead = true; });
         Globals.roomFreezeUntil = 0;
+        const realRandom = Math.random; Math.random = () => 0;
         T.R.updateRoomLock();
-        out.paid = Globals.groundItems.length;
+        Math.random = realRandom;
+        out.paid = Globals.groundItems.length > 0;
+        out.beaten = Globals.roomData.cleared && !Globals.roomData.refilled;
         // The next room has not been beaten, so it still locks
         const next = path[i + 1];
         T.go(next);
         out.nextLocks = !fights(next) || T.R.isRoomLocked();
         return out;
     });
-    expect(r).toEqual({ before: null, home: '0,0', refilled: true, any: true, open: true, red: '#e74c3c', trail: '#ffd700', paid: 0, nextLocks: true });
+    expect(r).toEqual({ before: null, home: '0,0', refilled: true, any: true, open: true, red: '#e74c3c', trail: '#ffd700', paid: true, beaten: true, nextLocks: true });
     expect(errors).toEqual([]);
 });
 
@@ -939,4 +989,45 @@ test('the upgrade room has its own lines, not the shop\'s', async ({ page }) => 
     await expect.poll(async () => { seen.add(await voice.textContent().catch(() => '')); return [...seen].join(' | '); }, { timeout: 40000, intervals: [100] }).toContain('more of you. as if that ever helped.');
     expect([...seen].join(' ')).not.toContain('civil');
     expect(errors).toEqual([]);
+});
+
+test('an enemy boxed in by crates stays there; with no bomb to get at it, the Keeper leaves one', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await tools(page);
+    await page.evaluate(async () => (await import('/assets/js/modules/Narrator.js')).hush());
+    const r = await page.evaluate(async () => {
+        const { Globals } = T;
+        const En = await import('/assets/js/modules/Enemies.js');
+        const O = await import('/assets/js/modules/Obstacles.js');
+        const box = (cx, cy) => [
+            { type: 'crate', x: cx - 80, y: cy - 80, w: 160, h: 30 }, { type: 'crate', x: cx - 80, y: cy + 50, w: 160, h: 30 },
+            { type: 'crate', x: cx - 80, y: cy - 50, w: 30, h: 100 }, { type: 'crate', x: cx + 50, y: cy - 50, w: 30, h: 100 },
+        ];
+        Globals.roomData.obstacles = box(300, 300);
+        Object.assign(Globals.player, { x: 900, y: 500 });
+        const pad = { type: 'gauntlet', x: 300, y: 300, size: 38, hp: 6 };
+        En.finishSpawn([pad]);
+        const movedOut = Math.hypot(pad.x - 300, pad.y - 300) > 1;
+        // No bombs: stuck
+        Globals.groundItems = []; Globals.player.inventory.bombs = 0;
+        Globals.roomData.cleared = false;
+        Globals.levelMap[`${Globals.player.roomX},${Globals.player.roomY}`].cleared = false;
+        Object.assign(pad, { x: 300, y: 300 });
+        // Minions pressed against the inside walls are walled in too
+        const minions = [[300 - 25, 300 - 25], [300 + 25, 300 + 25], [300 - 25, 300 + 25]].map(([x, y]) => ({ type: 'grunt', x, y, size: 25, hp: 1 }));
+        Globals.enemies = [pad, ...minions];
+        return { movedOut, walled: !O.canReach(300, 300, pad.size) && minions.every(m => !O.canReach(m.x, m.y, m.size)) };
+    });
+    expect(r).toEqual({ movedOut: false, walled: true });
+    // A bomb lying where you can pick it up: no help
+    const lying = await page.evaluate(async () => {
+        const G = await import('/assets/js/modules/Gift.js');
+        T.Globals.groundItems = [{ x: 700, y: 450, size: 15, data: { type: 'bomb' } }];
+        const withBomb = G.walledIn();
+        T.Globals.groundItems = [];
+        return [withBomb, G.walledIn()];
+    });
+    expect(lying).toEqual([null, 'bomb']);
+    await expect.poll(() => page.evaluate(() => T.Globals.groundItems.filter(i => /bomb/.test(i.data.location || '')).length), { timeout: 15000 }).toBe(1);
 });

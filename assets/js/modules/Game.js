@@ -1633,7 +1633,11 @@ export function gameMenu() {
     if (Globals.musicPausedByMenu) introMusic.pause();
     Globals.elements.overlay.style.display = 'flex';
     const title = document.getElementById('overlayTitle');
-    if (title) title.innerText = "Pause";
+    if (title) title.innerText = "Paused";
+    // The run so far, and the seed (only game over filled these in, so pause showed the page's placeholder)
+    document.getElementById('stats').innerText = getGameStats(0);
+    const seed = document.getElementById('modalSeed');
+    if (seed && Globals.gameData.showSeed == true) seed.innerText = `Seed: ${Globals.seed || ''}`;
     const overlayEl = Globals.elements.overlay;
 
     // Configure Buttons for Pause

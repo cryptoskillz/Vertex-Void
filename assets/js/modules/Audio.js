@@ -110,7 +110,28 @@ function playWarp(from, to, duration, vol, rate = 18, depth = 40, type = 'sawtoo
     osc.stop(t + duration); lfo.stop(t + duration);
 }
 
+// One sonar ping: a clean high note that rings out, sliding down a touch, with a soft echo after it
+function playPing(freq, vol, at = 0) {
+    const ctx = Globals.audioCtx;
+    if (!ctx || Globals.sfxMuted) return;
+    const t = ctx.currentTime + at;
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.94, t + 1.1);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(t); osc.stop(t + 1.15);
+}
+
 export const SFX = {
+    // Secret Sense: a sonar ping and its echo, in a room that hides a secret wall
+    sonar: (vol = 0.12) => {
+        playPing(1320, vol);
+        playPing(1320, vol * 0.35, 0.32);
+    },
     // The squeeze room snaps in: a warped slide down, and a thump as it lands
     squeezeIn: (vol = 0.12) => {
         playWarp(520, 110, 0.45, vol, 22, 60);

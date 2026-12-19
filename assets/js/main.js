@@ -7,6 +7,8 @@ import { forgetRun } from './modules/Persistence.js';
 import { setupNarrator } from './modules/Narrator.js';
 import { setupGifts } from './modules/Gift.js';
 import { setupCurtain } from './modules/Curtain.js';
+import { setupGamepad } from './modules/Gamepad.js';
+import { setupSecretSense } from './modules/SecretSense.js';
 
 window.addEventListener('load', () => {
     console.log("Main.js loaded - Initializing Game...");
@@ -25,6 +27,8 @@ window.addEventListener('load', () => {
         cancelNewGame: () => cancelNewGame(),
         goPause: () => gameMenu()
     });
+    setupGamepad(); // joypads hold the same keys down (Gamepad.js)
+    setupSecretSense();
 
     // Ensure window forms keyboard focus
     window.focus();

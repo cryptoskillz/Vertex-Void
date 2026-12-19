@@ -10,6 +10,8 @@
 //   magnet       - shards fly to you from further away
 //   unconfused   - "Can't Be Confused": backwards rooms don't reverse your controls
 //   torch        - a dark room is lit by a torch: without one you can barely see past your own nose
+//   secretSense  - "Secret Sense": a sonar ping (and two knocks on a joypad) as you walk into a room with a
+//                  secret (bombable) wall that is still hidden (SecretSense.js)
 import { Globals } from './Globals.js';
 import { getUpgrades } from './Storage.js';
 
@@ -17,6 +19,9 @@ export const SHARD_BOOST_PER_LEVEL = 0.25;
 export const DISCOUNT_PER_LEVEL = 0.1;
 export const LUCK_PER_LEVEL = 0.25;
 export const MAGNET_RANGE_PER_LEVEL = 80; // px, on top of the normal pickup range
+
+// --- Secret Sense: does this room still hide a secret wall? ---
+export const hidesSecret = room => Object.values(room?.doors || {}).some(d => d && d.active && d.hidden);
 
 export const perkLevel = attr => getUpgrades().filter(u => u.type === 'perk' && u.attr === attr).length;
 

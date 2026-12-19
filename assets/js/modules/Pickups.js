@@ -6,7 +6,7 @@ import { boostShards, luckyChance, magnetRange } from './Perks.js';
 import { turnOnMusic, turnOnSound } from './Unlocks.js';
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
-import { log, spawnFloatingText } from './Utils.js';
+import { log, spawnFloatingText, keyText } from './Utils.js';
 import { SFX } from './Audio.js';
 import { JSON_PATHS, INVENTORY_DEFAULTS } from './Constants.js';
 import { gunId, bombId, itemId, saveLoadout, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks } from './Persistence.js';
@@ -1396,7 +1396,7 @@ export function drawItems() {
         if (dist < 80 && (!item.data || (item.data.type !== 'shard' && item.data.type !== 'visual_shard'))) {
             Globals.ctx.fillStyle = "#f1c40f"; // Gold
             Globals.ctx.font = "bold 12px monospace";
-            Globals.ctx.fillText("SPACE", 0, 30);
+            Globals.ctx.fillText(keyText("SPACE"), 0, 30);
         }
 
         Globals.ctx.restore();

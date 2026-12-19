@@ -5,7 +5,7 @@ import { STATES, CONFIG } from './Constants.js';
 import { drawPortal, drawInactivePortal, drawSwitch } from './Game.js';
 import { introMusic } from './Audio.js';
 // Utils might be needed if logging
-import { log } from './Utils.js';
+import { log, padButton } from './Utils.js';
 import { isStartRoom } from './Level.js';
 import { mazeMap } from './Maze.js';
 import { gunId, bombId, forgetRun, Save, KEYS, getUnlockedIds, wipeSession } from './Persistence.js';
@@ -172,6 +172,10 @@ export function updateWelcomeScreen() {
     if (permanenceUnlocked()) {
         const on = permanenceOn();
         instructions += `<div id="permanence-toggle">Press <span class="key-badge">5</span> for Permanence Mode: <b style="color: ${on ? '#e74c3c' : '#888'}">${on ? 'ON' : 'OFF'}</b></div>`;
+    }
+
+    if (Globals.padConnected) {
+        instructions += `<div style="margin-top: 10px;">Pad: <span class="key-badge">${padButton('A')}</span> start, <span class="key-badge">&lt; &gt;</span> character${hasSave ? ', <span class="key-badge">SELECT</span> delete save' : ''}</div>`;
     }
 
     if (Globals.gameData.showSeed) {

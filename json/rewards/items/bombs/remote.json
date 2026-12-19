@@ -33,6 +33,7 @@
         "key": "space"
     },
     "explosion": {
+        "enemyDamage": 10,
         "radius": 100,
         "explosionDuration": 1000,
         "explosionColour": "#FF0000",

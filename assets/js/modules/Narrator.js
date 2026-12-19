@@ -6,7 +6,8 @@
 //   "onKill": [{ "you": "They talk a lot." }, { "keeper": "..." }]  (a plain string in the list is yours)
 // A Keeper line with THWACK! or KWATZ! in it (his slap and his shout, before advice) lands hard: the screen jumps and it cracks.
 // Lines for moments in any level are in json/narration/events.json: lists of { "keeper": line } and
-// { "you": line }. "death" is a plain list that takes turns.
+// { "you": line }. "death" is a plain list that takes turns. "bonus:<kind>" lists are choices: the Keeper
+// says one of them as he hands over a special reward (speedy, perfect, no damage, shooter, key, ghost).
 // The Keeper types in the middle of the screen, above everything. You talk under your own shape.
 import { Globals } from './Globals.js';
 import { on, EVENTS } from './Events.js';
@@ -22,6 +23,8 @@ let timer = null;
 let quietRooms = 0;       // new rooms in a row without a kill
 let deaths = 0;
 let askedGhostTime = false; // "how long has it been?", once a run, while you can't see the ghost timer
+let lastBonusLine = 0;
+const BONUS_LINE_GAP = 20000; // ms between his bonus lines, so a good run isn't all talk
 const said = new Set();   // things said since the page loaded (or the game was last finished)
 
 const saidEver = () => Save.json(KEYS.NARRATOR_SAID, []);
@@ -164,7 +167,21 @@ export async function setupNarrator() {
         if (/ghostt*rap/i.test(item?.location || '')) sayOnce('ghostTrap');
     });
     on(EVENTS.MAP_GIVEN, () => say(lines.mazeMap));
-    on(EVENTS.GIFT, ({ kind }) => say(lines[`gift:${kind}`]));
+    // Special rewards are his to give: one line, picked at random, now and then (not over another line)
+    on(EVENTS.BONUS, ({ kind }) => {
+        const pick = lines[`bonus:${kind}`], now = Date.now();
+        if (!pick?.length || current || now - lastBonusLine < BONUS_LINE_GAP) return;
+        lastBonusLine = now;
+        say([pick[Math.floor(Math.random() * pick.length)]]);
+    });
+    // Stuck, and his gifts: something different each time in a level (lists of exchanges, taken in turn).
+    // The last gift's line comes at once, with the bomb, not after whatever he was still saying.
+    const nth = (list, n = 0) => Array.isArray(list?.[0]) ? list[n % list.length] : list;
+    on(EVENTS.STUCK, ({ kind, n }) => say(nth(lines[`stuck:${kind}`], n)));
+    on(EVENTS.GIFT, ({ kind, n, last }) => {
+        if (last && lines['gift:last']) { hush(); say(nth(lines['gift:last'], n)); return; }
+        say(nth(lines[`gift:${kind}`], n));
+    });
     on(EVENTS.GHOST_NEAR, () => sayOnce('lingering'));
     on(EVENTS.GHOST_APPEARED, () => {
         sayOnceEver('firstGhost');

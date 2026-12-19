@@ -1,7 +1,7 @@
 import { boxSides } from './Glasses.js';
 import { Globals } from './Globals.js';
 import { Save, KEYS } from './Persistence.js';
-import { log, spawnFloatingText } from './Utils.js';
+import { log, spawnFloatingText, keyText } from './Utils.js';
 import { SFX } from './Audio.js';
 import { shardPrice } from './Perks.js';
 import { JSON_PATHS, STATES, TILE_SIZE, BOUNDARY } from './Constants.js';
@@ -723,7 +723,7 @@ export function drawChests() {
             if (dist < 120) {
                 ctx.font = "10px 'Press Start 2P', monospace";
                 ctx.fillStyle = "#f1c40f";
-                ctx.fillText("SPACE", x + w / 2, y - 22);
+                ctx.fillText(keyText("SPACE"), x + w / 2, y - 22);
             }
         }
 
