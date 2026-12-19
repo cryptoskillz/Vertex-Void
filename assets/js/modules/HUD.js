@@ -5,6 +5,7 @@
 // streaks in one row above it. The debug tools are kept apart, on their own toggle.
 import { viewRect } from './Viewport.js';
 import { Globals } from './Globals.js';
+import { on, EVENTS } from './Events.js';
 import { Save, KEYS, getUnlockedIds, getUpgrades } from './Persistence.js';
 
 // ---------- icons ----------
@@ -214,7 +215,7 @@ export function renderModsCard() {
     if (!card) return;
     const show = !!(Globals.gameData?.showModPanel || getUnlockedIds().includes('modpanel'));
     setPiece(card, show);
-    if (!show) return;
+    if (!show) { renderLiveStats(); return; } // (still note where the run started, for the stats' changes)
     if (!modNames) { loadModNames(); return; }
     // Gun: each modifier picked up (they come with you to the next gun), counted
     const gun = new Map();
@@ -238,6 +239,38 @@ export function renderModsCard() {
     const g = document.getElementById('mods-gun'), y = document.getElementById('mods-player');
     if (g && g.innerHTML !== gunHtml) g.innerHTML = gunHtml;
     if (y && y.innerHTML !== youHtml) y.innerHTML = youHtml;
+    const st = document.getElementById('mods-stats'), statsHtml = renderLiveStats();
+    if (st && st.innerHTML !== statsHtml) st.innerHTML = statsHtml;
+}
+
+// Stats: where you are now, and how far that is from where the run started (upgrades, modifiers, and the
+// room you are in, such as a large room growing you). `better` says which way is good: a lower fire delay
+// is faster shooting, so it is shown as shots a second.
+const LIVE_STATS = [
+    ['SPEED',     () => Globals.player?.speed,                        v => v.toFixed(1)],
+    ['SIZE',      () => Globals.player?.size,                         v => Math.round(v)],
+    ['HEALTH',    () => Globals.player?.maxHp,                        v => Math.round(v)],
+    ['DAMAGE',    () => Globals.gun?.Bullet?.damage ?? 1,             v => +v.toFixed(1)],
+    ['FIRE RATE', () => 1 / (Globals.gun?.Bullet?.fireRate ?? 0.3),   v => `${v.toFixed(1)}/s`],
+    ['RANGE',     () => Globals.gun?.Bullet?.range ?? 60,             v => Math.round(v)],
+    ['SHOT SPEED',() => Globals.gun?.Bullet?.speed ?? 7,              v => v.toFixed(1)],
+    ['SHOT SIZE', () => (Globals.gun?.Bullet?.size ?? 5) * (Globals.player?.normalSize ? Globals.player.size / Globals.player.normalSize : 1), v => +v.toFixed(1)],
+];
+let statBase = null;
+on(EVENTS.NEW_RUN, () => { statBase = null; });
+function renderLiveStats() {
+    const now = LIVE_STATS.map(([, get]) => Number(get()));
+    if (!statBase) {
+        if (!Globals.player || Globals.gameState !== 1) return '';
+        statBase = now.map((v, i) => i === 1 && Globals.player.normalSize ? Globals.player.normalSize : i === 7 ? (Globals.gun?.Bullet?.size ?? 5) : v);
+    }
+    return LIVE_STATS.map(([name, , show], i) => {
+        const v = now[i], b = statBase[i];
+        if (!Number.isFinite(v)) return '';
+        const pct = b ? Math.round((v / b - 1) * 100) : 0;
+        const delta = pct ? `<i class="${pct > 0 ? 'up' : 'down'}">${pct > 0 ? '+' : ''}${pct}%</i>` : '<i></i>';
+        return `<span>${name}</span><b>${show(v)}</b>${delta}`;
+    }).join('');
 }
 
 // ---------- placing the HUD next to the room ----------

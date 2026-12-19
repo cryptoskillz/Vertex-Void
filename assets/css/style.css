@@ -315,6 +315,12 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     border: 1px solid var(--accent, var(--hud-edge)); color: var(--hud-text); background: rgba(255, 255, 255, 0.04);
 }
 .hud-mods span b { color: var(--accent, #5dade2); margin-left: 4px; }
+.hud-stats { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 6px; font: 700 10px var(--hud-font); letter-spacing: 0.5px; }
+.hud-stats span { color: var(--hud-muted); }
+.hud-stats b { color: var(--hud-text); text-align: right; }
+.hud-stats i { font-style: normal; text-align: right; min-width: 34px; }
+.hud-stats i.up { color: #2ecc71; }
+.hud-stats i.down { color: #e74c3c; }
 .hud-mods .hud-mods-none { border-color: transparent; color: var(--hud-muted); padding-left: 0; }
 
 /* ---------- Debug tools: a different look on purpose, never mixed with the HUD ---------- */

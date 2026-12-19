@@ -553,5 +553,8 @@ test('the modifiers panel is an unlock: under the minimap it lists your gun modi
     await expect(page.locator('#mods-gun')).toContainText('WALL BOUNCE', { timeout: 5000 });
     await expect(page.locator('#mods-gun')).toContainText('x2');
     await expect(page.locator('#mods-player')).toContainText(/MAGNET.*x2/i);
+    // And your stats as they are now, with how far each has moved since the run started
+    await expect(page.locator('#mods-stats')).toContainText(/SPEED.*SIZE.*HEALTH.*DAMAGE.*FIRE RATE.*RANGE.*SHOT SPEED.*SHOT SIZE/s);
+    await expect(page.locator('#mods-stats')).toContainText(/DAMAGE\s*\S+\s*\+\d+%/);
     expect(errors).toEqual([]);
 });
