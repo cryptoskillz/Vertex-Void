@@ -1,10 +1,12 @@
 // Gift.js - The Keeper helps when you are stuck: a key when only a key door leads on, a bomb when only a
 // hidden door does. He laughs at you first, and leaves it a few seconds later, if you're still stuck.
 // He looks every few seconds as well as on coming into a room, so using your last bomb on the wrong wall
-// gets noticed too. Trying key doors again and again without a key also earns one key, once per level.
+// gets noticed too. So does a fight you can't finish: an enemy walled in by crates, and no bomb.
+// Trying key doors again and again without a key also earns one key, once per level.
 import { Globals } from './Globals.js';
 import { emit, on, EVENTS } from './Events.js';
 import { JSON_PATHS, STATES } from './Constants.js';
+import { canReach, reachMap } from './Obstacles.js';
 
 const SIDES = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] };
 const TRIES = 3;          // separate goes at a key door
@@ -73,12 +75,12 @@ const LOOK_EVERY_MS = 3000;
 let pending = null;         // the gift he has laughed about and will leave: { kind }
 
 // Stuck (kind) or not (null): laugh, then leave it if you still need it
-function consider(kind) {
+function consider(kind, recheck = stuckWithout) {
     if (!kind || pending) return;
     pending = { kind };
     emit(EVENTS.STUCK, { kind });
     setTimeout(async () => {
-        const still = pending?.kind === kind && Globals.gameState === STATES.PLAY && stuckWithout() === kind;
+        const still = pending?.kind === kind && Globals.gameState === STATES.PLAY && recheck() === kind;
         if (still) await offer(kind);
         pending = null;
     }, MOCK_FIRST_MS);
@@ -100,7 +102,19 @@ async function offer(kind) {
 
 // Only once the fighting is over (and after the room has finished setting itself up)
 const beaten = () => Globals.roomData?.cleared || Globals.levelMap?.[`${Globals.player.roomX},${Globals.player.roomY}`]?.cleared;
-const look = () => { if (Globals.gameState === STATES.PLAY && beaten()) consider(stuckWithout()); };
+// Shut in with something you can't get at (walled in by crates) and no bomb: 'bomb', or null
+export function walledIn() {
+    if (beaten() || Globals.player?.inventory?.bombs > 0) return null;
+    const live = (Globals.enemies || []).filter(e => !e.isDead && !e.indestructible && e.type !== 'ghost' && !e.isStatDisplay && !e.partOf);
+    if (!live.length) return null;
+    const map = reachMap();
+    return live.some(e => !canReach(e.x, e.y, e.size || 15, map)) ? 'bomb' : null;
+}
+const look = () => {
+    if (Globals.gameState !== STATES.PLAY) return;
+    if (beaten()) consider(stuckWithout());
+    else consider(walledIn(), walledIn);
+};
 const check = () => setTimeout(look, 600);
 
 export function setupGifts() {

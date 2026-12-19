@@ -958,3 +958,33 @@ test('the upgrade room has its own lines, not the shop\'s', async ({ page }) => 
     expect([...seen].join(' ')).not.toContain('civil');
     expect(errors).toEqual([]);
 });
+
+test('an enemy boxed in by crates is moved out where you can reach it; if one is walled in anyway, the Keeper leaves a bomb', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await tools(page);
+    await page.evaluate(async () => (await import('/assets/js/modules/Narrator.js')).hush());
+    const r = await page.evaluate(async () => {
+        const { Globals } = T;
+        const En = await import('/assets/js/modules/Enemies.js');
+        const O = await import('/assets/js/modules/Obstacles.js');
+        const box = (cx, cy) => [
+            { type: 'crate', x: cx - 80, y: cy - 80, w: 160, h: 30 }, { type: 'crate', x: cx - 80, y: cy + 50, w: 160, h: 30 },
+            { type: 'crate', x: cx - 80, y: cy - 50, w: 30, h: 100 }, { type: 'crate', x: cx + 50, y: cy - 50, w: 30, h: 100 },
+        ];
+        Globals.roomData.obstacles = box(300, 300);
+        Object.assign(Globals.player, { x: 900, y: 500 });
+        const pad = { type: 'gauntlet', x: 300, y: 300, size: 38, hp: 6 };
+        En.finishSpawn([pad]);
+        const movedOut = Math.hypot(pad.x - 300, pad.y - 300) > 60 && O.canReach(pad.x, pad.y, pad.size);
+        // Now wall it in after it has spawned (nothing moves it), with no bombs: stuck
+        Globals.groundItems = []; Globals.player.inventory.bombs = 0;
+        Globals.roomData.cleared = false;
+        Globals.levelMap[`${Globals.player.roomX},${Globals.player.roomY}`].cleared = false;
+        Object.assign(pad, { x: 300, y: 300 });
+        Globals.enemies = [pad];
+        return { movedOut, walled: !O.canReach(300, 300, pad.size) };
+    });
+    expect(r).toEqual({ movedOut: true, walled: true });
+    await expect.poll(() => page.evaluate(() => T.Globals.groundItems.filter(i => /bomb/.test(i.data.location || '')).length), { timeout: 15000 }).toBe(1);
+});

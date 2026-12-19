@@ -145,6 +145,70 @@ export function relocateOutOfObstacles(list, kind = 'enemy') {
     });
 }
 
+// --- Out of reach: something walled in by crates (or walls) can't be shot or reached without a bomb ---
+// The floor you can get to from the doors (and from where you stand) without breaking anything, as a grid.
+// Walls and crates block it; pits and spikes don't (your shots fly over them).
+const CELL = 20, BODY = 12; // cell size, and how wide a gap you (or a shot) need
+export function reachMap() {
+    const w = Globals.canvas?.width || 800, h = Globals.canvas?.height || 600;
+    const cols = Math.ceil(w / CELL), rows = Math.ceil(h / CELL), reach = new Uint8Array(cols * rows);
+    const solid = getObstacles().filter(o => !isFloor(o));
+    const open = (c, r) => {
+        const x = c * CELL + CELL / 2, y = r * CELL + CELL / 2;
+        return x > BOUNDARY && y > BOUNDARY && x < w - BOUNDARY && y < h - BOUNDARY && !solid.some(o => circleHits(o, x, y, BODY));
+    };
+    const queue = [];
+    const seed = (x, y) => {
+        const c = Math.floor(x / CELL), r = Math.floor(y / CELL);
+        for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+            const cc = Math.min(cols - 1, Math.max(0, c + dc)), rr = Math.min(rows - 1, Math.max(0, r + dr)), i = rr * cols + cc;
+            if (!reach[i] && open(cc, rr)) { reach[i] = 1; queue.push(i); }
+        }
+    };
+    const m = BOUNDARY + CELL * 1.5;
+    [[w / 2, m], [w / 2, h - m], [m, h / 2], [w - m, h / 2]].forEach(([x, y]) => seed(x, y)); // the doors
+    if (Globals.player) seed(Globals.player.x, Globals.player.y);
+    while (queue.length) {
+        const i = queue.pop(), c = i % cols, r = (i - c) / cols;
+        for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const cc = c + dc, rr = r + dr, j = rr * cols + cc;
+            if (cc < 0 || rr < 0 || cc >= cols || rr >= rows || reach[j] || !open(cc, rr)) continue;
+            reach[j] = 1; queue.push(j);
+        }
+    }
+    return { cols, rows, reach };
+}
+
+// Can you get at something at (x, y), size r? (Some of the floor it covers, or right next to it, is reachable.)
+export function canReach(x, y, r = 15, map = reachMap()) {
+    const { cols, rows, reach } = map, span = Math.ceil((r + CELL) / CELL);
+    const c0 = Math.floor(x / CELL), r0 = Math.floor(y / CELL);
+    for (let dr = -span; dr <= span; dr++) for (let dc = -span; dc <= span; dc++) {
+        const c = c0 + dc, rr = r0 + dr;
+        if (c >= 0 && rr >= 0 && c < cols && rr < rows && reach[rr * cols + c]) return true;
+    }
+    return false;
+}
+
+// Move anything walled in out to the nearest floor you can reach (a gauntlet boxed in by crates, with
+// no bomb to hand, could never be beaten and the doors would stay shut)
+export function moveIntoReach(list) {
+    if (!getObstacles().some(o => !isFloor(o))) return;
+    const map = reachMap(), { cols, reach } = map;
+    (list || []).forEach(e => {
+        if (!e || e.isDead || e.type === 'ghost' || e.type === 'ghost_trophy' || e.isStatDisplay || e.partOf) return;
+        const r = e.size || 15;
+        if (canReach(e.x, e.y, r, map)) return;
+        let best = null, bestD = Infinity;
+        for (let i = 0; i < reach.length; i++) {
+            if (!reach[i]) continue;
+            const x = (i % cols) * CELL + CELL / 2, y = Math.floor(i / cols) * CELL + CELL / 2, d = (x - e.x) ** 2 + (y - e.y) ** 2;
+            if (d < bestD && !isBlocked(x, y, r, 'enemy', isBoxy(e))) { best = { x, y }; bestD = d; }
+        }
+        if (best) { e.x = best.x; e.y = best.y; }
+    });
+}
+
 // A bomb blast breaks crates in its radius
 export function blastObstacles(x, y, radius) {
     let broke = 0;
