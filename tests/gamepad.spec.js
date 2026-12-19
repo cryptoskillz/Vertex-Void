@@ -200,3 +200,24 @@ test('Secret Sense: the pad knocks twice in a room hiding a secret wall, only wi
     const room = await page.evaluate(async () => (await (await fetch('/json/rooms/special/upgrade/room.json')).json()).switches);
     expect(Object.values(room).some(s => s.name === 'Secret Sense' && s.modify.attr === 'secretSense')).toBe(true);
 });
+
+test('pad: the ghost coming flutters once, not every frame of her last 5 seconds', async ({ page }) => {
+    await fakePad(page);
+    await page.addInitScript(() => {
+        window.__rumbles = [];
+        window.__pad.vibrationActuator = { playEffect: (type, p) => { window.__rumbles.push(p); return Promise.resolve('complete'); } };
+    });
+    await openGame(page);
+    await ready(page);
+    await stick(page, [0.9, 0, 0, 0]);
+    await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.usingPad)).toBe(true);
+    await stick(page, [0, 0, 0, 0]);
+    await page.waitForTimeout(1000);
+    const n = await page.evaluate(async () => {
+        const { emit, EVENTS } = await import('/assets/js/modules/Events.js');
+        window.__rumbles = [];
+        for (let i = 0; i < 20; i++) { emit(EVENTS.GHOST_NEAR); await new Promise(r => setTimeout(r, 50)); }
+        return window.__rumbles.length;
+    });
+    expect(n).toBe(1);
+});

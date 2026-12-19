@@ -160,7 +160,7 @@ function otherKeys(pad) {
 // --- Rumble ---
 // Both motors, 0..1: strong is the big slow one (thumps), weak the small fast one (buzz). A weaker rumble
 // doesn't cut a stronger one short. Only while you're playing with a pad.
-let rumbleUntil = 0, rumbleStrength = 0, secretKnock = null;
+let rumbleUntil = 0, rumbleStrength = 0, secretKnock = null, ghostFlutter = false;
 export function rumble(strong, weak, ms) {
     if (!Globals.usingPad || activePad === null) return;
     const now = performance.now(), strength = Math.max(strong, weak);
@@ -174,12 +174,18 @@ export function rumble(strong, weak, ms) {
 
 // Anything that shakes the screen rumbles as hard and as long: bombs, boss stomps and charges, enemies that
 // shake the room, the Transformer, THWACK. And a gun with recoil (the shotgun, the ghost gun) kicks with every shot.
-let lastShake = 0, lastShot = 0;
+// A shake that is kept going (set again every frame, like a charging boss) rumbles once, not all along:
+// only a new shake (the last one over) or a harder one rumbles.
+let lastShake = 0, lastShakePower = 0, lastShot = 0;
 function watchShakes() {
     const shake = Globals.screenShake, now = Date.now();
     if (shake && shake.endAt > lastShake && shake.endAt > now && shake.power > 0) {
-        const p = Math.min(1, shake.power / 20);
-        rumble(p, Math.min(1, p * 0.8 + 0.2), Math.min(700, shake.endAt - now));
+        const fresh = lastShake < now || shake.power > lastShakePower;
+        if (fresh) {
+            const p = Math.min(1, shake.power / 20);
+            rumble(p, Math.min(1, p * 0.8 + 0.2), Math.min(700, shake.endAt - now));
+        }
+        lastShakePower = fresh ? shake.power : Math.max(lastShakePower, shake.power);
     }
     lastShake = Math.max(lastShake, shake?.endAt || 0);
 
@@ -288,7 +294,10 @@ export function setupGamepad() {
     // Moments that rumble (see also watchShakes: everything that shakes the screen)
     on(EVENTS.PLAYER_HURT, () => rumble(0.7, 0.5, 180));
     on(EVENTS.PLAYER_DIED, () => rumble(1, 1, 700));
-    on(EVENTS.GHOST_NEAR, () => rumble(0, 0.25, 120));           // a faint flutter: she's coming
+    // A faint flutter: she's coming. GHOST_NEAR comes every frame of her last 5 seconds, so once a room
+    // (it was a 5 second buzz, while you picked up the drops of a room you'd cleared)
+    on(EVENTS.GHOST_NEAR, () => { if (!ghostFlutter) { ghostFlutter = true; rumble(0, 0.25, 120); } });
+    on(EVENTS.ROOM_ENTERED, () => { ghostFlutter = false; });
     on(EVENTS.GHOST_APPEARED, () => rumble(0.6, 0.9, 900));      // a long shudder
     on(EVENTS.BOSS_KILLED, () => rumble(1, 0.8, 600));
     on(EVENTS.LEVEL_COMPLETE, () => rumble(0.3, 0.6, 300));
