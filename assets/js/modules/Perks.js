@@ -10,8 +10,8 @@
 //   magnet       - shards fly to you from further away
 //   unconfused   - "Can't Be Confused": backwards rooms don't reverse your controls
 //   torch        - a dark room is lit by a torch: without one you can barely see past your own nose
-//   secretSense  - "Secret Sense": the joypad gives two soft thumps as you walk into a room with a secret
-//                  (bombable) wall that is still hidden (Gamepad.js)
+//   secretSense  - "Secret Sense": a sonar ping (and two knocks on a joypad) as you walk into a room with a
+//                  secret (bombable) wall that is still hidden (SecretSense.js)
 import { Globals } from './Globals.js';
 import { getUpgrades } from './Storage.js';
 

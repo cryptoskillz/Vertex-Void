@@ -34,7 +34,7 @@ Any pad the browser knows (Xbox, PlayStation, Switch Pro and most others) works.
 | **Title screen** | `A` / `START` start, left / right pick a character, `SELECT` delete save, `Y` Permanence, `LB` music, `RB` sound |
 | **Menus** (pause, game over, bank, portal) | d-pad or left stick to move, `A` to press, `B` to go back (Continue, Cancel, Close). In the bank, up / down change the amount |
 
-The pad rumbles when you're hit, at anything that shakes the screen (bombs going off, boss stomps and charges), with each shot of a gun with recoil (the shotgun kicks), when the ghost is coming and when she appears, and when a boss or you die. The **Secret Sense** upgrade (upgrade room, 2500 red shards) makes the pad knock twice when you walk into a room that hides a secret wall you can bomb. The debug tools are keyboard only. Browsers don't count a pad button as a click, so if the music is still blocked it waits for a key or a click.
+The pad rumbles when you're hit, at anything that shakes the screen (bombs going off, boss stomps and charges), with each shot of a gun with recoil (the shotgun kicks), when the ghost is coming and when she appears, and when a boss or you die. The **Secret Sense** upgrade (upgrade room, 2500 red shards) plays a sonar ping (and the pad knocks twice) when you walk into a room that hides a secret wall you can bomb. The debug tools are keyboard only. Browsers don't count a pad button as a click, so if the music is still blocked it waits for a key or a click.
 
 ### Game Mechanics
 

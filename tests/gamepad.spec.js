@@ -167,7 +167,7 @@ test('pad rumbles at a screen shake (a bomb), a recoil shot, getting hit and the
     await expect.poll(strongest).toBe(0.7);
 });
 
-test('Secret Sense: the pad knocks twice in a room hiding a secret wall, only with the upgrade', async ({ page }) => {
+test('Secret Sense: a sonar ping, and the pad knocks twice, in a room hiding a secret wall, only with the upgrade', async ({ page }) => {
     await fakePad(page);
     await page.addInitScript(() => {
         window.__rumbles = [];
@@ -188,14 +188,17 @@ test('Secret Sense: the pad knocks twice in a room hiding a secret wall, only wi
         P.saveUpgrades(perk ? [{ type: 'perk', attr: 'secretSense', value: 1 }] : []);
         Object.values(Globals.roomData.doors).forEach(d => { d.hidden = false; });
         if (secret) Object.assign(Globals.roomData.doors.left, { active: 1, hidden: true });
+        const { SFX } = await import('/assets/js/modules/Audio.js');
+        let pings = 0; const sonar = SFX.sonar; SFX.sonar = () => { pings++; sonar(); };
         window.__rumbles = [];
         emit(EVENTS.ROOM_ENTERED, { x: 0, y: 0, room: Globals.roomData, firstVisit: true });
         await new Promise(r => setTimeout(r, 1000));
-        return window.__rumbles.length;
+        SFX.sonar = sonar;
+        return [pings, window.__rumbles.length];
     }, [secret, perk]);
-    expect(await enter(true, true)).toBe(2);   // knock knock
-    expect(await enter(false, true)).toBe(0);  // nothing hidden here
-    expect(await enter(true, false)).toBe(0);  // without the upgrade
+    expect(await enter(true, true)).toEqual([1, 2]);   // ping, knock knock
+    expect(await enter(false, true)).toEqual([0, 0]);  // nothing hidden here
+    expect(await enter(true, false)).toEqual([0, 0]);  // without the upgrade
     // and it's on sale in the upgrade room
     const room = await page.evaluate(async () => (await (await fetch('/json/rooms/special/upgrade/room.json')).json()).switches);
     expect(Object.values(room).some(s => s.name === 'Secret Sense' && s.modify.attr === 'secretSense')).toBe(true);
