@@ -1,4 +1,4 @@
-import { applyDebugVisibility, doorOutlinesOn, toggleDoorOutlines } from './HUD.js';
+import { applyDebugVisibility, doorOutlinesOn, toggleDoorOutlines, debugAllowed, debugVisible, toggleDebug } from './HUD.js';
 import { Globals } from './Globals.js';
 import { JSON_PATHS, DEBUG_FLAGS } from './Constants.js';
 import { SFX, introMusic, fadeIn, fadeOut } from './Audio.js'; // Assuming SFX is exported
@@ -6,224 +6,118 @@ import { log } from './Utils.js';
 import { updateUI } from './UI.js';
 import { saveLoadout, Save, KEYS, wipeEverything } from './Persistence.js';
 
+// The pages of the debug menu, each with its Ctrl+number shortcut (DEBUG_KEYS below has the rest)
+export const DEBUG_PAGES = [
+    { value: 'main', label: 'Tools' },
+    { value: 'player', label: 'Player' },
+    { value: 'room', label: 'Room' },
+    { value: 'spawn', label: 'Items' },
+    { value: 'spawnEnemy', label: 'Enemies' },
+    { value: 'spawnRoom', label: 'Go to Room' },
+    { value: 'level', label: 'Go to Level' },
+    { value: 'twist', label: 'Room Twist' },
+];
+const PAGE_KEY = 'vv_debug_page';
+let page = null;
+export const debugPage = () => (page ??= DEBUG_PAGES.some(p => p.value === Save.str(PAGE_KEY)) ? Save.str(PAGE_KEY) : 'main');
+
+export function showDebugPage(value, { focus = false } = {}) {
+    page = value;
+    Save.set(PAGE_KEY, value);
+    document.querySelectorAll('#debug-tabs button').forEach(b => b.classList.toggle('on', b.dataset.page === value));
+    renderDebugForm();
+    // From the keyboard: straight into the search box, if the page has one (Esc gives the keys back to the game)
+    if (focus) document.getElementById('debug-search')?.focus();
+}
+
 export function updateDebugEditor() {
-    // const selector = Globals.elements.debugSelect;
-    const selector = document.getElementById('debug-select');
-    if (!selector) return;
-
-    // Only populate if empty
-    if (selector.options.length === 0) {
-        const options = [
-            { value: 'main', label: "Main Menu" },
-            { value: 'player', label: "Player Data" },
-            { value: 'room', label: "Room Data" },
-            { value: 'spawn', label: "Spawn Item" },
-            { value: 'spawnEnemy', label: "Spawn Enemy" },
-            { value: 'spawnRoom', label: "Go to Room" },
-            { value: 'level', label: "Go to Level" }
-        ];
-
-        options.forEach(opt => {
-            const el = document.createElement('option');
-            el.value = opt.value;
-            el.innerText = opt.label;
-            selector.appendChild(el);
-        });
-
-        selector.onchange = () => {
-            renderDebugForm();
-        };
-
-        // Initial Render
-        renderDebugForm();
-    }
+    const tabs = document.getElementById('debug-tabs');
+    if (!tabs || tabs.children.length) return;
+    DEBUG_PAGES.forEach((p, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.page = p.value;
+        b.innerHTML = `${p.label}<kbd>${MOD}${i + 1}</kbd>`;
+        b.title = `${p.label} (Ctrl+${i + 1})`;
+        b.onclick = () => { b.blur(); showDebugPage(p.value); Globals.canvas?.focus(); };
+        tabs.appendChild(b);
+    });
+    showDebugPage(debugPage());
 }
 
 export function renderDebugForm() {
     // const debugForm = Globals.elements.debugForm;
     const debugForm = document.getElementById('debug-form');
     // const debugSelect = Globals.elements.debugSelect;
-    const debugSelect = document.getElementById('debug-select');
-
-    if (!debugForm || !debugSelect) return;
+    if (!debugForm) return;
     debugForm.innerHTML = '';
 
+    const type = debugPage();
 
-    const type = debugSelect.value;
-
+    // (the look is in style.css: #debug-form input, select, button)
     function createInputStyle(el) {
-        el.style.width = "100%";
-        el.style.marginBottom = "10px";
-        el.style.background = "#333";
-        el.style.color = "#fff";
-        el.style.border = "1px solid #555";
-        el.style.padding = "5px";
+        el.classList.add('debug-input');
     }
 
-    // MAIN MENU
+    // MAIN PAGE (Tools): switches, then things to do. Each shows its key, and DEBUG_KEYS does the same.
     if (type === 'main') {
-        const createBtn = (label, color, onClick) => {
+        const section = (title) => {
+            const h = document.createElement('div');
+            h.className = 'debug-section';
+            h.innerText = title;
+            debugForm.appendChild(h);
+        };
+        const row = (label, keyHint, onClick, state) => {
             const btn = document.createElement('button');
-            btn.innerText = label;
-            createInputStyle(btn);
-            if (color) btn.style.background = color;
-            btn.style.cursor = "pointer";
-            btn.onclick = () => { btn.blur(); onClick(); };
+            btn.type = 'button';
+            btn.className = 'debug-row' + (state === undefined ? '' : state ? ' is-on' : ' is-off');
+            // (the words read "GOD MODE (ON)": the pill is the (ON) part)
+            btn.innerHTML = `<span class="debug-row-label">${label}${state === undefined ? '' : ` <b>(${state ? 'ON' : 'OFF'})</b>`}</span>${keyHint ? `<kbd>${keyHint}</kbd>` : ''}`;
+            btn.onclick = () => { btn.blur(); onClick(); Globals.canvas?.focus(); };
             debugForm.appendChild(btn);
         };
+        const key = id => DEBUG_KEYS.find(k => k.id === id)?.hint || '';
 
+        section('Switches');
+        row('GOD MODE', key('god'), () => runDebugAction('god'), !!DEBUG_FLAGS.GODMODE);
+        row('MUSIC', '7', () => runDebugAction('music'), !!Globals.gameData.music);
+        row('SOUND EFFECTS', '8', () => runDebugAction('sfx'), !!Globals.gameData.soundEffects);
+        row('ON-SCREEN LOG', key('log'), () => runDebugAction('log'), !!Globals.gameData.debug?.log);
+        row('SHOW DOOR OUTLINES', key('doors'), () => runDebugAction('doors'), doorOutlinesOn());
 
+        section('This room');
+        row('CLEAR THE ROOM', key('kill'), () => runDebugAction('kill'));
+        row('HEAL TO FULL', key('heal'), () => runDebugAction('heal'));
+        row(`EDIT THIS ROOM (${Globals.roomData?.templateId || Globals.roomData?.name || 'room'})`, key('edit'), () => runDebugAction('edit'));
 
-        const musicState = Globals.gameData.music ? 'ON' : 'OFF';
-        createBtn(`TOGGLE MUSIC (${musicState}) (7 key)`, "#3498db", () => {
-            // Toggle Config
-            Globals.gameData.music = !Globals.gameData.music;
-            // Sync Runtime Mute
-            Globals.musicMuted = !Globals.gameData.music;
-
-            Save.set(KEYS.SETTING_MUSIC, Globals.gameData.music);
-
-            if (Globals.gameData.music) {
-                log("Music Enabled");
-                fadeIn(introMusic, 5000);
-            } else {
-                log("Music Disabled");
-                fadeOut(introMusic, 2000);
-            }
-            renderDebugForm();
-        });
-
-        const sfxState = Globals.gameData.soundEffects ? 'ON' : 'OFF';
-        createBtn(`TOGGLE SFX (${sfxState}) (8 key)`, "#9b59b6", () => {
-            // Toggle Config
-            Globals.gameData.soundEffects = !Globals.gameData.soundEffects;
-            // Sync Runtime Mute
-            Globals.sfxMuted = !Globals.gameData.soundEffects;
-
-            Save.set(KEYS.SETTING_SFX, Globals.gameData.soundEffects);
-            log(Globals.gameData.soundEffects ? "SFX Enabled" : "SFX Disabled");
-            renderDebugForm();
-        });
-
-        const godModeState = DEBUG_FLAGS.GODMODE ? 'ON' : 'OFF';
-        createBtn(`GOD MODE (${godModeState})`, "#f39c12", () => {
-            const newVal = !DEBUG_FLAGS.GODMODE;
-            DEBUG_FLAGS.GODMODE = newVal;
-
-            // Sync to Game Data (used in Entities.js)
-            if (!Globals.gameData.debug) Globals.gameData.debug = {};
-            Globals.gameData.debug.godMode = newVal;
-            Globals.godMode = newVal; // kept when the next level loads its own game data
-
-            log("God Mode:", newVal);
-            renderDebugForm();
-        });
-
-        createBtn("NEW GAME (RESET & RELOAD)", "#2ecc71", () => {
-            if (confirm("Reset game data and reload?")) {
-                wipeEverything();
-                location.reload();
-            }
-        });
-
-        const logState = Globals.gameData.debug?.log ? 'ON' : 'OFF';
-        createBtn(`TOGGLE ON-SCREEN LOG (${logState})`, "#7f8c8d", () => {
-            if (!Globals.gameData.debug) Globals.gameData.debug = {};
-            Globals.gameData.debug.log = !Globals.gameData.debug.log;
-
-            // Persist (simplified)
-            let saved = Save.json(KEYS.GAME_DATA, {});
-            if (!saved.debug) saved.debug = {};
-            saved.debug.log = Globals.gameData.debug.log;
-            Save.set(KEYS.GAME_DATA, saved);
-            // Immediate DOM update
-            applyDebugVisibility();
-
-            log(`On-Screen Log: ${Globals.gameData.debug.log ? 'ENABLED' : 'DISABLED'}`);
-            renderDebugForm();
-        });
-
-        createBtn(`SHOW DOOR OUTLINES (${doorOutlinesOn() ? 'ON' : 'OFF'})`, "#8e44ad", () => {
-            toggleDoorOutlines();
-            renderDebugForm();
-        });
-
-        // Open the room you are standing in, in the room editor (a new tab, so the run carries on)
-        createBtn(`EDIT THIS ROOM (${Globals.roomData?.templateId || Globals.roomData?.name || 'room'})`, "#16a085", () => {
-            const room = Globals.roomData || {};
-            let target = room._file;
-            if (!target) {
-                // A room with no file of its own (made by the game): hand the editor a copy
-                const copy = JSON.parse(JSON.stringify(room));
-                ['_file', '_type', 'templateId'].forEach(k => delete copy[k]);
-                Save.set('vv_edit_room', JSON.stringify(copy));
-                target = 'current';
-            }
-            window.open(`editor.html?room=${encodeURIComponent(target)}`, 'vv-editor');
-        });
-
-        createBtn("LOAD MATRIX ROOM", "#c0392b", () => {
+        section('Go and get');
+        row('SPAWN LOADOUT (Shotgun/Keys/Bombs/Gold)', key('loadout'), () => runDebugAction('loadout'));
+        row('LOAD MATRIX ROOM', '', () => {
             const path = "json/rooms/secret/matrix/room.json";
             log("Debug Loading Matrix Room:", path);
             if (Globals.gameData) Globals.gameData.startRoom = null;
             if (window.DEBUG_FLAGS) window.DEBUG_FLAGS.TEST_ROOM = true;
             if (Globals.loadRoom) Globals.loadRoom(true, path, true);
         });
-
-        createBtn("SPAWN LOADOUT (Shotgun/Keys/Bombs/Gold)", "#e67e22", async () => {
-            log("Debug Spawn Button Clicked");
-            if (!Globals.player) {
-                console.error("Globals.player is undefined!");
-                return;
+        row('NEW GAME (RESET & RELOAD)', '', () => {
+            if (confirm("Reset game data and reload?")) {
+                wipeEverything();
+                location.reload();
             }
-
-            // 1. Inventory
-            if (!Globals.player.inventory) Globals.player.inventory = { keys: 0, bombs: 0, redShards: 0, greenShards: 0 };
-
-            log("Current Inventory (Before):", JSON.stringify(Globals.player.inventory));
-            Globals.player.inventory.keys = (Globals.player.inventory.keys || 0) + 5;
-            Globals.player.inventory.bombs = (Globals.player.inventory.bombs || 0) + 5;
-            Globals.player.inventory.redShards = 1000;
-            Globals.player.inventory.greenShards = 1000;
-            log("Updated Inventory (After):", Globals.player.inventory.keys, Globals.player.inventory.bombs);
-            log("Added 5 Keys & 5 Bombs");
-
-            // 2. Shotgun
-            try {
-                log("Fetching Shotgun...");
-                const res = await fetch('json/rewards/items/guns/player/shotgun.json');
-                if (res.ok) {
-                    const gunData = await res.json();
-                    if (!gunData.location) gunData.location = 'rewards/items/guns/player/shotgun.json';
-                    Globals.gun = gunData;
-                    saveLoadout();
-                    log("Shotgun Loaded:", gunData);
-                    log("Equipped Shotgun!");
-                } else {
-                    console.error("Failed to load shotgun json. Status:", res.status);
-                }
-            } catch (e) { console.error("Shotgun fetch error:", e); }
-
-            // 3. Golden Bomb
-            try {
-                log("Fetching Golden Bomb...");
-                const res = await fetch('json/rewards/items/bombs/golden.json');
-                if (res.ok) {
-                    const bombData = await res.json();
-                    if (!bombData.location) bombData.location = 'rewards/items/bombs/golden.json';
-                    Globals.bomb = bombData;
-                    saveLoadout();
-                    log("Golden Bomb Loaded:", bombData);
-                    log("Equipped Golden Bomb!");
-                } else {
-                    console.error("Failed to load golden bomb json. Status:", res.status);
-                }
-            } catch (e) { console.error("Golden Bomb fetch error:", e); }
-
-            updateUI();
-            log("UI Updated called");
         });
 
+        section('Keys');
+        const help = document.createElement('div');
+        help.className = 'debug-keys';
+        help.innerHTML = [
+            ['`', 'show or hide this menu'],
+            [`${MOD}1-8`, 'open a page'],
+            [key('find'), 'search the list'],
+            ['Esc', 'back to the game'],
+            ['↑↓ ⏎', 'pick from a list'],
+            ['^ +', 'the keys beside each tool (Ctrl, not Cmd)'],
+        ].map(([k, what]) => `<kbd>${k}</kbd><span>${what}</span>`).join('');
+        debugForm.appendChild(help);
         return;
     }
 
@@ -505,6 +399,25 @@ export function renderDebugForm() {
         return;
     }
 
+    // ROOM TWIST: put any twist (or mixed twist) on the room you are in. Its enemies come back (a few
+    // grunts if it had none), so the twist stays on until you beat them.
+    if (type === 'twist') {
+        pickerForm(debugForm, createInputStyle, {
+            title: 'Twists', button: 'TWIST THIS ROOM', empty: 'No twists found.',
+            load: async () => {
+                const { MODIFIERS } = await import('./RoomModifiers.js');
+                const item = ([name, m]) => ({ path: name, text: m.label, find: `${name} ${m.label} ${(m.does || []).join(' ')}` });
+                const all = Object.entries(MODIFIERS);
+                return [
+                    { label: 'Twists', items: all.filter(([, m]) => !m.does).map(item) },
+                    { label: 'Mixed twists', items: all.filter(([, m]) => m.does).map(item) },
+                ];
+            },
+            go: name => twistRoom(name),
+        });
+        return;
+    }
+
     // Edit Object Logic
     const target = (type === 'player') ? Globals.player : Globals.roomData;
 
@@ -678,7 +591,21 @@ function pickerForm(form, style, { title, button, empty, load, go }) {
     };
     const goNow = () => { btn.blur(); if (select.value) go(select.value); };
     search.oninput = fill;
-    search.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') goNow(); }; // (typing here doesn't move the player)
+    search.onkeydown = e => {
+        e.stopPropagation(); // (typing here doesn't move the player)
+        if (e.key === 'Enter') goNow();
+        // Up and down move through the list without leaving the search box
+        const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+        if (step && select.options.length) {
+            e.preventDefault();
+            let i = select.selectedIndex;
+            do { i = Math.max(0, Math.min(select.options.length - 1, i + step)); } while (select.options[i].disabled && i > 0 && i < select.options.length - 1);
+            select.selectedIndex = i;
+            select.options[i].scrollIntoView({ block: 'nearest' });
+        }
+    };
+    select.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') goNow(); };
+    select.onkeyup = e => e.stopPropagation();
     search.onkeyup = e => e.stopPropagation();
     select.ondblclick = goNow;
     btn.onclick = goNow;
@@ -687,3 +614,190 @@ function pickerForm(form, style, { title, button, empty, load, go }) {
     select.innerHTML = '<option disabled>Loading...</option>';
     load().then(g => { groups = g; if (!g.some(x => x.items.length)) select.innerHTML = `<option disabled>${empty}</option>`; else fill(); });
 }
+
+
+// Put a twist on the room you are in (Debug menu > Room Twist)
+export async function twistRoom(name) {
+    const M = await import('./RoomModifiers.js');
+    const E = await import('./Enemies.js');
+    const room = Globals.roomData;
+    if (!room) return;
+    log('Debug Room Twist:', name);
+    if (!(Array.isArray(room.enemies) ? room.enemies.length : Object.keys(room.enemies || {}).length)) {
+        room.enemies = [{ type: 'grunt', count: 3 }];
+        delete room.enemyCount; // (the start room says it has none)
+    }
+    room.modifier = name;
+    room.debugTwist = true; // (even a start or shop room)
+    room.cleared = false;
+    if (M.modifierDoes('wind', name)) room.windAngle = Math.floor(Math.random() * 8) * 45;
+    if (M.MODIFIERS[name]?.big && !room.scroll) {
+        M.makeScroll(room);
+        Globals.canvas.width = room.width;
+        Globals.canvas.height = room.height;
+        Globals.player.x = room.width / 2;
+        Globals.player.y = room.height / 2;
+    }
+    const here = Globals.levelMap?.[`${Globals.player.roomX},${Globals.player.roomY}`];
+    if (here) { delete here.savedEnemies; here.cleared = false; } // (or it brings back the room as you left it)
+    Globals.enemies = [];
+    Globals.roomFreezeUntil = Date.now() + 500;
+    E.spawnEnemies();
+}
+
+
+// ---------- debug actions and their keys ----------
+// Ctrl + a key, while the debug tools are allowed (the menu doesn't have to be open). Ctrl, not Cmd: on a Mac
+// that leaves every browser shortcut alone. Letters the browser can't give up (W, T, N, Q, R, L) aren't used.
+const MOD = '^';
+export const DEBUG_KEYS = [
+    { id: 'god', code: 'KeyG', label: 'god mode on/off' },
+    { id: 'kill', code: 'KeyK', label: 'clear the room' },
+    { id: 'heal', code: 'KeyH', label: 'heal to full' },
+    { id: 'loadout', code: 'KeyI', label: 'loadout: shotgun, keys, bombs, gold' },
+    { id: 'doors', code: 'KeyD', label: 'door outlines on/off' },
+    { id: 'log', code: 'KeyO', label: 'on-screen log on/off' },
+    { id: 'edit', code: 'KeyE', label: 'edit this room' },
+    { id: 'find', code: 'KeyF', label: 'search the list' },
+].map(k => ({ ...k, hint: MOD + k.code.slice(3) }));
+
+// A short note by the menu that a key did something (it works with the menu shut too)
+function toast(text) {
+    let el = document.getElementById('debug-toast');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'debug-toast';
+        document.body.appendChild(el);
+    }
+    el.innerText = text;
+    el.classList.remove('show');
+    void el.offsetWidth; // (restart the fade)
+    el.classList.add('show');
+}
+
+export async function runDebugAction(id) {
+    const debug = (Globals.gameData.debug ??= {});
+    const said = { god: null, kill: 'ROOM CLEARED', heal: 'HEALED', loadout: 'LOADOUT', doors: null, log: null, edit: 'OPENING THE EDITOR', music: null, sfx: null }[id];
+    switch (id) {
+        case 'god': {
+            const on = !DEBUG_FLAGS.GODMODE;
+            DEBUG_FLAGS.GODMODE = on;
+            debug.godMode = on;          // (used in Entities.js)
+            Globals.godMode = on;        // kept when the next level loads its own game data
+            log("God Mode:", on);
+            toast(`GOD MODE ${on ? 'ON' : 'OFF'}`);
+            break;
+        }
+        case 'music':
+            Globals.gameData.music = !Globals.gameData.music;
+            Globals.musicMuted = !Globals.gameData.music;
+            Save.set(KEYS.SETTING_MUSIC, Globals.gameData.music);
+            if (Globals.gameData.music) fadeIn(introMusic, 5000); else fadeOut(introMusic, 2000);
+            toast(`MUSIC ${Globals.gameData.music ? 'ON' : 'OFF'}`);
+            break;
+        case 'sfx':
+            Globals.gameData.soundEffects = !Globals.gameData.soundEffects;
+            Globals.sfxMuted = !Globals.gameData.soundEffects;
+            Save.set(KEYS.SETTING_SFX, Globals.gameData.soundEffects);
+            toast(`SOUND EFFECTS ${Globals.gameData.soundEffects ? 'ON' : 'OFF'}`);
+            break;
+        case 'log': {
+            debug.log = !debug.log;
+            const saved = Save.json(KEYS.GAME_DATA, {});
+            (saved.debug ??= {}).log = debug.log;
+            Save.set(KEYS.GAME_DATA, saved);
+            applyDebugVisibility();
+            toast(`ON-SCREEN LOG ${debug.log ? 'ON' : 'OFF'}`);
+            break;
+        }
+        case 'doors':
+            toast(`DOOR OUTLINES ${toggleDoorOutlines() ? 'ON' : 'OFF'}`);
+            break;
+        case 'kill':
+            // Everything that can die, dies (and drops what it would). The ghost and anything indestructible stay.
+            // (even just after you came in: the freeze ends now, and it's set back more than a second, or
+            // Rooms.js takes a room cleared that fast for a spawn bug and brings them all back)
+            Globals.roomFreezeUntil = Math.min(Globals.roomFreezeUntil || 0, Date.now() - 1100);
+            (Globals.enemies || []).forEach(en => {
+                if (en.isDead || en.indestructible || en.type === 'ghost' || en.isStatDisplay) return;
+                Object.assign(en, { hp: 0, frozen: false, invulnerable: false, freezeEnd: 0 });
+            });
+            break;
+        case 'heal':
+            if (Globals.player) Globals.player.hp = Globals.player.maxHp || Globals.player.hp;
+            updateUI();
+            break;
+        case 'edit': {
+            // Open the room you are standing in, in the room editor (a new tab, so the run carries on)
+            const room = Globals.roomData || {};
+            let target = room._file;
+            if (!target) {
+                // A room with no file of its own (made by the game): hand the editor a copy
+                const copy = JSON.parse(JSON.stringify(room));
+                ['_file', '_type', 'templateId'].forEach(k => delete copy[k]);
+                Save.set('vv_edit_room', JSON.stringify(copy));
+                target = 'current';
+            }
+            window.open(`editor.html?room=${encodeURIComponent(target)}`, 'vv-editor');
+            break;
+        }
+        case 'loadout':
+            await giveLoadout();
+            break;
+        case 'find':
+            document.getElementById('debug-search')?.focus();
+            return;
+    }
+    if (said) toast(said);
+    if (debugPage() === 'main' && document.getElementById('debug-panel')?.style.display !== 'none') renderDebugForm();
+}
+
+async function giveLoadout() {
+    if (!Globals.player) return;
+    const inv = (Globals.player.inventory ??= { keys: 0, bombs: 0, redShards: 0, greenShards: 0 });
+    inv.keys = (inv.keys || 0) + 5;
+    inv.bombs = (inv.bombs || 0) + 5;
+    inv.redShards = 1000;
+    inv.greenShards = 1000;
+    const load = async (path, location, put) => {
+        try {
+            const res = await fetch(path);
+            if (!res.ok) return console.error("Failed to load", path, res.status);
+            const data = await res.json();
+            if (!data.location) data.location = location;
+            put(data);
+            saveLoadout();
+        } catch (e) { console.error("Loadout fetch error:", path, e); }
+    };
+    await load('json/rewards/items/guns/player/shotgun.json', 'rewards/items/guns/player/shotgun.json', d => { Globals.gun = d; });
+    await load('json/rewards/items/bombs/golden.json', 'rewards/items/bombs/golden.json', d => { Globals.bomb = d; });
+    updateUI();
+}
+
+// Every key press goes past here first, even from a search box. True if it was a debug key.
+export function debugShortcut(e) {
+    if (!e.ctrlKey || e.metaKey || e.altKey || e.repeat || !debugAllowed()) return false;
+    const n = /^Digit([1-9])$/.exec(e.code)?.[1];
+    if (n && DEBUG_PAGES[n - 1]) {
+        e.preventDefault();
+        if (!debugVisible()) toggleDebug();
+        updateDebugEditor();
+        showDebugPage(DEBUG_PAGES[n - 1].value, { focus: true });
+        return true;
+    }
+    const k = DEBUG_KEYS.find(k => k.code === e.code);
+    if (!k) return false;
+    e.preventDefault();
+    if (k.id === 'find' && !debugVisible()) { toggleDebug(); updateDebugEditor(); }
+    runDebugAction(k.id);
+    return true;
+}
+
+// In the debug menu: Esc leaves a search box or list and gives the keys back to the game
+document.addEventListener('keydown', (e) => {
+    if (debugShortcut(e)) { e.stopPropagation(); return; }
+    if (e.key !== 'Escape' || !e.target?.closest?.('#debug-panel')) return;
+    e.stopPropagation();
+    e.target.blur();
+    Globals.canvas?.focus();
+}, true);

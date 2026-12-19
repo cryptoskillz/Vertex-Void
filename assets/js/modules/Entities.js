@@ -1,4 +1,4 @@
-import { boxSides, drawSides } from './Glasses.js';
+import { boxSides, drawSides, drawTopEdge } from './Glasses.js';
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText, triggerSpeech } from './Utils.js';
@@ -496,7 +496,11 @@ function proceedLevelComplete() {
 }
 
 // --- DAMAGE & SHIELD LOGIC ---
-export function takeDamage(amount) {
+// (for modules that can't import this one without a loop: the mirror in ModifierEffects.js)
+Globals.takeDamage = (amount) => takeDamage(amount);
+
+// opts.everyTime: the hit-flash invulnerability doesn't stop it (each fall into a pit costs 1)
+export function takeDamage(amount, opts = {}) {
     // 0. CHECK GODMODE
     if (Globals.gameData.debug?.godMode) {
         log("BLOCKED DAMAGE! (God Mode Enabled)");
@@ -511,7 +515,7 @@ export function takeDamage(amount) {
     const now = Date.now();
     const until = Globals.player.invulnUntil || 0;
 
-    if (Globals.player.invuln || now < until || Globals.gameData.debug?.godMode) {
+    if (Globals.player.invuln || (now < until && !opts.everyTime) || Globals.gameData.debug?.godMode) {
         log(`BLOCKED DAMAGE! (Shield/HP Safe/GodMode). Rem Invul: ${until - now}ms`);
         return;
     }
@@ -912,22 +916,24 @@ export function drawPlayer() {
         Globals.ctx.restore();
     };
     const BARREL = "#555";
-    barrels.forEach(a => barrel(a, () => boxSides(Globals.ctx, 0, -4, Globals.player.size + 10, 8, BARREL, 10)));
+    barrels.forEach(a => barrel(a, () => boxSides(Globals.ctx, 0, -4, Globals.player.size + 10, 8, BARREL, 8)));
 
     const isInv = Globals.player.invuln || now < (Globals.player.invulnUntil || 0);
     Globals.ctx.fillStyle = isInv ? (Globals.player.invulColour || 'rgba(255,255,255,0.7)') : (Globals.player.colour || '#5dade2');
 
-    drawSides(Globals.ctx, c => {
+    const bodyPath = c => {
         const { x, y, size, shape } = Globals.player;
         if (shape === 'square') c.rect(x - size, y - size, size * 2, size * 2);
-        else if (shape === 'triangle') { c.moveTo(x, y - size); c.lineTo(x + size, y + size); c.lineTo(x - size, y + size); }
+        else if (shape === 'triangle') { c.moveTo(x, y - size); c.lineTo(x + size, y + size); c.lineTo(x - size, y + size); c.closePath(); }
         else c.arc(x, y, size, 0, Math.PI * 2);
-    }, Globals.player.colour || '#5dade2');
+    };
+    drawSides(Globals.ctx, bodyPath, Globals.player.colour || '#5dade2', 14);
 
     // Barrel tops, then the body on top of them
     barrels.forEach(a => barrel(a, () => {
         Globals.ctx.fillStyle = BARREL;
         Globals.ctx.fillRect(0, -4, Globals.player.size + 10, 8); // Extend 10px beyond center
+        drawTopEdge(Globals.ctx, c => c.rect(0, -4, Globals.player.size + 10, 8), BARREL);
     }));
     Globals.ctx.fillStyle = isInv ? (Globals.player.invulColour || 'rgba(255,255,255,0.7)') : (Globals.player.colour || '#5dade2');
     Globals.ctx.beginPath();
@@ -946,6 +952,8 @@ export function drawPlayer() {
         Globals.ctx.arc(Globals.player.x, Globals.player.y, Globals.player.size, 0, Math.PI * 2);
         Globals.ctx.fill();
     }
+    // With the 3D glasses: a rim where the top meets its sides, and a shine on top
+    drawTopEdge(Globals.ctx, bodyPath, Globals.player.colour || '#5dade2', { x: Globals.player.x, y: Globals.player.y, r: Globals.player.size });
 
     // --- SHIELD RENDERING ---
     // A glowing bubble round you: brighter and thicker the more it has left, and it flashes when hit

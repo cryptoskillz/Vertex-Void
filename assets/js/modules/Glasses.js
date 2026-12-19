@@ -9,25 +9,52 @@ export const glassesOn = () => !!(Globals.player["3dGlasses"] || Globals.player[
 export function darker(ctx, color, by = 0.7) {
     const before = ctx.fillStyle;
     ctx.fillStyle = color;
-    const rgb = /^#(..)(..)(..)$/.exec(ctx.fillStyle); // the canvas gives solid colours back as #rrggbb
+    const got = ctx.fillStyle;
     ctx.fillStyle = before;
-    return rgb ? `rgb(${rgb.slice(1).map(v => Math.round(parseInt(v, 16) * by)).join(',')})` : color;
+    // The canvas gives solid colours back as #rrggbb, and see-through ones as rgba(r, g, b, a)
+    const hex = /^#(..)(..)(..)$/.exec(got);
+    if (hex) return `rgb(${hex.slice(1).map(v => Math.round(parseInt(v, 16) * by)).join(',')})`;
+    const rgba = /^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/.exec(got);
+    if (rgba) return `rgba(${rgba.slice(1, 4).map(v => Math.round(v * by)).join(',')},${rgba[4] ?? 1})`;
+    return color;
 }
 
 // Draw the sides of a shape; draw the shape itself on top afterwards. `path` adds it to the current path.
 // The sides always go the same way on screen, also when the canvas is rotated to draw the shape.
+// They are shaded: darkest at the bottom, lighter up to the top's edge, so they read as sides and not a shadow.
 export function drawSides(ctx, path, color, depth = 20, { on = glassesOn(), hollow = false } = {}) {
     if (!on) return;
     ctx.save();
-    ctx.fillStyle = ctx.strokeStyle = darker(ctx, color);
     ctx.shadowBlur = 0;
     const m = ctx.getTransform();
-    for (let d = depth; d > 0; d -= 2) {
+    const step = depth > 16 ? 2 : 1; // (finer on small things, where steps would show)
+    for (let d = depth; d > 0; d -= step) {
+        ctx.fillStyle = ctx.strokeStyle = darker(ctx, color, 0.38 + 0.37 * (1 - d / depth));
         ctx.setTransform(m.a, m.b, m.c, m.d, m.e + d / 2, m.f + d / 2);
         ctx.beginPath();
         path(ctx);
         if (hollow) ctx.stroke(); else ctx.fill();
     }
+    ctx.restore();
+}
+
+// The top of a shape with sides: a thin dark rim where it meets them, and a soft shine on the top
+// (light from the top left, the side away from the sides). `path` as for drawSides; call after the top is drawn.
+export function drawTopEdge(ctx, path, color, { x, y, r, on = glassesOn() } = {}) {
+    if (!on) return;
+    ctx.save();
+    ctx.shadowBlur = 0;
+    if (r) {
+        const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.45, r * 0.1, x - r * 0.2, y - r * 0.2, r * 1.1);
+        g.addColorStop(0, 'rgba(255,255,255,0.35)');
+        g.addColorStop(0.5, 'rgba(255,255,255,0.08)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); path(ctx); ctx.fill();
+    }
+    ctx.strokeStyle = darker(ctx, color, 0.45);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); path(ctx); ctx.closePath(); ctx.stroke();
     ctx.restore();
 }
 

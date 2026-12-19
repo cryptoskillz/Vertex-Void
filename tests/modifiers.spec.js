@@ -45,15 +45,19 @@ test('a backwards room reverses moving but not aiming, and says so', async ({ pa
     await page.keyboard.down('ArrowRight');
     await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.bullets.some(b => b.vx > 0 && Math.abs(b.vy) < b.vx))).toBe(true);
     await page.keyboard.up('ArrowRight');
+    // Beaten: the controls are the right way round again
+    await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); Globals.enemies = []; Globals.roomData.cleared = true; });
+    expect(await walk('d')).toEqual([1, 0]);
+    expect(await walk('a')).toEqual([-1, 0]);
     expect(errors).toEqual([]);
 });
 
-test('a squeeze room closes in, keeps everyone inside, and opens again when cleared', async ({ page }) => {
+test('a shrink room closes in, keeps everyone inside, and opens again when cleared', async ({ page }) => {
     const errors = await openGame(page);
     await playLevel(page, 5);
     await page.waitForTimeout(500);
     // A wall right where the corner enemy gets pushed, and 4000 ms of speed goal (so 40 s to close)
-    await enterRoom(page, { modifier: 'squeeze', _speedGoal: 4000, obstacles: [{ type: 'wall', x: 125, y: 125, w: 60, h: 60 }] });
+    await enterRoom(page, { modifier: 'shrink', _speedGoal: 4000, obstacles: [{ type: 'wall', x: 125, y: 125, w: 60, h: 60 }] });
     await expect.poll(async () => (await look(page)).banner).toBe('THE WALLS CLOSE IN');
     await page.waitForTimeout(1000);
     const a = await look(page);
@@ -85,11 +89,11 @@ test('a squeeze room closes in, keeps everyone inside, and opens again when clea
     expect(errors).toEqual([]);
 });
 
-test('a squeeze room crushes you if the walls get there first, and the next room is full size', async ({ page }) => {
+test('a shrink room crushes you if the walls get there first, and the next room is full size', async ({ page }) => {
     const errors = await openGame(page);
     await playLevel(page, 5);
     await page.waitForTimeout(500);
-    await enterRoom(page, { modifier: 'squeeze', width: 600, height: 450 });
+    await enterRoom(page, { modifier: 'shrink', width: 600, height: 450 });
     await page.waitForTimeout(300);
     const shrink = (s) => page.evaluate(async (s) => { (await import('/assets/js/modules/Globals.js')).Globals.roomShrinkSize = s; }, s);
     await shrink(150);
@@ -105,14 +109,57 @@ test('a squeeze room crushes you if the walls get there first, and the next room
         return Globals.roomShrinkSize;
     });
     expect(left).toBe(0);
-    await enterRoom(page, { modifier: 'squeeze', width: 600, height: 450 });
+    await enterRoom(page, { modifier: 'shrink', width: 600, height: 450 });
     await page.waitForTimeout(300);
     await shrink(165);
     await expect.poll(async () => (await look(page)).state).toBe(2); // game over
     expect(errors).toEqual([]);
 });
 
-test('a large room makes the player grow up to a cap, and clearing or leaving it shrinks them back', async ({ page }) => {
+test('a squeeze room: the room itself snaps smaller in different shapes, the HUD comes in with it, it springs back, and it stops when cleared', async ({ page }) => {
+    test.setTimeout(60000);
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    await enterRoom(page, { modifier: 'squeeze', enemies: [{ type: 'grunt', count: 1, x: 640, y: 360, moveType: { type: 'static', x: 640, y: 360 } }] });
+    await expect.poll(async () => (await look(page)).banner).toBe('FEEL THE SQUEEZE');
+    // Watch it for 25 seconds of play (it can go on to other shapes a few times before it springs back)
+    const seen = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const M = await import('/assets/js/modules/ModifierEffects.js');
+        Globals.player.invulnUntil = Date.now() + 60000;
+        const out = [];
+        for (let i = 0; i < 250; i++) {
+            await new Promise(r => setTimeout(r, 100));
+            const b = M.squeezeBox(), p = Globals.player, W = Globals.canvas.width, H = Globals.canvas.height;
+            out.push({ b: { ...b }, wall: Globals.roomShrinkSize || 0, hud: document.getElementById('hud-side').getBoundingClientRect().left,
+                clip: Globals.canvas.style.clipPath, inside: p.x >= b.l && p.x <= W - b.r && p.y >= b.t && p.y <= H - b.b });
+        }
+        return out;
+    });
+    const sum = f => f.b.l + f.b.t + f.b.r + f.b.b;
+    const most = seen.reduce((m, f) => sum(f) > sum(m) ? f : m, seen[0]);
+    expect(sum(most)).toBeGreaterThan(80);                          // it squeezed
+    expect(seen.every(f => f.wall === 0)).toBe(true);                // no walls closing in: the room itself gets smaller
+    expect(most.clip).toContain('inset');                            // only what's left of it shows
+    expect(seen.every(f => f.inside)).toBe(true);                    // and you stay in it
+    expect(Math.max(...seen.map(f => f.hud)) - Math.min(...seen.map(f => f.hud)) > 1 || most.b.l < 1).toBe(true); // the HUD comes in with the left side
+    const firstIn = seen.findIndex(f => sum(f) > 80);
+    expect(seen.slice(firstIn).some(f => sum(f) === 0)).toBe(true);  // and it springs back out
+    expect((await look(page)).state).toBe(1);
+    // Beaten: it opens back up and stays open
+    await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        Globals.roomFreezeUntil = Date.now() - 2000;
+        Globals.enemies.forEach(e => { e.hp = 0; });
+    });
+    await page.waitForTimeout(2500);
+    const after = await page.evaluate(async () => { const M = await import('/assets/js/modules/ModifierEffects.js'); const { Globals } = await import('/assets/js/modules/Globals.js'); const b = M.squeezeBox(); return [b.l + b.t + b.r + b.b, Globals.canvas.style.clipPath]; });
+    expect(after).toEqual([0, '']);
+    expect(errors).toEqual([]);
+});
+
+test('a large room makes the player grow, fast and then on and on until it is won, and clearing or leaving it shrinks them back', async ({ page }) => {
     const errors = await openGame(page);
     await playLevel(page, 5);
     await page.waitForTimeout(500);
@@ -135,7 +182,10 @@ test('a large room makes the player grow up to a cap, and clearing or leaving it
         return speed === Globals.player.speed;
     });
     expect(speedBefore).toBe(true);
-    expect((await look(page)).size).toBeCloseTo(45, 1);
+    // 45 after 15 s, then 2 a second for the next 45 s (plus the second and a half already played)
+    const big = (await look(page)).size;
+    expect(big).toBeGreaterThanOrEqual(135);
+    expect(big).toBeLessThan(142);
     await page.evaluate(async () => { (await import('/assets/js/modules/Globals.js')).Globals.enemies.forEach(e => { e.hp = 0; }); });
     await expect.poll(async () => { const l = await look(page); return [l.cleared, l.size]; }, { timeout: 8000 }).toEqual([true, normal]);
 
@@ -231,6 +281,7 @@ test('every level with rooms of enemies has at least one special room, and any t
         expect(s.names.every(n => s.list.includes(n)), `level ${level}`).toBe(true);
     }
     // The ghost chase leaves out the twists that close the walls (she does that already)
+    expect(seen[7].list).not.toContain('shrink');
     expect(seen[7].list).not.toContain('squeeze');
     expect(seen[7].list).not.toContain('spiral');
     // Level 4 has no list of its own: it gets the default, every type
@@ -333,5 +384,101 @@ test('a wave room ripples the picture, not the room, and goes flat when it is be
     expect([after.x, after.y]).toEqual([before.x, before.y]);
     await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); Globals.enemies = []; Globals.roomData.cleared = true; });
     await expect.poll(async () => { const { amount, css } = await wave(); return [amount, css]; }, { timeout: 4000 }).toEqual([0, false]);
+    expect(errors).toEqual([]);
+});
+
+test('a large room: the bigger you grow, the heavier you are (you slide on), the more you pull things in, and the bigger your shots', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    await enterRoom(page, { modifier: 'large', enemies: [{ type: 'grunt', count: 1, x: 1100, y: 600, moveType: { type: 'static', x: 1100, y: 600 } }] });
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const M = await import('/assets/js/modules/ModifierEffects.js');
+        const E = await import('/assets/js/modules/Entities.js');
+        const W = await import('/assets/js/modules/Weapons.js');
+        const p = Globals.player;
+        Globals.roomFreezeUntil = Date.now() - 2000;
+        // Run the room's clock on half a minute, so you have grown
+        let t = Date.now();
+        Date.now = () => t;
+        for (let i = 0; i < 300; i++) { t += 100; M.updateModifier(); }
+        Object.assign(p, { x: 400, y: 360 });
+        // Walk right for a while, then let go: you carry on
+        const frame = () => { t += 16; E.updateMovementAndDoors({}, true); M.updateModifier(); };
+        Globals.keys = { KeyD: true };
+        for (let i = 0; i < 40; i++) frame();
+        Globals.keys = {};
+        const letGo = p.x;
+        for (let i = 0; i < 20; i++) frame();
+        const slid = p.x - letGo;
+        // A pickup nearby drifts in
+        const item = { x: p.x + p.size * 3, y: p.y, data: { type: 'shard' } };
+        Globals.groundItems = [item];
+        const before = item.x - p.x;
+        for (let i = 0; i < 20; i++) { t += 16; M.updateModifier(); }
+        const pulled = before - (item.x - p.x);
+        // Shots
+        Globals.bullets = [];
+        W.fireBullet(0, 5, 0, 0, 0);
+        const shot = Globals.bullets[0]?.size;
+        return { growth: M.growth(), slid, pulled, shot, base: Globals.gun.Bullet?.size || 5 };
+    });
+    expect(r.growth).toBeGreaterThan(2.5);
+    expect(r.slid).toBeGreaterThan(10);
+    expect(r.pulled).toBeGreaterThan(2);
+    expect(r.shot).toBeCloseTo(r.base * r.growth, 0);
+    expect(errors).toEqual([]);
+});
+
+// Run a squeeze room's clock on by hand (fake time, one frame every 50ms) until done() says so
+const squeezeFor = (page, done) => page.evaluate(async (doneSrc) => {
+    const { Globals } = await import('/assets/js/modules/Globals.js');
+    const M = await import('/assets/js/modules/ModifierEffects.js');
+    const { SFX } = await import('/assets/js/modules/Audio.js');
+    const ev = [], sizes = [];
+    SFX.squeezeIn = () => ev.push('in'); SFX.squeezeOut = () => ev.push('out');
+    (await import('/assets/js/modules/Debug.js')).twistRoom('squeeze');
+    await new Promise(r => setTimeout(r, 400));
+    Globals.roomFreezeUntil = Date.now() - 2000;
+    Globals.player.invulnUntil = Infinity;
+    Globals.enemies.forEach(e => { e.hp = 9999; });
+    const real = Date.now, done = new Function('ev', 'return ' + doneSrc);
+    let t = real();
+    Date.now = () => t;
+    try {
+        for (let i = 0; i < 2400 && !done(ev); i++) {
+            t += 50; M.updateModifier();
+            const b = M.squeezeBox(); if (ev.length) sizes.push({ n: ev.length, at: ev[ev.length - 1], sum: b.l + b.t + b.r + b.b });
+        }
+    } finally { Date.now = real; }
+    return { ev, sizes };
+}, done);
+
+test('a squeeze room makes a sound as it snaps in and as it springs back out', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    const { ev } = await squeezeFor(page, "ev.includes('out')");
+    expect(ev[0]).toBe('in');
+    expect(ev).toContain('out');
+    expect(errors).toEqual([]);
+});
+
+test('a squeeze room sometimes goes straight on to another size and shape, without springing back out first', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    // Watch a good few squeezes: at least once it goes in, then in again with no spring out between
+    const { ev, sizes } = await squeezeFor(page, "ev.filter(e => e === 'out').length >= 6");
+    const seq = ev.join(',');
+    expect(seq).toContain('in,in');
+    // ...and while it goes on to the next shape, the room never opens right up
+    const on = sizes.filter((s, i) => i && s.at === 'in' && s.n > 1 && ev[s.n - 2] === 'in');
+    expect(on.length).toBeGreaterThan(0);
+    expect(Math.min(...on.map(s => s.sum))).toBeGreaterThan(20);
+    // ...and it never goes on more than 3 times in a row
+    expect(seq).not.toContain('in,in,in,in');
     expect(errors).toEqual([]);
 });

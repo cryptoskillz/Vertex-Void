@@ -519,3 +519,42 @@ test('P while paused does nothing but play the can\'t-do-it sound', async ({ pag
     expect(await state()).toBe(1);
     expect(errors).toEqual([]);
 });
+
+test('during play, Cmd/Ctrl shortcuts like bookmark (D) are blocked but reload is not, and losing focus pauses', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 2);
+    await page.waitForTimeout(500);
+    const blocked = (code, mods) => page.evaluate(([code, mods]) => {
+        const e = new KeyboardEvent('keydown', { code, key: code.slice(-1).toLowerCase(), bubbles: true, cancelable: true, ...mods });
+        window.dispatchEvent(e);
+        return e.defaultPrevented;
+    }, [code, mods]);
+    expect(await blocked('KeyD', { metaKey: true })).toBe(true);
+    expect(await blocked('KeyS', { ctrlKey: true })).toBe(true);
+    expect(await blocked('KeyI', { metaKey: true, altKey: true })).toBe(false);
+    expect(await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.gameState)).toBe(1);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expect(page.locator('#overlayTitle')).toHaveText('Pause');
+    expect(await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.gameState)).toBe(3);
+    expect(errors).toEqual([]);
+});
+
+test('the modifiers panel is an unlock: under the minimap it lists your gun modifiers and your upgrades', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 2);
+    await page.waitForTimeout(400);
+    await expect(page.locator('#mods-card')).toBeHidden();
+    await page.evaluate(() => localStorage.setItem('game_upgrades', JSON.stringify([{ type: 'perk', attr: 'magnet', amount: 1 }, { type: 'perk', attr: 'magnet', amount: 1 }])));
+    await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); Globals.gameData.showModPanel = true; });
+    await pickUp(page, 'rewards/items/modifiers/bullets/wallbounce.json');
+    await pickUp(page, 'rewards/items/modifiers/bullets/damage.json');
+    await pickUp(page, 'rewards/items/modifiers/bullets/damage.json');
+    await expect(page.locator('#mods-card')).toBeVisible();
+    await expect(page.locator('#mods-gun')).toContainText('WALL BOUNCE', { timeout: 5000 });
+    await expect(page.locator('#mods-gun')).toContainText('x2');
+    await expect(page.locator('#mods-player')).toContainText(/MAGNET.*x2/i);
+    // And your stats as they are now, with how far each has moved since the run started
+    await expect(page.locator('#mods-stats')).toContainText(/SPEED.*SIZE.*HEALTH.*DAMAGE.*FIRE RATE.*RANGE.*SHOT SPEED.*SHOT SIZE/s);
+    await expect(page.locator('#mods-stats')).toContainText(/DAMAGE\s*\S+\s*\+\d+%/);
+    expect(errors).toEqual([]);
+});

@@ -3,8 +3,10 @@
 // first have it. The first time a piece ever shows it gets a short "new piece" moment.
 // The HUD sits next to the room: the stats card and minimap on its left, timers and
 // streaks in one row above it. The debug tools are kept apart, on their own toggle.
+import { viewRect } from './Viewport.js';
 import { Globals } from './Globals.js';
-import { Save, KEYS } from './Persistence.js';
+import { on, EVENTS } from './Events.js';
+import { Save, KEYS, getUnlockedIds, getUpgrades } from './Persistence.js';
 
 // ---------- icons ----------
 const svg = (body, view = '0 0 16 16') =>
@@ -181,12 +183,104 @@ export function renderMinimapCard() {
     setPiece(card, map.style.display !== 'none');
 }
 
+// ---------- the modifiers panel (an unlock): what your gun and you have picked up ----------
+// Names come from the item files (gun modifiers) and the upgrade room (your upgrades)
+let modNames = null;
+async function loadModNames() {
+    modNames = { gun: [], perk: {} };
+    try {
+        const get = async p => (await fetch(`json/${p}`)).json();
+        const { items } = await get('rewards/items/manifest.json');
+        await Promise.all(items.filter(id => id.startsWith('modifiers/bullets/')).map(async id => {
+            const it = await get(`rewards/items/${id}.json`);
+            if (it?.modifiers) modNames.gun.push({ name: it.name, key: JSON.stringify(it.modifiers) });
+        }));
+        const walk = o => {
+            if (Array.isArray(o)) o.forEach(walk);
+            else if (o && typeof o === 'object') {
+                if (o.modify?.type === 'perk' && o.name) modNames.perk[o.modify.attr] = o.name;
+                Object.values(o).forEach(walk);
+            }
+        };
+        walk(await get('rooms/special/upgrade/room.json'));
+    } catch (e) { /* no names: the panel shows what it can */ }
+}
+
+const chips = (list, empty) => list.length
+    ? list.map(([name, n, accent]) => `<span style="--accent:${accent}">${name}${n > 1 ? `<b>x${n}</b>` : ''}</span>`).join('')
+    : `<span class="hud-mods-none">${empty}</span>`;
+
+export function renderModsCard() {
+    const card = document.getElementById('mods-card');
+    if (!card) return;
+    const show = !!(Globals.gameData?.showModPanel || getUnlockedIds().includes('modpanel'));
+    setPiece(card, show);
+    if (!show) { renderLiveStats(); return; } // (still note where the run started, for the stats' changes)
+    if (!modNames) { loadModNames(); return; }
+    // Gun: each modifier picked up (they come with you to the next gun), counted
+    const gun = new Map();
+    (Globals.gun?.mods || []).forEach(m => {
+        const key = JSON.stringify(m), found = modNames.gun.find(g => g.key === key);
+        const name = (found?.name || Object.keys(m || {})[0] || '?').toUpperCase();
+        gun.set(name, (gun.get(name) || 0) + 1);
+    });
+    // You: upgrades bought in the upgrade room (with their level), the shield and the 3D glasses
+    const you = new Map();
+    getUpgrades().filter(u => u.type === 'perk').forEach(u => {
+        const name = (modNames.perk[u.attr] || u.attr).toUpperCase();
+        you.set(name, (you.get(name) || 0) + 1);
+    });
+    const p = Globals.player || {};
+    const extra = [];
+    if (p.shield?.active) extra.push(['SHIELD', 1, '#3498db']);
+    if (p['3dglasses']) extra.push(['3D GLASSES', 1, '#e74c3c']);
+    const gunHtml = chips([...gun].map(([n, c]) => [n, c, '#9b59b6']), 'NONE YET');
+    const youHtml = chips([...[...you].map(([n, c]) => [n, c, '#2ecc71']), ...extra], 'NONE YET');
+    const gh = document.getElementById('mods-gun-head'), ghText = `${(Globals.gun?.name || 'GUN').toUpperCase()} MODIFIERS`;
+    if (gh && gh.textContent !== ghText) gh.textContent = ghText;
+    const g = document.getElementById('mods-gun'), y = document.getElementById('mods-player');
+    if (g && g.innerHTML !== gunHtml) g.innerHTML = gunHtml;
+    if (y && y.innerHTML !== youHtml) y.innerHTML = youHtml;
+    const st = document.getElementById('mods-stats'), statsHtml = renderLiveStats();
+    if (st && st.innerHTML !== statsHtml) st.innerHTML = statsHtml;
+}
+
+// Stats: where you are now, and how far that is from where the run started (upgrades, modifiers, and the
+// room you are in, such as a large room growing you). `better` says which way is good: a lower fire delay
+// is faster shooting, so it is shown as shots a second.
+const LIVE_STATS = [
+    ['SPEED',     () => Globals.player?.speed,                        v => v.toFixed(1)],
+    ['SIZE',      () => Globals.player?.size,                         v => Math.round(v)],
+    ['HEALTH',    () => Globals.player?.maxHp,                        v => Math.round(v)],
+    ['DAMAGE',    () => Globals.gun?.Bullet?.damage ?? 1,             v => +v.toFixed(1)],
+    ['FIRE RATE', () => 1 / (Globals.gun?.Bullet?.fireRate ?? 0.3),   v => `${v.toFixed(1)}/s`],
+    ['RANGE',     () => Globals.gun?.Bullet?.range ?? 60,             v => Math.round(v)],
+    ['SHOT SPEED',() => Globals.gun?.Bullet?.speed ?? 7,              v => v.toFixed(1)],
+    ['SHOT SIZE', () => (Globals.gun?.Bullet?.size ?? 5) * (Globals.player?.normalSize ? Globals.player.size / Globals.player.normalSize : 1), v => +v.toFixed(1)],
+];
+let statBase = null;
+on(EVENTS.NEW_RUN, () => { statBase = null; });
+function renderLiveStats() {
+    const now = LIVE_STATS.map(([, get]) => Number(get()));
+    if (!statBase) {
+        if (!Globals.player || Globals.gameState !== 1) return '';
+        statBase = now.map((v, i) => i === 1 && Globals.player.normalSize ? Globals.player.normalSize : i === 7 ? (Globals.gun?.Bullet?.size ?? 5) : v);
+    }
+    return LIVE_STATS.map(([name, , show], i) => {
+        const v = now[i], b = statBase[i];
+        if (!Number.isFinite(v)) return '';
+        const pct = b ? Math.round((v / b - 1) * 100) : 0;
+        const delta = pct ? `<i class="${pct > 0 ? 'up' : 'down'}">${pct > 0 ? '+' : ''}${pct}%</i>` : '<i></i>';
+        return `<span>${name}</span><b>${show(v)}</b>${delta}`;
+    }).join('');
+}
+
 // ---------- placing the HUD next to the room ----------
 let lastRect = '';
 export function layoutHud() {
     const canvas = Globals.canvas;
     if (!canvas) return;
-    const r = canvas.getBoundingClientRect();
+    const r = viewRect(canvas); // (in a scroll room, only part of the canvas shows)
     const key = `${r.left | 0},${r.top | 0},${r.width | 0},${r.height | 0},${window.innerWidth},${window.innerHeight}`;
     if (key === lastRect) return;
     lastRect = key;
@@ -209,6 +303,14 @@ export function layoutHud() {
         const w = top.scrollWidth || 1, h = top.scrollHeight || 1;
         const scale = Math.min(1, (window.innerWidth - 16) / w, Math.max(0.5, (r.top - GAP - 2) / h));
         top.style.transform = `translateX(-50%) scale(${scale.toFixed(3)})`;
+    }
+    const logo = document.getElementById('hud-logo');
+    if (logo) {
+        // Top left, over the room's left edge, level with the top row; hidden if the row would cover it
+        logo.style.left = `${Math.max(8, r.left)}px`;
+        logo.style.bottom = `${window.innerHeight - r.top + GAP}px`;
+        const fits = r.top - GAP > 30 && (!top || logo.getBoundingClientRect().right + 12 < top.getBoundingClientRect().left);
+        logo.style.visibility = fits ? '' : 'hidden';
     }
 }
 window.addEventListener('resize', () => { lastRect = ''; layoutHud(); });

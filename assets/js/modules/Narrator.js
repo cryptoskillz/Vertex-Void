@@ -134,7 +134,7 @@ export function drawPlayerLine() {
     ctx.restore();
 }
 
-const ROOM_LINES = ['trophy', 'home', 'matrix', 'shop'];
+const ROOM_LINES = ['trophy', 'home', 'matrix', 'shop', 'upgrade'];
 
 export async function setupNarrator() {
     on(EVENTS.RUN_STARTED, () => {
@@ -181,14 +181,20 @@ export async function setupNarrator() {
         say([{ keeper: lines.death[deaths++ % lines.death.length] }]);
     });
     on(EVENTS.ROOM_ENTERED, ({ room, firstVisit }) => {
-        const type = [room?._type, room?.type].find(t => ROOM_LINES.includes(t));
+        // (the upgrade room is a "shop" by type, but it has its own lines: nobody there to be civil)
+        const type = room?.templateId === 'upgrade' || room?._type === 'upgrade' ? 'upgrade' : [room?._type, room?.type].find(t => ROOM_LINES.includes(t));
         if (type) sayOnce(type);
         if (room?._type === 'boss') levelTalk('boss');
         if (firstVisit && ++quietRooms >= 10) sayOnce('pacifistHint');
+        // A funhouse: the Keeper says what's going on (the first one each run), and that it's over when it is
+        if (room?.modifier === 'funhouse' && !room.cleared) { said.delete('funhouseBeaten'); sayOnce('funhouse'); }
+    });
+    on(EVENTS.ROOM_CLEARED, ({ room }) => {
+        if (room?.modifier === 'funhouse') sayOnce('funhouseBeaten'); // each one: the controls are yours again
     });
     on(EVENTS.GAME_WON, () => said.clear());
     // A fresh run hears each level's lines again (a restart after dying doesn't: you get "not yet." instead)
-    on(EVENTS.NEW_RUN, () => [...said].filter(id => id.includes(':')).forEach(id => said.delete(id)));
+    on(EVENTS.NEW_RUN, () => [...said].filter(id => id.includes(':') || id.startsWith('funhouse')).forEach(id => said.delete(id)));
 
     try {
         lines = await (await fetch('json/narration/events.json')).json();

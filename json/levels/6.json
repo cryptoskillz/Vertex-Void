@@ -97,8 +97,8 @@
         "bunker"
     ],
     "layoutChance": 0.7,
-    "modifiers": ["backwards", "squeeze", "large", "wobble", "wave", "dark", "ice", "wind", "wrap"],
-    "modifierChance": 0.2,
+    "modifiers": ["backwards", "shrink", "squeeze", "large", "wobble", "wave", "dark", "ice", "wind", "mirror", "blizzard", "seasick", "lost", "funhouse"],
+    "modifierChance": 0.25,
     "narration": {
         "intro": [
             "you have been here before.",

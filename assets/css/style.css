@@ -56,6 +56,27 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     font-family: var(--hud-font);
 }
 
+/* The game's name, top left above the room (placed by layoutHud) */
+#hud-logo {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    transform-origin: 0 100%;
+    white-space: nowrap;
+}
+/* The logo: the same on the title screen and in the HUD (UI.js logoHtml); the title screen's is just bigger */
+.vv-logo { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+.vv-logo svg { width: 34px; height: 31px; filter: drop-shadow(0 0 6px rgba(93, 173, 226, 0.5)); }
+.vv-logo span { display: flex; flex-direction: column; line-height: 1; }
+.vv-logo b { font: 900 19px var(--hud-font); letter-spacing: 4px; color: var(--hud-text); text-shadow: 0 0 10px rgba(93, 173, 226, 0.55); }
+.vv-logo i { font: 700 12px var(--hud-font); font-style: normal; letter-spacing: 11px; color: #9b59b6; margin-top: 3px; }
+.vv-logo.big { gap: 26px; }
+.vv-logo.big svg { width: 104px; height: 94px; filter: drop-shadow(0 0 16px rgba(93, 173, 226, 0.6)); }
+.vv-logo.big b { font-size: 60px; letter-spacing: 12px; text-shadow: 0 0 24px rgba(93, 173, 226, 0.6); }
+.vv-logo.big i { font-size: 36px; letter-spacing: 33px; margin-top: 10px; }
+#ui.hud-ghost-mode #hud-logo { display: none; }
+
 #hud-side {
     position: absolute;
     display: flex;
@@ -169,6 +190,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     padding: 4px 14px;
 }
 .hud-chip-main .hud-val { font-size: 24px; }
+/* Every digit of a ticking timer takes the widest digit's room (UI.js fixedDigits) */
+.dg { display: inline-block; width: 0.84em; text-align: center; }
 .hud-ms { font-size: 0.7em; }
 .hud-sub { font-size: 9px; color: var(--hud-muted); letter-spacing: 1px; }
 .hud-sub:empty { display: none; }
@@ -287,8 +310,24 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .hud-shard { font-size: 12px; color: var(--accent); }
 .hud-shard + .hud-shard { margin-left: 6px; }
 
-#minimap-card { align-self: flex-start; padding: 6px; }
-#minimapCanvas { display: block; background: none; border: none; box-shadow: none; }
+#minimap-card { align-self: stretch; padding: 6px; }
+/* As wide as the stats card above it; the map is drawn in blocks, so scaling it up stays crisp */
+#minimapCanvas { display: block; width: 100%; height: auto; aspect-ratio: 1; image-rendering: pixelated; background: none; border: none; box-shadow: none; }
+#mods-card { gap: 4px; padding: 8px 10px; }
+.hud-mods-head { font: 900 10px var(--hud-font); letter-spacing: 2px; color: var(--hud-muted); }
+.hud-mods { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.hud-mods span {
+    font: 700 10px var(--hud-font); letter-spacing: 0.5px; padding: 3px 6px; border-radius: 3px;
+    border: 1px solid var(--accent, var(--hud-edge)); color: var(--hud-text); background: rgba(255, 255, 255, 0.04);
+}
+.hud-mods span b { color: var(--accent, #5dade2); margin-left: 4px; }
+.hud-stats { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 6px; font: 700 10px var(--hud-font); letter-spacing: 0.5px; }
+.hud-stats span { color: var(--hud-muted); }
+.hud-stats b { color: var(--hud-text); text-align: right; }
+.hud-stats i { font-style: normal; text-align: right; min-width: 34px; }
+.hud-stats i.up { color: #2ecc71; }
+.hud-stats i.down { color: #e74c3c; }
+.hud-mods .hud-mods-none { border-color: transparent; color: var(--hud-muted); padding-left: 0; }
 
 /* ---------- Debug tools: a different look on purpose, never mixed with the HUD ---------- */
 #debug-toggle {
@@ -310,72 +349,180 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 #debug-toggle:hover, #debug-toggle.on { opacity: 1; }
 #debug-toggle.on { background: #f39c12; color: #111; }
 .debug-title {
-    font: bold 12px 'Courier New', monospace;
-    letter-spacing: 2px;
+    font: 900 11px var(--hud-font);
+    letter-spacing: 3px;
     color: #f39c12;
-    padding: 4px 8px;
-    border: 1px dashed #f39c12;
-    background: rgba(0, 0, 0, 0.85);
-    border-radius: 3px;
+    padding: 7px 10px;
+    background: var(--hud-bg);
+    border: 1px solid rgba(243, 156, 18, 0.55);
+    border-radius: var(--hud-radius);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
 }
-.debug-title span { color: #888; letter-spacing: 0; font-weight: normal; float: right; }
+.debug-title span { color: var(--hud-muted); letter-spacing: 0; font: 10px 'Courier New', monospace; }
 
+/* Key hints, everywhere in the debug menu */
+#debug-panel kbd, #debug-toast kbd {
+    font: bold 10px 'Courier New', monospace;
+    color: var(--hud-muted);
+    border: 1px solid rgba(127, 140, 154, 0.5);
+    border-bottom-width: 2px;
+    border-radius: 3px;
+    padding: 0 4px;
+    white-space: nowrap;
+}
+
+/* The debug menu: the HUD's dark glass cards, with an amber edge so it never passes for part of the game */
 #debug-panel {
     position: fixed;
     top: 10px;
     right: 10px;
+    width: 300px;
     max-height: calc(100vh - 60px);
     overflow-y: auto;
     z-index: 1000;
-    /* Ensure it stands out */
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-#debug-editor {
-    background: rgba(0, 0, 0, 0.85);
-    border: 1px dashed #f39c12;
-    border-radius: 5px;
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    width: 280px;
-}
-
-#debug-select {
-    background: #2c3e50;
-    color: white;
-    border: 1px solid #5dade2;
-    padding: 6px;
-    font-family: inherit;
-    font-size: 14px;
-    cursor: pointer;
-    border-radius: 3px;
-}
-
-#debug-form {
-    max-height: 600px;
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding-right: 5px;
+    color: var(--hud-text);
+    font-family: 'Courier New', monospace;
 }
 
-/* Scrollbar styling */
-#debug-form::-webkit-scrollbar {
-    width: 6px;
+#debug-editor {
+    background: var(--hud-bg);
+    border: 1px solid var(--hud-edge);
+    border-radius: var(--hud-radius);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    padding: 8px;
 }
 
-#debug-form::-webkit-scrollbar-track {
-    background: rgba(0, 0, 0, 0.2);
+/* The pages, as tabs: two to a row, with their Ctrl+number */
+#debug-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
 }
+#debug-tabs button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    font: bold 11px 'Courier New', monospace;
+    color: var(--hud-text);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(93, 173, 226, 0.25);
+    border-radius: 4px;
+    cursor: pointer;
+    text-align: left;
+}
+#debug-tabs button:hover { background: rgba(93, 173, 226, 0.15); }
+#debug-tabs button.on { background: rgba(93, 173, 226, 0.3); border-color: #5dade2; }
+#debug-tabs button.on kbd { color: var(--hud-text); }
 
-#debug-form::-webkit-scrollbar-thumb {
-    background: #5dade2;
-    border-radius: 3px;
+#debug-form {
+    max-height: 640px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 10px;
+    background: var(--hud-bg);
+    border: 1px solid var(--hud-edge);
+    border-radius: var(--hud-radius);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+#debug-form:empty { display: none; }
+#debug-form > div[style*="padding"] { padding: 0 !important; }
+
+/* Inputs, lists and buttons on every page */
+#debug-form .debug-input {
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 8px;
+    padding: 6px 8px;
+    font: 12px 'Courier New', monospace;
+    color: var(--hud-text);
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(93, 173, 226, 0.3);
+    border-radius: 4px;
+}
+#debug-form .debug-input:focus { outline: none; border-color: #5dade2; box-shadow: 0 0 0 2px rgba(93, 173, 226, 0.25); }
+#debug-form button.debug-input {
+    cursor: pointer;
+    font: 900 11px var(--hud-font);
+    letter-spacing: 1px;
+    color: #0c0e16 !important;
+    background: #5dade2 !important;
+    border: none;
+}
+#debug-form button.debug-input:hover { filter: brightness(1.15); }
+#debug-form select.debug-input option { background: #151822; color: var(--hud-text); padding: 2px 4px; }
+#debug-form select.debug-input option:checked { background: #2e6f99 linear-gradient(#2e6f99, #2e6f99); color: #fff; }
+#debug-form select.debug-input optgroup { color: #5dade2; background: #151822; font-style: normal; }
+
+/* The Tools page */
+.debug-section {
+    font: 900 9px var(--hud-font);
+    letter-spacing: 2px;
+    color: var(--hud-muted);
+    text-transform: uppercase;
+    margin: 6px 0 1px;
+}
+.debug-section:first-child { margin-top: 0; }
+.debug-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    font: bold 11px 'Courier New', monospace;
+    color: var(--hud-text);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+    text-align: left;
+}
+.debug-row:hover { border-color: rgba(93, 173, 226, 0.4); background: rgba(93, 173, 226, 0.1); }
+.debug-row b { font-weight: bold; padding: 1px 5px; border-radius: 3px; margin-left: 4px; font-size: 10px; }
+.debug-row.is-on b { color: #0c0e16; background: #2ecc71; }
+.debug-row.is-off b { color: var(--hud-muted); background: rgba(127, 140, 154, 0.2); }
+.debug-keys {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 10px;
+    align-items: center;
+    font-size: 11px;
+    color: var(--hud-muted);
+}
+.debug-keys kbd { justify-self: start; }
+
+/* What a key just did */
+#debug-toast {
+    position: fixed;
+    right: 10px;
+    bottom: 44px;
+    z-index: 1002;
+    padding: 6px 12px;
+    font: 900 11px var(--hud-font);
+    letter-spacing: 2px;
+    color: #f39c12;
+    background: var(--hud-bg);
+    border: 1px solid rgba(243, 156, 18, 0.55);
+    border-radius: var(--hud-radius);
+    opacity: 0;
+    pointer-events: none;
+}
+#debug-toast.show { animation: debug-toast 1.6s ease-out; }
+@keyframes debug-toast {
+    0% { opacity: 0; transform: translateY(6px); }
+    10%, 70% { opacity: 1; transform: none; }
+    100% { opacity: 0; }
 }
 
 .debug-field {
@@ -545,6 +692,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     letter-spacing: 8px;
     animation: pulse 2s infinite;
 }
+#welcome h1.welcome-title { text-shadow: none; letter-spacing: normal; font-size: inherit; }
 
 #welcome p {
     margin-top: 40px;

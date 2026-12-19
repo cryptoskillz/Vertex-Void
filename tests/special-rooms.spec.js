@@ -1,4 +1,4 @@
-// The newer room twists: dark, ice, wind and wrap
+// The newer room twists: dark, ice and wind (wrap became the Wall Wrap gun upgrade)
 const { test, expect } = require('@playwright/test');
 const { openGame, playLevel, pickUp } = require('./helpers');
 
@@ -40,6 +40,8 @@ const bright = (page, x, y) => page.evaluate(async ([x, y]) => {
 
 test('a dark room is black but for a circle round you and your shots, and the lights come up when it is beaten', async ({ page }) => {
     const errors = await openGame(page);
+    // (with the Torch upgrade: without it the circle is much smaller, see perks.spec.js)
+    await page.evaluate(async () => (await import('/assets/js/modules/Persistence.js')).saveUpgrades([{ type: 'perk', attr: 'torch', value: 1 }]));
     await playLevel(page, 5);
     await page.waitForTimeout(500);
     // Something to look at (the floor is too dark to tell): an enemy far off, and you
@@ -49,7 +51,7 @@ test('a dark room is black but for a circle round you and your shots, and the li
     const far = await bright(page, 685, 450), near = await bright(page, 400, 300);
     expect(far).toBeGreaterThan(30);
     await enterRoom(page, { modifier: 'dark', enemies });
-    await expect.poll(async () => (await state(page)).banner).toBe('LIGHTS OUT');
+    await expect.poll(async () => (await state(page)).banner).toBe('LIGHT YOUR TORCH');
     await expect.poll(() => bright(page, 685, 450), { timeout: 4000 }).toBeLessThan(far * 0.1);
     // Round you it is as light as ever
     expect(await bright(page, 400, 300)).toBeGreaterThan(near * 0.9);
@@ -151,47 +153,5 @@ test('a wind room blows you, the enemies and the bullets one way, and you can st
     // Beaten: it drops
     await clear(page);
     await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/ModifierEffects.js')).windDrift()[0]), { timeout: 4000 }).toBe(0);
-    expect(errors).toEqual([]);
-});
-
-test('a wrap room: walk into a wall and come out of the other one, and shots come round once', async ({ page }) => {
-    const errors = await openGame(page);
-    await playLevel(page, 5);
-    await page.waitForTimeout(500);
-    await enterRoom(page, { modifier: 'wrap', obstacles: [{ type: 'wall', x: 720, y: 400, w: 80, h: 80 }] });
-    await expect.poll(async () => (await state(page)).banner).toBe('WHAT GOES AROUND');
-    const r = await page.evaluate(async () => {
-        const { Globals } = await import('/assets/js/modules/Globals.js');
-        const E = await import('/assets/js/modules/Entities.js');
-        const { updateModifier } = await import('/assets/js/modules/ModifierEffects.js');
-        const { updateBulletsAndShards } = await import('/assets/js/modules/Weapons.js');
-        const p = Globals.player;
-        const walk = (key, frames) => {
-            Globals.keys[key] = true;
-            for (let i = 0; i < frames; i++) { E.updateMovementAndDoors({}, true); updateModifier(); }
-            Globals.keys[key] = false;
-            return [Math.round(p.x), Math.round(p.y)];
-        };
-        Object.assign(p, { x: 60, y: 200 });
-        const left = walk('KeyA', 6);
-        Object.assign(p, { x: 400, y: 40 });
-        const up = walk('KeyW', 4);
-        // Something in the way on the other side: you stay put
-        Object.assign(p, { x: 60, y: 440 });
-        const blocked = walk('KeyA', 6);
-        // A shot out of the right wall comes back in on the left, then goes on its way out
-        Globals.bullets = [{ x: 790, y: 100, vx: 8, vy: 0, speed: 8, size: 4, ownerType: 'player', passThroughPlayer: true, createdAt: Date.now() }];
-        const xs = [];
-        for (let i = 0; i < 4; i++) { updateBulletsAndShards([]); xs.push(Globals.bullets[0] ? Math.round(Globals.bullets[0].x) : null); }
-        for (let i = 0; i < 200 && Globals.bullets.length; i++) updateBulletsAndShards([]);
-        return { left, up, blocked, xs, gone: Globals.bullets.length === 0 };
-    });
-    expect(r.left[0]).toBeGreaterThan(700); // out of the left wall, in at the right
-    expect(r.left[1]).toBe(200);
-    expect(r.up[1]).toBeGreaterThan(500);
-    expect(r.blocked[0]).toBe(20);
-    expect(r.xs[0]).toBe(798);
-    expect(r.xs[1]).toBeLessThan(20);
-    expect(r.gone).toBe(true); // only the once
     expect(errors).toEqual([]);
 });

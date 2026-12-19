@@ -1,0 +1,11 @@
+{
+    "name": "Modifiers Panel",
+    "description": "Unlocks the modifiers panel: your gun's and your own modifiers, under the minimap",
+    "unlock": "modpanel",
+    "json": "game.json",
+    "attr": "showModPanel",
+    "value": true,
+    "spawnable": true,
+    "hasItem": false,
+    "instantTrigger": true
+}

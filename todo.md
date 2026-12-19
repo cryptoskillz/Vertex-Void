@@ -46,7 +46,7 @@ The player is the bad guy and the bosses are the good guys. This is revealed slo
 - Level 5: Oh My God, Level 5, fourth boss ✅
 - [x] Level 6: golden-path maze ("7-4"). A wrong door takes you back to the start room, so only the perfect path reaches the boss. The minimap trail stays yellow while you are right, and the end pays a bonus. Music: `74.mp3`, rendered from `74.IT`.
 - [x] Level 7: Ghost chase. She follows you through every door and gets faster; no boss, and no short route to the exit.
-- [x] Level 8: Crazy rooms: every room has a twist (backwards, squeeze, large, rotate, spiral, dizzy, wobble, wave).
+- [x] Level 8: Crazy rooms: every room has a twist (backwards, shrink, squeeze, large, rotate, spiral, dizzy, wobble, wave).
 - [ ] Level 8: scroll rooms (moved to Phase 2).
 - [x] Level 9: Boss rush: every boss in turn. `bossKilled` waits for the last one.
 - [x] Level 10: a few hard rooms, then the final boss. Clearing it unlocks Permanence Mode.
@@ -71,16 +71,16 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [x] Mini bosses on later levels (8 and 10): each level has two possible ones, and the seed picks which one you get and which room it is in.
 - [x] Boss rush (Level 9) uses the new versions, with a check that it is still beatable in one go.
 
-**2. More special rooms.** Built so far: backwards, squeeze, large, rotate, spiral, dizzy, wobble, wave, rush, dark, ice, wind, wrap.
+**2. More special rooms.** Built so far: backwards, shrink (was squeeze), squeeze (snaps in and springs back), large, rotate, spiral, dizzy, wobble, wave, rush, dark, ice, wind. (Wrap was a room twist, then became the Wall Wrap gun upgrade: too good as a room.)
 - [x] Make % of rooms in a level special: I am seeing too many reverse controls. `modifierChance` is now the share of a level's rooms that get a twist, and the types are dealt from a shuffled deck, so each comes up once before any comes up twice.
 - [x] Make sure at least one special room is on each level. Any type, none favoured. `minModifiers` (1 in `game.json`) and a default list of every type. Levels 1 to 3 and the boss rush have no rooms with enemies, so they have none. Rotate, spiral and dizzy are on Level 10 now too, and the ghost chase leaves out the ones that close the walls.
 - [x] Dark: you only see a circle around you; shots light the way.
 - [x] Ice: you keep sliding.
 - [x] Wind: everything, bullets included, drifts one way.
-- [x] Wrap: leave one side, come back on the other (bullets too, once).
-- [ ] Mirror: a copy of you moves the opposite way, and it can be hit too.
-- [ ] Scroll: extra-large room you scroll through (also the missing Level 8 room).
-- [ ] Mixed twists: pairs that work together, like spiral.
+- [x] Wrap: leave one side, come back on the other (bullets too, once). Now the Wall Wrap gun upgrade instead; Lost is Dark + Wind.
+- [x] Mirror: a copy of you moves the opposite way, and it can be hit too.
+- [x] Scroll: extra-large room you scroll through (also the missing Level 8 room).
+- [x] Mixed twists: pairs that work together, like spiral.
 
 **3. More room types and layouts.** Use the ideas that make The Binding of Isaac's rooms work, with our own rooms, not copies of its layouts.
 - [x] Rooms on a tile grid, so obstacles line up and make readable shapes.
@@ -139,7 +139,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [x] Gauntlet enemy: a spawn pad that makes enemies on a timer until you destroy it (`json/enemies/gauntlet.json`). Goes in any room.
 - [ ] Special rooms:
   - [x] Rush room: waves of enemies, doors locked until the last wave is dead (room JSON `rush`, see `RushWaves.js`).
-  - [x] Dark, ice, wind and wrap (Phase 2). Mirror and scroll are still to do.
+  - [x] Dark, ice, wind and wrap (Phase 2). Mirror, scroll and the mixed twists (blizzard, seasick, lost, funhouse) came later.
   - [x] Large: you grow the longer you stay, up to just fitting the gaps, and shrink back when it's cleared (room JSON `modifier`).
   - [x] Squeeze (same as Small, room JSON `modifier`): the room shrinks the longer you stay; if you don't kill everything before it reaches nothing, you die.
   - [x] Rotate: rotates while you're inside (room JSON `modifier`).
@@ -169,6 +169,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 ## Items, guns & bombs
 - [ ] Only drop unlocked items.
 - [ ] Epic rarity.
+- [ ] Food items that make you bigger.
 - [ ] Item ideas: `speed+`, `luck+`, `randomstat+`, kick bombs, `fps` item (special item is `game.json`).
 - [ ] Guns: critical, freeze, angry, cosine, shard gun (earned by pushing 50 items into the portal).
 - [ ] Bombs: the blast should travel outwards (wave speed) so you can outrun it instead of being hit instantly.
@@ -179,6 +180,8 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 
 ## Enemies & NPCs
 - [ ] Very big enemies spawn outside the room.
+- [ ] New mini boss, the Room Master: can use all the room effects (twists, ice, walls closing in and so on).
+- [ ] Linked pairs: two enemies joined by a wire that hurts you if you touch it. Kill one and the wire goes.
 - [ ] Stay angry when hit.
 - [ ] Shopkeeper NPC.
 - [ ] Speech attribute on enemies (entry, boss, death); show text under the enemy, not at the top of the screen.

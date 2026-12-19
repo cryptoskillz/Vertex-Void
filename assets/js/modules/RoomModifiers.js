@@ -11,9 +11,10 @@ import { perkLevel } from './Perks.js';
 
 export const MODIFIERS = {
     backwards: { label: 'Backwards (controls reversed)', banner: 'CONTROLS REVERSED' },
-    squeeze: { label: 'Squeeze (the walls close in)', banner: 'THE WALLS CLOSE IN' },
+    shrink: { label: 'Shrink (the walls close in)', banner: 'THE WALLS CLOSE IN' },
+    squeeze: { label: 'Squeeze (the room squeezes in now and then, then springs back)', banner: 'FEEL THE SQUEEZE' },
     rotate: { label: 'Rotate (the room turns)', banner: 'THE ROOM IS TURNING' },
-    spiral: { label: 'Spiral (the room turns and the walls close in)', banner: 'DOWN THE DRAIN', does: ['rotate', 'squeeze'] },
+    spiral: { label: 'Spiral (the room turns and the walls close in)', banner: 'DOWN THE DRAIN', does: ['rotate', 'shrink'] },
     dizzy: { label: 'Dizzy (the room turns, and your controls turn with it)', banner: 'WHICH WAY IS UP?', does: ['rotate'], controlsTurn: true },
     wobble: { label: 'Wobble (the room sways a little)', banner: 'STEADY NOW' },
     wave: { label: 'Wave (the room ripples like a cosine wave)', banner: 'RIDE THE WAVE' },
@@ -21,14 +22,22 @@ export const MODIFIERS = {
     dark: { label: 'Dark (you only see a circle around you; shots light the way)', banner: 'LIGHTS OUT' },
     ice: { label: 'Ice (you keep sliding)', banner: 'ON THIN ICE' },
     wind: { label: 'Wind (everything drifts one way, bullets too)', banner: 'HOLD ON TIGHT' },
-    wrap: { label: 'Wrap (leave one side, come back on the other)', banner: 'WHAT GOES AROUND' },
+    mirror: { label: 'Mirror (a copy of you moves the opposite way, and it can be hit too)', banner: 'MIND YOUR REFLECTION' },
+    scroll: { label: 'Scroll (an extra-large room: the view follows you round it)', banner: 'TAKE A LOOK AROUND', big: true },
+    // Mixed twists: two at once that work together (like spiral and dizzy above)
+    blizzard: { label: 'Blizzard (ice and wind: you slide, and it blows you along)', banner: 'BLIZZARD', does: ['ice', 'wind'] },
+    seasick: { label: 'Seasick (the room ripples and sways)', banner: 'FEELING QUEASY?', does: ['wave', 'wobble'] },
+    lost: { label: 'Lost (dark, and a wind pushes you about)', banner: 'LOST IN THE DARK', does: ['dark', 'wind'] },
+    funhouse: { label: 'Funhouse (controls reversed, and a copy of you the other way)', banner: 'WHICH ONE IS YOU?', does: ['backwards', 'mirror'] },
 };
+
+const canHaveOwn = r => !r.isBoss && !r.isSecret && (r._type || r.type || 'normal') === 'normal';
 
 // The room's own modifier, or null. Start, boss, shop, upgrade and secret rooms never have one.
 function ownModifier(room) {
     if (!room || !MODIFIERS[room.modifier] || room.isBoss || room.isSecret) return null;
     const type = room._type || room.type || 'normal';
-    return type === 'normal' ? room.modifier : null;
+    return type === 'normal' || room.debugTwist ? room.modifier : null; // (the debug menu can twist any room)
 }
 
 // Is the ghost in this room right now?
@@ -44,16 +53,45 @@ export function roomModifier(room = Globals.roomData) {
 // Ghost rooms: a small chance that when the ghost turns up, she brings a twist with her.
 // Level/game JSON "ghost": { "modifierChance": 0.1, "modifiers": [names] } (the defaults are below).
 // Squeeze, spiral and large are left out by default: the ghost already closes the walls in.
-export const GHOST_MODIFIERS = ['rotate', 'wobble', 'wave', 'backwards', 'dizzy'];
+// Nothing that reverses the controls (backwards, funhouse), ever, even if a level lists it: you can't
+// beat the ghost, so they'd stay reversed until you left.
+export const GHOST_MODIFIERS = ['rotate', 'wobble', 'wave', 'dizzy'];
 export const GHOST_MODIFIER_CHANCE = 0.1;
 
 export function rollGhostModifier(room, ghost = Globals.gameData?.ghost, rnd = Math.random) {
-    if (!room || room.ghostModifier || ownModifier(room) || room.isBoss || room.isSecret) return room;
+    if (!room || room.ghostModifier || ownModifier(room) || room.isBoss || room.isSecret || room.scroll) return room;
     const type = room._type || room.type;
     if (type === 'trophy') return room; // the trophy room's ghost is a different story
-    const names = (ghost?.modifiers || GHOST_MODIFIERS).filter(n => MODIFIERS[n]);
+    const names = (ghost?.modifiers || GHOST_MODIFIERS).filter(n => MODIFIERS[n] && !modifierDoes('backwards', n));
     if (!names.length || rnd() >= (ghost?.modifierChance ?? GHOST_MODIFIER_CHANCE)) return room;
     room.ghostModifier = names[Math.floor(rnd() * names.length)];
+    return room;
+}
+
+// A scroll room: the room grows to twice the standard size each way, and everything in it moves out with
+// it (obstacles grow too, so its shape reads the same). It has half as many enemies again to fill it. The view
+// follows you round it (Viewport.js).
+export const SCROLL_SIZE = { width: 2560, height: 1440 };
+export function makeScroll(room) {
+    const sx = SCROLL_SIZE.width / (room.width || 800), sy = SCROLL_SIZE.height / (room.height || 600);
+    const scale = o => {
+        if (!o || typeof o !== 'object') return;
+        if (Array.isArray(o)) { o.forEach(scale); return; }
+        if (typeof o.x === 'number') o.x = Math.round(o.x * sx);
+        if (typeof o.y === 'number') o.y = Math.round(o.y * sy);
+        Object.keys(o).forEach(k => { if (o[k] && typeof o[k] === 'object') scale(o[k]); });
+    };
+    [room.enemies, room.switches, room.chests, room.rush?.waves].forEach(scale);
+    (room.obstacles || []).forEach(o => {
+        o.x = Math.round(o.x * sx); o.y = Math.round(o.y * sy);
+        o.w = Math.round(o.w * sx); o.h = Math.round(o.h * sy);
+    });
+    const groups = [...(Array.isArray(room.enemies) ? room.enemies : Object.values(room.enemies || {})), ...(Array.isArray(room.rush?.waves) ? room.rush.waves.flat() : [])];
+    groups.forEach(g => { if (g && typeof g === 'object') g.count = Math.ceil((typeof g.count === 'number' ? g.count : 1) * 1.5); });
+    if (room.doors) Object.values(room.doors).forEach(d => { if (!d) return; delete d.x; delete d.y; });
+    room.width = SCROLL_SIZE.width;
+    room.height = SCROLL_SIZE.height;
+    room.scroll = true;
     return room;
 }
 
@@ -81,6 +119,8 @@ export function windAngle(room = Globals.roomData) {
 // shuffled deck, so every type comes up once before any comes up twice, and none is favoured. Rooms that
 // have a twist of their own by hand count towards the share. Returns the rooms given one.
 export function spreadModifiers(rooms, level = Globals.gameData, rnd = () => Globals.random()) {
+    // (a room made a scroll room by hand grows here too)
+    rooms.forEach(r => { if (r && MODIFIERS[r.modifier]?.big && !r.scroll && canHaveOwn(r)) makeScroll(r); });
     const names = (level?.modifiers || []).filter(n => MODIFIERS[n]);
     if (!names.length) return [];
     const open = rooms.filter(canTakeModifier);
@@ -99,7 +139,8 @@ export function spreadModifiers(rooms, level = Globals.gameData, rnd = () => Glo
             for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
         }
         room.modifier = deck.pop();
-        if (room.modifier === 'wind') room.windAngle = Math.floor(rnd() * 8) * 45;
+        if (modifierDoes('wind', room.modifier)) room.windAngle = Math.floor(rnd() * 8) * 45;
+        if (MODIFIERS[room.modifier]?.big) makeScroll(room);
         return room;
     });
 }
@@ -109,7 +150,11 @@ const OPPOSITE = { KeyW: 'KeyS', KeyS: 'KeyW', KeyA: 'KeyD', KeyD: 'KeyA' };
 // Is the player moving this way? ('KeyW' = up, and so on.) Use this rather than Globals.keys for
 // movement, so a backwards room can swap the keys. Aiming (the arrow keys) is never swapped.
 // The "Can't Be Confused" upgrade keeps them the right way round.
-export const controlsReversed = () => roomModifier() === 'backwards' && !perkLevel('unconfused');
+// Reversed controls: only until the room is beaten (or while the ghost has brought the twist in)
+export const controlsReversed = () => {
+    const room = Globals.roomData, m = roomModifier(room);
+    return modifierDoes('backwards', m) && !perkLevel('unconfused') && (!room?.cleared || (!!m && m === room.ghostModifier));
+};
 export function moveKey(code) {
     return !!Globals.keys[controlsReversed() ? OPPOSITE[code] : code];
 }

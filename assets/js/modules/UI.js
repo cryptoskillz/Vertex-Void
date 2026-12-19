@@ -10,7 +10,7 @@ import { isStartRoom } from './Level.js';
 import { mazeMap } from './Maze.js';
 import { gunId, bombId, forgetRun, Save, KEYS, getUnlockedIds, wipeSession } from './Persistence.js';
 import { speedGoalFor, speedyRecord } from './Rewards.js';
-import { renderStats, renderMinimapCard, setPiece, layoutHud, flashPiece, setGhostMode } from './HUD.js';
+import { renderStats, renderMinimapCard, renderModsCard, setPiece, layoutHud, flashPiece, setGhostMode } from './HUD.js';
 
 export function updateFloatingTexts() {
     for (let i = Globals.floatingTexts.length - 1; i >= 0; i--) {
@@ -182,17 +182,22 @@ export function updateWelcomeScreen() {
     // Globals.elements.welcome is cached
     if (Globals.elements.welcome) {
         Globals.elements.welcome.innerHTML = `
-        <h1 class="welcome-title">VERTEX VOID</h1>
+        <h1 class="welcome-title vv-logo big" aria-label="Vertex Void">${logoHtml()}</h1>
         ${charSelectHtml}
         <div class="welcome-instructions">${instructions}</div>
         <p style="margin-top: 30px; font-size: 1.4rem; animation: blink 1.5s infinite;">${startText}</p>
-        <p style="font-size: 0.8em; color: #555; margin-top: 40px;">v0.94/p>
+        <p style="font-size: 0.8em; color: #555; margin-top: 40px;">v0.94</p>
     `;
     }
 
     // Record timestamp so we can debounce instant start bypass
     Globals.welcomeScreenStartTime = Date.now();
 }
+
+// The logo, one drawing for the title screen and the HUD (style.css .vv-logo)
+export const logoHtml = () => `<svg viewBox="0 0 40 36" aria-hidden="true"> <polygon points="20,2 38,34 2,34" fill="none" stroke="#5dade2" stroke-width="3" stroke-linejoin="round"/> <circle cx="20" cy="23" r="6.5" fill="#000" stroke="#9b59b6" stroke-width="2"/> <circle cx="20" cy="2" r="2.6" fill="#ecf0f1"/> </svg><span><b>VERTEX</b><i>VOID</i></span>`;
+const hudLogo = document.getElementById('hud-logo');
+if (hudLogo && !hudLogo.innerHTML) hudLogo.innerHTML = logoHtml();
 
 export async function updateUI() {
     // The HUD sits next to the room, wherever the room is on screen
@@ -210,6 +215,7 @@ export async function updateUI() {
         bombColor: currentBomb === 'red' ? '#e74c3c' : (currentBomb === 'golden' ? '#f1c40f' : '#ecf0f1'),
     });
     renderMinimapCard();
+    renderModsCard();
 
     // --- GAME TIMER ---
     const timerOn = Globals.gameData.showTimer == true || unlockedIds.includes('timer');
@@ -217,9 +223,9 @@ export async function updateUI() {
     setPiece(timer, timerOn);
     if (timerOn) {
         const elapsed = Globals.runElapsedTime || 0;
-        document.getElementById('t-min').textContent = two(Math.floor(elapsed / 60000));
-        document.getElementById('t-sec').textContent = two(Math.floor((elapsed % 60000) / 1000));
-        document.getElementById('t-ms').textContent = two(Math.floor((elapsed % 1000) / 10));
+        fixedDigits(document.getElementById('t-min'), two(Math.floor(elapsed / 60000)));
+        fixedDigits(document.getElementById('t-sec'), two(Math.floor((elapsed % 60000) / 1000)));
+        fixedDigits(document.getElementById('t-ms'), two(Math.floor((elapsed % 1000) / 10)));
     }
 
     // --- SEED (under the timer) ---
@@ -243,7 +249,7 @@ export async function updateUI() {
         const elapsed = room.cleared ? (room._clearMs ?? speedGoal) : (now > start ? now - start : 0);
         const remaining = Math.max(0, speedGoal - elapsed);
         const secs = ms => `${two(Math.floor(ms / 1000))}.${two(Math.floor((ms % 1000) / 10))}`;
-        document.getElementById('st-val').textContent = secs(remaining);
+        fixedDigits(document.getElementById('st-val'), secs(remaining));
         speedyTimer.classList.toggle('hud-spent', remaining <= 0 && !room._speedy);
         speedyTimer.classList.toggle('hud-won', !!room._speedy);
         if (room._speedy && !speedyTimer._won) flashPiece(speedyTimer, 'hud-bump');
@@ -263,7 +269,7 @@ export async function updateUI() {
     setGhostMode(!!Globals.ghostTimerActive);
     setPiece(ghostEl, !!(ghostOn && (Globals.ghostTimerActive || ghostTime > 0)));
     if (ghostOn) {
-        document.getElementById('gt-val').textContent = `${two(Math.floor(ghostTime / 1000))}.${two(Math.floor((ghostTime % 1000) / 10))}`;
+        fixedDigits(document.getElementById('gt-val'), `${two(Math.floor(ghostTime / 1000))}.${two(Math.floor((ghostTime % 1000) / 10))}`);
         ghostEl.classList.toggle('hud-spent', !Globals.ghostTimerActive);
     }
 
@@ -951,4 +957,13 @@ export function cancelPortalTransition() {
     // Resume gameplay
     Globals.inputDisabled = false;
     if (Globals.portal) Globals.portal.warningActive = false;
+}
+
+
+// A number that ticks, with every digit the same width: the HUD's font has narrow 1s and 7s, so the
+// timers would grow and shrink as they count and push the rest of the row about. Only redrawn on a change.
+export function fixedDigits(el, text) {
+    if (!el || el.dataset.text === text) return;
+    el.dataset.text = text;
+    el.innerHTML = text.replace(/\d/g, d => `<span class="dg">${d}</span>`);
 }

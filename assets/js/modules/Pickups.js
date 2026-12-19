@@ -988,6 +988,13 @@ export function spawnRoomRewards(dropConfig, label = null) {
     return anyDropped;
 }
 
+// A chance at red shards, by the player (game.json rewards.shards.red[key]: beatTwist, beatSpecial, bonus)
+export function maybeRedShards(key) {
+    const amount = calculateShardDrop('red', key, null);
+    if (amount > 0) spawnCurrencyShard(Globals.player.x, Globals.player.y - 20, 'red', amount);
+    return amount;
+}
+
 // --- RESTORED SHARD LOGIC ---
 export function spawnCurrencyShard(x, y, type, amount) {
     // Check config
@@ -1414,7 +1421,7 @@ export function calculateShardDrop(type, sourceKey, entity) {
             // Logic: Bonus based on HP (Hardness)
             const hp = entity.maxHp || 1;
             bonus = Math.floor(hp / 2);
-        } else if (sourceKey === 'killBoss') {
+        } else if (sourceKey === 'killBoss' || sourceKey === 'beatSpecial') {
             // Logic: Bonus based on Game Hardness
             const hardness = Globals.gameData.hardness || 1;
             bonus = hardness * 2;
@@ -1427,15 +1434,16 @@ export function calculateShardDrop(type, sourceKey, entity) {
     const min = dropConfig.minCount || 1;
     const max = dropConfig.maxCount || 1;
 
+    // A drop can be a chance ("chance": 0.5 is half the time)
+    if (typeof dropConfig.chance === 'number' && Math.random() >= dropConfig.chance) return 0;
+
     // Random between min and max, plus bonus
-    //60% of the time override and award no bonus
-    const awardIt = Math.floor(Math.random() * (Globals.randomGreenMaxCount - Globals.randomGreenMinCount) + Globals.randomGreenMinCount)
-    if (awardIt < Globals.randomGreenPerAward) {
-        const base = Math.floor(min + Math.random() * (max - min + 1));
-        return base + bonus
-    }
-    else
-        return 0;
+    const base = Math.floor(min + Math.random() * (max - min + 1));
+    // Green shards from enemies only drop now and then (about 30% of kills). Red ones (a boss, a portal)
+    // always come: they used to go through the same 30% roll, so most bosses dropped none.
+    if (type !== 'green') return base + bonus;
+    const awardIt = Math.floor(Math.random() * (Globals.randomGreenMaxCount - Globals.randomGreenMinCount) + Globals.randomGreenMinCount);
+    return awardIt < Globals.randomGreenPerAward ? base + bonus : 0;
 }
 
 // Helper for Item Colors based on Type

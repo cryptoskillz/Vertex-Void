@@ -83,7 +83,41 @@ function playTone(freq, type, duration, vol = 0.1) {
     osc.stop(Globals.audioCtx.currentTime + duration);
 }
 
+// A pitch slide with a warble on it (the squeeze room's warp): from one pitch to another over `duration`,
+// wobbling `depth` Hz `rate` times a second
+function playWarp(from, to, duration, vol, rate = 18, depth = 40, type = 'sawtooth') {
+    const ctx = Globals.audioCtx;
+    if (!ctx || Globals.sfxMuted) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator(), gain = ctx.createGain(), lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(to, t + duration);
+    lfo.frequency.setValueAtTime(rate, t);
+    lfo.frequency.linearRampToValueAtTime(rate * 0.4, t + duration);
+    lfoGain.gain.setValueAtTime(depth, t);
+    lfoGain.gain.linearRampToValueAtTime(depth * 0.2, t + duration);
+    lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1800, t);
+    filter.frequency.exponentialRampToValueAtTime(500, t + duration);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.exponentialRampToValueAtTime(vol, t + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+    osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+    osc.start(t); lfo.start(t);
+    osc.stop(t + duration); lfo.stop(t + duration);
+}
+
 export const SFX = {
+    // The squeeze room snaps in: a warped slide down, and a thump as it lands
+    squeezeIn: (vol = 0.12) => {
+        playWarp(520, 110, 0.45, vol, 22, 60);
+        setTimeout(() => playTone(70, 'sine', 0.2, vol * 1.2), 380);
+    },
+    // ...and springs back out: a boingy warble up
+    squeezeOut: (vol = 0.1) => playWarp(110, 480, 0.8, vol, 9, 70, 'triangle'),
     shoot: (vol = 0.2) => playTone(400, 'square', 0.1, vol),
     explode: (vol = 0.1) => playTone(100, 'sawtooth', 0.3, vol),
     playerHit: (vol = 0.2) => playTone(150, 'sawtooth', 0.2, vol),

@@ -52,6 +52,7 @@
     <link rel="modulepreload" href="assets/js/modules/Unlocks.js">
     <link rel="modulepreload" href="assets/js/modules/Utils.js">
     <link rel="modulepreload" href="assets/js/modules/Wave.js">
+    <link rel="modulepreload" href="assets/js/modules/Backdrop.js">
     <link rel="modulepreload" href="assets/js/modules/Weapons.js">
     <link rel="preload" href="json/game.json" as="fetch" crossorigin="anonymous">
     <link rel="preload" href="json/enemies/lore/names.json" as="fetch" crossorigin="anonymous">
@@ -127,6 +128,7 @@
     </div>
     <!-- Game HUD: built by HUD.js around the room. Pieces stay hidden until you have them. -->
     <div id="ui">
+        <div id="hud-logo" class="vv-logo" aria-label="Vertex Void"></div>
         <div id="hud-top" class="hud-row">
             <div id="speedy-timer" class="hud-chip hud-piece" data-piece="speedy" style="--accent:#3498db" title="Clear the room before this runs out">
                 <span class="hud-label">SPEEDY</span><span class="hud-val" id="st-val">00.00</span><span class="hud-sub" id="st-best"></span>
@@ -181,6 +183,14 @@
             <div id="minimap-card" class="hud-card hud-piece" data-piece="minimap">
                 <canvas id="minimapCanvas" width="100" height="100" style="display:none;"></canvas>
             </div>
+            <div id="mods-card" class="hud-card hud-piece" data-piece="mods">
+                <div class="hud-mods-head" id="mods-gun-head">GUN MODIFIERS</div>
+                <div class="hud-mods" id="mods-gun"></div>
+                <div class="hud-mods-head">YOUR UPGRADES</div>
+                <div class="hud-mods" id="mods-player"></div>
+                <div class="hud-mods-head">STATS</div>
+                <div class="hud-stats" id="mods-stats"></div>
+            </div>
         </div>
     </div>
 
@@ -188,9 +198,9 @@
     <button id="debug-toggle" type="button" title="Show or hide the debug tools (` key)">DEBUG</button>
 
     <div id="debug-panel" style="display:none;">
-        <div class="debug-title">DEBUG <span>` to hide</span></div>
+        <div class="debug-title">DEBUG <span><kbd>`</kbd> to hide</span></div>
         <div id="debug-editor">
-            <select id="debug-select"></select>
+            <div id="debug-tabs"></div>
         </div>
         <div id="debug-form"></div>
     </div>
@@ -299,6 +309,13 @@
         </div>
     </div>
 
+    <!-- The squeeze room's warp: the room ripples while it squeezes in and springs out (ModifierEffects.js) -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <filter id="squeeze-warp" x="-5%" y="-5%" width="110%" height="110%">
+            <feTurbulence id="squeeze-warp-noise" type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="2" seed="3" result="noise"/>
+            <feDisplacementMap id="squeeze-warp-map" in="SourceGraphic" in2="noise" scale="0" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+    </svg>
     <canvas id="gameCanvas" width="600" height="400" tabindex="0" style="outline: none;"></canvas>
     <script type="module" src="assets/js/main.js"></script>
 

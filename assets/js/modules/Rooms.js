@@ -8,6 +8,7 @@ import { introMusic, SFX } from './Audio.js';
 import { updateUI } from './UI.js';
 import { renderDebugForm } from './Debug.js';
 import { spawnEnemies, spawnRoomRewards } from './Entities.js';
+import { maybeRedShards } from './Pickups.js';
 import { spawnChests } from './Chests.js';
 import { enterRoomFeatures } from './RoomFeatures.js';
 import { spawnSwitches } from './Switches.js';
@@ -773,6 +774,11 @@ export function updateRoomLock() {
             spawnRoomRewards(clearDrops);
         }
 
+        // A chance at red shards for beating a twist room, or a challenge or mini boss room
+        const ownTwist = Globals.roomData.modifier && Globals.roomData.modifier !== Globals.roomData.ghostModifier;
+        if (ownTwist) maybeRedShards('beatTwist');
+        if (['challenge', 'miniboss'].includes(Globals.roomData._type)) maybeRedShards('beatSpecial');
+
         // --- SPEEDY BONUS ---
         // Calculate Time Taken using STABLE timer (Globals.roomNativeStart)
         // Subtract freeze duration to be fair (only gameplay time counts)
@@ -796,6 +802,7 @@ export function updateRoomLock() {
             const record = logSpeedyRecord(timeTakenMs, Globals.roomData);
             speedyEffect(timeTakenMs, record);
             if (Globals.gameData.rewards) spawnRoomRewards(bonusDrops('speedy', Globals.roomData));
+            maybeRedShards('bonus'); // and a chance at red shards
         } else {
             log("Speedy Bonus Missed (or disabled).");
         }
@@ -824,6 +831,7 @@ export function updateRoomLock() {
                 if (Globals.gameData.rewards) {
                     const dropped = spawnRoomRewards(bonusDrops('perfect', { hardness: streakHardness(streakRooms.perfect, Globals.perfectStreak) }));
                     if (dropped) {
+                        maybeRedShards('bonus'); // and a chance at red shards
                         spawnFloatingText(Globals.player.x, Globals.player.y - 80, "PERFECT BONUS!", "#9b59b6");
                         Globals.perfectStreak = 0;
                     }
@@ -843,6 +851,7 @@ export function updateRoomLock() {
                 if (Globals.gameData.rewards) {
                     const dropped = spawnRoomRewards(bonusDrops('noDamage', { hardness: streakHardness(streakRooms.noDamage, Globals.noDamageStreak) }));
                     if (dropped) {
+                        maybeRedShards('bonus'); // and a chance at red shards
                         spawnFloatingText(Globals.player.x, Globals.player.y - 40, "NO DAMAGE BONUS!", "#e74c3c");
                         Globals.noDamageStreak = 0;
                     }
@@ -862,6 +871,7 @@ export function updateRoomLock() {
                 if (Globals.gameData.rewards) {
                     const dropped = spawnRoomRewards(bonusDrops('shooter', { hardness: streakHardness(streakRooms.shooter, Globals.shooterStreak) }));
                     if (dropped) {
+                        maybeRedShards('bonus'); // and a chance at red shards
                         spawnFloatingText(Globals.player.x, Globals.player.y - 60, "SHARP SHOOTER!", "#f39c12");
                         Globals.shooterStreak = 0;
                     }

@@ -9,6 +9,7 @@
 //   lucky        - rarer room rewards: uncommon and up drop 25% more often a level
 //   magnet       - shards fly to you from further away
 //   unconfused   - "Can't Be Confused": backwards rooms don't reverse your controls
+//   torch        - a dark room is lit by a torch: without one you can barely see past your own nose
 import { Globals } from './Globals.js';
 import { getUpgrades } from './Storage.js';
 

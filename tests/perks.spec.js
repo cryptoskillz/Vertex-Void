@@ -1,4 +1,4 @@
-// Upgrade room perks: Starting Gun/Bomb, More Red/Green Shards, Second Chance, Shop Discount, Lucky, Magnet, Can't Be Confused
+// Upgrade room perks: Starting Gun/Bomb, More Red/Green Shards, Second Chance, Shop Discount, Lucky, Magnet, Can't Be Confused, Torch
 const { test, expect } = require('@playwright/test');
 const { openGame, playLevel } = require('./helpers');
 
@@ -105,7 +105,7 @@ test('buying a perk in the upgrade room levels it up, up to its max', async ({ p
         return { levels, names: Globals.switches.filter(x => x.modify?.type === 'perk').map(x => x.name) };
     });
     expect(r.levels).toEqual([1, 2, 3, 3]);
-    expect(r.names.sort()).toEqual(["Can't Be Confused", 'Lucky', 'Magnet', 'More Green Shards', 'More Red Shards', 'Second Chance', 'Shop Discount', 'Starting Bomb', 'Starting Gun']);
+    expect(r.names.sort()).toEqual(["Can't Be Confused", 'Lucky', 'Magnet', 'More Green Shards', 'More Red Shards', 'Second Chance', 'Shop Discount', 'Starting Bomb', 'Starting Gun', 'Torch']);
 });
 
 test('upgrade switches stay clear of the portal in the middle of the room', async ({ page }) => {
@@ -186,7 +186,7 @@ test("can't be confused keeps the controls the right way round in a backwards ro
         const { Globals } = await import('/assets/js/modules/Globals.js');
         const R = await import('/assets/js/modules/RoomModifiers.js');
         Globals.gameState = -1;
-        Globals.roomData = { ...Globals.roomData, type: 'normal', _type: 'normal', modifier: 'backwards', isBoss: false, isSecret: false };
+        Globals.roomData = { ...Globals.roomData, type: 'normal', _type: 'normal', modifier: 'backwards', isBoss: false, isSecret: false, cleared: false }; // (a beaten room is the right way round again)
         Globals.keys = { KeyW: true };
         const r = { up: R.moveKey('KeyW'), down: R.moveKey('KeyS') };
         Globals.keys = {};
@@ -197,3 +197,33 @@ test("can't be confused keeps the controls the right way round in a backwards ro
     await setPerks(page, { unconfused: 1 });
     expect(await up()).toEqual({ up: true, down: false });
 });
+
+test('Torch: a dark room is barely lit without it, and lit well with it', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    const lit = async () => page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const M = await import('/assets/js/modules/ModifierEffects.js');
+        Globals.gameState = -1; // stop the game loop: step by hand
+        Globals.roomData = { ...Globals.roomData, modifier: 'dark', type: 'normal', _type: 'normal', cleared: false, isBoss: false, isSecret: false };
+        Globals.enemies = [{ type: 'grunt', x: 50, y: 50, hp: 5, size: 10 }];
+        Globals.bullets = [];
+        for (let i = 0; i < 60; i++) M.updateModifier();
+        const { ctx, canvas, player } = Globals;
+        Object.assign(player, { x: canvas.width / 2, y: canvas.height / 2 });
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        M.drawDark();
+        // How far out along a line from the player it is still bright
+        const d = ctx.getImageData(player.x, player.y, canvas.width / 2 - 1, 1).data;
+        let r = 0; while (r < d.length / 4 && d[r * 4] > 128) r++;
+        return r;
+    });
+    const P = perks => setPerks(page, perks);
+    await P({});
+    const dim = await lit();
+    await P({ torch: 1 });
+    const torch = await lit();
+    expect(dim).toBeGreaterThan(20);
+    expect(torch).toBeGreaterThan(dim * 1.6);
+});
+

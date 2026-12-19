@@ -1,0 +1,10 @@
+{
+    "name": "Wall Wrap",
+    "description": "Unlocks Wall Wrap",
+    "unlock": "wallwrap",
+    "json": "rewards/items/modifiers/bullets/wallwrap.json",
+    "attr": "",
+    "value": true,
+    "spawnable": true,
+    "instantTrigger": false
+}

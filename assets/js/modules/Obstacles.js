@@ -5,7 +5,7 @@
 //   wall  - blocks the player, enemies, bullets and bombs
 //   crate - like a wall, but a bomb blast breaks it
 //   pit   - the void: enemies walk around it, bullets and bombs pass over it,
-//           and the player falls in (1 damage, put back where they last stood)
+//           and the player falls in (1 damage, put back on floor clear of the edge)
 //   spike - metal floor spikes: enemies walk around them, bullets and bombs pass over them, bombs
 //           can't break them, and the player can cross them but takes 1 damage (again each second)
 // The obstacle list lives on the room instance in Globals.levelMap, so broken crates stay broken.
@@ -172,15 +172,18 @@ export function updateObstacles() {
 
     pushOut(p, p.size || 20, 'player');
 
-    // Pits: falling in hurts and puts you back where you last stood
+    // Pits: falling in costs 1 health and puts you back on solid floor, well clear of the edge
+    // (your whole body plus a gap), so you don't land teetering on the lip and drop straight in again.
+    const r = p.size || 20, clear = r + 24;
     const pit = obstacles.find(o => o.type === 'pit' && o.x <= p.x && p.x <= o.x + o.w && o.y <= p.y && p.y <= o.y + o.h);
     if (pit) {
         // (freeSpot: the last safe spot may be behind the walls of a squeeze room by now)
-        const safe = p.lastSafe ? freeSpot(p.lastSafe.x, p.lastSafe.y, (p.size || 20) * 0.6, 'enemy') : freeSpot(p.x, p.y, p.size || 20, 'enemy');
+        const safe = freeSpot(p.lastSafe?.x ?? p.x, p.lastSafe?.y ?? p.y, clear, 'enemy');
         p.x = safe.x; p.y = safe.y;
         p.vx = 0; p.vy = 0;
-        takeDamage(1); // takeDamage skips it while invulnerable
-    } else if (!isBlocked(p.x, p.y, (p.size || 20) * 0.6, 'enemy')) {
+        p.fellAt = Date.now();
+        takeDamage(1, { everyTime: true }); // 1 for each fall, even straight after the last one
+    } else if (!isBlocked(p.x, p.y, clear, 'enemy')) {
         p.lastSafe = { x: p.x, y: p.y };
     }
 

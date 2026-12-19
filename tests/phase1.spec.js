@@ -147,9 +147,11 @@ for (const modifier of ['rotate', 'spiral', 'dizzy']) test(`crazy rooms: every n
 
     await page.evaluate((modifier) => {
         T.safe();
-        const path = T.Globals.goldenPath, room = T.Globals.levelMap[path[1]].roomData;
+        // (not a scroll room: that one's view moves, which is a translate, not the turn we look for)
+        const path = T.Globals.goldenPath, at = path.slice(1).find(c => !T.Globals.levelMap[c].roomData.scroll) || path[1];
+        const room = T.Globals.levelMap[at].roomData;
         Object.assign(room, { modifier, rush: undefined, enemies: [{ type: 'grunt', count: 1, x: 100, y: 100 }] });
-        T.go(path[1]);
+        T.go(at);
     }, modifier);
     const turn = () => page.evaluate(() => T.Globals.canvas.style.transform);
     await expect.poll(turn, { timeout: 8000 }).toMatch(/rotate\((?!0\.)\d/);
@@ -298,7 +300,7 @@ test('the welcome screen switches Permanence Mode once it is unlocked', async ({
     await page.evaluate(() => { localStorage.setItem('game_unlocked_ids', JSON.stringify(['welcome'])); localStorage.setItem('game_unlocks', JSON.stringify({ 'game.json': { showWelcome: true, startLevel: 'json/levels/4.json' } })); });
     const toggle = page.locator('#permanence-toggle');
     await page.reload();
-    await expect(page.locator('#welcome')).toContainText('VERTEX VOID');
+    await expect(page.locator('#welcome')).toContainText(/VERTEX\s*VOID/);
     await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.gameState)).toBe(0);
     await expect(toggle).toHaveCount(0);
     await page.evaluate(async () => { localStorage.setItem('game_unlocked_ids', JSON.stringify(['welcome', 'permanence'])); (await import('/assets/js/modules/UI.js')).updateWelcomeScreen(); });
@@ -511,7 +513,7 @@ const sides = page => page.evaluate(() => {
     c.fillRect(0, 0, Globals.canvas.width, Globals.canvas.height);
     T.E.drawEnemies();
     const [r, g, b] = c.getImageData(231, 210, 1, 1).data; // just outside the square, where the side is
-    return r > 150 && r < 200 && !g && !b;
+    return r > 80 && r < 220 && !g && !b; // a darker red (shaded: darker further down)
 });
 
 for (const [what, pick] of [
@@ -919,5 +921,22 @@ test('3D glasses: walls, obstacles, shut doors, items and the player get sides, 
     });
     const all = v => ({ room: v, wall: v, crate: v, pit: false, door: v, item: v, player: v });
     expect(r).toEqual({ off: all(false), on: all(true) });
+    expect(errors).toEqual([]);
+});
+
+test('the upgrade room has its own lines, not the shop\'s', async ({ page }) => {
+    test.setTimeout(90000);
+    const errors = await openGame(page);
+    await playLevel(page, 4);
+    const voice = page.locator('#narrator');
+    await expect(voice).toBeHidden({ timeout: 20000 });
+    await page.evaluate(async () => {
+        const { emit, EVENTS } = await import('/assets/js/modules/Events.js');
+        emit(EVENTS.ROOM_ENTERED, { room: { type: 'shop', templateId: 'upgrade', name: 'Upgrade Room' }, firstVisit: true });
+    });
+    // (after whatever the level was still saying)
+    const seen = new Set();
+    await expect.poll(async () => { seen.add(await voice.textContent().catch(() => '')); return [...seen].join(' | '); }, { timeout: 40000, intervals: [100] }).toContain('more of you. as if that ever helped.');
+    expect([...seen].join(' ')).not.toContain('civil');
     expect(errors).toEqual([]);
 });

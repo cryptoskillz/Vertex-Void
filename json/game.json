@@ -1,8 +1,8 @@
 {
     "startLevel": "json/levels/0.json",
     "hardness": 8,
-    "modifiers": ["backwards", "squeeze", "large", "rotate", "spiral", "dizzy", "wobble", "wave", "dark", "ice", "wind", "wrap"],
-    "modifierChance": 0,
+    "modifiers": ["backwards", "shrink", "squeeze", "large", "rotate", "spiral", "dizzy", "wobble", "wave", "dark", "ice", "wind", "mirror", "scroll", "blizzard", "seasick", "lost", "funhouse"],
+    "modifierChance": 0.25,
     "minModifiers": 1,
     "enemyConfig": {
         "speedScale": 1.1,
@@ -180,6 +180,21 @@
                     "maxCount": 5,
                     "special": "",
                     "custom": true
+                },
+                "beatTwist": {
+                    "minCount": 1,
+                    "maxCount": 3,
+                    "chance": 0.5
+                },
+                "beatSpecial": {
+                    "minCount": 2,
+                    "maxCount": 5,
+                    "chance": 0.75
+                },
+                "bonus": {
+                    "minCount": 1,
+                    "maxCount": 2,
+                    "chance": 0.35
                 }
             }
         },
