@@ -6,7 +6,7 @@ test('Go to Room lists every room by kind, with names, hardness and files, and t
     const errors = await openGame(page);
     await playLevel(page, 1);
     await page.locator('#debug-toggle').click();
-    await page.selectOption('#debug-select', 'spawnRoom');
+    await page.locator('#debug-tabs [data-page="spawnRoom"]').click();
     const groups = page.locator('#debug-pick optgroup');
     await expect(groups.first()).toBeAttached({ timeout: 10000 });
     const labels = await groups.evaluateAll(gs => gs.map(g => g.label.replace(/ \(\d+\)$/, '')));
@@ -39,7 +39,7 @@ test('Go to Level lists the levels by number and name, with their bosses', async
     const errors = await openGame(page);
     await playLevel(page, 1);
     await page.locator('#debug-toggle').click();
-    await page.selectOption('#debug-select', 'level');
+    await page.locator('#debug-tabs [data-page="level"]').click();
     await expect(page.locator('#debug-pick option').first()).not.toHaveText('Loading...', { timeout: 10000 });
     const all = await page.locator('#debug-pick option').allInnerTexts();
     expect(all.length).toBe(11);
@@ -52,7 +52,7 @@ test('Room Twist lists every twist and mixed twist, and puts the one you pick on
     const errors = await openGame(page);
     await playLevel(page, 1);
     await page.locator('#debug-toggle').click();
-    await page.selectOption('#debug-select', 'twist');
+    await page.locator('#debug-tabs [data-page="twist"]').click();
     const groups = page.locator('#debug-pick optgroup');
     await expect(groups.first()).toBeAttached({ timeout: 10000 });
     expect(await groups.evaluateAll(gs => gs.map(g => g.label.replace(/ \(\d+\)$/, '')))).toEqual(['Twists', 'Mixed twists']);
@@ -72,5 +72,50 @@ test('Room Twist lists every twist and mixed twist, and puts the one you pick on
         const { Globals } = await import('/assets/js/modules/Globals.js');
         return [Globals.roomData.modifier, Globals.canvas.width, !!Globals.canvas.dataset.view];
     }), { timeout: 5000 }).toEqual(['scroll', 2560, true]);
+    expect(errors).toEqual([]);
+});
+
+test('debug keys: Ctrl+number opens a page (straight into its search), Ctrl+letter does a tool, Esc gives the keys back', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 2);
+    await page.waitForTimeout(800);
+    const panel = page.locator('#debug-panel');
+    await expect(panel).toBeHidden();
+    // Ctrl+8: the menu opens on Room Twist, with the cursor in the search box
+    await page.keyboard.press('Control+8');
+    await expect(panel).toBeVisible();
+    await expect(page.locator('#debug-tabs button.on')).toHaveAttribute('data-page', 'twist');
+    await expect(page.locator('#debug-search')).toBeFocused();
+    await expect(page.locator('#debug-pick option').first()).toBeAttached();
+    await page.keyboard.type('lost');
+    await expect(page.locator('#debug-pick option')).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.roomData.modifier)).toBe('lost');
+    // Esc: out of the search box, and the game has the keys again
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#debug-search')).not.toBeFocused();
+    // Ctrl+G: god mode, with a note to say so; the Tools page shows it too
+    await page.keyboard.press('Control+g');
+    await expect(page.locator('#debug-toast')).toHaveText('GOD MODE ON');
+    expect(await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.gameData.debug.godMode)).toBe(true);
+    await page.keyboard.press('Control+1');
+    await expect(page.getByText('GOD MODE (ON)')).toBeVisible();
+    await expect(page.locator('.debug-keys')).toContainText('open a page');
+    await expect(page.locator('.debug-row', { hasText: 'CLEAR THE ROOM' }).locator('kbd')).toHaveText('^K');
+    // Ctrl+K: everything in the room dies
+    await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.enemies.filter(e => !e.isDead).length)).toBeGreaterThan(0);
+    await page.keyboard.press('Control+k');
+    await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.enemies.filter(e => !e.isDead && e.type !== 'ghost').length)).toBe(0);
+    // Ctrl+H: back to full health
+    await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); Globals.player.hp = 1; });
+    await page.keyboard.press('Control+h');
+    expect(await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); return Globals.player.hp === Globals.player.maxHp; })).toBe(true);
+    // The page is remembered next time the menu opens
+    await page.keyboard.press('Control+6');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Backquote');
+    await expect(panel).toBeHidden();
+    await page.keyboard.press('Backquote');
+    await expect(page.locator('#debug-tabs button.on')).toHaveAttribute('data-page', 'spawnRoom');
     expect(errors).toEqual([]);
 });

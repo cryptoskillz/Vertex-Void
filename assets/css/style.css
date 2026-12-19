@@ -310,72 +310,180 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 #debug-toggle:hover, #debug-toggle.on { opacity: 1; }
 #debug-toggle.on { background: #f39c12; color: #111; }
 .debug-title {
-    font: bold 12px 'Courier New', monospace;
-    letter-spacing: 2px;
+    font: 900 11px var(--hud-font);
+    letter-spacing: 3px;
     color: #f39c12;
-    padding: 4px 8px;
-    border: 1px dashed #f39c12;
-    background: rgba(0, 0, 0, 0.85);
-    border-radius: 3px;
+    padding: 7px 10px;
+    background: var(--hud-bg);
+    border: 1px solid rgba(243, 156, 18, 0.55);
+    border-radius: var(--hud-radius);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
 }
-.debug-title span { color: #888; letter-spacing: 0; font-weight: normal; float: right; }
+.debug-title span { color: var(--hud-muted); letter-spacing: 0; font: 10px 'Courier New', monospace; }
 
+/* Key hints, everywhere in the debug menu */
+#debug-panel kbd, #debug-toast kbd {
+    font: bold 10px 'Courier New', monospace;
+    color: var(--hud-muted);
+    border: 1px solid rgba(127, 140, 154, 0.5);
+    border-bottom-width: 2px;
+    border-radius: 3px;
+    padding: 0 4px;
+    white-space: nowrap;
+}
+
+/* The debug menu: the HUD's dark glass cards, with an amber edge so it never passes for part of the game */
 #debug-panel {
     position: fixed;
     top: 10px;
     right: 10px;
+    width: 300px;
     max-height: calc(100vh - 60px);
     overflow-y: auto;
     z-index: 1000;
-    /* Ensure it stands out */
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-#debug-editor {
-    background: rgba(0, 0, 0, 0.85);
-    border: 1px dashed #f39c12;
-    border-radius: 5px;
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    width: 280px;
-}
-
-#debug-select {
-    background: #2c3e50;
-    color: white;
-    border: 1px solid #5dade2;
-    padding: 6px;
-    font-family: inherit;
-    font-size: 14px;
-    cursor: pointer;
-    border-radius: 3px;
-}
-
-#debug-form {
-    max-height: 600px;
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding-right: 5px;
+    color: var(--hud-text);
+    font-family: 'Courier New', monospace;
 }
 
-/* Scrollbar styling */
-#debug-form::-webkit-scrollbar {
-    width: 6px;
+#debug-editor {
+    background: var(--hud-bg);
+    border: 1px solid var(--hud-edge);
+    border-radius: var(--hud-radius);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    padding: 8px;
 }
 
-#debug-form::-webkit-scrollbar-track {
-    background: rgba(0, 0, 0, 0.2);
+/* The pages, as tabs: two to a row, with their Ctrl+number */
+#debug-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
 }
+#debug-tabs button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    font: bold 11px 'Courier New', monospace;
+    color: var(--hud-text);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(93, 173, 226, 0.25);
+    border-radius: 4px;
+    cursor: pointer;
+    text-align: left;
+}
+#debug-tabs button:hover { background: rgba(93, 173, 226, 0.15); }
+#debug-tabs button.on { background: rgba(93, 173, 226, 0.3); border-color: #5dade2; }
+#debug-tabs button.on kbd { color: var(--hud-text); }
 
-#debug-form::-webkit-scrollbar-thumb {
-    background: #5dade2;
-    border-radius: 3px;
+#debug-form {
+    max-height: 640px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 10px;
+    background: var(--hud-bg);
+    border: 1px solid var(--hud-edge);
+    border-radius: var(--hud-radius);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+#debug-form:empty { display: none; }
+#debug-form > div[style*="padding"] { padding: 0 !important; }
+
+/* Inputs, lists and buttons on every page */
+#debug-form .debug-input {
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 8px;
+    padding: 6px 8px;
+    font: 12px 'Courier New', monospace;
+    color: var(--hud-text);
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(93, 173, 226, 0.3);
+    border-radius: 4px;
+}
+#debug-form .debug-input:focus { outline: none; border-color: #5dade2; box-shadow: 0 0 0 2px rgba(93, 173, 226, 0.25); }
+#debug-form button.debug-input {
+    cursor: pointer;
+    font: 900 11px var(--hud-font);
+    letter-spacing: 1px;
+    color: #0c0e16 !important;
+    background: #5dade2 !important;
+    border: none;
+}
+#debug-form button.debug-input:hover { filter: brightness(1.15); }
+#debug-form select.debug-input option { background: #151822; color: var(--hud-text); padding: 2px 4px; }
+#debug-form select.debug-input option:checked { background: #2e6f99 linear-gradient(#2e6f99, #2e6f99); color: #fff; }
+#debug-form select.debug-input optgroup { color: #5dade2; background: #151822; font-style: normal; }
+
+/* The Tools page */
+.debug-section {
+    font: 900 9px var(--hud-font);
+    letter-spacing: 2px;
+    color: var(--hud-muted);
+    text-transform: uppercase;
+    margin: 6px 0 1px;
+}
+.debug-section:first-child { margin-top: 0; }
+.debug-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    font: bold 11px 'Courier New', monospace;
+    color: var(--hud-text);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+    text-align: left;
+}
+.debug-row:hover { border-color: rgba(93, 173, 226, 0.4); background: rgba(93, 173, 226, 0.1); }
+.debug-row b { font-weight: bold; padding: 1px 5px; border-radius: 3px; margin-left: 4px; font-size: 10px; }
+.debug-row.is-on b { color: #0c0e16; background: #2ecc71; }
+.debug-row.is-off b { color: var(--hud-muted); background: rgba(127, 140, 154, 0.2); }
+.debug-keys {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 10px;
+    align-items: center;
+    font-size: 11px;
+    color: var(--hud-muted);
+}
+.debug-keys kbd { justify-self: start; }
+
+/* What a key just did */
+#debug-toast {
+    position: fixed;
+    right: 10px;
+    bottom: 44px;
+    z-index: 1002;
+    padding: 6px 12px;
+    font: 900 11px var(--hud-font);
+    letter-spacing: 2px;
+    color: #f39c12;
+    background: var(--hud-bg);
+    border: 1px solid rgba(243, 156, 18, 0.55);
+    border-radius: var(--hud-radius);
+    opacity: 0;
+    pointer-events: none;
+}
+#debug-toast.show { animation: debug-toast 1.6s ease-out; }
+@keyframes debug-toast {
+    0% { opacity: 0; transform: translateY(6px); }
+    10%, 70% { opacity: 1; transform: none; }
+    100% { opacity: 0; }
 }
 
 .debug-field {
