@@ -67,6 +67,9 @@ test('pad: START pauses, the menu highlights Continue, and A presses it', async 
     await pressUntil(page, 9, async () => await state(page) === 3); // GAMEMENU
     await press(page, 9, false);
     await expect(page.locator('#continueBtn')).toHaveClass(/pad-focus/);
+    // the buttons don't name keyboard keys while you're on the pad
+    await expect(page.locator('#restartBtn')).toHaveText('Restart');
+    await expect(page.locator('#continueBtn')).toHaveText('Continue');
     // move off Continue and back again
     await press(page, 15); await expect(page.locator('#restartBtn')).toHaveClass(/pad-focus/); await press(page, 15, false);
     await press(page, 14); await expect(page.locator('#continueBtn')).toHaveClass(/pad-focus/); await press(page, 14, false);
@@ -223,4 +226,25 @@ test('pad: the ghost coming makes no rumble of its own (the Keeper\'s warning do
         return window.__rumbles.length;
     });
     expect(n).toBe(0);
+});
+
+test('Space or A away from a door in a fight does nothing (no "Room Locked!"); at a door it says so', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 1);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { updateUse } = await import('/assets/js/modules/Entities.js');
+        Globals.isRoomLocked = () => true;
+        const said = () => Globals.floatingTexts.filter(t => /Room Locked/.test(t.text)).length;
+        Globals.floatingTexts = [];
+        Object.assign(Globals.player, { x: Globals.canvas.width / 2, y: Globals.canvas.height / 2 });
+        Globals.keys.Space = true; updateUse();
+        const middle = said();
+        const door = Object.entries(Globals.roomData.doors).find(([, d]) => d.active)[0];
+        const w = Globals.canvas.width, h = Globals.canvas.height;
+        Object.assign(Globals.player, { top: { x: w / 2, y: 30 }, bottom: { x: w / 2, y: h - 30 }, left: { x: 30, y: h / 2 }, right: { x: w - 30, y: h / 2 } }[door]);
+        Globals.keys.Space = true; updateUse();
+        return [middle, said()];
+    });
+    expect(r).toEqual([0, 1]);
 });

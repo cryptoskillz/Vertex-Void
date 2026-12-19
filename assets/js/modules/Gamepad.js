@@ -71,6 +71,18 @@ function activeMenu() {
     return null;
 }
 
+// Menu buttons name their keys, "Restart (0)". On a pad you pick them with the d-pad and A, so the keys go
+// while the pad is what you last used, and come back once you type.
+const HINT = /\s*\(([^()]*)\)\s*$/;
+function keyHints(menu) {
+    if (!menu) return;
+    for (const b of menu.buttons) {
+        const text = b.innerText;
+        if (Globals.usingPad && HINT.test(text)) { b.dataset.keyLabel = text; b.innerText = text.replace(HINT, ''); }
+        else if (!Globals.usingPad && b.dataset.keyLabel) { if (!HINT.test(text)) b.innerText = b.dataset.keyLabel; delete b.dataset.keyLabel; }
+    }
+}
+
 // What kind of pad, from the name the browser gives it (Nintendo's USB vendor id is 057e, Sony's 054c)
 export function padStyle(id = '') {
     if (/nintendo|pro controller|joy-?con|057e/i.test(id)) return 'nintendo';
@@ -249,6 +261,7 @@ function frame() {
     requestAnimationFrame(frame);
     const pad = readPads();
     watchShakes();
+    keyHints(activeMenu());
     if (!pad) { if (held.size) holdOnly(new Set()); prevButtons = []; return; }
 
     const now = performance.now();

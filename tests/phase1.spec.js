@@ -986,5 +986,14 @@ test('an enemy boxed in by crates stays there; with no bomb to get at it, the Ke
         return { movedOut, walled: !O.canReach(300, 300, pad.size) };
     });
     expect(r).toEqual({ movedOut: false, walled: true });
+    // A bomb lying where you can pick it up: no help
+    const lying = await page.evaluate(async () => {
+        const G = await import('/assets/js/modules/Gift.js');
+        T.Globals.groundItems = [{ x: 700, y: 450, size: 15, data: { type: 'bomb' } }];
+        const withBomb = G.walledIn();
+        T.Globals.groundItems = [];
+        return [withBomb, G.walledIn()];
+    });
+    expect(lying).toEqual([null, 'bomb']);
     await expect.poll(() => page.evaluate(() => T.Globals.groundItems.filter(i => /bomb/.test(i.data.location || '')).length), { timeout: 15000 }).toBe(1);
 });

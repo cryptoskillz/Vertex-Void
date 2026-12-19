@@ -108,7 +108,10 @@ export function walledIn() {
     const live = (Globals.enemies || []).filter(e => !e.isDead && !e.indestructible && e.type !== 'ghost' && !e.isStatDisplay && !e.partOf);
     if (!live.length) return null;
     const map = reachMap();
-    return live.some(e => !canReach(e.x, e.y, e.size || 15, map)) ? 'bomb' : null;
+    if (!live.some(e => !canReach(e.x, e.y, e.size || 15, map))) return null;
+    // A bomb on the floor you can walk to (one an enemy dropped, say): pick that up instead
+    const lying = (Globals.groundItems || []).some(i => (i.data?.modifiers?.['inventory.bombs'] || i.data?.type === 'bomb') && canReach(i.x, i.y, i.size || 15, map));
+    return lying ? null : 'bomb';
 }
 const look = () => {
     if (Globals.gameState !== STATES.PLAY) return;
