@@ -254,3 +254,22 @@ test('Space or A away from a door in a fight does nothing (no "Room Locked!"); a
     });
     expect(r).toEqual([0, 1]);
 });
+
+test('your Wall Bounce is yours: enemy shots still stop at the walls; a refilled maze room keeps the controls the right way round', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 1);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const M = await import('/assets/js/modules/RoomModifiers.js');
+        Globals.gun.Bullet = { ...(Globals.gun.Bullet || {}), wallBounce: true };
+        Globals.roomFreezeUntil = 0;
+        Globals.bullets = [{ x: 5, y: 300, vx: -5, vy: 0, life: 200, size: 4, ownerType: 'enemy', damage: 1 }];
+        await new Promise(r => setTimeout(r, 300));
+        const enemyShotGone = !Globals.bullets.some(b => b.ownerType === 'enemy');
+        Object.assign(Globals.roomData, { modifier: 'backwards', debugTwist: true, cleared: false, refilled: false });
+        const fresh = M.controlsReversed();
+        Object.assign(Globals.roomData, { cleared: false, refilled: true });
+        return { enemyShotGone, fresh, refilled: M.controlsReversed() };
+    });
+    expect(r).toEqual({ enemyShotGone: true, fresh: true, refilled: false });
+});

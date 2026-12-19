@@ -150,10 +150,11 @@ const OPPOSITE = { KeyW: 'KeyS', KeyS: 'KeyW', KeyA: 'KeyD', KeyD: 'KeyA' };
 // Is the player moving this way? ('KeyW' = up, and so on.) Use this rather than Globals.keys for
 // movement, so a backwards room can swap the keys. Aiming (the arrow keys) is never swapped.
 // The "Can't Be Confused" upgrade keeps them the right way round.
-// Reversed controls: only until the room is beaten (or while the ghost has brought the twist in)
+// Reversed controls: only until the room is beaten (or while the ghost has brought the twist in). A maze room
+// that filled up again after a wrong turn (refilled) was beaten already, so it stays the right way round.
 export const controlsReversed = () => {
     const room = Globals.roomData, m = roomModifier(room);
-    return modifierDoes('backwards', m) && !perkLevel('unconfused') && (!room?.cleared || (!!m && m === room.ghostModifier));
+    return modifierDoes('backwards', m) && !perkLevel('unconfused') && ((!room?.cleared && !room?.refilled) || (!!m && m === room.ghostModifier));
 };
 export function moveKey(code) {
     return !!Globals.keys[controlsReversed() ? OPPOSITE[code] : code];

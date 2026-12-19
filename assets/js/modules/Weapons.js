@@ -392,7 +392,7 @@ export function updateBulletsAndShards(aliveEnemies) {
         if (b.x < edge.l || b.x > edge.r || b.y < edge.t || b.y > edge.b) {
             if (b.ownerType !== 'enemy' && Globals.gun.Bullet?.wallWrap && wrapBullet(b)) {
                 // The Wall Wrap upgrade: your shot goes out through the wall and comes back in on the other side, once
-            } else if (Globals.gun.Bullet?.wallBounce) {
+            } else if (b.ownerType !== 'enemy' && Globals.gun.Bullet?.wallBounce) { // your upgrade, not theirs
                 if (b.x < edge.l || b.x > edge.r) b.vx *= -1;
                 if (b.y < edge.t || b.y > edge.b) b.vy *= -1;
                 b.x = Math.max(edge.l, Math.min(edge.r, b.x)); b.y = Math.max(edge.t, Math.min(edge.b, b.y)); // (back inside, if a wall moved past it)
