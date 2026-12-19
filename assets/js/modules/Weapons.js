@@ -47,6 +47,7 @@ export function spawnBullet(x, y, vx, vy, weaponSource, ownerType = "player", ow
         spinAngle: 0,
         hitEnemies: [],
         ownerType: ownerType, // 'player' or 'enemy'
+        wallBounce: ownerType === 'enemy' && !!bulletConfig.wallBounce, // an enemy gun's own (yours is read from your gun)
         speed: Math.hypot(vx, vy), // Store initial speed for homing reliability
         createdAt: Date.now()
     };
@@ -309,7 +310,13 @@ export function updateBulletsAndShards(aliveEnemies) {
         }
 
         // --- HOMING LOGIC ---
-        if (b.homing && aliveEnemies && aliveEnemies.length > 0) {
+        // An enemy's homing shot turns towards you, gently enough to dodge
+        if (b.homing && b.ownerType === 'enemy') {
+            const a = Math.atan2(Globals.player.y - b.y, Globals.player.x - b.x), speed = b.speed || 5;
+            b.vx += Math.cos(a) * 0.15; b.vy += Math.sin(a) * 0.15;
+            const mag = Math.hypot(b.vx, b.vy) || 1;
+            b.vx = b.vx / mag * speed; b.vy = b.vy / mag * speed;
+        } else if (b.homing && aliveEnemies && aliveEnemies.length > 0) {
             // Filter valid targets (excluding stealth)
             const targets = aliveEnemies.filter(en => !en.stealth);
 
@@ -392,13 +399,13 @@ export function updateBulletsAndShards(aliveEnemies) {
         if (b.x < edge.l || b.x > edge.r || b.y < edge.t || b.y > edge.b) {
             if (b.ownerType !== 'enemy' && Globals.gun.Bullet?.wallWrap && wrapBullet(b)) {
                 // The Wall Wrap upgrade: your shot goes out through the wall and comes back in on the other side, once
-            } else if (b.ownerType !== 'enemy' && Globals.gun.Bullet?.wallBounce) { // your upgrade, not theirs
+            } else if ((b.ownerType !== 'enemy' && Globals.gun.Bullet?.wallBounce) || b.wallBounce) { // your upgrade, or an enemy gun that has its own
                 if (b.x < edge.l || b.x > edge.r) b.vx *= -1;
                 if (b.y < edge.t || b.y > edge.b) b.vy *= -1;
                 b.x = Math.max(edge.l, Math.min(edge.r, b.x)); b.y = Math.max(edge.t, Math.min(edge.b, b.y)); // (back inside, if a wall moved past it)
             } else {
                 // Check for wallExplode OR general explode on impact if not a shard
-                if (Globals.gun.Bullet?.Explode?.active && !b.isShard) {
+                if (b.ownerType !== 'enemy' && Globals.gun.Bullet?.Explode?.active && !b.isShard) {
                     if (Globals.gun.Bullet.Explode.wallExplode) spawnBulletShards(b); // Can count as hit? Maybe.
                     // If it explodes, maybe NOT a miss? But usually wall hit = miss.
                 }
@@ -412,7 +419,7 @@ export function updateBulletsAndShards(aliveEnemies) {
         }
 
         // --- Room obstacles (walls, crates) ---
-        const bounces = b.ownerType !== 'enemy' && !!Globals.gun.Bullet?.wallBounce;
+        const bounces = (b.ownerType !== 'enemy' && !!Globals.gun.Bullet?.wallBounce) || !!b.wallBounce;
         const hitObstacle = bulletHitsObstacle(b, bounces);
         if (hitObstacle === true) {
             if (Globals.gun.Bullet?.Explode?.active && Globals.gun.Bullet.Explode.wallExplode && !b.isShard && b.ownerType !== 'enemy') spawnBulletShards(b);

@@ -198,3 +198,24 @@ test('the Keystone: the BIG GUN locks on, hurts and blows a hole in the floor; s
     expect(await page.evaluate(() => Object.values(B.G.levelMap).flatMap(r => r.roomData?.obstacles || []).filter(o => o.boss).length)).toBe(0);
     expect(errors).toEqual([]);
 });
+
+test('Echo Snr fires your bullets: as many, with your wall bounce, and they hurt you', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 1);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const En = await import('/assets/js/modules/Enemies.js');
+        Globals.gun.Bullet = { ...(Globals.gun.Bullet || {}), number: 3, spreadRate: 0.3, wallBounce: true, speed: 6 };
+        Globals.player.invuln = true;
+        Globals.bossIntroEndTime = 0;
+        Globals.roomFreezeUntil = 0;
+        Globals.bullets = [];
+        Globals.enemies = En.spawnGroup({ type: 'boss11', count: 1, moveType: { x: 640, y: 200 } }, 0);
+        Object.assign(Globals.player, { x: 640, y: 450 });
+        const t = Date.now();
+        while (Date.now() - t < 5000 && Globals.bullets.filter(b => b.ownerType === 'enemy').length < 3) await new Promise(r => setTimeout(r, 50));
+        const shots = Globals.bullets.filter(b => b.ownerType === 'enemy');
+        return { name: Globals.enemies[0].name, shots: shots.length >= 3, bounce: shots.every(b => b.wallBounce), hurt: shots.every(b => b.canDamagePlayer) };
+    });
+    expect(r).toEqual({ name: 'Echo Snr', shots: true, bounce: true, hurt: true });
+});

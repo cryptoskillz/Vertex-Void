@@ -702,6 +702,18 @@ function spawnerEntry(cfg) {
     return normal.length ? { type: normal[0][0] } : null;
 }
 
+// --- ECHO SNR: an enemy with "copiesYourGun" fires your gun's bullets (how many, the spread, speed, size, curve,
+// homing, wall bounce), as they are right now. His own "gun" file fills in the rest; they always hurt you,
+// at his damage, and never faster than once every half second.
+const COPIED = ['speed', 'size', 'curve', 'number', 'spreadRate', 'homing', 'wallBounce', 'range', 'geometry'];
+function copyOfYourGun(en) {
+    const base = (en._ownGun ??= en.gunConfig);
+    const yours = Globals.gun?.Bullet || {}, Bullet = { ...base.Bullet };
+    COPIED.forEach(k => { if (yours[k] !== undefined) Bullet[k] = yours[k]; });
+    Object.assign(Bullet, { canDamagePlayer: true, damage: base.Bullet?.damage || 1, fireRate: Math.max(0.5, base.Bullet?.fireRate || 1), colour: base.Bullet?.colour || en.color });
+    return { ...base, Bullet };
+}
+
 export function liveMinions(pad) {
     return Globals.enemies.filter(e => e.minionOf === pad.spawnerId && !e.isDead);
 }
@@ -999,6 +1011,7 @@ export function updateEnemies() {
                         .catch(e => { en.gunConfig = { error: true }; });
                 }
             }
+            if (en.copiesYourGun && (en._ownGun || (en.gunConfig && !en.gunConfig.error))) en.gunConfig = copyOfYourGun(en); // Echo Snr: your bullets, as they are right now (once his own gun has loaded)
             if (en.gunConfig && !en.gunConfig.error && Globals.player.hp > 0) {
                 const dist = Math.hypot(Globals.player.x - en.x, Globals.player.y - en.y);
                 if (dist < 500) {
@@ -1014,11 +1027,16 @@ export function updateEnemies() {
                     }
 
                     if (!en.lastShot || now - en.lastShot > fireRate) {
-                        const angle = Math.atan2(Globals.player.y - en.y, Globals.player.x - en.x);
+                        const aim = Math.atan2(Globals.player.y - en.y, Globals.player.x - en.x);
                         const speed = en.gunConfig.Bullet?.speed || 4;
-                        const vx = Math.cos(angle) * speed; const vy = Math.sin(angle) * speed;
-                        const sx = en.x + Math.cos(angle) * (en.size + 5); const sy = en.y + Math.sin(angle) * (en.size + 5);
-                        spawnBullet(sx, sy, vx, vy, en.gunConfig, "enemy", en);
+                        // "number" shots in a fan "spreadRate" radians apart, as your gun does
+                        const count = en.gunConfig.Bullet?.number || 1, spreadRate = en.gunConfig.Bullet?.spreadRate || 0.2;
+                        for (let k = 0; k < count; k++) {
+                            const angle = aim + (count > 1 ? (k - (count - 1) / 2) * spreadRate : 0);
+                            const vx = Math.cos(angle) * speed; const vy = Math.sin(angle) * speed;
+                            const sx = en.x + Math.cos(angle) * (en.size + 5); const sy = en.y + Math.sin(angle) * (en.size + 5);
+                            spawnBullet(sx, sy, vx, vy, en.gunConfig, "enemy", en);
+                        }
                         en.lastShot = now;
                     }
                 }

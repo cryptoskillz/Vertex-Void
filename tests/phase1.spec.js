@@ -176,7 +176,7 @@ test('boss rush: every boss in turn, and only the last one sets off the curse', 
     await tools(page);
     await page.evaluate(() => { T.safe(); T.Globals.player.invuln = true; const p = T.Globals.goldenPath; p.slice(1).forEach(T.go); });
     const seen = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
         const live = () => page.evaluate(() => T.Globals.enemies.filter(e => e.type === 'boss' && !e.isDead).map(e => e.templateId));
         await expect.poll(async () => (await live()).length, { timeout: 8000 }).toBe(1);
         seen.push((await live())[0]);
@@ -184,7 +184,7 @@ test('boss rush: every boss in turn, and only the last one sets off the curse', 
         await page.evaluate(() => T.Globals.enemies.forEach(e => { e.frozen = false; e.hp = 0; }));
         await expect.poll(async () => (await live()).includes(seen[i])).toBe(false);
     }
-    expect(seen).toEqual(['boss2', 'boss3', 'boss4', 'boss5', 'boss6', 'boss8']);
+    expect(seen).toEqual(['boss2', 'boss3', 'boss4', 'boss5', 'boss6', 'boss11', 'boss8']);
     // The ghost comes to mock you, and the portal waits for the switch (RushFinale.js)
     await expect.poll(() => page.evaluate(() => [T.Globals.bossKilled, T.Globals.portal.active, T.Globals.roomData._finale?.stage, T.Globals.roomData.nextLevel]), { timeout: 8000 }).toEqual([true, false, 'taunt', 'json/levels/10.json']);
     await page.evaluate(() => { const g = T.Globals.enemies.find(e => e.type === 'ghost' && e.finale); g.damage = 0; g.spawnTime -= g.cycle + 1; }); // (her second cycle, hurried along)
