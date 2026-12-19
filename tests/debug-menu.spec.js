@@ -47,3 +47,30 @@ test('Go to Level lists the levels by number and name, with their bosses', async
     expect(all[6]).toContain('boss: Echo');
     expect(errors).toEqual([]);
 });
+
+test('Room Twist lists every twist and mixed twist, and puts the one you pick on the room you are in', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 1);
+    await page.locator('#debug-toggle').click();
+    await page.selectOption('#debug-select', 'twist');
+    const groups = page.locator('#debug-pick optgroup');
+    await expect(groups.first()).toBeAttached({ timeout: 10000 });
+    expect(await groups.evaluateAll(gs => gs.map(g => g.label.replace(/ \(\d+\)$/, '')))).toEqual(['Twists', 'Mixed twists']);
+    const values = await page.locator('#debug-pick option').evaluateAll(os => os.map(o => o.value));
+    ['mirror', 'scroll', 'blizzard', 'seasick', 'lost', 'funhouse', 'dark', 'spiral'].forEach(n => expect(values).toContain(n));
+    await page.fill('#debug-search', 'funhouse');
+    await page.locator('#debug-search').press('Enter');
+    await expect.poll(() => page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const X = await import('/assets/js/modules/ModifierEffects.js');
+        return [Globals.roomData.modifier, Globals.enemies.length > 0, X.isMirroring()];
+    }), { timeout: 5000 }).toEqual(['funhouse', true, true]);
+    // Scroll grows the room
+    await page.fill('#debug-search', 'scroll');
+    await page.locator('#debug-search').press('Enter');
+    await expect.poll(() => page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        return [Globals.roomData.modifier, Globals.canvas.width, !!Globals.canvas.dataset.view];
+    }), { timeout: 5000 }).toEqual(['scroll', 2560, true]);
+    expect(errors).toEqual([]);
+});

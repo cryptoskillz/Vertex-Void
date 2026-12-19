@@ -37,7 +37,7 @@ const canHaveOwn = r => !r.isBoss && !r.isSecret && (r._type || r.type || 'norma
 function ownModifier(room) {
     if (!room || !MODIFIERS[room.modifier] || room.isBoss || room.isSecret) return null;
     const type = room._type || room.type || 'normal';
-    return type === 'normal' ? room.modifier : null;
+    return type === 'normal' || room.debugTwist ? room.modifier : null; // (the debug menu can twist any room)
 }
 
 // Is the ghost in this room right now?

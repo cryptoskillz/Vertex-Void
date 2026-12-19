@@ -20,7 +20,8 @@ export function updateDebugEditor() {
             { value: 'spawn', label: "Spawn Item" },
             { value: 'spawnEnemy', label: "Spawn Enemy" },
             { value: 'spawnRoom', label: "Go to Room" },
-            { value: 'level', label: "Go to Level" }
+            { value: 'level', label: "Go to Level" },
+            { value: 'twist', label: "Room Twist" }
         ];
 
         options.forEach(opt => {
@@ -505,6 +506,25 @@ export function renderDebugForm() {
         return;
     }
 
+    // ROOM TWIST: put any twist (or mixed twist) on the room you are in. Its enemies come back (a few
+    // grunts if it had none), so the twist stays on until you beat them.
+    if (type === 'twist') {
+        pickerForm(debugForm, createInputStyle, {
+            title: 'Twists', button: 'TWIST THIS ROOM', empty: 'No twists found.',
+            load: async () => {
+                const { MODIFIERS } = await import('./RoomModifiers.js');
+                const item = ([name, m]) => ({ path: name, text: m.label, find: `${name} ${m.label} ${(m.does || []).join(' ')}` });
+                const all = Object.entries(MODIFIERS);
+                return [
+                    { label: 'Twists', items: all.filter(([, m]) => !m.does).map(item) },
+                    { label: 'Mixed twists', items: all.filter(([, m]) => m.does).map(item) },
+                ];
+            },
+            go: name => twistRoom(name),
+        });
+        return;
+    }
+
     // Edit Object Logic
     const target = (type === 'player') ? Globals.player : Globals.roomData;
 
@@ -686,4 +706,34 @@ function pickerForm(form, style, { title, button, empty, load, go }) {
     form.appendChild(box);
     select.innerHTML = '<option disabled>Loading...</option>';
     load().then(g => { groups = g; if (!g.some(x => x.items.length)) select.innerHTML = `<option disabled>${empty}</option>`; else fill(); });
+}
+
+
+// Put a twist on the room you are in (Debug menu > Room Twist)
+async function twistRoom(name) {
+    const M = await import('./RoomModifiers.js');
+    const E = await import('./Enemies.js');
+    const room = Globals.roomData;
+    if (!room) return;
+    log('Debug Room Twist:', name);
+    if (!(Array.isArray(room.enemies) ? room.enemies.length : Object.keys(room.enemies || {}).length)) {
+        room.enemies = [{ type: 'grunt', count: 3 }];
+        delete room.enemyCount; // (the start room says it has none)
+    }
+    room.modifier = name;
+    room.debugTwist = true; // (even a start or shop room)
+    room.cleared = false;
+    if (M.modifierDoes('wind', name)) room.windAngle = Math.floor(Math.random() * 8) * 45;
+    if (M.MODIFIERS[name]?.big && !room.scroll) {
+        M.makeScroll(room);
+        Globals.canvas.width = room.width;
+        Globals.canvas.height = room.height;
+        Globals.player.x = room.width / 2;
+        Globals.player.y = room.height / 2;
+    }
+    const here = Globals.levelMap?.[`${Globals.player.roomX},${Globals.player.roomY}`];
+    if (here) { delete here.savedEnemies; here.cleared = false; } // (or it brings back the room as you left it)
+    Globals.enemies = [];
+    Globals.roomFreezeUntil = Date.now() + 500;
+    E.spawnEnemies();
 }
