@@ -50,6 +50,7 @@ The player is the bad guy and the bosses are the good guys. This is revealed slo
 - [ ] Level 8: scroll rooms (moved to Phase 2).
 - [x] Level 9: Boss rush: every boss in turn. `bossKilled` waits for the last one.
 - [x] Level 10: a few hard rooms, then the final boss. Clearing it unlocks Permanence Mode.
+- [ ] New level with a room twist boss.
 - [x] Permanence Mode, light version: a switch on the welcome screen, tougher enemies, gun modifiers for red shards in the upgrade room.
 - [ ] Permanence Mode: flesh it out (more modifiers, levels of difficulty).
 - [x] Move the ending: boss6 leads to Level 7, boss10 ends the game, `levelCount` is 10.
@@ -163,6 +164,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 
 ## Upgrades
 - [x] Upgrade room perks, bought with red shards (`Perks.js`): Starting Gun and Starting Bomb (waiting in the first room of every run), More Red Shards, More Green Shards, Second Chance, Shop Discount, Lucky, Magnet, and Can't Be Confused (backwards rooms keep your controls the right way round).
+- [ ] "Turrets Don't Count": a new unlockable, permanent upgrade. The doors open once the enemies are killed; turrets left standing don't keep them shut.
 - [ ] Start with shield.
 - [ ] Clear the room (a one-time massive bomb; doesn't work on the ghost).
 

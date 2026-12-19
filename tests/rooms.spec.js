@@ -105,7 +105,7 @@ test('turret rooms keep their layout when they change size', async ({ page }) =>
     expect(r.kept).toEqual([500, 500]);
 });
 
-test('walls stop the player and bullets, bombs break crates, and a pit costs 1 health and puts you back clear of it', async ({ page }) => {
+test('walls stop the player and bullets, bombs break crates, and a pit costs 1 health and puts you back clear of it, and can\'t hurt again for a few seconds', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 4);
     await page.waitForTimeout(2300); // room freeze
@@ -149,11 +149,14 @@ test('walls stop the player and bullets, bombs break crates, and a pit costs 1 h
         O.updateObstacles();
         const pitClear = !O.isBlocked(p.x, p.y, p.size + 20, 'enemy');
         const hp2 = p.hp + (p.shield?.hp || 0);
-        p.x = 140; p.y = 490; O.updateObstacles(); // straight back in: 1 more
+        p.x = 140; p.y = 490; O.updateObstacles(); // straight back in: put back out, but no harm
         const again = hp2 - (p.hp + (p.shield?.hp || 0));
-        const hp1 = p.hp + (p.shield?.hp || 0);
+        const backOut = p.y === 380;
+        p.pitSafeUntil = p.invulnUntil = Date.now() - 1; // a few seconds later: it hurts again
+        p.x = 140; p.y = 490; O.updateObstacles();
+        const later = hp2 - (p.hp + (p.shield?.hp || 0));
 
-        return { stoppedAt, bulletGone, broke, crates: O.getObstacles().filter(o => o.type === 'crate').length, hurt: hp0 - hp2, outOfPit: p.y, pitClear, again };
+        return { stoppedAt, bulletGone, broke, crates: O.getObstacles().filter(o => o.type === 'crate').length, hurt: hp0 - hp2, outOfPit: p.y, pitClear, again, backOut, later };
     });
     expect(r.stoppedAt).toBeLessThan(300 - 10);
     expect(r.stoppedAt).toBeGreaterThan(250);
@@ -163,7 +166,9 @@ test('walls stop the player and bullets, bombs break crates, and a pit costs 1 h
     expect(r.hurt).toBe(1);
     expect(r.outOfPit).toBe(380);
     expect(r.pitClear).toBe(true);
-    expect(r.again).toBe(1);
+    expect(r.again).toBe(0);
+    expect(r.backOut).toBe(true);
+    expect(r.later).toBe(1);
 });
 
 test('enemies spawned inside a wall are moved out of it', async ({ page }) => {

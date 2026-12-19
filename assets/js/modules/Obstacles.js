@@ -164,6 +164,9 @@ export function blastObstacles(x, y, radius) {
     return broke;
 }
 
+// How long after a fall that hurt a pit can't hurt you again (ms)
+export const PIT_COOLDOWN = 3000;
+
 // Per-frame upkeep: pits, spikes, and pushing anything that ended up inside an obstacle back out
 export function updateObstacles() {
     const obstacles = getObstacles();
@@ -172,7 +175,7 @@ export function updateObstacles() {
 
     pushOut(p, p.size || 20, 'player');
 
-    // Pits: falling in costs 1 health and puts you back on solid floor, well clear of the edge
+    // Pits: falling in costs 1 health (once every few seconds, see PIT_COOLDOWN) and puts you back on solid floor, well clear of the edge
     // (your whole body plus a gap), so you don't land teetering on the lip and drop straight in again.
     const r = p.size || 20, clear = r + 24;
     const pit = obstacles.find(o => o.type === 'pit' && o.x <= p.x && p.x <= o.x + o.w && o.y <= p.y && p.y <= o.y + o.h);
@@ -182,7 +185,13 @@ export function updateObstacles() {
         p.x = safe.x; p.y = safe.y;
         p.vx = 0; p.vy = 0;
         p.fellAt = Date.now();
-        takeDamage(1, { everyTime: true }); // 1 for each fall, even straight after the last one
+        // 1 health for a fall, then a few seconds when falling in again only puts you back (game.json
+        // "pitCooldown", in ms), so a few quick slips can't drain you before you know what happened
+        // (and like spikes, not while you are flashing from another hit, or in the room freeze)
+        if (!p.invuln && p.fellAt >= (p.invulnUntil || 0) && p.fellAt >= (p.pitSafeUntil || 0)) {
+            p.pitSafeUntil = p.fellAt + (Globals.gameData?.pitCooldown ?? PIT_COOLDOWN);
+            takeDamage(1);
+        }
     } else if (!isBlocked(p.x, p.y, clear, 'enemy')) {
         p.lastSafe = { x: p.x, y: p.y };
     }
