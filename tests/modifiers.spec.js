@@ -147,7 +147,7 @@ test('a squeeze room snaps in now and then, springs back out, never crushes you,
     expect(errors).toEqual([]);
 });
 
-test('a large room makes the player grow up to a cap, and clearing or leaving it shrinks them back', async ({ page }) => {
+test('a large room makes the player grow, fast and then on and on until it is won, and clearing or leaving it shrinks them back', async ({ page }) => {
     const errors = await openGame(page);
     await playLevel(page, 5);
     await page.waitForTimeout(500);
@@ -170,7 +170,10 @@ test('a large room makes the player grow up to a cap, and clearing or leaving it
         return speed === Globals.player.speed;
     });
     expect(speedBefore).toBe(true);
-    expect((await look(page)).size).toBeCloseTo(45, 1);
+    // 45 after 15 s, then 2 a second for the next 45 s (plus the second and a half already played)
+    const big = (await look(page)).size;
+    expect(big).toBeGreaterThanOrEqual(135);
+    expect(big).toBeLessThan(142);
     await page.evaluate(async () => { (await import('/assets/js/modules/Globals.js')).Globals.enemies.forEach(e => { e.hp = 0; }); });
     await expect.poll(async () => { const l = await look(page); return [l.cleared, l.size]; }, { timeout: 8000 }).toEqual([true, normal]);
 

@@ -21,8 +21,10 @@ const SQUEEZE_MIN = 120; // the player dies when the space left is this narrow
 // How long a shrink room takes to close: three times its speedy goal, at least 40 seconds
 const shrinkTime = () => Math.max(40000, 3 * speedGoalFor(Globals.roomData));
 
-const LARGE_MAX = 45;      // radius: the ring layout's gaps are 100 wide, so the player can always get through
-const LARGE_TIME = 15000;  // ms to get there: fast at first, so you see it happen, then slower and slower
+const LARGE_MAX = 45;      // radius after the first growth spurt
+const LARGE_TIME = 15000;  // ms to get there: fast at first, so you see it happen, then slower
+const LARGE_RATE = 2;      // then it never stops: this much more radius each second until the room is won
+                           // (up to what the room can hold: a big enough player can't squeeze through the gaps)
 
 // Player size in a large room. The normal size is kept on the player while they are bigger.
 function setSize(size) {
@@ -36,7 +38,9 @@ function setSize(size) {
 function updateLarge() {
     const normal = Globals.player.normalSize ?? Globals.player.size;
     const left = 1 - Math.min(1, played / LARGE_TIME);
-    setSize(normal + (LARGE_MAX - normal) * (1 - left * left));
+    const more = Math.max(0, played - LARGE_TIME) / 1000 * LARGE_RATE;
+    const roomFits = (Math.min(Globals.canvas.width, Globals.canvas.height) - 2 * BOUNDARY) / 2 - 10;
+    setSize(Math.min(roomFits, normal + (LARGE_MAX - normal) * (1 - left * left) + more));
 }
 
 const TURN_TIME = 45000; // ms for a full turn
