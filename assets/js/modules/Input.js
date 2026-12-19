@@ -20,6 +20,11 @@ export function setupInput(callbacks) {
         // EXCEPTION: Allow Enter key to trigger start even from input
         if ((e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.code !== 'Enter') return;
 
+        // During play, Cmd/Ctrl + a key is nearly always a slip (Cmd held while pressing D brings up "bookmark
+        // this page" and you die behind it). Block the ones a page is allowed to block. Kept: reload (R), the
+        // developer tools (with Option/Alt), zoom (0 + -), and the ones no page can stop (W T N Q, Tab).
+        if ((e.metaKey || e.ctrlKey) && Globals.gameState === STATES.PLAY && !KEEP_SHORTCUTS.has(e.code) && !e.altKey) e.preventDefault();
+
         // IGNORE BROWSER SHORTCUTS (Prevent Ctrl+R from also triggering game restart)
         if (e.metaKey || e.ctrlKey || e.altKey) return;
 
@@ -154,7 +159,17 @@ export function setupInput(callbacks) {
     window.addEventListener('blur', () => {
         Globals.keys = {};
         Globals.spaceHeld = false;
+        pauseIfPlaying();
     });
+    // Away from the game (another tab, another window, a browser dialog): it pauses, so nothing kills you meanwhile
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pauseIfPlaying(); });
+}
+
+const KEEP_SHORTCUTS = new Set(['KeyR', 'KeyW', 'KeyT', 'KeyN', 'KeyQ', 'Tab', 'Digit0', 'Equal', 'Minus']);
+
+function pauseIfPlaying() {
+    if (Globals.gameState !== STATES.PLAY || Globals.portal?.transitioning) return;
+    Globals.gameMenu?.();
 }
 
 // Polling Handler (called in Game Loop)

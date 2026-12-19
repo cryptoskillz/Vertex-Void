@@ -1621,6 +1621,9 @@ export function gameWon() {
     gameOver();
 }
 
+// (Input.js pauses the game when the window loses focus)
+Globals.gameMenu = () => gameMenu();
+
 export function gameMenu() {
     if (Globals.gameState === STATES.GAMEMENU) return; // already paused
     Globals.gameState = STATES.GAMEMENU;

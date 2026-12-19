@@ -519,3 +519,22 @@ test('P while paused does nothing but play the can\'t-do-it sound', async ({ pag
     expect(await state()).toBe(1);
     expect(errors).toEqual([]);
 });
+
+test('during play, Cmd/Ctrl shortcuts like bookmark (D) are blocked but reload is not, and losing focus pauses', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 2);
+    await page.waitForTimeout(500);
+    const blocked = (code, mods) => page.evaluate(([code, mods]) => {
+        const e = new KeyboardEvent('keydown', { code, key: code.slice(-1).toLowerCase(), bubbles: true, cancelable: true, ...mods });
+        window.dispatchEvent(e);
+        return e.defaultPrevented;
+    }, [code, mods]);
+    expect(await blocked('KeyD', { metaKey: true })).toBe(true);
+    expect(await blocked('KeyS', { ctrlKey: true })).toBe(true);
+    expect(await blocked('KeyI', { metaKey: true, altKey: true })).toBe(false);
+    expect(await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.gameState)).toBe(1);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expect(page.locator('#overlayTitle')).toHaveText('Pause');
+    expect(await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.gameState)).toBe(3);
+    expect(errors).toEqual([]);
+});
