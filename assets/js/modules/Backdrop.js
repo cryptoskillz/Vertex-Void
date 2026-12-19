@@ -5,11 +5,12 @@
 // people who ask their system for less motion. Only the picture: nothing here touches the game.
 import { Globals } from './Globals.js';
 import { roomModifier } from './RoomModifiers.js';
-import { roomAngle, swayAmount } from './ModifierEffects.js';
+import { roomAngle, swayAmount, squeezeBox, squeezeWarp } from './ModifierEffects.js';
+import { viewRect } from './Viewport.js';
 import { waveAmount } from './Wave.js';
 
-let cvs = null, ctx = null;
-const fade = { rotate: 0, wobble: 0, wave: 0 };
+let cvs = null, ctx = null, squeezeClock = 0;
+const fade = { rotate: 0, wobble: 0, wave: 0, squeeze: 0 };
 
 function canvasFor() {
     if (cvs) return cvs;
@@ -28,6 +29,7 @@ export function drawBackdrop() {
         rotate: on && Math.abs(roomAngle()) > 0.001 ? 1 : 0,
         wobble: on ? Math.min(1, swayAmount()) : 0,
         wave: on ? waveAmount() : 0,
+        squeeze: on && (() => { const b = squeezeBox(); return b.l + b.t + b.r + b.b > 1; })() ? 1 : 0,
     };
     let any = false;
     for (const k in fade) { fade[k] += (want[k] - fade[k]) * 0.04; if (fade[k] < 0.005 && !want[k]) fade[k] = 0; any ||= fade[k] > 0; }
@@ -90,6 +92,40 @@ export function drawBackdrop() {
             ctx.ellipse(cx + sx, cy + sy, rad * (1 + 0.05 * Math.sin(t * 1.3 + i)), rad * 0.62, Math.sin(t * 1.1) * 0.08, 0, Math.PI * 2);
             ctx.strokeStyle = `rgba(${hue}, ${0.6 * (1 - k * 0.7) * fade.wobble})`;
             ctx.lineWidth = 3 + 8 * (1 - k);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    // A squeezed room: frames closing in on what is left of it, as if the room is being pressed smaller,
+    // rushing in faster while it snaps, with streaks pointing in at it
+    if (fade.squeeze) {
+        const v = viewRect(Globals.canvas), rush = Math.min(1, squeezeWarp() / 30);
+        const speed = 0.25 + rush * 1.6;
+        squeezeClock += speed / 60;
+        ctx.save();
+        const glow = ctx.createRadialGradient(v.left + v.width / 2, v.top + v.height / 2, Math.min(v.width, v.height) / 2, v.left + v.width / 2, v.top + v.height / 2, far / 1.6);
+        glow.addColorStop(0, `rgba(${hue}, ${(0.28 + 0.25 * rush) * fade.squeeze})`);
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, W, H);
+        for (let i = 0; i < 9; i++) {
+            const k = 1 - ((i / 9 + squeezeClock) % 1); // 1 far out, 0 at the room
+            const pad = 6 + k * k * far / 2;
+            ctx.strokeStyle = `rgba(${hue}, ${(0.5 * (1 - k) + 0.05) * fade.squeeze})`;
+            ctx.lineWidth = 2 + 5 * (1 - k);
+            ctx.strokeRect(v.left - pad, v.top - pad, v.width + pad * 2, v.height + pad * 2);
+        }
+        // Streaks pointing in at the room
+        const n = 40, cx2 = v.left + v.width / 2, cy2 = v.top + v.height / 2;
+        for (let i = 0; i < n; i++) {
+            const th = i * 2.399, k = 1 - ((i * 0.37 + squeezeClock * 1.5) % 1);
+            const d0 = Math.max(v.width, v.height) / 2 + 20 + k * far / 2, len = 30 + 80 * rush;
+            ctx.strokeStyle = `rgba(255,255,255, ${(0.08 + 0.3 * rush) * (1 - k) * fade.squeeze})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(cx2 + Math.cos(th) * d0, cy2 + Math.sin(th) * d0);
+            ctx.lineTo(cx2 + Math.cos(th) * (d0 + len), cy2 + Math.sin(th) * (d0 + len));
             ctx.stroke();
         }
         ctx.restore();
