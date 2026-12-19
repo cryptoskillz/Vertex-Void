@@ -5,7 +5,7 @@
 // streaks in one row above it. The debug tools are kept apart, on their own toggle.
 import { viewRect } from './Viewport.js';
 import { Globals } from './Globals.js';
-import { Save, KEYS } from './Persistence.js';
+import { Save, KEYS, getUnlockedIds, getUpgrades } from './Persistence.js';
 
 // ---------- icons ----------
 const svg = (body, view = '0 0 16 16') =>
@@ -180,6 +180,64 @@ export function renderMinimapCard() {
     const card = document.getElementById('minimap-card');
     if (!map || !card) return;
     setPiece(card, map.style.display !== 'none');
+}
+
+// ---------- the modifiers panel (an unlock): what your gun and you have picked up ----------
+// Names come from the item files (gun modifiers) and the upgrade room (your upgrades)
+let modNames = null;
+async function loadModNames() {
+    modNames = { gun: [], perk: {} };
+    try {
+        const get = async p => (await fetch(`json/${p}`)).json();
+        const { items } = await get('rewards/items/manifest.json');
+        await Promise.all(items.filter(id => id.startsWith('modifiers/bullets/')).map(async id => {
+            const it = await get(`rewards/items/${id}.json`);
+            if (it?.modifiers) modNames.gun.push({ name: it.name, key: JSON.stringify(it.modifiers) });
+        }));
+        const walk = o => {
+            if (Array.isArray(o)) o.forEach(walk);
+            else if (o && typeof o === 'object') {
+                if (o.modify?.type === 'perk' && o.name) modNames.perk[o.modify.attr] = o.name;
+                Object.values(o).forEach(walk);
+            }
+        };
+        walk(await get('rooms/special/upgrade/room.json'));
+    } catch (e) { /* no names: the panel shows what it can */ }
+}
+
+const chips = (list, empty) => list.length
+    ? list.map(([name, n, accent]) => `<span style="--accent:${accent}">${name}${n > 1 ? `<b>x${n}</b>` : ''}</span>`).join('')
+    : `<span class="hud-mods-none">${empty}</span>`;
+
+export function renderModsCard() {
+    const card = document.getElementById('mods-card');
+    if (!card) return;
+    const show = !!(Globals.gameData?.showModPanel || getUnlockedIds().includes('modpanel'));
+    setPiece(card, show);
+    if (!show) return;
+    if (!modNames) { loadModNames(); return; }
+    // Gun: each modifier picked up (they come with you to the next gun), counted
+    const gun = new Map();
+    (Globals.gun?.mods || []).forEach(m => {
+        const key = JSON.stringify(m), found = modNames.gun.find(g => g.key === key);
+        const name = (found?.name || Object.keys(m || {})[0] || '?').toUpperCase();
+        gun.set(name, (gun.get(name) || 0) + 1);
+    });
+    // You: upgrades bought in the upgrade room (with their level), the shield and the 3D glasses
+    const you = new Map();
+    getUpgrades().filter(u => u.type === 'perk').forEach(u => {
+        const name = (modNames.perk[u.attr] || u.attr).toUpperCase();
+        you.set(name, (you.get(name) || 0) + 1);
+    });
+    const p = Globals.player || {};
+    const extra = [];
+    if (p.shield?.active) extra.push(['SHIELD', 1, '#3498db']);
+    if (p['3dglasses']) extra.push(['3D GLASSES', 1, '#e74c3c']);
+    const gunHtml = chips([...gun].map(([n, c]) => [n, c, '#9b59b6']), 'NONE');
+    const youHtml = chips([...[...you].map(([n, c]) => [n, c, '#2ecc71']), ...extra], 'NONE');
+    const g = document.getElementById('mods-gun'), y = document.getElementById('mods-player');
+    if (g && g.innerHTML !== gunHtml) g.innerHTML = gunHtml;
+    if (y && y.innerHTML !== youHtml) y.innerHTML = youHtml;
 }
 
 // ---------- placing the HUD next to the room ----------

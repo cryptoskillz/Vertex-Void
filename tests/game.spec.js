@@ -538,3 +538,20 @@ test('during play, Cmd/Ctrl shortcuts like bookmark (D) are blocked but reload i
     expect(await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.gameState)).toBe(3);
     expect(errors).toEqual([]);
 });
+
+test('the modifiers panel is an unlock: under the minimap it lists your gun modifiers and your upgrades', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 2);
+    await page.waitForTimeout(400);
+    await expect(page.locator('#mods-card')).toBeHidden();
+    await page.evaluate(() => localStorage.setItem('game_upgrades', JSON.stringify([{ type: 'perk', attr: 'magnet', amount: 1 }, { type: 'perk', attr: 'magnet', amount: 1 }])));
+    await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); Globals.gameData.showModPanel = true; });
+    await pickUp(page, 'rewards/items/modifiers/bullets/wallbounce.json');
+    await pickUp(page, 'rewards/items/modifiers/bullets/damage.json');
+    await pickUp(page, 'rewards/items/modifiers/bullets/damage.json');
+    await expect(page.locator('#mods-card')).toBeVisible();
+    await expect(page.locator('#mods-gun')).toContainText('WALL BOUNCE', { timeout: 5000 });
+    await expect(page.locator('#mods-gun')).toContainText('x2');
+    await expect(page.locator('#mods-player')).toContainText(/MAGNET.*x2/i);
+    expect(errors).toEqual([]);
+});

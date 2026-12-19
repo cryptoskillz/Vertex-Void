@@ -147,9 +147,11 @@ for (const modifier of ['rotate', 'spiral', 'dizzy']) test(`crazy rooms: every n
 
     await page.evaluate((modifier) => {
         T.safe();
-        const path = T.Globals.goldenPath, room = T.Globals.levelMap[path[1]].roomData;
+        // (not a scroll room: that one's view moves, which is a translate, not the turn we look for)
+        const path = T.Globals.goldenPath, at = path.slice(1).find(c => !T.Globals.levelMap[c].roomData.scroll) || path[1];
+        const room = T.Globals.levelMap[at].roomData;
         Object.assign(room, { modifier, rush: undefined, enemies: [{ type: 'grunt', count: 1, x: 100, y: 100 }] });
-        T.go(path[1]);
+        T.go(at);
     }, modifier);
     const turn = () => page.evaluate(() => T.Globals.canvas.style.transform);
     await expect.poll(turn, { timeout: 8000 }).toMatch(/rotate\((?!0\.)\d/);

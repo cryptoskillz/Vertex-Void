@@ -10,7 +10,7 @@ import { isStartRoom } from './Level.js';
 import { mazeMap } from './Maze.js';
 import { gunId, bombId, forgetRun, Save, KEYS, getUnlockedIds, wipeSession } from './Persistence.js';
 import { speedGoalFor, speedyRecord } from './Rewards.js';
-import { renderStats, renderMinimapCard, setPiece, layoutHud, flashPiece, setGhostMode } from './HUD.js';
+import { renderStats, renderMinimapCard, renderModsCard, setPiece, layoutHud, flashPiece, setGhostMode } from './HUD.js';
 
 export function updateFloatingTexts() {
     for (let i = Globals.floatingTexts.length - 1; i >= 0; i--) {
@@ -210,6 +210,7 @@ export async function updateUI() {
         bombColor: currentBomb === 'red' ? '#e74c3c' : (currentBomb === 'golden' ? '#f1c40f' : '#ecf0f1'),
     });
     renderMinimapCard();
+    renderModsCard();
 
     // --- GAME TIMER ---
     const timerOn = Globals.gameData.showTimer == true || unlockedIds.includes('timer');

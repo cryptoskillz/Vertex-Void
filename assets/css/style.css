@@ -306,6 +306,15 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
 #minimap-card { align-self: flex-start; padding: 6px; }
 #minimapCanvas { display: block; background: none; border: none; box-shadow: none; }
+#mods-card { gap: 4px; padding: 8px 10px; }
+.hud-mods-head { font: 900 10px var(--hud-font); letter-spacing: 2px; color: var(--hud-muted); }
+.hud-mods { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.hud-mods span {
+    font: 700 10px var(--hud-font); letter-spacing: 0.5px; padding: 3px 6px; border-radius: 3px;
+    border: 1px solid var(--accent, var(--hud-edge)); color: var(--hud-text); background: rgba(255, 255, 255, 0.04);
+}
+.hud-mods span b { color: var(--accent, #5dade2); margin-left: 4px; }
+.hud-mods .hud-mods-none { border-color: transparent; color: var(--hud-muted); padding-left: 0; }
 
 /* ---------- Debug tools: a different look on purpose, never mixed with the HUD ---------- */
 #debug-toggle {
