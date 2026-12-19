@@ -169,6 +169,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     padding: 4px 14px;
 }
 .hud-chip-main .hud-val { font-size: 24px; }
+/* Every digit of a ticking timer takes the widest digit's room (UI.js fixedDigits) */
+.dg { display: inline-block; width: 0.84em; text-align: center; }
 .hud-ms { font-size: 0.7em; }
 .hud-sub { font-size: 9px; color: var(--hud-muted); letter-spacing: 1px; }
 .hud-sub:empty { display: none; }

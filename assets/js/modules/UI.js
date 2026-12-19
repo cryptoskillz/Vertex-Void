@@ -217,9 +217,9 @@ export async function updateUI() {
     setPiece(timer, timerOn);
     if (timerOn) {
         const elapsed = Globals.runElapsedTime || 0;
-        document.getElementById('t-min').textContent = two(Math.floor(elapsed / 60000));
-        document.getElementById('t-sec').textContent = two(Math.floor((elapsed % 60000) / 1000));
-        document.getElementById('t-ms').textContent = two(Math.floor((elapsed % 1000) / 10));
+        fixedDigits(document.getElementById('t-min'), two(Math.floor(elapsed / 60000)));
+        fixedDigits(document.getElementById('t-sec'), two(Math.floor((elapsed % 60000) / 1000)));
+        fixedDigits(document.getElementById('t-ms'), two(Math.floor((elapsed % 1000) / 10)));
     }
 
     // --- SEED (under the timer) ---
@@ -243,7 +243,7 @@ export async function updateUI() {
         const elapsed = room.cleared ? (room._clearMs ?? speedGoal) : (now > start ? now - start : 0);
         const remaining = Math.max(0, speedGoal - elapsed);
         const secs = ms => `${two(Math.floor(ms / 1000))}.${two(Math.floor((ms % 1000) / 10))}`;
-        document.getElementById('st-val').textContent = secs(remaining);
+        fixedDigits(document.getElementById('st-val'), secs(remaining));
         speedyTimer.classList.toggle('hud-spent', remaining <= 0 && !room._speedy);
         speedyTimer.classList.toggle('hud-won', !!room._speedy);
         if (room._speedy && !speedyTimer._won) flashPiece(speedyTimer, 'hud-bump');
@@ -263,7 +263,7 @@ export async function updateUI() {
     setGhostMode(!!Globals.ghostTimerActive);
     setPiece(ghostEl, !!(ghostOn && (Globals.ghostTimerActive || ghostTime > 0)));
     if (ghostOn) {
-        document.getElementById('gt-val').textContent = `${two(Math.floor(ghostTime / 1000))}.${two(Math.floor((ghostTime % 1000) / 10))}`;
+        fixedDigits(document.getElementById('gt-val'), `${two(Math.floor(ghostTime / 1000))}.${two(Math.floor((ghostTime % 1000) / 10))}`);
         ghostEl.classList.toggle('hud-spent', !Globals.ghostTimerActive);
     }
 
@@ -951,4 +951,13 @@ export function cancelPortalTransition() {
     // Resume gameplay
     Globals.inputDisabled = false;
     if (Globals.portal) Globals.portal.warningActive = false;
+}
+
+
+// A number that ticks, with every digit the same width: the HUD's font has narrow 1s and 7s, so the
+// timers would grow and shrink as they count and push the rest of the row about. Only redrawn on a change.
+export function fixedDigits(el, text) {
+    if (!el || el.dataset.text === text) return;
+    el.dataset.text = text;
+    el.innerHTML = text.replace(/\d/g, d => `<span class="dg">${d}</span>`);
 }

@@ -108,3 +108,18 @@ test('a scroll room is twice the size, with more enemies, and the view follows y
     expect(await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); return [Globals.canvas.dataset.view || '', Globals.canvas.style.transform]; })).toEqual(['', '']);
     expect(errors).toEqual([]);
 });
+
+test('the timers keep the same width as they tick, so the HUD row stays still', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 2);
+    await page.evaluate(() => localStorage.setItem('game_unlocked_ids', JSON.stringify(['statsPanel', 'timer'])));
+    await expect(page.locator('#timer')).toBeVisible();
+    await page.waitForTimeout(1500); // (past the moment it pops in)
+    const widths = new Set();
+    for (let i = 0; i < 25; i++) {
+        widths.add(Math.round(await page.locator('#timer').evaluate(el => el.getBoundingClientRect().width * 10)));
+        await page.waitForTimeout(90);
+    }
+    expect([...widths]).toHaveLength(1);
+    expect(errors).toEqual([]);
+});
