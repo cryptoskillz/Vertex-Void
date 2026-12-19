@@ -776,19 +776,22 @@ test('maze: a wrong door turns that room red on the minimap, and beaten rooms fi
         out.open = rooms.every(r => !r.locked);
         out.red = colour(wrong);
         out.trail = i > 1 ? colour(path[i - 1]) : '#ffd700';
-        // Beating them again doesn't pay again
+        // Beating one again rolls its rewards again (every chance comes up here), and it is beaten for good
         Globals.groundItems = [];
         Globals.enemies.forEach(e => { e.isDead = true; });
         Globals.roomFreezeUntil = 0;
+        const realRandom = Math.random; Math.random = () => 0;
         T.R.updateRoomLock();
-        out.paid = Globals.groundItems.length;
+        Math.random = realRandom;
+        out.paid = Globals.groundItems.length > 0;
+        out.beaten = Globals.roomData.cleared && !Globals.roomData.refilled;
         // The next room has not been beaten, so it still locks
         const next = path[i + 1];
         T.go(next);
         out.nextLocks = !fights(next) || T.R.isRoomLocked();
         return out;
     });
-    expect(r).toEqual({ before: null, home: '0,0', refilled: true, any: true, open: true, red: '#e74c3c', trail: '#ffd700', paid: 0, nextLocks: true });
+    expect(r).toEqual({ before: null, home: '0,0', refilled: true, any: true, open: true, red: '#e74c3c', trail: '#ffd700', paid: true, beaten: true, nextLocks: true });
     expect(errors).toEqual([]);
 });
 

@@ -763,6 +763,7 @@ export function updateRoomLock() {
         if (Globals.roomFreezeUntil && Date.now() < Globals.roomFreezeUntil) return;
 
         Globals.roomData.cleared = true;
+        Globals.roomData.refilled = false; // a maze room that filled up again is beaten again (Maze.js)
         emit(EVENTS.ROOM_CLEARED, { x: Globals.player.roomX, y: Globals.player.roomY, room: Globals.roomData });
         const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`; // Fixed space typo
         if (Globals.visitedRooms[currentCoord]) Globals.visitedRooms[currentCoord].cleared = true;

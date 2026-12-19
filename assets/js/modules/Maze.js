@@ -46,13 +46,15 @@ export function giveMusic() {
     return true;
 }
 
-// After a wrong turn the rooms you have beaten fill up again. Their doors stay open (see isRoomLocked), and
-// as they still count as beaten (roomData.cleared) they don't pay their rewards twice.
+// After a wrong turn the rooms you have beaten fill up again. Their doors stay open (see isRoomLocked).
+// Beating one again rolls its rewards again, fresh: so a bad roll the first time round (no health, say)
+// isn't the same every time you walk the path. Once beaten it is a plain beaten room again (no longer refilled).
 export function refillRooms() {
     Object.entries(Globals.visitedRooms).forEach(([coord, entry]) => {
         const room = entry.roomData;
         if (coord === '0,0' || room.isBoss || !isPlainRoom(room) || !room.cleared) return;
         room.refilled = true;
+        room.cleared = false;
         entry.cleared = false;
         entry.savedEnemies = null;
     });
