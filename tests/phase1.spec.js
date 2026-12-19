@@ -511,7 +511,7 @@ const sides = page => page.evaluate(() => {
     c.fillRect(0, 0, Globals.canvas.width, Globals.canvas.height);
     T.E.drawEnemies();
     const [r, g, b] = c.getImageData(231, 210, 1, 1).data; // just outside the square, where the side is
-    return r > 150 && r < 200 && !g && !b;
+    return r > 80 && r < 220 && !g && !b; // a darker red (shaded: darker further down)
 });
 
 for (const [what, pick] of [
