@@ -12,6 +12,7 @@ test('rolling a ghost twist: the chance, the list, and the rooms that never get 
             never: roll({ type: 'normal' }, { modifierChance: 0 }),
             defaults: roll({ type: 'normal' }, undefined, () => 0.05),
             defaultMiss: roll({ type: 'normal' }, undefined, () => 0.5),
+            noReversed: roll({ type: 'normal' }, { modifierChance: 1, modifiers: ['backwards', 'funhouse'] }),
             unknownNames: roll({ type: 'normal' }, { modifierChance: 1, modifiers: ['nope'] }),
             ownModifier: roll({ type: 'normal', modifier: 'squeeze' }, { modifierChance: 1 }),
             boss: roll({ type: 'normal', isBoss: true }, { modifierChance: 1 }),
@@ -23,8 +24,9 @@ test('rolling a ghost twist: the chance, the list, and the rooms that never get 
             idle: M.roomModifier({ type: 'normal', ghostModifier: 'wave' }),
         };
     });
-    expect(r).toMatchObject({ always: 'wave', never: null, defaults: 'rotate', defaultMiss: null, unknownNames: null, ownModifier: null, boss: null, secret: null, trophy: null, upgrade: 'rotate', idle: null, chance: 0.1 });
+    expect(r).toMatchObject({ always: 'wave', never: null, defaults: 'rotate', defaultMiss: null, noReversed: null, unknownNames: null, ownModifier: null, boss: null, secret: null, trophy: null, upgrade: 'rotate', idle: null, chance: 0.1 });
     expect(r.list).not.toContain('squeeze');
+    expect(r.list).not.toContain('backwards');
     expect(errors).toEqual([]);
 });
 

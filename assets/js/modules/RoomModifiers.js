@@ -53,14 +53,16 @@ export function roomModifier(room = Globals.roomData) {
 // Ghost rooms: a small chance that when the ghost turns up, she brings a twist with her.
 // Level/game JSON "ghost": { "modifierChance": 0.1, "modifiers": [names] } (the defaults are below).
 // Squeeze, spiral and large are left out by default: the ghost already closes the walls in.
-export const GHOST_MODIFIERS = ['rotate', 'wobble', 'wave', 'backwards', 'dizzy'];
+// Nothing that reverses the controls (backwards, funhouse), ever, even if a level lists it: you can't
+// beat the ghost, so they'd stay reversed until you left.
+export const GHOST_MODIFIERS = ['rotate', 'wobble', 'wave', 'dizzy'];
 export const GHOST_MODIFIER_CHANCE = 0.1;
 
 export function rollGhostModifier(room, ghost = Globals.gameData?.ghost, rnd = Math.random) {
     if (!room || room.ghostModifier || ownModifier(room) || room.isBoss || room.isSecret || room.scroll) return room;
     const type = room._type || room.type;
     if (type === 'trophy') return room; // the trophy room's ghost is a different story
-    const names = (ghost?.modifiers || GHOST_MODIFIERS).filter(n => MODIFIERS[n]);
+    const names = (ghost?.modifiers || GHOST_MODIFIERS).filter(n => MODIFIERS[n] && !modifierDoes('backwards', n));
     if (!names.length || rnd() >= (ghost?.modifierChance ?? GHOST_MODIFIER_CHANCE)) return room;
     room.ghostModifier = names[Math.floor(rnd() * names.length)];
     return room;
