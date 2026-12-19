@@ -1934,6 +1934,22 @@ export function drawEnemies() {
         const size = Math.max(1, en.size + sizeMod); // (a tiny enemy pulsing must not go below nothing)
         const currentY = en.y + bounceY;
 
+        // A gun barrel (one for each shot in its fan) pointing at you, under the body, like yours
+        if (en.gun && !en.spawner && en.shape !== 'cannon' && !en.isDead && en.type !== 'ghost') {
+            const n = Math.min(en.gunConfig?.Bullet?.number || 1, 8), fan = en.gunConfig?.Bullet?.spreadRate || 0.2;
+            const aim = Math.atan2(Globals.player.y - currentY, Globals.player.x - en.x);
+            const fill = Globals.ctx.fillStyle;
+            Globals.ctx.fillStyle = '#555';
+            for (let k = 0; k < n; k++) {
+                Globals.ctx.save();
+                Globals.ctx.translate(en.x, currentY);
+                Globals.ctx.rotate(aim + (n > 1 ? (k - (n - 1) / 2) * fan : 0));
+                Globals.ctx.fillRect(0, -Math.max(3, size * 0.2), size + 10, Math.max(6, size * 0.4));
+                Globals.ctx.restore();
+            }
+            Globals.ctx.fillStyle = fill;
+        }
+
         // 3D Effect (Extrusion)
         if (!en.spawner && (en["3d"] || isGlobal3D)) {
             drawSides(Globals.ctx, c => drawEnemyShape(c, en, en.x, currentY, size), Globals.ctx.fillStyle, 20, { on: true });
