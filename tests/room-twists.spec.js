@@ -195,3 +195,22 @@ test('beating a twist room, a challenge or mini boss room, or earning a bonus is
     });
     expect(shard).toBe(true);
 });
+
+test('beating a Funhouse room ends both the copy and the reversed controls', async ({ page }) => {
+    await openGame(page); await playLevel(page, 5);
+    await enterRoom(page, { modifier: 'funhouse' });
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const R = await import('/assets/js/modules/RoomModifiers.js');
+        const M = await import('/assets/js/modules/ModifierEffects.js');
+        Globals.roomFreezeUntil = Date.now() - 2000;
+        await new Promise(r => setTimeout(r, 300));
+        const before = { rev: R.controlsReversed(), mir: M.isMirroring() };
+        Globals.enemies.forEach(e => { e.hp = 0; });
+        for (let i = 0; i < 30 && !Globals.roomData.cleared; i++) await new Promise(r => setTimeout(r, 100));
+        await new Promise(r => setTimeout(r, 300));
+        return { before, after: { rev: R.controlsReversed(), mir: M.isMirroring() } };
+    });
+    expect(r.before).toEqual({ rev: true, mir: true });
+    expect(r.after).toEqual({ rev: false, mir: false });
+});
