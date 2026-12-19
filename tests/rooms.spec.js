@@ -148,9 +148,12 @@ test('walls stop the player and bullets, bombs break crates, and a pit costs 1 h
         p.x = 140; p.y = 490;
         O.updateObstacles();
         const pitClear = !O.isBlocked(p.x, p.y, p.size + 20, 'enemy');
+        const hp2 = p.hp + (p.shield?.hp || 0);
+        p.x = 140; p.y = 490; O.updateObstacles(); // straight back in: 1 more
+        const again = hp2 - (p.hp + (p.shield?.hp || 0));
         const hp1 = p.hp + (p.shield?.hp || 0);
 
-        return { stoppedAt, bulletGone, broke, crates: O.getObstacles().filter(o => o.type === 'crate').length, hurt: hp0 - hp1, outOfPit: p.y, pitClear };
+        return { stoppedAt, bulletGone, broke, crates: O.getObstacles().filter(o => o.type === 'crate').length, hurt: hp0 - hp2, outOfPit: p.y, pitClear, again };
     });
     expect(r.stoppedAt).toBeLessThan(300 - 10);
     expect(r.stoppedAt).toBeGreaterThan(250);
@@ -160,6 +163,7 @@ test('walls stop the player and bullets, bombs break crates, and a pit costs 1 h
     expect(r.hurt).toBe(1);
     expect(r.outOfPit).toBe(380);
     expect(r.pitClear).toBe(true);
+    expect(r.again).toBe(1);
 });
 
 test('enemies spawned inside a wall are moved out of it', async ({ page }) => {

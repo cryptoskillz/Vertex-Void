@@ -499,7 +499,8 @@ function proceedLevelComplete() {
 // (for modules that can't import this one without a loop: the mirror in ModifierEffects.js)
 Globals.takeDamage = (amount) => takeDamage(amount);
 
-export function takeDamage(amount) {
+// opts.everyTime: the hit-flash invulnerability doesn't stop it (each fall into a pit costs 1)
+export function takeDamage(amount, opts = {}) {
     // 0. CHECK GODMODE
     if (Globals.gameData.debug?.godMode) {
         log("BLOCKED DAMAGE! (God Mode Enabled)");
@@ -514,7 +515,7 @@ export function takeDamage(amount) {
     const now = Date.now();
     const until = Globals.player.invulnUntil || 0;
 
-    if (Globals.player.invuln || now < until || Globals.gameData.debug?.godMode) {
+    if (Globals.player.invuln || (now < until && !opts.everyTime) || Globals.gameData.debug?.godMode) {
         log(`BLOCKED DAMAGE! (Shield/HP Safe/GodMode). Rem Invul: ${until - now}ms`);
         return;
     }

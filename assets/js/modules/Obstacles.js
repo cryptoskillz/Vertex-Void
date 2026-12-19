@@ -182,7 +182,7 @@ export function updateObstacles() {
         p.x = safe.x; p.y = safe.y;
         p.vx = 0; p.vy = 0;
         p.fellAt = Date.now();
-        takeDamage(1); // just the one: takeDamage skips it while you're still invulnerable
+        takeDamage(1, { everyTime: true }); // 1 for each fall, even straight after the last one
     } else if (!isBlocked(p.x, p.y, clear, 'enemy')) {
         p.lastSafe = { x: p.x, y: p.y };
     }
