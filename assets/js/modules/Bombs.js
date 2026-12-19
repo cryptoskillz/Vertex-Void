@@ -161,6 +161,9 @@ export async function dropBomb() {
         baseR: baseR,
         maxR: maxR,
         damage: Globals.bomb.damage || 1,
+        // What the blast does to enemies: explosion.enemyDamage (bombs hit enemies much harder than you; with
+        // only "damage", a bomb did 2 to a 25 hp tank). Without it, the same as to you
+        enemyDamage: Globals.bomb.explosion?.enemyDamage ?? Globals.bomb.damage ?? 1,
         timer: timerDuration, // Duration
         timerShow: timerShow,
         timerStart: Date.now(),
@@ -588,7 +591,7 @@ export function drawBombs(doors) {
                         if (en.isStatDisplay || en.onShow) return; // trophies
                         if (en.limbs && en.indestructible) return; // shoot its limbs off first
 
-                        en.hp -= b.damage;
+                        en.hp -= b.enemyDamage ?? b.damage;
                         if (en.type === 'ghost') Globals.ghostHP = en.hp; // Sync Persistence
                         en.hitTimer = 10; // Visual flash
                         // Death Logic
