@@ -6,7 +6,7 @@
 import { Globals } from './Globals.js';
 import { emit, on, EVENTS } from './Events.js';
 import { JSON_PATHS, STATES } from './Constants.js';
-import { canReach, reachMap } from './Obstacles.js';
+import { canReach, reachMap, isBlocked } from './Obstacles.js';
 
 const SIDES = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] };
 const TRIES = 3;          // separate goes at a key door
@@ -59,15 +59,20 @@ async function give(kind) {
     const data = await (await fetch(`${JSON_PATHS.ROOT}rewards/items/${path}.json`)).json();
     if (Globals.levelMap !== level || Globals.player.roomX !== roomX || Globals.player.roomY !== roomY) return false;
     if (!data.location) data.location = `rewards/items/${path}.json`;
-    // Next to you, towards the middle of the room
+    // Next to you, towards the middle of the room, on open floor you can get to (never in or behind crates)
     const { x, y } = Globals.player, cx = Globals.canvas.width / 2, cy = Globals.canvas.height / 2;
-    const far = Math.hypot(cx - x, cy - y), ux = far > 1 ? (cx - x) / far : 1, uy = far > 1 ? (cy - y) / far : 0;
+    const far = Math.hypot(cx - x, cy - y), start = far > 1 ? Math.atan2(cy - y, cx - x) : 0, map = reachMap();
+    let spot = { x, y };
+    search: for (const d of [80, 60, 110, 45, 140]) for (let k = 0; k < 16; k++) {
+        const a = start + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8, sx = x + Math.cos(a) * d, sy = y + Math.sin(a) * d;
+        if (!isBlocked(sx, sy, 18) && canReach(sx, sy, 15, map)) { spot = { x: sx, y: sy }; break search; }
+    }
     Globals.groundItems.push({
-        x: x + ux * 80, y: y + uy * 80, roomX, roomY, vx: 0, vy: 0,
+        x: spot.x, y: spot.y, roomX, roomY, vx: 0, vy: 0,
         friction: 0.9, solid: true, moveable: true, size: 15, floatOffset: 0, data,
     });
     gifts++;
-    emit(EVENTS.GIFT, { kind, last: gifts >= LAST_GIFT });
+    emit(EVENTS.GIFT, { kind, n: gifts - 1, last: gifts >= LAST_GIFT });
     return true;
 }
 
@@ -81,7 +86,7 @@ let pending = null;         // the gift he has laughed about and will leave: { k
 function consider(kind, recheck = stuckWithout) {
     if (!kind || pending || gifts >= LAST_GIFT) return; // he has given up on you
     pending = { kind };
-    emit(EVENTS.STUCK, { kind });
+    emit(EVENTS.STUCK, { kind, n: gifts });
     setTimeout(async () => {
         const still = pending?.kind === kind && Globals.gameState === STATES.PLAY && recheck() === kind;
         if (still) await offer(kind);

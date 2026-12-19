@@ -67,6 +67,8 @@ test('pad: START pauses, the menu highlights Continue, and A presses it', async 
     await pressUntil(page, 9, async () => await state(page) === 3); // GAMEMENU
     await press(page, 9, false);
     await expect(page.locator('#continueBtn')).toHaveClass(/pad-focus/);
+    // the run's stats, not the page's placeholder
+    await expect(page.locator('#stats')).toContainText('Total kills');
     // the buttons don't name keyboard keys while you're on the pad
     await expect(page.locator('#restartBtn')).toHaveText('Restart');
     await expect(page.locator('#continueBtn')).toHaveText('Continue');

@@ -119,36 +119,138 @@
         }
     ],
     "stuck:key": [
-        {
-            "keeper": "stuck. how fitting."
-        },
-        {
-            "you": "There's always a door."
-        },
-        {
-            "keeper": "and you never have the key."
-        }
+        [
+            {
+                "keeper": "stuck. how fitting."
+            },
+            {
+                "you": "There's always a door."
+            },
+            {
+                "keeper": "and you never have the key."
+            }
+        ],
+        [
+            {
+                "keeper": "a locked door. a locked man. which opens first?"
+            }
+        ],
+        [
+            {
+                "keeper": "you knock. who do you think answers?"
+            },
+            {
+                "you": "You."
+            },
+            {
+                "keeper": "wrong. no one. then me."
+            }
+        ],
+        [
+            {
+                "keeper": "THWACK! the key was never the problem."
+            }
+        ],
+        [
+            {
+                "keeper": "still at the door?"
+            }
+        ]
     ],
     "stuck:bomb": [
-        {
-            "keeper": "nowhere left to go. ha."
-        },
-        {
-            "you": "You could help."
-        },
-        {
-            "keeper": "i could."
-        }
+        [
+            {
+                "keeper": "nowhere left to go. ha."
+            },
+            {
+                "you": "You could help."
+            },
+            {
+                "keeper": "i could."
+            }
+        ],
+        [
+            {
+                "keeper": "a wall again. the wall does not care."
+            },
+            {
+                "you": "Neither do you."
+            },
+            {
+                "keeper": "KWATZ! now you're learning."
+            }
+        ],
+        [
+            {
+                "keeper": "what is the sound of a man with no bombs?"
+            },
+            {
+                "you": "..."
+            },
+            {
+                "keeper": "that. exactly that."
+            }
+        ],
+        [
+            {
+                "keeper": "THWACK! you had a bomb. where did it go?"
+            },
+            {
+                "you": "Not where it should."
+            },
+            {
+                "keeper": "nothing ever is."
+            }
+        ],
+        [
+            {
+                "keeper": "still stuck. still you."
+            }
+        ]
     ],
     "gift:key": [
-        {
-            "keeper": "locked in? a gift. a key is a question that fits a lock."
-        }
+        [
+            {
+                "keeper": "locked in? a gift. a key is a question that fits a lock."
+            }
+        ],
+        [
+            {
+                "keeper": "another key. the door was never locked. you were."
+            }
+        ],
+        [
+            {
+                "keeper": "KWATZ! open it, or eat it. either way, go."
+            }
+        ],
+        [
+            {
+                "keeper": "here. turn it this time."
+            }
+        ]
     ],
     "gift:bomb": [
-        {
-            "keeper": "no way out? a gift. then make a way. mind your fingers."
-        }
+        [
+            {
+                "keeper": "no way out? a gift. then make a way. mind your fingers."
+            }
+        ],
+        [
+            {
+                "keeper": "another. every day is a good day to blow something up."
+            }
+        ],
+        [
+            {
+                "keeper": "KWATZ! a bomb is a question. you keep not asking it."
+            }
+        ],
+        [
+            {
+                "keeper": "here. use it this time."
+            }
+        ]
     ],
     "ghostTrap": [
         {
@@ -244,8 +346,10 @@
         }
     ],
     "gift:last": [
-        {
-            "keeper": "last chance. then i leave you to your fate."
-        }
+        [
+            {
+                "keeper": "THWACK! one more. last chance. then i leave you to your fate."
+            }
+        ]
     ]
 }

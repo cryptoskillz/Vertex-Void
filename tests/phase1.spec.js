@@ -432,7 +432,8 @@ test('every level has narration, and every event line has text', () => {
     }
     const { death, ...events } = read('json/narration/events.json');
     expect(death.every(l => typeof l === 'string')).toBe(true);
-    Object.entries(events).forEach(([k, list]) => expect(list.every(l => l.keeper || l.you), k).toBe(true));
+    // A list of lines, or (stuck / gift) a list of exchanges said in turn
+    Object.entries(events).forEach(([k, list]) => expect(list.flat().every(l => l.keeper || l.you), k).toBe(true));
 });
 
 test('maze: no mix of wrong and right doors reaches the boss without the perfect path', async ({ page }) => {

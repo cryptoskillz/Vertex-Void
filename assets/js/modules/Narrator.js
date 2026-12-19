@@ -174,8 +174,14 @@ export async function setupNarrator() {
         lastBonusLine = now;
         say([pick[Math.floor(Math.random() * pick.length)]]);
     });
-    on(EVENTS.STUCK, ({ kind }) => say(lines[`stuck:${kind}`]));
-    on(EVENTS.GIFT, ({ kind, last }) => say(lines[last ? 'gift:last' : `gift:${kind}`] || lines[`gift:${kind}`]));
+    // Stuck, and his gifts: something different each time in a level (lists of exchanges, taken in turn).
+    // The last gift's line comes at once, with the bomb, not after whatever he was still saying.
+    const nth = (list, n = 0) => Array.isArray(list?.[0]) ? list[n % list.length] : list;
+    on(EVENTS.STUCK, ({ kind, n }) => say(nth(lines[`stuck:${kind}`], n)));
+    on(EVENTS.GIFT, ({ kind, n, last }) => {
+        if (last && lines['gift:last']) { hush(); say(nth(lines['gift:last'], n)); return; }
+        say(nth(lines[`gift:${kind}`], n));
+    });
     on(EVENTS.GHOST_NEAR, () => sayOnce('lingering'));
     on(EVENTS.GHOST_APPEARED, () => {
         sayOnceEver('firstGhost');
