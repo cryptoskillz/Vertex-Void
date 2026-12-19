@@ -305,3 +305,27 @@ test('a drop is even across its pool, and steers away from your gun and the last
     expect(r.onlyOne).toBe('geometry gun');
     expect(r.notRecent).toEqual(['Bomb +1', 'Key +1']);
 });
+
+test('Wall Wrap: your shots leave through one wall and come back in at the other, once, in any room', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 2);
+    await pickUp(page, 'rewards/items/modifiers/bullets/wallwrap.json');
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { updateBulletsAndShards } = await import('/assets/js/modules/Weapons.js');
+        const w = Globals.canvas.width;
+        const shot = ownerType => ({ x: w - 2, y: 100, vx: 8, vy: 0, speed: 8, size: 4, ownerType, passThroughPlayer: true, createdAt: Date.now() });
+        Globals.bullets = [shot('player')];
+        const xs = [];
+        for (let i = 0; i < 2; i++) { updateBulletsAndShards([]); xs.push(Globals.bullets[0] ? Math.round(Globals.bullets[0].x) : null); }
+        for (let i = 0; i < 400 && Globals.bullets.length; i++) updateBulletsAndShards([]);
+        const once = Globals.bullets.length === 0;
+        Globals.bullets = [shot('enemy')]; // not theirs
+        for (let i = 0; i < 2; i++) updateBulletsAndShards([]);
+        return { on: !!Globals.gun.Bullet.wallWrap, xs, once, enemyGone: Globals.bullets.length === 0 };
+    });
+    expect(r.on).toBe(true);
+    expect(r.xs[1]).toBeLessThan(30); // came back in on the left
+    expect(r.once).toBe(true);
+    expect(r.enemyGone).toBe(true);
+});

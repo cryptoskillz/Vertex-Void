@@ -58,6 +58,7 @@
         "modifiers/bullets/critChance",
         "modifiers/bullets/critDamage",
         "modifiers/bullets/wallbounce",
+        "modifiers/bullets/wallwrap",
         "modifiers/bullets/curve",
         "modifiers/bullets/spreadrate",
         "modifiers/bullets/number",

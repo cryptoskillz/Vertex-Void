@@ -390,6 +390,9 @@ export function updateBulletsAndShards(aliveEnemies) {
         if (b.x < 0 || b.x > Globals.canvas.width || b.y < 0 || b.y > Globals.canvas.height) {
             if (wrapBullet(b)) {
                 // A wrap room: it comes back in on the other side
+            } else if (b.ownerType !== 'enemy' && Globals.gun.Bullet?.wallWrap && !b.wrapped) {
+                // The Wall Wrap upgrade: your shot goes out through the wall and comes back in on the other side, once
+                wrapBullet(b, true);
             } else if (Globals.gun.Bullet?.wallBounce) {
                 if (b.x < 0 || b.x > Globals.canvas.width) b.vx *= -1;
                 if (b.y < 0 || b.y > Globals.canvas.height) b.vy *= -1;

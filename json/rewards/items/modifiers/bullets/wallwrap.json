@@ -1,0 +1,23 @@
+{
+    "name": "Wall Wrap",
+    "description": "your shots go out through the room's walls and come back in on the other side",
+    "purchasable": {
+        "active": true,
+        "purchaseType": "greenshards",
+        "cost": 150
+    },
+    "location": "rewards/items/modifiers/bullets/wallwrap.json",
+    "type": "modifier",
+    "modify": "gun",
+    "modifiers": {
+        "wallWrap": "true"
+    },
+    "starter": false,
+    "special": false,
+    "consumed": true,
+    "unlocked": {
+        "active": false,
+        "modifyType": "session"
+    },
+    "rarity": "uncommon"
+}

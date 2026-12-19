@@ -217,8 +217,9 @@ export const wrapsAround = () => wrapping;
 // A wrap room is for your shots, not you (the walls still stop you).
 // A bullet that has left the room: in a wrap room it comes back in on the other side, once.
 // Returns true if it did.
-export function wrapBullet(b) {
-    if (!wrapping || b.wrapped) return false;
+// (always: the Wall Wrap upgrade, in any room)
+export function wrapBullet(b, always = false) {
+    if (!(wrapping || always) || b.wrapped) return false;
     const w = Globals.canvas.width, h = Globals.canvas.height;
     if (b.x < 0) b.x += w; else if (b.x > w) b.x -= w;
     if (b.y < 0) b.y += h; else if (b.y > h) b.y -= h;
