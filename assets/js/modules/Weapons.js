@@ -2,7 +2,7 @@
 // Moved out of Entities.js unchanged (Dec 2026).
 import { drawSides } from './Glasses.js';
 import { shotVector } from './RoomModifiers.js';
-import { windDrift, wrapBullet } from './ModifierEffects.js';
+import { windDrift, wrapBullet, growth } from './ModifierEffects.js';
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 import { SFX } from './Audio.js';
@@ -32,7 +32,7 @@ export function spawnBullet(x, y, vx, vy, weaponSource, ownerType = "player", ow
         // Rooms grew to 1280x720 (Viewport.js), so every shot reaches a little further (game.json "bulletRangeScale")
         life: Math.round((bulletConfig.range || 60) * (Globals.gameData?.bulletRangeScale ?? 1)),
         damage: bulletConfig.damage || 1,
-        size: (bulletConfig.size || 5),
+        size: (bulletConfig.size || 5) * (ownerType === 'player' ? growth() : 1), // a large room: your shots grow with you
         curve: bulletConfig.curve || 0,
         homing: bulletConfig.homing,
         canDamagePlayer: bulletConfig.canDamagePlayer !== undefined ? bulletConfig.canDamagePlayer : (ownerType === 'enemy'),

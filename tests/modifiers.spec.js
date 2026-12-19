@@ -374,3 +374,48 @@ test('a wave room ripples the picture, not the room, and goes flat when it is be
     await expect.poll(async () => { const { amount, css } = await wave(); return [amount, css]; }, { timeout: 4000 }).toEqual([0, false]);
     expect(errors).toEqual([]);
 });
+
+test('a large room: the bigger you grow, the heavier you are (you slide on), the more you pull things in, and the bigger your shots', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    await enterRoom(page, { modifier: 'large', enemies: [{ type: 'grunt', count: 1, x: 1100, y: 600, moveType: { type: 'static', x: 1100, y: 600 } }] });
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const M = await import('/assets/js/modules/ModifierEffects.js');
+        const E = await import('/assets/js/modules/Entities.js');
+        const W = await import('/assets/js/modules/Weapons.js');
+        const p = Globals.player;
+        Globals.roomFreezeUntil = Date.now() - 2000;
+        // Run the room's clock on half a minute, so you have grown
+        let t = Date.now();
+        Date.now = () => t;
+        for (let i = 0; i < 300; i++) { t += 100; M.updateModifier(); }
+        Object.assign(p, { x: 400, y: 360 });
+        // Walk right for a while, then let go: you carry on
+        const frame = () => { t += 16; E.updateMovementAndDoors({}, true); M.updateModifier(); };
+        Globals.keys = { KeyD: true };
+        for (let i = 0; i < 40; i++) frame();
+        Globals.keys = {};
+        const letGo = p.x;
+        for (let i = 0; i < 20; i++) frame();
+        const slid = p.x - letGo;
+        // A pickup nearby drifts in
+        const item = { x: p.x + p.size * 3, y: p.y, data: { type: 'shard' } };
+        Globals.groundItems = [item];
+        const before = item.x - p.x;
+        for (let i = 0; i < 20; i++) { t += 16; M.updateModifier(); }
+        const pulled = before - (item.x - p.x);
+        // Shots
+        Globals.bullets = [];
+        W.fireBullet(0, 5, 0, 0, 0);
+        const shot = Globals.bullets[0]?.size;
+        return { growth: M.growth(), slid, pulled, shot, base: Globals.gun.Bullet?.size || 5 };
+    });
+    expect(r.growth).toBeGreaterThan(2.5);
+    expect(r.slid).toBeGreaterThan(10);
+    expect(r.pulled).toBeGreaterThan(2);
+    expect(r.shot).toBeCloseTo(r.base * r.growth, 0);
+    expect(errors).toEqual([]);
+});

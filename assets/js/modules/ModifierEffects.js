@@ -35,6 +35,27 @@ function setSize(size) {
     else if (p.normalSize !== undefined) { p.size = normal; delete p.normalSize; }
 }
 
+// How much bigger than normal you are (1 = normal). Your shots grow with you.
+export const growth = () => { const p = Globals.player; return p?.normalSize ? p.size / p.normalSize : 1; };
+
+// The bigger you are, the heavier: slow to get going and to turn, and you carry on a while when you let go
+// (the ice room's sliding, stronger as you grow). And you pull: pickups drift in towards you, and so do
+// enemies, a little.
+function largeWeight() {
+    const heavy = Math.max(0, Math.min(1, (growth() - 1.2) / 3)); // from a bit over normal, to fully heavy at ~4x
+    if (heavy <= 0) { ice = null; return; }
+    updateIce(1 - heavy * 0.9, heavy * 0.96);
+    const p = Globals.player, reach = p.size * 6, pull = heavy * 1.6;
+    const tug = (o, k) => {
+        const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy);
+        if (d < 1 || d > reach) return;
+        const f = pull * k * (1 - d / reach);
+        o.x += dx / d * f; o.y += dy / d * f;
+    };
+    (Globals.groundItems || []).forEach(it => tug(it, 1.5));
+    (Globals.enemies || []).forEach(e => { if (!e.isDead && e.type !== 'boss' && e.type !== 'ghost' && !e.spawner && !e.frozen) tug(e, 0.5); });
+}
+
 function updateLarge() {
     const normal = Globals.player.normalSize ?? Globals.player.size;
     const left = 1 - Math.min(1, played / LARGE_TIME);
@@ -137,15 +158,15 @@ export function drawIce() {
 const GRIP = 0.06;   // how quickly you get going or change direction: lower is more slippery
 const GLIDE = 0.985; // how much of your speed you keep each frame once you let go
 
-function updateIce() {
+function updateIce(grip = GRIP, glide = GLIDE) {
     const p = Globals.player;
     if (!ice || Math.hypot(p.x - ice.x, p.y - ice.y) > p.speed * 3) { ice = { x: p.x, y: p.y, vx: 0, vy: 0 }; return; } // a jump (a new room, a push out of a wall)
     // Where the controls and knocks took you this frame is where you would like to go; the ice gets you
     // there slowly, and keeps you going once you let go
     const wantX = p.x - ice.x, wantY = p.y - ice.y;
     const [mx, my] = moveVector();
-    if (mx || my) { ice.vx += (wantX - ice.vx) * GRIP; ice.vy += (wantY - ice.vy) * GRIP; }
-    else { ice.vx = ice.vx * GLIDE + wantX * GRIP; ice.vy = ice.vy * GLIDE + wantY * GRIP; } // let go: keep on sliding
+    if (mx || my) { ice.vx += (wantX - ice.vx) * grip; ice.vy += (wantY - ice.vy) * grip; }
+    else { ice.vx = ice.vx * glide + wantX * grip; ice.vy = ice.vy * glide + wantY * grip; } // let go: keep on sliding
     p.x = ice.x; p.y = ice.y;
     slide(p, ice.vx, ice.vy, 'player', v => { ice.vx *= v[0]; ice.vy *= v[1]; });
     ice.x = p.x; ice.y = p.y;
@@ -350,7 +371,7 @@ export function updateModifier() {
     else if (dark) dark = Math.max(0, dark - 0.02);
 
     if (modifierDoes('ice', modifier) && active) updateIce();
-    else ice = null;
+    else if (!(modifier === 'large' && active)) ice = null; // (a large room uses the sliding too, see largeWeight)
     if (modifierDoes('ice', modifier) && !room.cleared) frost = Math.min(1, frost + 0.05); // beaten: it melts away
     else if (frost) frost = Math.max(0, frost - 0.02);
 
@@ -362,7 +383,7 @@ export function updateModifier() {
     mirroring = modifierDoes('mirror', modifier) && active;
     if (mirroring) updateMirror();
 
-    if (modifier === 'large' && active) updateLarge();
+    if (modifier === 'large' && active) { updateLarge(); largeWeight(); }
     else if (Globals.player.normalSize !== undefined && room.cleared) setSize(Globals.player.size - 1); // beaten
 }
 
