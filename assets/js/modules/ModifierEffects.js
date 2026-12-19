@@ -5,7 +5,7 @@ import { freeSpot, isBlocked, isBoxy } from './Obstacles.js';
 import { speedGoalFor } from './Rewards.js';
 import { setWave, waveAmount } from './Wave.js';
 import { MODIFIERS, modifierDoes, roomModifier, windAngle, moveVector } from './RoomModifiers.js';
-import { BOUNDARY, DOOR_SIZE } from './Constants.js';
+import { BOUNDARY } from './Constants.js';
 import { perkLevel } from './Perks.js';
 
 let room = null;      // the room the state below belongs to
@@ -214,24 +214,7 @@ let wrapping = false;
 export const wrapsAround = () => wrapping;
 
 // Walk into a wall (not an open door) and you come out of the opposite wall, if there is room there
-function updateWrap() {
-    const p = Globals.player, s = Globals.roomShrinkSize || 0, w = Globals.canvas.width, h = Globals.canvas.height;
-    const doors = Globals.roomData.doors || {};
-    const [mx, my] = moveVector();
-    const atDoor = (dir, along) => {
-        const d = doors[dir];
-        if (!d?.active || d.hidden || !(d.forcedOpen || Globals.roomData.cleared)) return false; // a door you could go through
-        const at = d[dir === 'top' || dir === 'bottom' ? 'x' : 'y'] ?? (dir === 'top' || dir === 'bottom' ? w : h) / 2;
-        return Math.abs(along - at) < DOOR_SIZE / 2;
-    };
-    const lo = BOUNDARY + s + 0.5;
-    const tryTo = (x, y) => { if (!isBlocked(x, y, p.size || 15, 'player')) { p.x = x; p.y = y; spawnFloatingText(x, y - 30, 'WHOOSH', '#9b59b6'); } };
-    if (mx < 0 && p.x <= lo && !atDoor('left', p.y)) tryTo(w - BOUNDARY - s - 1, p.y);
-    else if (mx > 0 && p.x >= w - lo && !atDoor('right', p.y)) tryTo(BOUNDARY + s + 1, p.y);
-    if (my < 0 && p.y <= lo && !atDoor('top', p.x)) tryTo(p.x, h - BOUNDARY - s - 1);
-    else if (my > 0 && p.y >= h - lo && !atDoor('bottom', p.x)) tryTo(p.x, BOUNDARY + s + 1);
-}
-
+// A wrap room is for your shots, not you (the walls still stop you).
 // A bullet that has left the room: in a wrap room it comes back in on the other side, once.
 // Returns true if it did.
 export function wrapBullet(b) {
@@ -358,7 +341,6 @@ export function updateModifier() {
 
     mirroring = modifierDoes('mirror', modifier) && active;
     if (mirroring) updateMirror();
-    if (wrapping) updateWrap();
 
     if (modifier === 'large' && active) updateLarge();
     else if (Globals.player.normalSize !== undefined && room.cleared) setSize(Globals.player.size - 1); // beaten

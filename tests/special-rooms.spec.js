@@ -156,7 +156,7 @@ test('a wind room blows you, the enemies and the bullets one way, and you can st
     expect(errors).toEqual([]);
 });
 
-test('a wrap room: walk into a wall and come out of the other one, and shots come round once', async ({ page }) => {
+test('a wrap room: shots come round once, but the walls still stop you', async ({ page }) => {
     const errors = await openGame(page);
     await playLevel(page, 5);
     await page.waitForTimeout(500);
@@ -178,20 +178,15 @@ test('a wrap room: walk into a wall and come out of the other one, and shots com
         const left = walk('KeyA', 6);
         Object.assign(p, { x: 400, y: 40 });
         const up = walk('KeyW', 4);
-        // Something in the way on the other side: you stay put
-        Object.assign(p, { x: 60, y: 440 });
-        const blocked = walk('KeyA', 6);
         // A shot out of the right wall comes back in on the left, then goes on its way out
         Globals.bullets = [{ x: 790, y: 100, vx: 8, vy: 0, speed: 8, size: 4, ownerType: 'player', passThroughPlayer: true, createdAt: Date.now() }];
         const xs = [];
         for (let i = 0; i < 4; i++) { updateBulletsAndShards([]); xs.push(Globals.bullets[0] ? Math.round(Globals.bullets[0].x) : null); }
         for (let i = 0; i < 200 && Globals.bullets.length; i++) updateBulletsAndShards([]);
-        return { left, up, blocked, xs, gone: Globals.bullets.length === 0 };
+        return { left, up, xs, gone: Globals.bullets.length === 0 };
     });
-    expect(r.left[0]).toBeGreaterThan(700); // out of the left wall, in at the right
-    expect(r.left[1]).toBe(200);
-    expect(r.up[1]).toBeGreaterThan(500);
-    expect(r.blocked[0]).toBe(20);
+    expect(r.left).toEqual([20, 200]); // you stop at the wall
+    expect(r.up[1]).toBe(20);
     expect(r.xs[0]).toBe(798);
     expect(r.xs[1]).toBeLessThan(20);
     expect(r.gone).toBe(true); // only the once

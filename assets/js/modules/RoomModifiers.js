@@ -21,13 +21,13 @@ export const MODIFIERS = {
     dark: { label: 'Dark (you only see a circle around you; shots light the way)', banner: 'LIGHTS OUT' },
     ice: { label: 'Ice (you keep sliding)', banner: 'ON THIN ICE' },
     wind: { label: 'Wind (everything drifts one way, bullets too)', banner: 'HOLD ON TIGHT' },
-    wrap: { label: 'Wrap (leave one side, come back on the other)', banner: 'WHAT GOES AROUND' },
+    wrap: { label: 'Wrap (shots leave one side and come back on the other)', banner: 'WHAT GOES AROUND' },
     mirror: { label: 'Mirror (a copy of you moves the opposite way, and it can be hit too)', banner: 'MIND YOUR REFLECTION' },
     scroll: { label: 'Scroll (an extra-large room: the view follows you round it)', banner: 'TAKE A LOOK AROUND', big: true },
     // Mixed twists: two at once that work together (like spiral and dizzy above)
     blizzard: { label: 'Blizzard (ice and wind: you slide, and it blows you along)', banner: 'BLIZZARD', does: ['ice', 'wind'] },
     seasick: { label: 'Seasick (the room ripples and sways)', banner: 'FEELING QUEASY?', does: ['wave', 'wobble'] },
-    lost: { label: 'Lost (dark, and the edges wrap round)', banner: 'LOST IN THE DARK', does: ['dark', 'wrap'] },
+    lost: { label: 'Lost (dark, and shots wrap round the edges)', banner: 'LOST IN THE DARK', does: ['dark', 'wrap'] },
     funhouse: { label: 'Funhouse (controls reversed, and a copy of you the other way)', banner: 'WHICH ONE IS YOU?', does: ['backwards', 'mirror'] },
 };
 
