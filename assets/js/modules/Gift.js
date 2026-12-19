@@ -66,17 +66,20 @@ async function give(kind) {
         x: x + ux * 80, y: y + uy * 80, roomX, roomY, vx: 0, vy: 0,
         friction: 0.9, solid: true, moveable: true, size: 15, floatOffset: 0, data,
     });
-    emit(EVENTS.GIFT, { kind });
+    gifts++;
+    emit(EVENTS.GIFT, { kind, last: gifts >= LAST_GIFT });
     return true;
 }
 
 const MOCK_FIRST_MS = 4000; // the laugh, then the gift
 const LOOK_EVERY_MS = 3000;
+const LAST_GIFT = 4;        // the 4th gift in a level is his last: "last chance, then I leave you to your fate"
+let gifts = 0;              // gifts left for you this level
 let pending = null;         // the gift he has laughed about and will leave: { kind }
 
 // Stuck (kind) or not (null): laugh, then leave it if you still need it
 function consider(kind, recheck = stuckWithout) {
-    if (!kind || pending) return;
+    if (!kind || pending || gifts >= LAST_GIFT) return; // he has given up on you
     pending = { kind };
     emit(EVENTS.STUCK, { kind });
     setTimeout(async () => {
@@ -121,7 +124,7 @@ const look = () => {
 const check = () => setTimeout(look, 600);
 
 export function setupGifts() {
-    on(EVENTS.RUN_STARTED, () => { tries = 0; helped = false; pending = null; check(); });
+    on(EVENTS.RUN_STARTED, () => { tries = 0; helped = false; pending = null; gifts = 0; check(); });
     setInterval(look, LOOK_EVERY_MS);
     on(EVENTS.ROOM_ENTERED, check);
     on(EVENTS.ROOM_CLEARED, check);

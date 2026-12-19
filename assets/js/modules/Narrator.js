@@ -175,7 +175,7 @@ export async function setupNarrator() {
         say([pick[Math.floor(Math.random() * pick.length)]]);
     });
     on(EVENTS.STUCK, ({ kind }) => say(lines[`stuck:${kind}`]));
-    on(EVENTS.GIFT, ({ kind }) => say(lines[`gift:${kind}`]));
+    on(EVENTS.GIFT, ({ kind, last }) => say(lines[last ? 'gift:last' : `gift:${kind}`] || lines[`gift:${kind}`]));
     on(EVENTS.GHOST_NEAR, () => sayOnce('lingering'));
     on(EVENTS.GHOST_APPEARED, () => {
         sayOnceEver('firstGhost');

@@ -630,6 +630,37 @@ test('stuck without leaving the room (your last bomb on the wrong wall): the Kee
     await expect.poll(() => page.evaluate(() => T.Globals.groundItems.filter(i => /bomb/.test(i.data.location || '')).length), { timeout: 15000 }).toBe(1);
 });
 
+test('the Keeper gives four times a level, says the fourth is the last, then leaves you to your fate', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await tools(page);
+    const r = await page.evaluate(async () => {
+        const { on, emit, EVENTS } = await import('/assets/js/modules/Events.js');
+        const got = []; on(EVENTS.GIFT, e => got.push(e.last));
+        const { Globals } = T;
+        Globals.player.inventory.keys = Globals.player.inventory.bombs = 0;
+        Globals.roomData.cleared = true;
+        for (const d of Object.values(Globals.roomData.doors)) if (d.active) Object.assign(d, { locked: 0, hidden: true, unbombable: false });
+        // Each one wasted: thrown away
+        for (let i = 0; i < 6; i++) {
+            Globals.groundItems = [];
+            emit(EVENTS.ROOM_ENTERED, {});
+            const t = Date.now();
+            while (Date.now() - t < 6000 && Globals.groundItems.length === 0) await new Promise(r => setTimeout(r, 100));
+            if (!Globals.groundItems.length) break;
+        }
+        return got;
+    });
+    expect(r).toEqual([false, false, false, true]);
+    // What he says with the last one
+    await page.evaluate(async () => {
+        (await import('/assets/js/modules/Narrator.js')).hush();
+        const { emit, EVENTS } = await import('/assets/js/modules/Events.js');
+        emit(EVENTS.GIFT, { kind: 'bomb', last: true });
+    });
+    await expect(page.locator('#narrator')).toContainText('your fate', { timeout: 15000 });
+});
+
 test('trying key doors three times without a key earns one key a level', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 5);

@@ -19,7 +19,7 @@ export const EVENTS = {
     MAP_GIVEN: 'mapGiven',            // {}                      lost in a maze often enough to get the minimap
     BONUS: 'bonus',                   // { kind }                a special reward: 'speedy', 'perfect', 'noDamage', 'shooter', 'key', 'ghost'
     STUCK: 'stuck',                   // { kind }                no way on without a 'key' or a 'bomb' (the Keeper laughs, then gives)
-    GIFT: 'gift',                     // { kind }                the Keeper left a 'key' or a 'bomb'
+    GIFT: 'gift',                     // { kind, last }          the Keeper left a 'key' or a 'bomb' (last: his last one this level)
     LEVEL_COMPLETE: 'levelComplete',  // { level }
     GAME_OVER: 'gameOver',            // {}
     GAME_WON: 'gameWon',              // {}
