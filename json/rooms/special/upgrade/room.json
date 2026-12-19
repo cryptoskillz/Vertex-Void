@@ -80,7 +80,7 @@
                 "attr": "inventory.maxBombs",
                 "amount": 1
             },
-            "x": 350,
+            "x": 320,
             "y": 50,
             "action": "upgrade"
         },
@@ -296,7 +296,7 @@
                 "attr": "redShards",
                 "amount": 1
             },
-            "x": 90,
+            "x": 120,
             "y": 250,
             "action": "upgrade"
         },
@@ -315,7 +315,7 @@
                 "attr": "greenShards",
                 "amount": 1
             },
-            "x": 90,
+            "x": 120,
             "y": 350,
             "action": "upgrade"
         },
@@ -448,7 +448,7 @@
                 "attr": "torch",
                 "amount": 1
             },
-            "x": 400,
+            "x": 240,
             "y": 555,
             "action": "upgrade"
         },

@@ -227,3 +227,11 @@ test('Torch: a dark room is barely lit without it, and lit well with it', async 
     expect(torch).toBeGreaterThan(dim * 1.6);
 });
 
+
+test('no upgrade switch sits in front of a door', () => {
+    const room = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'json/rooms/special/upgrade/room.json'), 'utf8'));
+    // The way in at each door: as wide as the door (50 either side of its middle), 80 deep
+    const w = room.width, h = room.height, lanes = [[w / 2 - 50, 0, w / 2 + 50, 80], [w / 2 - 50, h - 80, w / 2 + 50, h], [0, h / 2 - 50, 80, h / 2 + 50], [w - 80, h / 2 - 50, w, h / 2 + 50]];
+    const blocking = Object.values(room.switches).filter(s => { const r = (s.size || 40) / 2; return lanes.some(([l, t, rt, b]) => s.x + r > l && s.x - r < rt && s.y + r > t && s.y - r < b); }).map(s => s.name);
+    expect(blocking).toEqual([]);
+});
