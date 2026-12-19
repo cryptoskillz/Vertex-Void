@@ -234,8 +234,10 @@ export function renderModsCard() {
     const extra = [];
     if (p.shield?.active) extra.push(['SHIELD', 1, '#3498db']);
     if (p['3dglasses']) extra.push(['3D GLASSES', 1, '#e74c3c']);
-    const gunHtml = chips([...gun].map(([n, c]) => [n, c, '#9b59b6']), 'NONE');
-    const youHtml = chips([...[...you].map(([n, c]) => [n, c, '#2ecc71']), ...extra], 'NONE');
+    const gunHtml = chips([...gun].map(([n, c]) => [n, c, '#9b59b6']), 'NONE YET');
+    const youHtml = chips([...[...you].map(([n, c]) => [n, c, '#2ecc71']), ...extra], 'NONE YET');
+    const gh = document.getElementById('mods-gun-head'), ghText = `${(Globals.gun?.name || 'GUN').toUpperCase()} MODIFIERS`;
+    if (gh && gh.textContent !== ghText) gh.textContent = ghText;
     const g = document.getElementById('mods-gun'), y = document.getElementById('mods-player');
     if (g && g.innerHTML !== gunHtml) g.innerHTML = gunHtml;
     if (y && y.innerHTML !== youHtml) y.innerHTML = youHtml;
