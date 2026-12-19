@@ -117,18 +117,19 @@ test('a shrink room crushes you if the walls get there first, and the next room 
 });
 
 test('a squeeze room: the room itself snaps smaller in different shapes, the HUD comes in with it, it springs back, and it stops when cleared', async ({ page }) => {
+    test.setTimeout(60000);
     const errors = await openGame(page);
     await playLevel(page, 5);
     await page.waitForTimeout(500);
     await enterRoom(page, { modifier: 'squeeze', enemies: [{ type: 'grunt', count: 1, x: 640, y: 360, moveType: { type: 'static', x: 640, y: 360 } }] });
     await expect.poll(async () => (await look(page)).banner).toBe('FEEL THE SQUEEZE');
-    // Watch it for 14 seconds of play
+    // Watch it for 25 seconds of play (it can go on to other shapes a few times before it springs back)
     const seen = await page.evaluate(async () => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
         const M = await import('/assets/js/modules/ModifierEffects.js');
         Globals.player.invulnUntil = Date.now() + 60000;
         const out = [];
-        for (let i = 0; i < 140; i++) {
+        for (let i = 0; i < 250; i++) {
             await new Promise(r => setTimeout(r, 100));
             const b = M.squeezeBox(), p = Globals.player, W = Globals.canvas.width, H = Globals.canvas.height;
             out.push({ b: { ...b }, wall: Globals.roomShrinkSize || 0, hud: document.getElementById('hud-side').getBoundingClientRect().left,
@@ -431,18 +432,53 @@ test('a large room: the bigger you grow, the heavier you are (you slide on), the
     expect(errors).toEqual([]);
 });
 
+// Run a squeeze room's clock on by hand (fake time, one frame every 50ms) until done() says so
+const squeezeFor = (page, done) => page.evaluate(async (doneSrc) => {
+    const { Globals } = await import('/assets/js/modules/Globals.js');
+    const M = await import('/assets/js/modules/ModifierEffects.js');
+    const { SFX } = await import('/assets/js/modules/Audio.js');
+    const ev = [], sizes = [];
+    SFX.squeezeIn = () => ev.push('in'); SFX.squeezeOut = () => ev.push('out');
+    (await import('/assets/js/modules/Debug.js')).twistRoom('squeeze');
+    await new Promise(r => setTimeout(r, 400));
+    Globals.roomFreezeUntil = Date.now() - 2000;
+    Globals.player.invulnUntil = Infinity;
+    Globals.enemies.forEach(e => { e.hp = 9999; });
+    const real = Date.now, done = new Function('ev', 'return ' + doneSrc);
+    let t = real();
+    Date.now = () => t;
+    try {
+        for (let i = 0; i < 2400 && !done(ev); i++) {
+            t += 50; M.updateModifier();
+            const b = M.squeezeBox(); if (ev.length) sizes.push({ n: ev.length, at: ev[ev.length - 1], sum: b.l + b.t + b.r + b.b });
+        }
+    } finally { Date.now = real; }
+    return { ev, sizes };
+}, done);
+
 test('a squeeze room makes a sound as it snaps in and as it springs back out', async ({ page }) => {
-    const errors = await openGame(page); await playLevel(page, 5); await page.waitForTimeout(500);
-    const r = await page.evaluate(async () => {
-        const { SFX } = await import('/assets/js/modules/Audio.js');
-        const played = [];
-        const a = SFX.squeezeIn, b = SFX.squeezeOut;
-        SFX.squeezeIn = () => { played.push('in'); a(); }; SFX.squeezeOut = () => { played.push('out'); b(); };
-        (await import('/assets/js/modules/Debug.js')).twistRoom('squeeze');
-        (await import('/assets/js/modules/Globals.js')).Globals.player.invulnUntil = Date.now() + 99999;
-        for (let i = 0; i < 300 && played.length < 2; i++) await new Promise(r => setTimeout(r, 100));
-        return played;
-    });
-    expect(r.slice(0, 2)).toEqual(['in', 'out']);
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    const { ev } = await squeezeFor(page, "ev.includes('out')");
+    expect(ev[0]).toBe('in');
+    expect(ev).toContain('out');
+    expect(errors).toEqual([]);
+});
+
+test('a squeeze room sometimes goes straight on to another size and shape, without springing back out first', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    // Watch a good few squeezes: at least once it goes in, then in again with no spring out between
+    const { ev, sizes } = await squeezeFor(page, "ev.filter(e => e === 'out').length >= 6");
+    const seq = ev.join(',');
+    expect(seq).toContain('in,in');
+    // ...and while it goes on to the next shape, the room never opens right up
+    const on = sizes.filter((s, i) => i && s.at === 'in' && s.n > 1 && ev[s.n - 2] === 'in');
+    expect(on.length).toBeGreaterThan(0);
+    expect(Math.min(...on.map(s => s.sum))).toBeGreaterThan(20);
+    // ...and it never goes on more than 3 times in a row
+    expect(seq).not.toContain('in,in,in,in');
     expect(errors).toEqual([]);
 });

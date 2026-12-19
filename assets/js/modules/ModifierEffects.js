@@ -333,19 +333,26 @@ function keepInBox() {
     });
     Globals.bullets = (Globals.bullets || []).filter(b => b.x >= box.l && b.x <= W - box.r && b.y >= box.t && b.y <= H - box.b);
 }
+// After a hold, it often goes straight on to another size and shape instead of springing back out first
+// (up to three in a row), then springs back out.
+const ZERO = { l: 0, t: 0, r: 0, b: 0 };
+const blend = (from, to, k) => ({ l: from.l + (to.l - from.l) * k, t: from.t + (to.t - from.t) * k, r: from.r + (to.r - from.r) * k, b: from.b + (to.b - from.b) * k });
 function updateSqueeze() {
-    if (!pulse) pulse = { phase: 'wait', start: played, len: rand(1500, 3000), shape: { l: 0, t: 0, r: 0, b: 0 } };
+    if (!pulse) pulse = { phase: 'wait', start: played, len: rand(1500, 3000), from: ZERO, shape: ZERO, run: 0 };
     const t = Math.min(1, (played - pulse.start) / pulse.len);
-    let k = 0;
-    if (pulse.phase === 'in') k = 1 - (1 - t) ** 3; // fast, then easing in
-    else if (pulse.phase === 'hold') k = 1;
-    else if (pulse.phase === 'out') k = Math.max(0, Math.cos(t * Math.PI * 2.5) * (1 - t) ** 2); // springs back
-    setBox(pulse.shape, k);
+    if (pulse.phase === 'in') setBox(blend(pulse.from, pulse.shape, 1 - (1 - t) ** 3), 1); // fast, then easing in
+    else if (pulse.phase === 'hold') setBox(pulse.shape, 1);
+    else if (pulse.phase === 'out') setBox(pulse.shape, Math.max(0, Math.cos(t * Math.PI * 2.5) * (1 - t) ** 2)); // springs back
+    else setBox(ZERO, 0);
     if (t >= 1) {
-        const next = { wait: ['in', 450], in: ['hold', rand(1500, 3000)], hold: ['out', 900], out: ['wait', rand(2000, 4500)] }[pulse.phase];
-        pulse = { phase: next[0], start: played, len: next[1], shape: next[0] === 'in' ? squeezeShape() : pulse.shape };
-        if (next[0] === 'in') SFX.squeezeIn();
-        else if (next[0] === 'out') SFX.squeezeOut();
+        const { phase, shape, run } = pulse;
+        if (phase === 'wait' || (phase === 'hold' && run < 3 && Math.random() < 0.55)) {
+            // Squeeze in (or on, from where it is now, to somewhere else)
+            pulse = { phase: 'in', start: played, len: phase === 'wait' ? 450 : 500, from: phase === 'wait' ? ZERO : shape, shape: squeezeShape(), run: phase === 'wait' ? 1 : run + 1 };
+            SFX.squeezeIn();
+        } else if (phase === 'in') pulse = { ...pulse, phase: 'hold', start: played, len: rand(1500, 3000) };
+        else if (phase === 'hold') { pulse = { ...pulse, phase: 'out', start: played, len: 900 }; SFX.squeezeOut(); }
+        else pulse = { phase: 'wait', start: played, len: rand(2000, 4500), from: ZERO, shape: ZERO, run: 0 };
     }
 }
 
