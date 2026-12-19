@@ -152,7 +152,7 @@ test('walls stop the player and bullets, bombs break crates, and a pit costs 1 h
         p.x = 140; p.y = 490; O.updateObstacles(); // straight back in: put back out, but no harm
         const again = hp2 - (p.hp + (p.shield?.hp || 0));
         const backOut = p.y === 380;
-        p.pitSafeUntil = Date.now() - 1; // a few seconds later: it hurts again
+        p.pitSafeUntil = p.invulnUntil = Date.now() - 1; // a few seconds later: it hurts again
         p.x = 140; p.y = 490; O.updateObstacles();
         const later = hp2 - (p.hp + (p.shield?.hp || 0));
 

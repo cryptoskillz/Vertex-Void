@@ -187,9 +187,10 @@ export function updateObstacles() {
         p.fellAt = Date.now();
         // 1 health for a fall, then a few seconds when falling in again only puts you back (game.json
         // "pitCooldown", in ms), so a few quick slips can't drain you before you know what happened
-        if (p.fellAt >= (p.pitSafeUntil || 0)) {
+        // (and like spikes, not while you are flashing from another hit, or in the room freeze)
+        if (!p.invuln && p.fellAt >= (p.invulnUntil || 0) && p.fellAt >= (p.pitSafeUntil || 0)) {
             p.pitSafeUntil = p.fellAt + (Globals.gameData?.pitCooldown ?? PIT_COOLDOWN);
-            takeDamage(1, { everyTime: true }); // (the hit-flash invulnerability doesn't stop it)
+            takeDamage(1);
         }
     } else if (!isBlocked(p.x, p.y, clear, 'enemy')) {
         p.lastSafe = { x: p.x, y: p.y };
