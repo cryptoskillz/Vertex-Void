@@ -885,3 +885,10 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     opacity: 1;
     transition: none; /* down at once, so the old room never shows under the new level's title */
 }
+
+/* The button a joypad is on, in a menu (Gamepad.js) */
+.pad-focus {
+    outline: 3px solid #f1c40f !important;
+    outline-offset: 3px;
+    box-shadow: 0 0 14px #f1c40f !important;
+}

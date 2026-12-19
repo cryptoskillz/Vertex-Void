@@ -20,6 +20,22 @@ A web-based roguelike dungeon crawler built with JavaScript. Explore procedurall
 | **Main Menu** | `M` (Game Over / Win screen) |
 | **New Game (Hard Reset)** | `N` (Main Menu) |
 
+### Joypad
+
+Any pad the browser knows (Xbox, PlayStation, Switch Pro and most others) works. Button names are Xbox ones; on a PlayStation pad A is ✕ and B is ◯.
+
+| Action | Pad |
+| :--- | :--- |
+| **Move** | Left stick or d-pad |
+| **Aim and shoot** | Right stick |
+| **Interact / Item** | `A` |
+| **Place Bomb** | `B`, `RB` or `RT` |
+| **Pause** | `START` or `SELECT` |
+| **Title screen** | `A` / `START` start, left / right pick a character, `SELECT` delete save, `Y` Permanence, `LB` music, `RB` sound |
+| **Menus** (pause, game over, bank, portal) | d-pad or left stick to move, `A` to press, `B` to go back (Continue, Cancel, Close). In the bank, up / down change the amount |
+
+The pad gives a short buzz when you're hit. The debug tools are keyboard only. Browsers don't count a pad button as a click, so if the music is still blocked it waits for a key or a click.
+
 ### Game Mechanics
 
 - **Objective**: Clear rooms, find the Boss Room, and defeat the Guardian to unlock the next level.
