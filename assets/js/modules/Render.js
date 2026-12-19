@@ -3,7 +3,7 @@
 import { boxSides, drawDoorSides, drawRoomWalls, drawSides } from './Glasses.js';
 import { drawPlayerLine } from './Narrator.js';
 import { drawRoomFade } from './Curtain.js';
-import { drawDark, drawIce, drawWind, drawMirror } from './ModifierEffects.js';
+import { drawDark, drawIce, drawWind, drawMirror, drawSqueezeEdge, squeezeBox } from './ModifierEffects.js';
 import { wantedPosterShown } from './Trophies.js';
 import { Globals } from './Globals.js';
 import { DOOR_SIZE, DOOR_THICKNESS, DEBUG_FLAGS } from './Constants.js';
@@ -19,7 +19,7 @@ import { drawObstacles } from './Obstacles.js';
 import { drawBossWarnings, drawBossEffects } from './Bosses.js';
 import { drawWave } from './Wave.js';
 import { doorOutlinesOn } from './HUD.js';
-import { fitCanvas } from './Viewport.js';
+import { fitCanvas, squeezeView } from './Viewport.js';
 import { drawDoorMarks, drawRoomFeatures } from './RoomFeatures.js';
 import { drawFinale } from './RushFinale.js';
 
@@ -73,6 +73,7 @@ export async function draw() {
         return;
     }
     fitCanvas(Globals.canvas, Globals.roomData?.scroll ? Globals.player : null); // the room fills the window; a scroll room follows you (Viewport.js)
+    squeezeView(Globals.canvas, squeezeBox()); // a squeeze room: only what is left of it shows
     const aliveEnemies = Globals.enemies.filter(en => !en.isDead);
     const roomLocked = isRoomLocked();
     const doors = Globals.roomData.doors || {};
@@ -236,6 +237,7 @@ export async function draw() {
     drawPortal(); // Draw portal on floor
     drawPlayer()
     drawMirror() // your reflection, in a mirror room
+    drawSqueezeEdge(); // a squeeze room's border, where the room now ends
     drawPlayerLine();
     drawBulletsAndShards()
     drawBombs(doors)

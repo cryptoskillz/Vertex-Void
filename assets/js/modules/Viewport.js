@@ -64,11 +64,30 @@ function showAround(canvas, follow) {
     last = '';
 }
 
-// Where the room shows on the screen: the canvas, or the window onto it in a scroll room
+// A squeeze room (ModifierEffects.js): the page shows only what is left of the room, so the room really is
+// smaller on the screen, and the HUD (placed around viewRect) moves in with it.
+// box: how far in each side is, in room units.
+export function squeezeView(canvas, box) {
+    if (!canvas || canvas.dataset.view) return; // (a scroll room has its own window)
+    const on = box && (box.l || box.t || box.r || box.b);
+    if (!on) {
+        if (canvas.dataset.squeeze) { delete canvas.dataset.squeeze; canvas.style.clipPath = ''; }
+        return;
+    }
+    const s = Number(canvas.dataset.scale) || 1;
+    const L = BORDER_W + box.l * s, T = BORDER_W + box.t * s, R = BORDER_W + box.r * s, B = BORDER_W + box.b * s;
+    canvas.style.clipPath = `inset(${T.toFixed(1)}px ${R.toFixed(1)}px ${B.toFixed(1)}px ${L.toFixed(1)}px)`;
+    const w = canvas.offsetWidth, h = canvas.offsetHeight;
+    canvas.dataset.squeeze = [L - BORDER_W, T - BORDER_W, w - L - R + 2 * BORDER_W, h - T - B + 2 * BORDER_W].map(v => v.toFixed(1)).join(',');
+}
+
+// Where the room shows on the screen: the canvas, or the window onto it in a scroll room (or what is left
+// of it in a squeeze room)
 export function viewRect(canvas) {
     const r = canvas.getBoundingClientRect();
-    if (!canvas.dataset.view) return r;
-    const [left, top, width, height] = canvas.dataset.view.split(',').map(Number);
+    const view = canvas.dataset.view || canvas.dataset.squeeze;
+    if (!view) return r;
+    const [left, top, width, height] = view.split(',').map(Number);
     return { left: r.left + left, top: r.top + top, width, height, right: r.left + left + width, bottom: r.top + top + height };
 }
 

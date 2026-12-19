@@ -116,34 +116,45 @@ test('a shrink room crushes you if the walls get there first, and the next room 
     expect(errors).toEqual([]);
 });
 
-test('a squeeze room snaps in now and then, springs back out, never crushes you, and stops when cleared', async ({ page }) => {
+test('a squeeze room: the room itself snaps smaller in different shapes, the HUD comes in with it, it springs back, and it stops when cleared', async ({ page }) => {
     const errors = await openGame(page);
     await playLevel(page, 5);
     await page.waitForTimeout(500);
-    await enterRoom(page, { modifier: 'squeeze', width: 600, height: 450, enemies: [{ type: 'grunt', count: 1, x: 100, y: 100, moveType: { type: 'static', x: 100, y: 100 } }] });
+    await enterRoom(page, { modifier: 'squeeze', enemies: [{ type: 'grunt', count: 1, x: 640, y: 360, moveType: { type: 'static', x: 640, y: 360 } }] });
     await expect.poll(async () => (await look(page)).banner).toBe('FEEL THE SQUEEZE');
-    // Watch the walls for 12 seconds of play
-    const sizes = await page.evaluate(async () => {
+    // Watch it for 14 seconds of play
+    const seen = await page.evaluate(async () => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
+        const M = await import('/assets/js/modules/ModifierEffects.js');
         Globals.player.invulnUntil = Date.now() + 60000;
         const out = [];
-        for (let i = 0; i < 120; i++) { await new Promise(r => setTimeout(r, 100)); out.push(Math.round(Globals.roomShrinkSize || 0)); }
+        for (let i = 0; i < 140; i++) {
+            await new Promise(r => setTimeout(r, 100));
+            const b = M.squeezeBox(), p = Globals.player, W = Globals.canvas.width, H = Globals.canvas.height;
+            out.push({ b: { ...b }, wall: Globals.roomShrinkSize || 0, hud: document.getElementById('hud-side').getBoundingClientRect().left,
+                clip: Globals.canvas.style.clipPath, inside: p.x >= b.l && p.x <= W - b.r && p.y >= b.t && p.y <= H - b.b });
+        }
         return out;
     });
-    const most = (450 - 120) / 2;
-    expect(Math.max(...sizes)).toBeGreaterThan(30);           // it squeezed in
-    expect(Math.max(...sizes)).toBeLessThan(most);            // never all the way
-    const firstIn = sizes.findIndex(v => v > 30);
-    expect(sizes.slice(firstIn).some(v => v === 0)).toBe(true); // and sprang back out
+    const sum = f => f.b.l + f.b.t + f.b.r + f.b.b;
+    const most = seen.reduce((m, f) => sum(f) > sum(m) ? f : m, seen[0]);
+    expect(sum(most)).toBeGreaterThan(80);                          // it squeezed
+    expect(seen.every(f => f.wall === 0)).toBe(true);                // no walls closing in: the room itself gets smaller
+    expect(most.clip).toContain('inset');                            // only what's left of it shows
+    expect(seen.every(f => f.inside)).toBe(true);                    // and you stay in it
+    expect(Math.max(...seen.map(f => f.hud)) - Math.min(...seen.map(f => f.hud)) > 1 || most.b.l < 1).toBe(true); // the HUD comes in with the left side
+    const firstIn = seen.findIndex(f => sum(f) > 80);
+    expect(seen.slice(firstIn).some(f => sum(f) === 0)).toBe(true);  // and it springs back out
     expect((await look(page)).state).toBe(1);
-    // Beaten: the walls go back and stay back
+    // Beaten: it opens back up and stays open
     await page.evaluate(async () => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
         Globals.roomFreezeUntil = Date.now() - 2000;
         Globals.enemies.forEach(e => { e.hp = 0; });
     });
-    await page.waitForTimeout(3000);
-    expect(await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.roomShrinkSize)).toBe(0);
+    await page.waitForTimeout(2500);
+    const after = await page.evaluate(async () => { const M = await import('/assets/js/modules/ModifierEffects.js'); const { Globals } = await import('/assets/js/modules/Globals.js'); const b = M.squeezeBox(); return [b.l + b.t + b.r + b.b, Globals.canvas.style.clipPath]; });
+    expect(after).toEqual([0, '']);
     expect(errors).toEqual([]);
 });
 

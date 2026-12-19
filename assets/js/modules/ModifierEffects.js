@@ -260,6 +260,7 @@ export function endModifier() {
     if (squeezed) Globals.roomShrinkSize = 0;
     squeezed = false;
     pulse = null;
+    box = { l: 0, t: 0, r: 0, b: 0 };
     room = null;
     shown = null;
 }
@@ -279,26 +280,73 @@ function updateShrink() {
 
 // Keep the player and the enemies between the moving walls. Obstacles stay put and are swallowed, so
 // anything caught between one and a wall hops to the nearest free spot.
-// Squeeze: every few seconds the walls snap in a random way (never far enough to crush you), hold there a
-// moment, then spring back out with a wobble. Then a breather, and again.
+// Squeeze: every few seconds the room itself snaps smaller, by a different shape each time (from the sides,
+// from top and bottom, one side, a corner, or every side by its own amount), holds there a moment, then springs
+// back out with a wobble. Then a breather, and again. It is the room that gets smaller (the page shows less of
+// it, and the HUD moves in with it), not a wall closing in, and it never gets small enough to crush you.
+const SQUEEZE_LEFT = { w: 420, h: 300 }; // the least of the room a squeeze leaves you
+let box = { l: 0, t: 0, r: 0, b: 0 };   // how far in each side is, in room units
+export const squeezeBox = () => box;
 const rand = (a, b) => a + Math.random() * (b - a);
+function squeezeShape() {
+    const W = Globals.canvas.width, H = Globals.canvas.height;
+    const mostX = (W - SQUEEZE_LEFT.w) / 2, mostY = (H - SQUEEZE_LEFT.h) / 2;
+    const x = () => mostX * rand(0.35, 1), y = () => mostY * rand(0.35, 1);
+    const shapes = [
+        () => ({ l: x(), r: x(), t: 0, b: 0 }),              // from the sides
+        () => ({ l: 0, r: 0, t: y(), b: y() }),              // top and bottom
+        () => ({ l: x() * 1.6, r: 0, t: 0, b: 0 }),          // one side, a long way
+        () => ({ l: 0, r: x() * 1.6, t: 0, b: 0 }),
+        () => ({ l: 0, r: 0, t: y() * 1.6, b: 0 }),
+        () => ({ l: 0, r: 0, t: 0, b: y() * 1.6 }),
+        () => ({ l: x(), r: 0, t: y(), b: 0 }),              // a corner
+        () => ({ l: 0, r: x(), t: 0, b: y() }),
+        () => ({ l: x(), r: x(), t: y(), b: y() }),          // every side, each its own amount
+    ];
+    const sh = shapes[Math.floor(Math.random() * shapes.length)]();
+    // (a long squeeze from one side still leaves the least room)
+    sh.l = Math.min(sh.l, W - SQUEEZE_LEFT.w - sh.r); sh.t = Math.min(sh.t, H - SQUEEZE_LEFT.h - sh.b);
+    return sh;
+}
+function setBox(target, k) {
+    box = { l: target.l * k, t: target.t * k, r: target.r * k, b: target.b * k };
+    keepInBox();
+}
+// Everyone stays in what is left of the room, and shots that leave it are gone (as at any wall)
+function keepInBox() {
+    const W = Globals.canvas.width, H = Globals.canvas.height;
+    if (!(box.l || box.t || box.r || box.b)) return;
+    [Globals.player, ...Globals.enemies].forEach(o => {
+        if (!o || o.isDead) return;
+        const r = o.size || 15;
+        o.x = Math.max(box.l + BOUNDARY + r, Math.min(W - box.r - BOUNDARY - r, o.x));
+        o.y = Math.max(box.t + BOUNDARY + r, Math.min(H - box.b - BOUNDARY - r, o.y));
+    });
+    Globals.bullets = (Globals.bullets || []).filter(b => b.x >= box.l && b.x <= W - box.r && b.y >= box.t && b.y <= H - box.b);
+}
 function updateSqueeze() {
-    const most = (Math.min(Globals.canvas.width, Globals.canvas.height) - SQUEEZE_MIN) / 2;
-    squeezed = true;
-    if (!pulse) pulse = { phase: 'wait', start: played, len: rand(1500, 3000), depth: 0 };
+    if (!pulse) pulse = { phase: 'wait', start: played, len: rand(1500, 3000), shape: { l: 0, t: 0, r: 0, b: 0 } };
     const t = Math.min(1, (played - pulse.start) / pulse.len);
-    let size = 0;
-    if (pulse.phase === 'in') size = pulse.depth * (1 - (1 - t) ** 3); // fast, then easing in
-    else if (pulse.phase === 'hold') size = pulse.depth;
-    else if (pulse.phase === 'out') size = Math.max(0, pulse.depth * Math.cos(t * Math.PI * 2.5) * (1 - t) ** 2); // springs back
+    let k = 0;
+    if (pulse.phase === 'in') k = 1 - (1 - t) ** 3; // fast, then easing in
+    else if (pulse.phase === 'hold') k = 1;
+    else if (pulse.phase === 'out') k = Math.max(0, Math.cos(t * Math.PI * 2.5) * (1 - t) ** 2); // springs back
+    setBox(pulse.shape, k);
     if (t >= 1) {
         const next = { wait: ['in', 450], in: ['hold', rand(1500, 3000)], hold: ['out', 900], out: ['wait', rand(2000, 4500)] }[pulse.phase];
-        pulse = { ...pulse, phase: next[0], start: played, len: next[1], depth: next[0] === 'in' ? most * rand(0.35, 0.75) : pulse.depth };
+        pulse = { phase: next[0], start: played, len: next[1], shape: next[0] === 'in' ? squeezeShape() : pulse.shape };
     }
-    // (the ghost creeps the walls in too, a little each frame: keep what she added, and whichever is further in wins)
-    pulse.ghost = (pulse.ghost || 0) + Math.max(0, (Globals.roomShrinkSize || 0) - (pulse.set ?? 0));
-    Globals.roomShrinkSize = pulse.set = Math.max(pulse.ghost, size);
-    pushInside();
+}
+
+// The edge of a squeezed room: the room's black border, drawn where the room now ends
+export function drawSqueezeEdge() {
+    if (!(box.l || box.t || box.r || box.b)) return;
+    const ctx = Globals.ctx, W = Globals.canvas.width, H = Globals.canvas.height;
+    ctx.save();
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(box.l, box.t, W - box.l - box.r, H - box.t - box.b);
+    ctx.restore();
 }
 
 function pushInside() {
@@ -345,13 +393,16 @@ export function updateModifier() {
     if (active) played += Math.max(0, Math.min(100, now - lastFrame));
     lastFrame = now;
 
-    if (modifierDoes('shrink', modifier) && active) updateShrink();
-    else if (modifierDoes('squeeze', modifier) && active) updateSqueeze();
+    const shrinking = modifierDoes('shrink', modifier) && active, squeezing = modifierDoes('squeeze', modifier) && active;
+    if (shrinking) updateShrink();
     else if (squeezed) {
         // Beaten: the walls slide back
         Globals.roomShrinkSize = Math.max(0, Globals.roomShrinkSize - 4);
         if (!Globals.roomShrinkSize) squeezed = false;
     }
+    if (squeezing) updateSqueeze();
+    else if (box.l + box.t + box.r + box.b >= 1) setBox(box, 0.9); // beaten: the room opens back up
+    else box = { l: 0, t: 0, r: 0, b: 0 };
 
     if (modifierDoes('rotate', modifier) && active) updateRotate();
     else if (angle && room.cleared) {
