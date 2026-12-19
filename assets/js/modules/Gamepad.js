@@ -5,13 +5,16 @@
 // rooms, the ghost answering P, chests, the bank) works the same with a pad, with no game code
 // knowing about pads. Which key a button holds depends on where you are:
 //
-//   PLAY      left stick / d-pad move (WASD), right stick aims and shoots (arrows),
+//   PLAY      left stick / d-pad move (WASD), right stick aims and shoots 8 ways (arrows),
 //             A use (Space), B / RB / RT bomb (B), START / SELECT pause (P)
 //   TITLE     A / START start (Enter), left / right pick a character, SELECT delete save (N),
 //             Y Permanence (5), LB music (7), RB sound (8)
 //   a menu    (pause, game over, win, bank, portal, delete save): the d-pad or left stick moves a
 //             highlight over the menu's buttons and A presses it. B (or START when paused) backs
 //             out: Continue, Cancel or Close. In the bank, up and down change the amount.
+//
+// The pad rumbles when you're hit, at anything that shakes the screen (bombs, bosses), with a gun's recoil,
+// when the ghost comes, and when a boss or you die.
 //
 // The debug tools stay keyboard only.
 
@@ -110,11 +113,13 @@ function moveDirs({ buttons, axes }) {
     };
 }
 
-// The right stick, one direction only (whichever way it is pushed most), as an arrow key
-function aimKey(axes) {
+// The right stick as arrow keys, 8 ways: pushed between two directions it holds both arrows (a diagonal shot)
+function aimKeys(axes) {
     const [x, y] = [axes[2], axes[3]];
-    if (Math.hypot(x, y) < AIM_DEAD) return null;
-    return Math.abs(x) > Math.abs(y) ? (x > 0 ? 'ArrowRight' : 'ArrowLeft') : (y > 0 ? 'ArrowDown' : 'ArrowUp');
+    if (Math.hypot(x, y) < AIM_DEAD) return [];
+    const sector = Math.round(Math.atan2(y, x) / (Math.PI / 4)); // -4..4, 0 = right, 2 = down
+    const dx = [1, 1, 0, -1, -1, -1, 0, 1][(sector + 8) % 8], dy = [0, 1, 1, 1, 0, -1, -1, -1][(sector + 8) % 8];
+    return [dx > 0 && 'ArrowRight', dx < 0 && 'ArrowLeft', dy > 0 && 'ArrowDown', dy < 0 && 'ArrowUp'].filter(Boolean);
 }
 
 function playKeys(pad) {
@@ -123,8 +128,7 @@ function playKeys(pad) {
     if (d.down) want.add('KeyS');
     if (d.left) want.add('KeyA');
     if (d.right) want.add('KeyD');
-    const aim = aimKey(pad.axes);
-    if (aim) want.add(aim);
+    aimKeys(pad.axes).forEach(k => want.add(k));
     if (b[B.A]) want.add('Space');
     if (b[B.B] || b[B.RB] || b[B.RT]) want.add('KeyB');
     if (b[B.START] || b[B.SELECT]) want.add('KeyP');
@@ -149,6 +153,37 @@ function otherKeys(pad) {
     const want = new Set();
     if (pad.buttons[B.A] || pad.buttons[B.START]) want.add('Enter');
     return want;
+}
+
+// --- Rumble ---
+// Both motors, 0..1: strong is the big slow one (thumps), weak the small fast one (buzz). A weaker rumble
+// doesn't cut a stronger one short. Only while you're playing with a pad.
+let rumbleUntil = 0, rumbleStrength = 0;
+export function rumble(strong, weak, ms) {
+    if (!Globals.usingPad || activePad === null) return;
+    const now = performance.now(), strength = Math.max(strong, weak);
+    if (now < rumbleUntil && strength < rumbleStrength) return;
+    const pad = navigator.getGamepads?.()[activePad];
+    const actuator = pad?.vibrationActuator;
+    if (!actuator?.playEffect) return;
+    rumbleUntil = now + ms; rumbleStrength = strength;
+    actuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, weak) }).catch(() => { });
+}
+
+// Anything that shakes the screen rumbles as hard and as long: bombs, boss stomps and charges, enemies that
+// shake the room, the Transformer, THWACK. And a gun with recoil (the shotgun, the ghost gun) kicks with every shot.
+let lastShake = 0, lastShot = 0;
+function watchShakes() {
+    const shake = Globals.screenShake, now = Date.now();
+    if (shake && shake.endAt > lastShake && shake.endAt > now && shake.power > 0) {
+        const p = Math.min(1, shake.power / 20);
+        rumble(p, Math.min(1, p * 0.8 + 0.2), Math.min(700, shake.endAt - now));
+    }
+    lastShake = Math.max(lastShake, shake?.endAt || 0);
+
+    const shot = Globals.player?.lastShot || 0, recoil = Number(Globals.gun?.Bullet?.recoil) || 0;
+    if (shot > lastShot && recoil > 0 && Globals.gameState === STATES.PLAY) rumble(Math.min(1, recoil * 0.15), Math.min(1, recoil * 0.1), 60 + recoil * 15);
+    lastShot = shot;
 }
 
 // --- Menus: a highlight over the buttons ---
@@ -206,6 +241,7 @@ function driveMenu(menu, pad, pressed, now) {
 function frame() {
     requestAnimationFrame(frame);
     const pad = readPads();
+    watchShakes();
     if (!pad) { if (held.size) holdOnly(new Set()); prevButtons = []; return; }
 
     const now = performance.now();
@@ -247,10 +283,12 @@ export function setupGamepad() {
         if (Globals.gameState === STATES.START && Globals.availablePlayers?.length) updateWelcomeScreen();
     });
     setConnected();
-    // A short buzz when you get hurt
-    on(EVENTS.PLAYER_HURT, () => {
-        const p = activePad !== null && navigator.getGamepads()[activePad];
-        p?.vibrationActuator?.playEffect?.('dual-rumble', { duration: 160, strongMagnitude: 0.7, weakMagnitude: 0.4 }).catch(() => { });
-    });
+    // Moments that rumble (see also watchShakes: everything that shakes the screen)
+    on(EVENTS.PLAYER_HURT, () => rumble(0.7, 0.5, 180));
+    on(EVENTS.PLAYER_DIED, () => rumble(1, 1, 700));
+    on(EVENTS.GHOST_NEAR, () => rumble(0, 0.25, 120));           // a faint flutter: she's coming
+    on(EVENTS.GHOST_APPEARED, () => rumble(0.6, 0.9, 900));      // a long shudder
+    on(EVENTS.BOSS_KILLED, () => rumble(1, 0.8, 600));
+    on(EVENTS.LEVEL_COMPLETE, () => rumble(0.3, 0.6, 300));
     requestAnimationFrame(frame);
 }

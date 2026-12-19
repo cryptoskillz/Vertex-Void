@@ -173,8 +173,12 @@ export const aimVector = () => {
     const k = code => !!Globals.keys[code];
     return onScreen(k('ArrowRight') - k('ArrowLeft'), k('ArrowDown') - k('ArrowUp'));
 };
-// One arrow at a time, for shooting: up and down win over left and right
+// Which way to shoot: 8 ways, so two arrows together (up and right) shoot diagonally. Always one long, so a
+// diagonal shot is no faster. Opposite arrows cancel out; if that leaves nothing, up wins, then down, then left.
 export const shotVector = () => {
     const k = code => !!Globals.keys[code];
-    return onScreen(...(k('ArrowUp') ? [0, -1] : k('ArrowDown') ? [0, 1] : k('ArrowLeft') ? [-1, 0] : k('ArrowRight') ? [1, 0] : [0, 0]));
+    let x = k('ArrowRight') - k('ArrowLeft'), y = k('ArrowDown') - k('ArrowUp');
+    if (!x && !y) [x, y] = k('ArrowUp') ? [0, -1] : k('ArrowDown') ? [0, 1] : k('ArrowLeft') ? [-1, 0] : k('ArrowRight') ? [1, 0] : [0, 0];
+    const len = Math.hypot(x, y) || 1;
+    return onScreen(x / len, y / len);
 };

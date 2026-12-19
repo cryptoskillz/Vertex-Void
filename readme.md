@@ -9,7 +9,7 @@ A web-based roguelike dungeon crawler built with JavaScript. Explore procedurall
 | Action | Key |
 | :--- | :--- |
 | **Move** | `W`, `A`, `S`, `D` |
-| **Shoot** | `←`, `↑`, `↓`, `→` (Arrow Keys) |
+| **Shoot** | `←`, `↑`, `↓`, `→` (Arrow Keys). Two together (`↑` + `→`) shoot diagonally |
 | **Interact / Item** | `Spacebar` (Pick up items, enter doors) |
 | **Place Bomb** | `B` |
 | **Pause Game** | `P` |
@@ -27,14 +27,14 @@ Any pad the browser knows (Xbox, PlayStation, Switch Pro and most others) works.
 | Action | Pad |
 | :--- | :--- |
 | **Move** | Left stick or d-pad |
-| **Aim and shoot** | Right stick |
+| **Aim and shoot** | Right stick (8 directions) |
 | **Interact / Item** | `A` |
 | **Place Bomb** | `B`, `RB` or `RT` |
 | **Pause** | `START` or `SELECT` |
 | **Title screen** | `A` / `START` start, left / right pick a character, `SELECT` delete save, `Y` Permanence, `LB` music, `RB` sound |
 | **Menus** (pause, game over, bank, portal) | d-pad or left stick to move, `A` to press, `B` to go back (Continue, Cancel, Close). In the bank, up / down change the amount |
 
-The pad gives a short buzz when you're hit. The debug tools are keyboard only. Browsers don't count a pad button as a click, so if the music is still blocked it waits for a key or a click.
+The pad rumbles when you're hit, at anything that shakes the screen (bombs going off, boss stomps and charges), with each shot of a gun with recoil (the shotgun kicks), when the ghost is coming and when she appears, and when a boss or you die. The debug tools are keyboard only. Browsers don't count a pad button as a click, so if the music is still blocked it waits for a key or a click.
 
 ### Game Mechanics
 

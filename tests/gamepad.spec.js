@@ -50,6 +50,8 @@ test('pad: left stick moves, right stick aims, A uses, B bombs', async ({ page }
     await expect.poll(() => keys(page)).toEqual(['KeyD', 'KeyW']);
     await stick(page, [0, 0, -0.2, 0.9]); // aim mostly down: only one arrow
     await expect.poll(() => keys(page)).toEqual(['ArrowDown']);
+    await stick(page, [0, 0, 0.7, -0.7]); // up and right: both arrows, a diagonal shot
+    await expect.poll(() => keys(page)).toEqual(['ArrowRight', 'ArrowUp']);
     await stick(page, [0, 0, 0.1, 0.1]); // a resting thumb does nothing
     await expect.poll(() => keys(page)).toEqual([]);
     await pressUntil(page, 1, async () => (await keys(page)).join() === 'KeyB');
@@ -115,4 +117,52 @@ test('pad: a PlayStation pad is named by its shapes', async ({ page }) => {
     await ready(page);
     await stick(page, [0.9, 0, 0, 0]);
     await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/Utils.js')).keyText('SPACE'))).toBe('✕');
+});
+
+test('two arrows together shoot diagonally', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 1);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { shotVector } = await import('/assets/js/modules/RoomModifiers.js');
+        const set = codes => { Globals.keys = {}; codes.forEach(c => { Globals.keys[c] = true; }); };
+        set(['ArrowUp', 'ArrowRight']); const diag = shotVector();
+        set(['ArrowUp', 'ArrowDown']); const cancel = shotVector();
+        set(['ArrowLeft']); const left = shotVector();
+        Globals.keys = {};
+        return { diag: diag.map(v => +v.toFixed(3)), cancel, left }; // fireBullet goes by the vector's angle, at the gun's speed
+    });
+    expect(r.diag).toEqual([0.707, -0.707]);
+    expect(r.cancel).toEqual([0, -1]);
+    expect(r.left).toEqual([-1, 0]);
+});
+
+test('pad rumbles at a screen shake (a bomb), a recoil shot, getting hit and the ghost', async ({ page }) => {
+    await fakePad(page);
+    await page.addInitScript(() => {
+        window.__rumbles = [];
+        window.__pad.vibrationActuator = { playEffect: (type, p) => { window.__rumbles.push(p); return Promise.resolve('complete'); } };
+    });
+    await openGame(page);
+    await ready(page);
+    await stick(page, [0.9, 0, 0, 0]); // use the pad, so it rumbles
+    await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.usingPad)).toBe(true);
+    await stick(page, [0, 0, 0, 0]);
+    const strongest = () => page.evaluate(() => { const r = window.__rumbles; window.__rumbles = []; return r.length ? Math.max(...r.map(e => e.strongMagnitude)) : null; });
+    const wait = () => page.waitForTimeout(1000); // let the last one finish, so a weaker one isn't held back
+
+    await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); Globals.screenShake.power = 20; Globals.screenShake.endAt = Date.now() + 500; });
+    await expect.poll(strongest).toBe(1); // a big bomb: full rumble
+    await wait();
+
+    await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); Globals.gun.Bullet = { ...(Globals.gun.Bullet || {}), recoil: 3 }; Globals.player.lastShot = Date.now(); });
+    await expect.poll(strongest).toBeCloseTo(0.45, 2); // the shotgun's kick
+    await wait();
+
+    await page.evaluate(async () => { const { emit, EVENTS } = await import('/assets/js/modules/Events.js'); emit(EVENTS.GHOST_APPEARED, { x: 0, y: 0 }); });
+    await expect.poll(strongest).toBe(0.6);
+    await wait();
+
+    await page.evaluate(async () => { const { emit, EVENTS } = await import('/assets/js/modules/Events.js'); emit(EVENTS.PLAYER_HURT, { amount: 1, hp: 2 }); });
+    await expect.poll(strongest).toBe(0.7);
 });
