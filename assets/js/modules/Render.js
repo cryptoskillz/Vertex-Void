@@ -268,19 +268,7 @@ export async function draw() {
 
     // --- DRAW ROOM SHRINK VOID ---
     if (Globals.roomShrinkSize > 0) {
-        Globals.ctx.fillStyle = "black";
-        const s = Globals.roomShrinkSize;
-        const w = Globals.canvas.width;
-        const h = Globals.canvas.height;
-
-        // Top
-        Globals.ctx.fillRect(0, 0, w, s);
-        // Bottom
-        Globals.ctx.fillRect(0, h - s, w, s);
-        // Left
-        Globals.ctx.fillRect(0, 0, s, h);
-        // Right
-        Globals.ctx.fillRect(w - s, 0, s, h);
+        drawShrinkVoid(Globals.ctx, Globals.roomShrinkSize, Globals.canvas.width, Globals.canvas.height);
         if (typeof Globals.ghostRoomShrinkCount !== 'number') Globals.ghostRoomShrinkCount = 0;
         Globals.ghostRoomShrinkCount++;
 
@@ -671,4 +659,64 @@ export function drawGhostBorder() {
             Globals.ctx.fillRect(x, y, size, size);
         }
     }
+}
+
+// The walls closing in: not plain black, but a dark void with slow drifting hazard stripes, shading that gets
+// deeper away from the room, and a glowing edge that pulses where it meets the floor (and throws sparks).
+// Red when the ghost is doing it, purple when it's the room's own twist.
+const voidSparks = [];
+function drawShrinkVoid(ctx, s, w, h) {
+    const now = Date.now(), ghost = (Globals.enemies || []).some(e => e.type === 'ghost' && !e.isDead);
+    const [r, g, b] = ghost ? [231, 76, 60] : [155, 89, 182];
+    const rgba = a => `rgba(${r},${g},${b},${a})`;
+    ctx.save();
+    // The four bands, as one shape
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    ctx.rect(s, s, w - 2 * s, h - 2 * s);
+    ctx.fillStyle = '#07060b';
+    ctx.fill('evenodd');
+    ctx.clip('evenodd');
+    // Drifting stripes
+    ctx.strokeStyle = rgba(0.13);
+    ctx.lineWidth = 14;
+    const gap = 46, shift = (now / 40) % gap;
+    ctx.beginPath();
+    for (let x = -h + shift; x < w + h; x += gap) { ctx.moveTo(x, 0); ctx.lineTo(x + h, h); }
+    ctx.stroke();
+    // Shading: darker further from the room
+    const shade = (x0, y0, x1, y1) => {
+        const gr = ctx.createLinearGradient(x0, y0, x1, y1);
+        gr.addColorStop(0, rgba(0.28)); gr.addColorStop(1, 'rgba(0,0,0,0.6)');
+        return gr;
+    };
+    ctx.fillStyle = shade(0, s, 0, 0); ctx.fillRect(0, 0, w, s);
+    ctx.fillStyle = shade(0, h - s, 0, h); ctx.fillRect(0, h - s, w, s);
+    ctx.fillStyle = shade(s, 0, 0, 0); ctx.fillRect(0, s, s, h - 2 * s);
+    ctx.fillStyle = shade(w - s, 0, w, 0); ctx.fillRect(w - s, s, s, h - 2 * s);
+    ctx.restore();
+    // The glowing edge
+    const pulse = 0.55 + 0.45 * Math.sin(now / 160);
+    ctx.save();
+    ctx.shadowColor = rgba(0.9);
+    ctx.shadowBlur = 14 + 10 * pulse;
+    ctx.strokeStyle = rgba(0.55 + 0.4 * pulse);
+    ctx.lineWidth = 3;
+    ctx.strokeRect(s, s, w - 2 * s, h - 2 * s);
+    ctx.restore();
+    // Sparks off the edge
+    if (Math.random() < 0.5) {
+        const side = Math.floor(Math.random() * 4), t = Math.random();
+        const [x, y, vx, vy] = [[s + t * (w - 2 * s), s, 0, 1], [s + t * (w - 2 * s), h - s, 0, -1], [s, s + t * (h - 2 * s), 1, 0], [w - s, s + t * (h - 2 * s), -1, 0]][side];
+        voidSparks.push({ x, y, vx: vx * (1 + Math.random() * 2) + (Math.random() - 0.5), vy: vy * (1 + Math.random() * 2) + (Math.random() - 0.5), life: 1 });
+    }
+    ctx.save();
+    for (let i = voidSparks.length - 1; i >= 0; i--) {
+        const p = voidSparks[i];
+        p.x += p.vx; p.y += p.vy; p.life -= 0.04;
+        if (p.life <= 0) { voidSparks.splice(i, 1); continue; }
+        ctx.fillStyle = rgba(p.life);
+        ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+    }
+    ctx.restore();
 }
