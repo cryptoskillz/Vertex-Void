@@ -496,6 +496,9 @@ function proceedLevelComplete() {
 }
 
 // --- DAMAGE & SHIELD LOGIC ---
+// (for modules that can't import this one without a loop: the mirror in ModifierEffects.js)
+Globals.takeDamage = (amount) => takeDamage(amount);
+
 export function takeDamage(amount) {
     // 0. CHECK GODMODE
     if (Globals.gameData.debug?.godMode) {

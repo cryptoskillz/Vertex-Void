@@ -1,7 +1,7 @@
 {
     "startLevel": "json/levels/0.json",
     "hardness": 8,
-    "modifiers": ["backwards", "squeeze", "large", "rotate", "spiral", "dizzy", "wobble", "wave", "dark", "ice", "wind", "wrap"],
+    "modifiers": ["backwards", "squeeze", "large", "rotate", "spiral", "dizzy", "wobble", "wave", "dark", "ice", "wind", "wrap", "mirror", "scroll", "blizzard", "seasick", "lost", "funhouse"],
     "modifierChance": 0.25,
     "minModifiers": 1,
     "enemyConfig": {

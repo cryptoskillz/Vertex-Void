@@ -3,7 +3,7 @@
 import { boxSides, drawDoorSides, drawRoomWalls, drawSides } from './Glasses.js';
 import { drawPlayerLine } from './Narrator.js';
 import { drawRoomFade } from './Curtain.js';
-import { drawDark, drawIce, drawWind } from './ModifierEffects.js';
+import { drawDark, drawIce, drawWind, drawMirror } from './ModifierEffects.js';
 import { wantedPosterShown } from './Trophies.js';
 import { Globals } from './Globals.js';
 import { DOOR_SIZE, DOOR_THICKNESS, DEBUG_FLAGS } from './Constants.js';
@@ -72,7 +72,7 @@ export async function draw() {
         requestAnimationFrame(() => { draw(); });
         return;
     }
-    fitCanvas(Globals.canvas); // the room fills the window (Viewport.js)
+    fitCanvas(Globals.canvas, Globals.roomData?.scroll ? Globals.player : null); // the room fills the window; a scroll room follows you (Viewport.js)
     const aliveEnemies = Globals.enemies.filter(en => !en.isDead);
     const roomLocked = isRoomLocked();
     const doors = Globals.roomData.doors || {};
@@ -235,6 +235,7 @@ export async function draw() {
     drawSwitches();
     drawPortal(); // Draw portal on floor
     drawPlayer()
+    drawMirror() // your reflection, in a mirror room
     drawPlayerLine();
     drawBulletsAndShards()
     drawBombs(doors)

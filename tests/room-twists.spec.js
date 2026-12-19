@@ -1,0 +1,110 @@
+// The last room twists: mixed twists (two at once), mirror, and scroll (RoomModifiers.js, ModifierEffects.js, Viewport.js)
+const { test, expect } = require('@playwright/test');
+const { openGame, playLevel } = require('./helpers');
+
+test.use({ viewport: { width: 1920, height: 1080 } });
+
+// Turn the current room into a test room with this twist. Its one enemy stands still in a corner.
+async function enterRoom(page, room) {
+    await page.evaluate(async (room) => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const E = await import('/assets/js/modules/Enemies.js');
+        Globals.canvas.width = room.width || 1280; Globals.canvas.height = room.height || 720;
+        Globals.roomData = { name: 'Test', hardness: 5, doors: {}, obstacles: [], width: 1280, height: 720, enemies: [{ type: 'grunt', count: 1, x: 100, y: 100, moveType: { type: 'static', x: 100, y: 100 } }], ...room };
+        Object.assign(Globals.player, { x: 400, y: 250, roomX: 5, roomY: 5, vx: 0, vy: 0, invulnUntil: 0, invuln: false });
+        Globals.roomFreezeUntil = Date.now() - 5000;
+        Globals.roomStartTime = Date.now() + 1e6; // no ghost
+        E.spawnEnemies();
+        Globals.enemies.forEach(e => { e.speed = 0; e.damage = 0; });
+    }, room);
+}
+
+test('mixed twists do both of their parts, and the levels hand them out', async ({ page }) => {
+    await openGame(page);
+    const r = await page.evaluate(async () => {
+        const M = await import('/assets/js/modules/RoomModifiers.js');
+        const game = await (await fetch('/json/game.json')).json();
+        const parts = n => ['ice', 'wind', 'wave', 'wobble', 'dark', 'wrap', 'backwards', 'mirror'].filter(p => M.modifierDoes(p, n));
+        return {
+            blizzard: parts('blizzard'), seasick: parts('seasick'), lost: parts('lost'), funhouse: parts('funhouse'),
+            inGame: ['mirror', 'scroll', 'blizzard', 'seasick', 'lost', 'funhouse'].filter(n => game.modifiers.includes(n)),
+        };
+    });
+    expect(r).toEqual({
+        blizzard: ['ice', 'wind'], seasick: ['wave', 'wobble'], lost: ['dark', 'wrap'], funhouse: ['backwards', 'mirror'],
+        inGame: ['mirror', 'scroll', 'blizzard', 'seasick', 'lost', 'funhouse'],
+    });
+});
+
+test('a funhouse room reverses your controls and shows your reflection; an enemy shot at the reflection hurts you', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    await enterRoom(page, { modifier: 'funhouse' });
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const M = await import('/assets/js/modules/RoomModifiers.js');
+        const X = await import('/assets/js/modules/ModifierEffects.js');
+        const p = Globals.player, m = X.mirrorOf();
+        Globals.keys = { KeyW: true };
+        const up = M.moveKey('KeyW');
+        Globals.keys = {};
+        // An enemy shot right where the reflection is (well away from you)
+        const hp = p.hp;
+        p.invulnUntil = 0; // (no flashing from coming in)
+        Globals.bullets.push({ x: m.x, y: m.y, vx: 0, vy: 0, size: 5, damage: 1, life: 60, canDamagePlayer: true, ownerType: 'enemy', hasLeftPlayer: true, createdAt: Date.now() });
+        await new Promise(r => setTimeout(r, 200));
+        return { mirroring: X.isMirroring(), m: [Math.round(m.x), Math.round(m.y)], at: [Globals.canvas.width - p.x, Globals.canvas.height - p.y], up, hurt: hp - p.hp };
+    });
+    expect(r.mirroring).toBe(true);
+    expect(r.m).toEqual(r.at); // through the middle of the room
+    expect(r.up).toBe(false); // reversed
+    expect(r.hurt).toBeGreaterThan(0);
+    // Beaten: no more reflection
+    await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); Globals.enemies = []; Globals.roomData.cleared = true; });
+    await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/ModifierEffects.js')).isMirroring())).toBe(false);
+    expect(errors).toEqual([]);
+});
+
+test('a scroll room is twice the size, with more enemies, and the view follows you round it', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 8);
+    await page.waitForTimeout(500);
+    const made = await page.evaluate(async () => {
+        const M = await import('/assets/js/modules/RoomModifiers.js');
+        const room = { width: 1280, height: 720, modifier: 'scroll', enemies: [{ type: 'grunt', count: 4 }, { type: 'tank', x: 640, y: 360 }], obstacles: [{ x: 40, y: 40, w: 80, h: 40 }], doors: { top: { active: 1, x: 640 } } };
+        M.makeScroll(room);
+        return room;
+    });
+    expect([made.width, made.height, made.scroll]).toEqual([2560, 1440, true]);
+    expect(made.enemies.map(g => g.count)).toEqual([6, 2]);
+    expect([made.enemies[1].x, made.enemies[1].y]).toEqual([1280, 720]);
+    expect(made.obstacles[0]).toEqual({ x: 80, y: 80, w: 160, h: 80 });
+    expect(made.doors.top.x).toBeUndefined();
+
+    await enterRoom(page, { ...made, enemies: [{ type: 'grunt', count: 1, x: 100, y: 100, moveType: { type: 'static', x: 100, y: 100 } }] });
+    const view = () => page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const V = await import('/assets/js/modules/Viewport.js');
+        const r = V.viewRect(Globals.canvas), c = Globals.canvas.getBoundingClientRect();
+        return { w: Math.round(r.width), h: Math.round(r.height), left: Math.round(r.left), top: Math.round(r.top), canvasW: Math.round(c.width), tf: Globals.canvas.style.transform };
+    });
+    await page.waitForTimeout(500);
+    const a = await view();
+    expect(a.canvasW).toBeGreaterThan(a.w * 1.9); // the canvas is the whole room...
+    expect(a.w / a.h).toBeCloseTo(1280 / 720, 1); // ...but only a standard room's worth shows
+    // Walk to the far corner: the view goes with you, and the window stays where it was on the screen
+    await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); Object.assign(Globals.player, { x: 2400, y: 1300 }); });
+    await page.waitForTimeout(1200);
+    const b = await view();
+    expect(b.tf).not.toBe(a.tf);
+    expect([b.w, b.h]).toEqual([a.w, a.h]);
+    expect(Math.abs(b.left - a.left)).toBeLessThan(3);
+    expect(Math.abs(b.top - a.top)).toBeLessThan(3);
+    // Out of it: the whole room shows again
+    await enterRoom(page, {});
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); return [Globals.canvas.dataset.view || '', Globals.canvas.style.transform]; })).toEqual(['', '']);
+    expect(errors).toEqual([]);
+});

@@ -3,6 +3,7 @@
 // first have it. The first time a piece ever shows it gets a short "new piece" moment.
 // The HUD sits next to the room: the stats card and minimap on its left, timers and
 // streaks in one row above it. The debug tools are kept apart, on their own toggle.
+import { viewRect } from './Viewport.js';
 import { Globals } from './Globals.js';
 import { Save, KEYS } from './Persistence.js';
 
@@ -186,7 +187,7 @@ let lastRect = '';
 export function layoutHud() {
     const canvas = Globals.canvas;
     if (!canvas) return;
-    const r = canvas.getBoundingClientRect();
+    const r = viewRect(canvas); // (in a scroll room, only part of the canvas shows)
     const key = `${r.left | 0},${r.top | 0},${r.width | 0},${r.height | 0},${window.innerWidth},${window.innerHeight}`;
     if (key === lastRect) return;
     lastRect = key;

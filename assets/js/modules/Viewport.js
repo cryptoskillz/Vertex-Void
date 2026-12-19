@@ -19,8 +19,16 @@ export function roomScale(w, h, W = window.innerWidth, H = window.innerHeight) {
     return Math.min(standard, availW / w, availH / h);
 }
 
-export function fitCanvas(canvas) {
+export function fitCanvas(canvas, follow = null) {
     if (!canvas) return;
+    if (follow) return showAround(canvas, follow);
+    if (canvas.dataset.view) {
+        // Out of a scroll room: the whole room again
+        delete canvas.dataset.view;
+        canvas.style.transform = '';
+        canvas.style.clipPath = '';
+        last = '';
+    }
     const key = `${canvas.width}x${canvas.height}@${window.innerWidth}x${window.innerHeight}`;
     if (key === last) return;
     last = key;
@@ -28,6 +36,40 @@ export function fitCanvas(canvas) {
     canvas.style.width = `${Math.round(canvas.width * s)}px`;
     canvas.style.height = `${Math.round(canvas.height * s)}px`;
     canvas.dataset.scale = s.toFixed(3);
+}
+
+// A scroll room (bigger than the window on purpose): drawn at the standard room's scale, with only a
+// standard room's worth of it showing, centred where the standard room would be. That window follows
+// `follow` (the player) about, stopping at the room's edges. The game draws the whole room as usual;
+// the page only shows part of it, so nothing else has to know.
+const BORDER_W = BORDER / 2;
+let cam = null;
+function showAround(canvas, follow) {
+    const W = canvas.width, H = canvas.height, V = STANDARD_ROOM;
+    const s = roomScale(V.width, V.height);
+    const clamp = (v, half, max) => max <= half * 2 ? max / 2 : Math.max(half, Math.min(max - half, v));
+    const want = { x: clamp(follow.x, V.width / 2, W), y: clamp(follow.y, V.height / 2, H) };
+    // It catches up with you quickly, but not in a jolt (and jumps straight there in a new room)
+    const fresh = !cam || cam.W !== W || cam.H !== H || !canvas.dataset.view;
+    cam = fresh ? { ...want, W, H } : { x: cam.x + (want.x - cam.x) * 0.15, y: cam.y + (want.y - cam.y) * 0.15, W, H };
+    const width = Math.round(W * s), height = Math.round(H * s);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    canvas.dataset.scale = s.toFixed(3);
+    const left = BORDER_W + (cam.x - V.width / 2) * s, top = BORDER_W + (cam.y - V.height / 2) * s;
+    const right = width + BORDER - (left + V.width * s), bottom = height + BORDER - (top + V.height * s);
+    canvas.style.clipPath = `inset(${top.toFixed(1)}px ${right.toFixed(1)}px ${bottom.toFixed(1)}px ${left.toFixed(1)}px)`;
+    canvas.style.transform = `translate(${(-(cam.x - W / 2) * s).toFixed(1)}px, ${(-(cam.y - H / 2) * s).toFixed(1)}px)`;
+    canvas.dataset.view = [left, top, V.width * s, V.height * s].map(v => v.toFixed(1)).join(',');
+    last = '';
+}
+
+// Where the room shows on the screen: the canvas, or the window onto it in a scroll room
+export function viewRect(canvas) {
+    const r = canvas.getBoundingClientRect();
+    if (!canvas.dataset.view) return r;
+    const [left, top, width, height] = canvas.dataset.view.split(',').map(Number);
+    return { left: r.left + left, top: r.top + top, width, height, right: r.left + left + width, bottom: r.top + top + height };
 }
 
 window.addEventListener('resize', () => { last = ''; });

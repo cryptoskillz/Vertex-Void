@@ -255,6 +255,7 @@ export function endModifier() {
     gust = 0;
     streaks = [];
     wrapping = false;
+    mirroring = false;
     if (squeezed) Globals.roomShrinkSize = 0;
     squeezed = false;
     room = null;
@@ -300,8 +301,9 @@ export function updateModifier() {
         played = 0;
         // Cleared rooms are back to normal, except that the controls stay reversed
         banner = modifier && (modifier === 'backwards' || !room.cleared) ? MODIFIERS[modifier].banner : null;
-        if (modifier === 'backwards' && perkLevel('unconfused')) banner = "CAN'T BE CONFUSED"; // the upgrade
-        if (modifier === 'dark' && perkLevel('torch')) banner = 'LIGHT YOUR TORCH'; // the upgrade
+        if (modifierDoes('backwards', modifier) && perkLevel('unconfused')) banner = "CAN'T BE CONFUSED"; // the upgrade
+        if (modifierDoes('dark', modifier) && perkLevel('torch')) banner = 'LIGHT YOUR TORCH'; // the upgrade
+        if (modifier === 'scroll') banner = room.cleared ? null : banner;
         shown = modifier;
     }
     // The ghost brought a twist in with her
@@ -334,26 +336,29 @@ export function updateModifier() {
         setAngle(Math.abs(left) <= 4 ? 0 : left - Math.sign(left) * 4, Math.min(1, Math.abs(left) / 45));
     }
 
-    if (modifier === 'wobble' && active) setSway(Math.min(1, sway + 0.02));
+    if (modifierDoes('wobble', modifier) && active) setSway(Math.min(1, sway + 0.02));
     else if (sway && room.cleared) setSway(Math.max(0, sway - 0.02)); // beaten: it settles down
 
-    if (modifier === 'wave' && active) setWave(waveAmount() + 0.02);
+    if (modifierDoes('wave', modifier) && active) setWave(waveAmount() + 0.02);
     else if (waveAmount() && room.cleared) setWave(waveAmount() - 0.02); // beaten: flat again
 
     // Once the room is beaten the lights come up, the wind drops, and the ice and the wrap stop
-    if (modifier === 'dark' && active) dark = Math.min(1, dark + 0.03);
+    if (modifierDoes('dark', modifier) && active) dark = Math.min(1, dark + 0.03);
     else if (dark) dark = Math.max(0, dark - 0.02);
 
-    if (modifier === 'ice' && active) updateIce();
+    if (modifierDoes('ice', modifier) && active) updateIce();
     else ice = null;
-    if (modifier === 'ice' && !room.cleared) frost = Math.min(1, frost + 0.05); // beaten: it melts away
+    if (modifierDoes('ice', modifier) && !room.cleared) frost = Math.min(1, frost + 0.05); // beaten: it melts away
     else if (frost) frost = Math.max(0, frost - 0.02);
 
-    if (modifier === 'wind' && active) gust = Math.min(1, gust + 0.02);
+    if (modifierDoes('wind', modifier) && active) gust = Math.min(1, gust + 0.02);
     else if (gust) gust = Math.max(0, gust - 0.02);
     if (gust) updateWind();
 
-    wrapping = modifier === 'wrap' && active;
+    wrapping = modifierDoes('wrap', modifier) && active;
+
+    mirroring = modifierDoes('mirror', modifier) && active;
+    if (mirroring) updateMirror();
     if (wrapping) updateWrap();
 
     if (modifier === 'large' && active) updateLarge();
@@ -361,3 +366,49 @@ export function updateModifier() {
 }
 
 export const isSqueezing = () => squeezed;
+
+// --- Mirror: a copy of you, the other way round (through the middle of the room) ---
+// It goes where you don't: move right and it moves left, move up and it moves down. It doesn't block
+// anything, but it can be hit: an enemy or an enemy's shot that touches it hurts you.
+let mirroring = false;
+export const mirrorOf = (p = Globals.player) => ({ x: Globals.canvas.width - p.x, y: Globals.canvas.height - p.y, size: p.size || 15 });
+export const isMirroring = () => mirroring;
+
+function updateMirror() {
+    const p = Globals.player, m = mirrorOf(p);
+    if (!p || p.hp <= 0) return;
+    // Its own shots hit it as they would you
+    const shot = (Globals.bullets || []).findIndex(b => b.canDamagePlayer && b.ownerType !== 'player' && Math.hypot(b.x - m.x, b.y - m.y) < m.size + (b.size || 4));
+    if (shot >= 0 && hurt(1)) { Globals.bullets.splice(shot, 1); return; }
+    const en = Globals.enemies.find(e => !e.isDead && !e.isStatDisplay && !e.harmless && e.type !== 'ghost_trophy' && Math.hypot(e.x - m.x, e.y - m.y) < m.size + (e.size || 15));
+    if (en) hurt(en.damage || 1);
+}
+
+function hurt(amount) {
+    const p = Globals.player;
+    if (p.invuln || Date.now() < (p.invulnUntil || 0)) return false;
+    Globals.takeDamage?.(amount);
+    return true;
+}
+
+// Drawn after you: the same colour, see-through, with a pale ring so it reads as a reflection
+export function drawMirror() {
+    if (!mirroring) return;
+    const { ctx, player: p } = Globals, m = mirrorOf(p);
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = p.colour || '#5dade2';
+    const r = m.size;
+    ctx.beginPath();
+    // Your shape, upside down (a reflection through the middle of the room)
+    if (p.shape === 'square') ctx.rect(m.x - r, m.y - r, r * 2, r * 2);
+    else if (p.shape === 'triangle') { ctx.moveTo(m.x, m.y + r); ctx.lineTo(m.x + r, m.y - r); ctx.lineTo(m.x - r, m.y - r); ctx.closePath(); }
+    else ctx.arc(m.x, m.y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.8;
+    ctx.strokeStyle = '#d6eaf8';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.restore();
+}

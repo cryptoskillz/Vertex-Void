@@ -78,9 +78,9 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [x] Ice: you keep sliding.
 - [x] Wind: everything, bullets included, drifts one way.
 - [x] Wrap: leave one side, come back on the other (bullets too, once).
-- [ ] Mirror: a copy of you moves the opposite way, and it can be hit too.
-- [ ] Scroll: extra-large room you scroll through (also the missing Level 8 room).
-- [ ] Mixed twists: pairs that work together, like spiral.
+- [x] Mirror: a copy of you moves the opposite way, and it can be hit too.
+- [x] Scroll: extra-large room you scroll through (also the missing Level 8 room).
+- [x] Mixed twists: pairs that work together, like spiral.
 
 **3. More room types and layouts.** Use the ideas that make The Binding of Isaac's rooms work, with our own rooms, not copies of its layouts.
 - [x] Rooms on a tile grid, so obstacles line up and make readable shapes.
@@ -139,7 +139,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [x] Gauntlet enemy: a spawn pad that makes enemies on a timer until you destroy it (`json/enemies/gauntlet.json`). Goes in any room.
 - [ ] Special rooms:
   - [x] Rush room: waves of enemies, doors locked until the last wave is dead (room JSON `rush`, see `RushWaves.js`).
-  - [x] Dark, ice, wind and wrap (Phase 2). Mirror and scroll are still to do.
+  - [x] Dark, ice, wind and wrap (Phase 2). Mirror, scroll and the mixed twists (blizzard, seasick, lost, funhouse) came later.
   - [x] Large: you grow the longer you stay, up to just fitting the gaps, and shrink back when it's cleared (room JSON `modifier`).
   - [x] Squeeze (same as Small, room JSON `modifier`): the room shrinks the longer you stay; if you don't kill everything before it reaches nothing, you die.
   - [x] Rotate: rotates while you're inside (room JSON `modifier`).
