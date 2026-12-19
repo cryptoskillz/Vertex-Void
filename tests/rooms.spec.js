@@ -105,7 +105,7 @@ test('turret rooms keep their layout when they change size', async ({ page }) =>
     expect(r.kept).toEqual([500, 500]);
 });
 
-test('walls stop the player and bullets, bombs break crates, and pits hurt', async ({ page }) => {
+test('walls stop the player and bullets, bombs break crates, and a pit puts you back clear of it without hurting', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 4);
     await page.waitForTimeout(2300); // room freeze
@@ -144,20 +144,22 @@ test('walls stop the player and bullets, bombs break crates, and pits hurt', asy
         // Step into the pit
         p.invulnUntil = 0; p.invuln = false;
         const hp0 = p.hp + (p.shield?.hp || 0);
-        p.x = 140; p.y = 400; p.lastSafe = { x: 140, y: 400 };
+        p.x = 140; p.y = 380; O.updateObstacles(); // stood clear of the pit (top at 450)
         p.x = 140; p.y = 490;
         O.updateObstacles();
+        const pitClear = !O.isBlocked(p.x, p.y, p.size + 20, 'enemy');
         const hp1 = p.hp + (p.shield?.hp || 0);
 
-        return { stoppedAt, bulletGone, broke, crates: O.getObstacles().filter(o => o.type === 'crate').length, hurt: hp1 < hp0, outOfPit: p.y };
+        return { stoppedAt, bulletGone, broke, crates: O.getObstacles().filter(o => o.type === 'crate').length, hurt: hp1 < hp0, outOfPit: p.y, pitClear };
     });
     expect(r.stoppedAt).toBeLessThan(300 - 10);
     expect(r.stoppedAt).toBeGreaterThan(250);
     expect(r.bulletGone).toBe(true);
     expect(r.broke).toBe(1);
     expect(r.crates).toBe(0);
-    expect(r.hurt).toBe(true);
-    expect(r.outOfPit).toBe(400);
+    expect(r.hurt).toBe(false);
+    expect(r.outOfPit).toBe(380);
+    expect(r.pitClear).toBe(true);
 });
 
 test('enemies spawned inside a wall are moved out of it', async ({ page }) => {
