@@ -56,6 +56,21 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     font-family: var(--hud-font);
 }
 
+/* The game's name, top left above the room (placed by layoutHud) */
+#hud-logo {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    transform-origin: 0 100%;
+    white-space: nowrap;
+}
+#hud-logo svg { width: 34px; height: 31px; filter: drop-shadow(0 0 6px rgba(93, 173, 226, 0.5)); }
+#hud-logo span { display: flex; flex-direction: column; line-height: 1; }
+#hud-logo b { font: 900 19px var(--hud-font); letter-spacing: 4px; color: var(--hud-text); text-shadow: 0 0 10px rgba(93, 173, 226, 0.55); }
+#hud-logo i { font: 700 12px var(--hud-font); font-style: normal; letter-spacing: 11px; color: #9b59b6; margin-top: 3px; }
+#ui.hud-ghost-mode #hud-logo { display: none; }
+
 #hud-side {
     position: absolute;
     display: flex;

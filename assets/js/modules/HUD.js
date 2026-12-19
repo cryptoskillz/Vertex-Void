@@ -211,6 +211,14 @@ export function layoutHud() {
         const scale = Math.min(1, (window.innerWidth - 16) / w, Math.max(0.5, (r.top - GAP - 2) / h));
         top.style.transform = `translateX(-50%) scale(${scale.toFixed(3)})`;
     }
+    const logo = document.getElementById('hud-logo');
+    if (logo) {
+        // Top left, over the room's left edge, level with the top row; hidden if the row would cover it
+        logo.style.left = `${Math.max(8, r.left)}px`;
+        logo.style.bottom = `${window.innerHeight - r.top + GAP}px`;
+        const fits = r.top - GAP > 30 && (!top || logo.getBoundingClientRect().right + 12 < top.getBoundingClientRect().left);
+        logo.style.visibility = fits ? '' : 'hidden';
+    }
 }
 window.addEventListener('resize', () => { lastRect = ''; layoutHud(); });
 
