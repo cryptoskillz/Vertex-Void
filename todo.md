@@ -181,6 +181,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 ## Enemies & NPCs
 - [ ] Very big enemies spawn outside the room.
 - [ ] New mini boss, the Room Master: can use all the room effects (twists, ice, walls closing in and so on).
+- [ ] Linked pairs: two enemies joined by a wire that hurts you if you touch it. Kill one and the wire goes.
 - [ ] Stay angry when hit.
 - [ ] Shopkeeper NPC.
 - [ ] Speech attribute on enemies (entry, boss, death); show text under the enemy, not at the top of the screen.
