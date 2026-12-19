@@ -300,7 +300,7 @@ test('the welcome screen switches Permanence Mode once it is unlocked', async ({
     await page.evaluate(() => { localStorage.setItem('game_unlocked_ids', JSON.stringify(['welcome'])); localStorage.setItem('game_unlocks', JSON.stringify({ 'game.json': { showWelcome: true, startLevel: 'json/levels/4.json' } })); });
     const toggle = page.locator('#permanence-toggle');
     await page.reload();
-    await expect(page.locator('#welcome')).toContainText('VERTEX VOID');
+    await expect(page.locator('#welcome')).toContainText(/VERTEX\s*VOID/);
     await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.gameState)).toBe(0);
     await expect(toggle).toHaveCount(0);
     await page.evaluate(async () => { localStorage.setItem('game_unlocked_ids', JSON.stringify(['welcome', 'permanence'])); (await import('/assets/js/modules/UI.js')).updateWelcomeScreen(); });

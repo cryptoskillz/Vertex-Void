@@ -65,10 +65,16 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     transform-origin: 0 100%;
     white-space: nowrap;
 }
-#hud-logo svg { width: 34px; height: 31px; filter: drop-shadow(0 0 6px rgba(93, 173, 226, 0.5)); }
-#hud-logo span { display: flex; flex-direction: column; line-height: 1; }
-#hud-logo b { font: 900 19px var(--hud-font); letter-spacing: 4px; color: var(--hud-text); text-shadow: 0 0 10px rgba(93, 173, 226, 0.55); }
-#hud-logo i { font: 700 12px var(--hud-font); font-style: normal; letter-spacing: 11px; color: #9b59b6; margin-top: 3px; }
+/* The logo: the same on the title screen and in the HUD (UI.js logoHtml); the title screen's is just bigger */
+.vv-logo { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+.vv-logo svg { width: 34px; height: 31px; filter: drop-shadow(0 0 6px rgba(93, 173, 226, 0.5)); }
+.vv-logo span { display: flex; flex-direction: column; line-height: 1; }
+.vv-logo b { font: 900 19px var(--hud-font); letter-spacing: 4px; color: var(--hud-text); text-shadow: 0 0 10px rgba(93, 173, 226, 0.55); }
+.vv-logo i { font: 700 12px var(--hud-font); font-style: normal; letter-spacing: 11px; color: #9b59b6; margin-top: 3px; }
+.vv-logo.big { gap: 26px; }
+.vv-logo.big svg { width: 104px; height: 94px; filter: drop-shadow(0 0 16px rgba(93, 173, 226, 0.6)); }
+.vv-logo.big b { font-size: 60px; letter-spacing: 12px; text-shadow: 0 0 24px rgba(93, 173, 226, 0.6); }
+.vv-logo.big i { font-size: 36px; letter-spacing: 33px; margin-top: 10px; }
 #ui.hud-ghost-mode #hud-logo { display: none; }
 
 #hud-side {
@@ -686,6 +692,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     letter-spacing: 8px;
     animation: pulse 2s infinite;
 }
+#welcome h1.welcome-title { text-shadow: none; letter-spacing: normal; font-size: inherit; }
 
 #welcome p {
     margin-top: 40px;
