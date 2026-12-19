@@ -451,6 +451,25 @@
             "x": 400,
             "y": 555,
             "action": "upgrade"
+        },
+        "switch 23": {
+            "name": "Secret Sense",
+            "shard": "red",
+            "colour": "#8e44ad",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 2500,
+            "amountSpent": 0,
+            "maxAllowed": 1,
+            "item": null,
+            "modify": {
+                "type": "perk",
+                "attr": "secretSense",
+                "amount": 1
+            },
+            "x": 560,
+            "y": 555,
+            "action": "upgrade"
         }
     },
     "chests": {},

@@ -166,3 +166,37 @@ test('pad rumbles at a screen shake (a bomb), a recoil shot, getting hit and the
     await page.evaluate(async () => { const { emit, EVENTS } = await import('/assets/js/modules/Events.js'); emit(EVENTS.PLAYER_HURT, { amount: 1, hp: 2 }); });
     await expect.poll(strongest).toBe(0.7);
 });
+
+test('Secret Sense: the pad knocks twice in a room hiding a secret wall, only with the upgrade', async ({ page }) => {
+    await fakePad(page);
+    await page.addInitScript(() => {
+        window.__rumbles = [];
+        window.__pad.vibrationActuator = { playEffect: (type, p) => { window.__rumbles.push(p); return Promise.resolve('complete'); } };
+    });
+    await openGame(page);
+    await playLevel(page, 1);
+    await ready(page);
+    await stick(page, [0.9, 0, 0, 0]);
+    await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.usingPad)).toBe(true);
+    await stick(page, [0, 0, 0, 0]);
+    await page.waitForTimeout(1000);
+    // Walk "into" a room that hides a wall, and into one that doesn't
+    const enter = (secret, perk) => page.evaluate(async ([secret, perk]) => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { emit, EVENTS } = await import('/assets/js/modules/Events.js');
+        const P = await import('/assets/js/modules/Persistence.js');
+        P.saveUpgrades(perk ? [{ type: 'perk', attr: 'secretSense', value: 1 }] : []);
+        Object.values(Globals.roomData.doors).forEach(d => { d.hidden = false; });
+        if (secret) Object.assign(Globals.roomData.doors.left, { active: 1, hidden: true });
+        window.__rumbles = [];
+        emit(EVENTS.ROOM_ENTERED, { x: 0, y: 0, room: Globals.roomData, firstVisit: true });
+        await new Promise(r => setTimeout(r, 1000));
+        return window.__rumbles.length;
+    }, [secret, perk]);
+    expect(await enter(true, true)).toBe(2);   // knock knock
+    expect(await enter(false, true)).toBe(0);  // nothing hidden here
+    expect(await enter(true, false)).toBe(0);  // without the upgrade
+    // and it's on sale in the upgrade room
+    const room = await page.evaluate(async () => (await (await fetch('/json/rooms/special/upgrade/room.json')).json()).switches);
+    expect(Object.values(room).some(s => s.name === 'Secret Sense' && s.modify.attr === 'secretSense')).toBe(true);
+});

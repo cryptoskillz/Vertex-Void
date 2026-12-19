@@ -14,7 +14,8 @@
 //             out: Continue, Cancel or Close. In the bank, up and down change the amount.
 //
 // The pad rumbles when you're hit, at anything that shakes the screen (bombs, bosses), with a gun's recoil,
-// when the ghost comes, and when a boss or you die.
+// when the ghost comes, and when a boss or you die. With Secret Sense (an upgrade) it knocks twice in a room
+// that hides a secret wall.
 //
 // The debug tools stay keyboard only.
 
@@ -24,6 +25,7 @@ import { permanenceUnlocked } from './Permanence.js';
 import { updateWelcomeScreen } from './UI.js';
 import { on, EVENTS } from './Events.js';
 import { padButton } from './Utils.js';
+import { perkLevel, hidesSecret } from './Perks.js';
 
 // The "standard" layout every browser maps pads to, by position (Xbox names: A at the bottom). A Nintendo
 // pad has A on the right and B at the bottom, so its buttons are swapped (see padStyle) and A always means
@@ -158,7 +160,7 @@ function otherKeys(pad) {
 // --- Rumble ---
 // Both motors, 0..1: strong is the big slow one (thumps), weak the small fast one (buzz). A weaker rumble
 // doesn't cut a stronger one short. Only while you're playing with a pad.
-let rumbleUntil = 0, rumbleStrength = 0;
+let rumbleUntil = 0, rumbleStrength = 0, secretKnock = null;
 export function rumble(strong, weak, ms) {
     if (!Globals.usingPad || activePad === null) return;
     const now = performance.now(), strength = Math.max(strong, weak);
@@ -290,5 +292,16 @@ export function setupGamepad() {
     on(EVENTS.GHOST_APPEARED, () => rumble(0.6, 0.9, 900));      // a long shudder
     on(EVENTS.BOSS_KILLED, () => rumble(1, 0.8, 600));
     on(EVENTS.LEVEL_COMPLETE, () => rumble(0.3, 0.6, 300));
+    // Secret Sense (an upgrade): two soft thumps, like a knock, walking into a room with a hidden secret wall.
+    // A moment after you come in, once the room has settled (the wall you came through is no secret any more)
+    on(EVENTS.ROOM_ENTERED, () => {
+        if (!perkLevel('secretSense')) return;
+        clearTimeout(secretKnock);
+        secretKnock = setTimeout(() => {
+            if (Globals.gameState !== STATES.PLAY || !hidesSecret(Globals.roomData)) return;
+            rumble(0.5, 0.1, 110);
+            secretKnock = setTimeout(() => rumble(0.5, 0.1, 110), 220);
+        }, 400);
+    });
     requestAnimationFrame(frame);
 }

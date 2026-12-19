@@ -105,7 +105,7 @@ test('buying a perk in the upgrade room levels it up, up to its max', async ({ p
         return { levels, names: Globals.switches.filter(x => x.modify?.type === 'perk').map(x => x.name) };
     });
     expect(r.levels).toEqual([1, 2, 3, 3]);
-    expect(r.names.sort()).toEqual(["Can't Be Confused", 'Lucky', 'Magnet', 'More Green Shards', 'More Red Shards', 'Second Chance', 'Shop Discount', 'Starting Bomb', 'Starting Gun', 'Torch']);
+    expect(r.names.sort()).toEqual(["Can't Be Confused", 'Lucky', 'Magnet', 'More Green Shards', 'More Red Shards', 'Second Chance', 'Secret Sense', 'Shop Discount', 'Starting Bomb', 'Starting Gun', 'Torch']);
 });
 
 test('upgrade switches stay clear of the portal in the middle of the room', async ({ page }) => {
