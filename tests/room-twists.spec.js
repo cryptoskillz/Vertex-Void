@@ -170,3 +170,28 @@ test('red shards always come from a boss and a portal (only green ones from enem
     expect(r.portal).toBeGreaterThan(0);
     expect(r.greenZero).toBeGreaterThan(50); // still only now and then
 });
+
+test('beating a twist room, a challenge or mini boss room, or earning a bonus is a chance at red shards', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 2);
+    const r = await page.evaluate(async () => {
+        const P = await import('/assets/js/modules/Pickups.js');
+        const rate = key => { let got = 0; for (let i = 0; i < 400; i++) if (P.calculateShardDrop('red', key, null) > 0) got++; return got / 400; };
+        return { twist: rate('beatTwist'), special: rate('beatSpecial'), bonus: rate('bonus') };
+    });
+    expect(r.twist).toBeGreaterThan(0.35); expect(r.twist).toBeLessThan(0.65);
+    expect(r.special).toBeGreaterThan(0.6); expect(r.special).toBeLessThan(0.9);
+    expect(r.bonus).toBeGreaterThan(0.2); expect(r.bonus).toBeLessThan(0.5);
+    // A cleared twist room, with the roll fixed to come up: a red shard lands by you
+    await enterRoom(page, { modifier: 'dark' });
+    const shard = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        Globals.gameData.rewards.shards.red.beatTwist.chance = 1;
+        Globals.groundItems = [];
+        Globals.roomFreezeUntil = Date.now() - 2000;
+        Globals.enemies.forEach(e => { e.hp = 0; });
+        for (let i = 0; i < 40 && !Globals.groundItems.some(g => g.data?.shardType === 'red'); i++) await new Promise(r => setTimeout(r, 100));
+        return Globals.groundItems.some(g => g.data?.shardType === 'red');
+    });
+    expect(shard).toBe(true);
+});

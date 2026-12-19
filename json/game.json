@@ -180,6 +180,21 @@
                     "maxCount": 5,
                     "special": "",
                     "custom": true
+                },
+                "beatTwist": {
+                    "minCount": 1,
+                    "maxCount": 3,
+                    "chance": 0.5
+                },
+                "beatSpecial": {
+                    "minCount": 2,
+                    "maxCount": 5,
+                    "chance": 0.75
+                },
+                "bonus": {
+                    "minCount": 1,
+                    "maxCount": 2,
+                    "chance": 0.35
                 }
             }
         },

@@ -988,6 +988,13 @@ export function spawnRoomRewards(dropConfig, label = null) {
     return anyDropped;
 }
 
+// A chance at red shards, by the player (game.json rewards.shards.red[key]: beatTwist, beatSpecial, bonus)
+export function maybeRedShards(key) {
+    const amount = calculateShardDrop('red', key, null);
+    if (amount > 0) spawnCurrencyShard(Globals.player.x, Globals.player.y - 20, 'red', amount);
+    return amount;
+}
+
 // --- RESTORED SHARD LOGIC ---
 export function spawnCurrencyShard(x, y, type, amount) {
     // Check config
@@ -1414,7 +1421,7 @@ export function calculateShardDrop(type, sourceKey, entity) {
             // Logic: Bonus based on HP (Hardness)
             const hp = entity.maxHp || 1;
             bonus = Math.floor(hp / 2);
-        } else if (sourceKey === 'killBoss') {
+        } else if (sourceKey === 'killBoss' || sourceKey === 'beatSpecial') {
             // Logic: Bonus based on Game Hardness
             const hardness = Globals.gameData.hardness || 1;
             bonus = hardness * 2;
@@ -1426,6 +1433,9 @@ export function calculateShardDrop(type, sourceKey, entity) {
 
     const min = dropConfig.minCount || 1;
     const max = dropConfig.maxCount || 1;
+
+    // A drop can be a chance ("chance": 0.5 is half the time)
+    if (typeof dropConfig.chance === 'number' && Math.random() >= dropConfig.chance) return 0;
 
     // Random between min and max, plus bonus
     const base = Math.floor(min + Math.random() * (max - min + 1));

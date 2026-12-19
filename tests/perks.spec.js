@@ -186,7 +186,7 @@ test("can't be confused keeps the controls the right way round in a backwards ro
         const { Globals } = await import('/assets/js/modules/Globals.js');
         const R = await import('/assets/js/modules/RoomModifiers.js');
         Globals.gameState = -1;
-        Globals.roomData = { ...Globals.roomData, type: 'normal', _type: 'normal', modifier: 'backwards', isBoss: false, isSecret: false };
+        Globals.roomData = { ...Globals.roomData, type: 'normal', _type: 'normal', modifier: 'backwards', isBoss: false, isSecret: false, cleared: false }; // (a beaten room is the right way round again)
         Globals.keys = { KeyW: true };
         const r = { up: R.moveKey('KeyW'), down: R.moveKey('KeyS') };
         Globals.keys = {};
