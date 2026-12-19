@@ -204,7 +204,7 @@ test('Secret Sense: a sonar ping, and the pad knocks twice, in a room hiding a s
     expect(Object.values(room).some(s => s.name === 'Secret Sense' && s.modify.attr === 'secretSense')).toBe(true);
 });
 
-test('pad: the ghost coming flutters once, not every frame of her last 5 seconds', async ({ page }) => {
+test('pad: the ghost coming makes no rumble of its own (the Keeper\'s warning does)', async ({ page }) => {
     await fakePad(page);
     await page.addInitScript(() => {
         window.__rumbles = [];
@@ -222,5 +222,5 @@ test('pad: the ghost coming flutters once, not every frame of her last 5 seconds
         for (let i = 0; i < 20; i++) { emit(EVENTS.GHOST_NEAR); await new Promise(r => setTimeout(r, 50)); }
         return window.__rumbles.length;
     });
-    expect(n).toBe(1);
+    expect(n).toBe(0);
 });
