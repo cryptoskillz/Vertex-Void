@@ -152,3 +152,21 @@ test('an enemy frozen by your shot looks icy (not the white of "can\'t be hurt")
     expect(r.rgb[0]).toBeLessThan(180);    // ...not white
     expect(errors).toEqual([]);
 });
+
+test('red shards always come from a boss and a portal (only green ones from enemies are a chance)', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 2);
+    const r = await page.evaluate(async () => {
+        const P = await import('/assets/js/modules/Pickups.js');
+        const boss = [], portal = [], green = [];
+        for (let i = 0; i < 200; i++) {
+            boss.push(P.calculateShardDrop('red', 'killBoss', { maxHp: 100 }));
+            portal.push(P.calculateShardDrop('red', 'enterPortal', null));
+            green.push(P.calculateShardDrop('green', 'killEnemy', { maxHp: 2 }));
+        }
+        return { boss: Math.min(...boss), portal: Math.min(...portal), greenZero: green.filter(n => n === 0).length };
+    });
+    expect(r.boss).toBeGreaterThan(0);
+    expect(r.portal).toBeGreaterThan(0);
+    expect(r.greenZero).toBeGreaterThan(50); // still only now and then
+});

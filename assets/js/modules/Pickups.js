@@ -1428,14 +1428,12 @@ export function calculateShardDrop(type, sourceKey, entity) {
     const max = dropConfig.maxCount || 1;
 
     // Random between min and max, plus bonus
-    //60% of the time override and award no bonus
-    const awardIt = Math.floor(Math.random() * (Globals.randomGreenMaxCount - Globals.randomGreenMinCount) + Globals.randomGreenMinCount)
-    if (awardIt < Globals.randomGreenPerAward) {
-        const base = Math.floor(min + Math.random() * (max - min + 1));
-        return base + bonus
-    }
-    else
-        return 0;
+    const base = Math.floor(min + Math.random() * (max - min + 1));
+    // Green shards from enemies only drop now and then (about 30% of kills). Red ones (a boss, a portal)
+    // always come: they used to go through the same 30% roll, so most bosses dropped none.
+    if (type !== 'green') return base + bonus;
+    const awardIt = Math.floor(Math.random() * (Globals.randomGreenMaxCount - Globals.randomGreenMinCount) + Globals.randomGreenMinCount);
+    return awardIt < Globals.randomGreenPerAward ? base + bonus : 0;
 }
 
 // Helper for Item Colors based on Type
