@@ -534,7 +534,7 @@ test('during play, Cmd/Ctrl shortcuts like bookmark (D) are blocked but reload i
     expect(await blocked('KeyI', { metaKey: true, altKey: true })).toBe(false);
     expect(await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.gameState)).toBe(1);
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-    await expect(page.locator('#overlayTitle')).toHaveText('Pause');
+    await expect(page.locator('#overlayTitle')).toHaveText('Paused');
     expect(await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.gameState)).toBe(3);
     expect(errors).toEqual([]);
 });
