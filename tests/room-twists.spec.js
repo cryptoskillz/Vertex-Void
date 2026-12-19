@@ -214,3 +214,20 @@ test('beating a Funhouse room ends both the copy and the reversed controls', asy
     expect(r.before).toEqual({ rev: true, mir: true });
     expect(r.after).toEqual({ rev: false, mir: false });
 });
+
+test('in a Funhouse room the Keeper says what is going on, and says when it is over', async ({ page }) => {
+    await openGame(page); await playLevel(page, 5);
+    await page.evaluate(async () => {
+        const N = await import('/assets/js/modules/Narrator.js'); N.hush();
+        window.heard = '';
+        new MutationObserver(() => { window.heard += document.getElementById('narrator')?.textContent + '\n'; })
+            .observe(document.getElementById('narrator'), { childList: true, characterData: true, subtree: true });
+        const { emit, EVENTS } = await import('/assets/js/modules/Events.js');
+        const room = { modifier: 'funhouse', cleared: false, type: 'normal' };
+        emit(EVENTS.ROOM_ENTERED, { room, firstVisit: true });
+        room.cleared = true;
+        emit(EVENTS.ROOM_CLEARED, { room });
+    });
+    await expect.poll(() => page.evaluate(() => window.heard), { timeout: 30000 }).toContain('left is right');
+    await expect.poll(() => page.evaluate(() => window.heard), { timeout: 40000 }).toContain('the right way round again');
+});

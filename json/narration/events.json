@@ -138,5 +138,27 @@
         {
             "keeper": "did it?"
         }
+    ],
+    "funhouse": [
+        {
+            "keeper": "a funhouse. left is right now. up is down."
+        },
+        {
+            "keeper": "and the one across the room going the wrong way? also you. if it gets hit, you bleed."
+        },
+        {
+            "you": "Which one is me?"
+        },
+        {
+            "keeper": "THWACK! the one asking."
+        }
+    ],
+    "funhouseBeaten": [
+        {
+            "keeper": "there. the right way round again."
+        },
+        {
+            "you": "Was I ever?"
+        }
     ]
 }
