@@ -66,6 +66,7 @@ function updateLarge() {
 
 const TURN_TIME = 45000; // ms for a full turn
 let angle = 0;           // degrees the room is turned by
+export const roomAngle = () => angle;
 
 // Turn the whole room on screen. It shrinks a little so its corners stay in view all the way round.
 // People who ask their system for less motion get a gentle tilt from side to side instead.
@@ -85,6 +86,7 @@ function updateRotate() {
 }
 
 let sway = 0; // how much the room wobbles, 0 to 1
+export const swayAmount = () => sway;
 
 // Sway the whole room on screen, a couple of degrees at most. That is too little to matter to the controls,
 // so unlike a turning room it leaves Globals.roomTurn alone. Much less of it for people who ask for less motion.

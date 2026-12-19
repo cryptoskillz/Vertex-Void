@@ -20,6 +20,7 @@ import { drawBossWarnings, drawBossEffects } from './Bosses.js';
 import { drawWave } from './Wave.js';
 import { doorOutlinesOn } from './HUD.js';
 import { fitCanvas, squeezeView } from './Viewport.js';
+import { drawBackdrop } from './Backdrop.js';
 import { drawDoorMarks, drawRoomFeatures } from './RoomFeatures.js';
 import { drawFinale } from './RushFinale.js';
 
@@ -73,6 +74,7 @@ export async function draw() {
         return;
     }
     fitCanvas(Globals.canvas, Globals.roomData?.scroll ? Globals.player : null); // the room fills the window; a scroll room follows you (Viewport.js)
+    drawBackdrop(); // the space round a room that turns, wobbles or ripples (Backdrop.js)
     squeezeView(Globals.canvas, squeezeBox(), squeezeWarp()); // a squeeze room: only what is left of it shows
     const aliveEnemies = Globals.enemies.filter(en => !en.isDead);
     const roomLocked = isRoomLocked();
