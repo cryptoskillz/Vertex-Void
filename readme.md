@@ -22,7 +22,7 @@ A web-based roguelike dungeon crawler built with JavaScript. Explore procedurall
 
 ### Joypad
 
-Any pad the browser knows (Xbox, PlayStation, Switch Pro and most others) works. Button names are Xbox ones; on a PlayStation pad A is ✕ and B is ◯.
+Any pad the browser knows (Xbox, PlayStation, Switch Pro and most others) works. `A` and `B` mean the buttons marked A and B, so on a Switch Pro pad A is on the right as usual. On a PlayStation pad A is ✕ and B is ◯. While you play with a pad, prompts in the game name its buttons ("Press A" rather than "Press SPACE"); press a key and they go back to keys.
 
 | Action | Pad |
 | :--- | :--- |

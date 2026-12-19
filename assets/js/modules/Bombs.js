@@ -2,7 +2,7 @@
 // Moved out of Entities.js unchanged (Dec 2026).
 import { drawSides } from './Glasses.js';
 import { Globals } from './Globals.js';
-import { log } from './Utils.js';
+import { log, keyText } from './Utils.js';
 import { SFX } from './Audio.js';
 import { BOUNDARY } from './Constants.js';
 import { bombId } from './Persistence.js';
@@ -721,7 +721,7 @@ export function drawBombs(doors) {
 
             // Draw Remote Key Indicator (in center)
             if (b.remoteDetonate && b.remoteDetonate.active) {
-                const key = (b.remoteDetonate.key || "SPACE").toUpperCase();
+                const key = keyText((b.remoteDetonate.key || "SPACE").toUpperCase());
                 ctx.fillStyle = "white";
                 ctx.font = "bold 12px monospace";
                 ctx.textAlign = "center";

@@ -7,6 +7,8 @@ async function fakePad(page) {
         window.__pad = { index: 0, connected: true, mapping: 'standard', id: 'fake pad', axes: [0, 0, 0, 0], buttons: [] };
         for (let i = 0; i < 17; i++) window.__pad.buttons.push({ pressed: false, value: 0 });
         navigator.getGamepads = () => [window.__pad];
+        window.__downs = [];
+        window.addEventListener('keydown', e => window.__downs.push(e.code));
     });
 }
 const press = (page, i, on = true) => page.evaluate(([i, on]) => { window.__pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; }, [i, on]);
@@ -80,4 +82,37 @@ test('pad: B backs out of the pause menu', async ({ page }) => {
     await page.evaluate(async () => (await import('/assets/js/modules/Game.js')).gameMenu());
     await expect.poll(() => state(page)).toBe(3);
     await pressUntil(page, 1, async () => await state(page) === 1);
+});
+
+test('pad: a Switch Pro pad uses the button marked A, and prompts say A instead of SPACE', async ({ page }) => {
+    await fakePad(page);
+    await page.addInitScript(() => { window.__pad.id = 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)'; });
+    await openGame(page);
+    await ready(page);
+    // Nintendo's A is on the right: standard button 1. It holds Space (use); the bottom one (B) bombs
+    // (Space is used up as soon as the game sees it, so look at the key presses the pad made)
+    await pressUntil(page, 1, () => page.evaluate(() => window.__downs.includes('Space')));
+    await press(page, 1, false);
+    await page.evaluate(() => { window.__downs = []; });
+    await pressUntil(page, 0, () => page.evaluate(() => window.__downs.includes('KeyB')));
+    expect(await page.evaluate(() => window.__downs.includes('Space'))).toBe(false);
+    await press(page, 0, false);
+    const said = await page.evaluate(async () => {
+        const U = await import('/assets/js/modules/Utils.js');
+        const pad = U.keyText('Press SPACE to open door');
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ' })); // made up: doesn't count as typing
+        return pad;
+    });
+    expect(said).toBe('Press A to open door');
+    await page.keyboard.press('q'); // a real key press: prompts go back to keys
+    expect(await page.evaluate(async () => (await import('/assets/js/modules/Utils.js')).keyText('Press SPACE'))).toBe('Press SPACE');
+});
+
+test('pad: a PlayStation pad is named by its shapes', async ({ page }) => {
+    await fakePad(page);
+    await page.addInitScript(() => { window.__pad.id = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'; });
+    await openGame(page);
+    await ready(page);
+    await stick(page, [0.9, 0, 0, 0]);
+    await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/Utils.js')).keyText('SPACE'))).toBe('✕');
 });

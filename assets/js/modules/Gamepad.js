@@ -20,8 +20,11 @@ import { STATES } from './Constants.js';
 import { permanenceUnlocked } from './Permanence.js';
 import { updateWelcomeScreen } from './UI.js';
 import { on, EVENTS } from './Events.js';
+import { padButton } from './Utils.js';
 
-// The "standard" layout every browser maps pads to (Xbox names; on a PlayStation pad A is the cross)
+// The "standard" layout every browser maps pads to, by position (Xbox names: A at the bottom). A Nintendo
+// pad has A on the right and B at the bottom, so its buttons are swapped (see padStyle) and A always means
+// the button marked A. On a PlayStation pad A is the cross.
 const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, SELECT: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const DEAD = 0.4;           // a stick this far over counts
 const AIM_DEAD = 0.5;       // the aiming stick a little further, so a resting thumb doesn't fire
@@ -64,17 +67,37 @@ function activeMenu() {
     return null;
 }
 
+// What kind of pad, from the name the browser gives it (Nintendo's USB vendor id is 057e, Sony's 054c)
+export function padStyle(id = '') {
+    if (/nintendo|pro controller|joy-?con|057e/i.test(id)) return 'nintendo';
+    if (/playstation|dualshock|dualsense|wireless controller|054c/i.test(id)) return 'playstation';
+    return 'xbox';
+}
+const NINTENDO_SWAP = { 0: 1, 1: 0, 2: 3, 3: 2 }; // A<->B, X<->Y
+
 // Read every pad into one: any pad can play
 function readPads() {
     const pads = [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected);
     if (!pads.length) return null;
     const buttons = [], axes = [0, 0, 0, 0];
     for (const p of pads) {
-        p.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.5) buttons[i] = true; });
+        const swap = padStyle(p.id) === 'nintendo' ? NINTENDO_SWAP : {};
+        p.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.5) buttons[swap[i] ?? i] = true; });
         p.axes.slice(0, 4).forEach((v, i) => { if (Math.abs(v) > Math.abs(axes[i])) axes[i] = v; });
-        if (p.buttons.some(b => b.pressed) || p.axes.some(v => Math.abs(v) > DEAD)) activePad = p.index;
+        if (p.buttons.some(b => b.pressed) || p.axes.some(v => Math.abs(v) > DEAD)) {
+            activePad = p.index;
+            usePad(padStyle(p.id));
+        }
     }
     return { buttons, axes };
+}
+
+// Prompts name the pad's buttons while the pad is what you last used, and the keys again once you type
+function usePad(style) {
+    if (Globals.usingPad && Globals.padStyle === style) return;
+    Globals.usingPad = true;
+    Globals.padStyle = style;
+    if (Globals.gameState === STATES.START && Globals.availablePlayers?.length) updateWelcomeScreen();
 }
 
 // Left stick and d-pad together, as up/down/left/right
@@ -217,6 +240,12 @@ export function setupGamepad() {
     started = true;
     window.addEventListener('gamepadconnected', setConnected);
     window.addEventListener('gamepaddisconnected', setConnected);
+    // A real key press (not one the pad made) puts the prompts back to keys
+    window.addEventListener('keydown', e => {
+        if (!e.isTrusted || !Globals.usingPad) return;
+        Globals.usingPad = false;
+        if (Globals.gameState === STATES.START && Globals.availablePlayers?.length) updateWelcomeScreen();
+    });
     setConnected();
     // A short buzz when you get hurt
     on(EVENTS.PLAYER_HURT, () => {
