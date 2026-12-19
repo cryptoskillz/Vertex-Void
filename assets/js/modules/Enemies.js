@@ -12,7 +12,7 @@ import { playerHit } from './Entities.js';
 import { spawnUnlockItem, spawnRoomRewards, spawnCurrencyShard, calculateShardDrop } from './Pickups.js';
 import { spawnBullet, spawnBulletShards } from './Weapons.js';
 import { inTrophyRoom, trophyCollection, layoutTrophyGrid, maxKillsFor, wantedPosterShown } from './Trophies.js';
-import { isBlocked as obstacleBlocks, avoidance as obstacleAvoidance, isBoxy, relocateOutOfObstacles, moveIntoReach } from './Obstacles.js';
+import { isBlocked as obstacleBlocks, avoidance as obstacleAvoidance, isBoxy, relocateOutOfObstacles } from './Obstacles.js';
 import { rushWaves, rushPending } from './RushWaves.js';
 import { isSqueezing } from './ModifierEffects.js';
 import { rollGhostModifier } from './RoomModifiers.js';
@@ -620,7 +620,6 @@ export function finishSpawn(list) {
     toughen(list);
     const limbs = assemble(list);
     if (limbs.length && list !== Globals.enemies) list = [...list, ...limbs];
-    moveIntoReach(list); // nothing walled in by crates you'd need a bomb to get at (Obstacles.js)
 
     // --- LATE BINDING: LORE & SPEECH & ANGRY MODE ---
     list.forEach(en => {

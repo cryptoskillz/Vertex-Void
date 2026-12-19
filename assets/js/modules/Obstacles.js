@@ -145,7 +145,8 @@ export function relocateOutOfObstacles(list, kind = 'enemy') {
     });
 }
 
-// --- Out of reach: something walled in by crates (or walls) can't be shot or reached without a bomb ---
+// --- Out of reach: something walled in by crates (or walls) can't be shot or reached without a bomb.
+// That's allowed (a puzzle), but with no bomb the Keeper leaves you one (Gift.js walledIn) ---
 // The floor you can get to from the doors (and from where you stand) without breaking anything, as a grid.
 // Walls and crates block it; pits and spikes don't (your shots fly over them).
 const CELL = 20, BODY = 12; // cell size, and how wide a gap you (or a shot) need
@@ -188,25 +189,6 @@ export function canReach(x, y, r = 15, map = reachMap()) {
         if (c >= 0 && rr >= 0 && c < cols && rr < rows && reach[rr * cols + c]) return true;
     }
     return false;
-}
-
-// Move anything walled in out to the nearest floor you can reach (a gauntlet boxed in by crates, with
-// no bomb to hand, could never be beaten and the doors would stay shut)
-export function moveIntoReach(list) {
-    if (!getObstacles().some(o => !isFloor(o))) return;
-    const map = reachMap(), { cols, reach } = map;
-    (list || []).forEach(e => {
-        if (!e || e.isDead || e.type === 'ghost' || e.type === 'ghost_trophy' || e.isStatDisplay || e.partOf) return;
-        const r = e.size || 15;
-        if (canReach(e.x, e.y, r, map)) return;
-        let best = null, bestD = Infinity;
-        for (let i = 0; i < reach.length; i++) {
-            if (!reach[i]) continue;
-            const x = (i % cols) * CELL + CELL / 2, y = Math.floor(i / cols) * CELL + CELL / 2, d = (x - e.x) ** 2 + (y - e.y) ** 2;
-            if (d < bestD && !isBlocked(x, y, r, 'enemy', isBoxy(e))) { best = { x, y }; bestD = d; }
-        }
-        if (best) { e.x = best.x; e.y = best.y; }
-    });
 }
 
 // A bomb blast breaks crates in its radius

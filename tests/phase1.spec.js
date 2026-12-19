@@ -959,7 +959,7 @@ test('the upgrade room has its own lines, not the shop\'s', async ({ page }) => 
     expect(errors).toEqual([]);
 });
 
-test('an enemy boxed in by crates is moved out where you can reach it; if one is walled in anyway, the Keeper leaves a bomb', async ({ page }) => {
+test('an enemy boxed in by crates stays there; with no bomb to get at it, the Keeper leaves one', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 5);
     await tools(page);
@@ -976,8 +976,8 @@ test('an enemy boxed in by crates is moved out where you can reach it; if one is
         Object.assign(Globals.player, { x: 900, y: 500 });
         const pad = { type: 'gauntlet', x: 300, y: 300, size: 38, hp: 6 };
         En.finishSpawn([pad]);
-        const movedOut = Math.hypot(pad.x - 300, pad.y - 300) > 60 && O.canReach(pad.x, pad.y, pad.size);
-        // Now wall it in after it has spawned (nothing moves it), with no bombs: stuck
+        const movedOut = Math.hypot(pad.x - 300, pad.y - 300) > 1;
+        // No bombs: stuck
         Globals.groundItems = []; Globals.player.inventory.bombs = 0;
         Globals.roomData.cleared = false;
         Globals.levelMap[`${Globals.player.roomX},${Globals.player.roomY}`].cleared = false;
@@ -985,6 +985,6 @@ test('an enemy boxed in by crates is moved out where you can reach it; if one is
         Globals.enemies = [pad];
         return { movedOut, walled: !O.canReach(300, 300, pad.size) };
     });
-    expect(r).toEqual({ movedOut: true, walled: true });
+    expect(r).toEqual({ movedOut: false, walled: true });
     await expect.poll(() => page.evaluate(() => T.Globals.groundItems.filter(i => /bomb/.test(i.data.location || '')).length), { timeout: 15000 }).toBe(1);
 });
