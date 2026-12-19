@@ -299,11 +299,10 @@ export function updateModifier() {
         endModifier();
         room = Globals.roomData;
         played = 0;
-        // Cleared rooms are back to normal, except that the controls stay reversed
-        banner = modifier && (modifier === 'backwards' || !room.cleared) ? MODIFIERS[modifier].banner : null;
-        if (modifierDoes('backwards', modifier) && perkLevel('unconfused')) banner = "CAN'T BE CONFUSED"; // the upgrade
-        if (modifierDoes('dark', modifier) && perkLevel('torch')) banner = 'LIGHT YOUR TORCH'; // the upgrade
-        if (modifier === 'scroll') banner = room.cleared ? null : banner;
+        // Cleared rooms are back to normal
+        banner = modifier && !room.cleared ? MODIFIERS[modifier].banner : null;
+        if (modifierDoes('backwards', modifier) && perkLevel('unconfused') && !room.cleared) banner = "CAN'T BE CONFUSED"; // the upgrade
+        if (modifierDoes('dark', modifier) && perkLevel('torch') && !room.cleared) banner = 'LIGHT YOUR TORCH'; // the upgrade
         shown = modifier;
     }
     // The ghost brought a twist in with her

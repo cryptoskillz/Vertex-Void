@@ -45,6 +45,10 @@ test('a backwards room reverses moving but not aiming, and says so', async ({ pa
     await page.keyboard.down('ArrowRight');
     await expect.poll(() => page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.bullets.some(b => b.vx > 0 && Math.abs(b.vy) < b.vx))).toBe(true);
     await page.keyboard.up('ArrowRight');
+    // Beaten: the controls are the right way round again
+    await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); Globals.enemies = []; Globals.roomData.cleared = true; });
+    expect(await walk('d')).toEqual([1, 0]);
+    expect(await walk('a')).toEqual([-1, 0]);
     expect(errors).toEqual([]);
 });
 
