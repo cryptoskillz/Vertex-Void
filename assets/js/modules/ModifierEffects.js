@@ -239,11 +239,19 @@ export function drawWind() {
 
 // --- Wall Wrap (a gun upgrade, no longer a room twist): a shot that has left the room comes back in
 // on the other side, once. Returns true if it did. ---
+// Where the room ends right now, for shots: the canvas, less any walls closing in (Shrink, Spiral, the
+// ghost's creep) or a squeeze. { l, t, r, b } are the room's edges in room units.
+export function roomBounds() {
+    const w = Globals.canvas.width, h = Globals.canvas.height, s = Globals.roomShrinkSize || 0;
+    return { l: Math.max(s, box.l), t: Math.max(s, box.t), r: w - Math.max(s, box.r), b: h - Math.max(s, box.b) };
+}
+
+// The Wall Wrap upgrade: out through one wall and back in at the other, of the room as big as it is now
 export function wrapBullet(b) {
     if (b.wrapped) return false;
-    const w = Globals.canvas.width, h = Globals.canvas.height;
-    if (b.x < 0) b.x += w; else if (b.x > w) b.x -= w;
-    if (b.y < 0) b.y += h; else if (b.y > h) b.y -= h;
+    const e = roomBounds(), w = e.r - e.l, h = e.b - e.t;
+    if (b.x < e.l) b.x += w; else if (b.x > e.r) b.x -= w;
+    if (b.y < e.t) b.y += h; else if (b.y > e.b) b.y -= h;
     b.wrapped = true;
     return true;
 }
@@ -331,7 +339,6 @@ function keepInBox() {
         o.x = Math.max(box.l + BOUNDARY + r, Math.min(W - box.r - BOUNDARY - r, o.x));
         o.y = Math.max(box.t + BOUNDARY + r, Math.min(H - box.b - BOUNDARY - r, o.y));
     });
-    Globals.bullets = (Globals.bullets || []).filter(b => b.x >= box.l && b.x <= W - box.r && b.y >= box.t && b.y <= H - box.b);
 }
 // After a hold, it often goes straight on to another size and shape instead of springing back out first
 // (up to three in a row), then springs back out.

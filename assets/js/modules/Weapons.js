@@ -2,7 +2,7 @@
 // Moved out of Entities.js unchanged (Dec 2026).
 import { drawSides } from './Glasses.js';
 import { shotVector } from './RoomModifiers.js';
-import { windDrift, wrapBullet, growth } from './ModifierEffects.js';
+import { windDrift, wrapBullet, growth, roomBounds } from './ModifierEffects.js';
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 import { SFX } from './Audio.js';
@@ -387,12 +387,15 @@ export function updateBulletsAndShards(aliveEnemies) {
         }
 
         // --- WALL COLLISION ---
-        if (b.x < 0 || b.x > Globals.canvas.width || b.y < 0 || b.y > Globals.canvas.height) {
+        // (the room as big as it is now: walls closing in, or a squeeze, stop shots too)
+        const edge = roomBounds();
+        if (b.x < edge.l || b.x > edge.r || b.y < edge.t || b.y > edge.b) {
             if (b.ownerType !== 'enemy' && Globals.gun.Bullet?.wallWrap && wrapBullet(b)) {
                 // The Wall Wrap upgrade: your shot goes out through the wall and comes back in on the other side, once
             } else if (Globals.gun.Bullet?.wallBounce) {
-                if (b.x < 0 || b.x > Globals.canvas.width) b.vx *= -1;
-                if (b.y < 0 || b.y > Globals.canvas.height) b.vy *= -1;
+                if (b.x < edge.l || b.x > edge.r) b.vx *= -1;
+                if (b.y < edge.t || b.y > edge.b) b.vy *= -1;
+                b.x = Math.max(edge.l, Math.min(edge.r, b.x)); b.y = Math.max(edge.t, Math.min(edge.b, b.y)); // (back inside, if a wall moved past it)
             } else {
                 // Check for wallExplode OR general explode on impact if not a shard
                 if (Globals.gun.Bullet?.Explode?.active && !b.isShard) {
