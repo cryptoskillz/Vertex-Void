@@ -5,7 +5,7 @@
 //   wall  - blocks the player, enemies, bullets and bombs
 //   crate - like a wall, but a bomb blast breaks it
 //   pit   - the void: enemies walk around it, bullets and bombs pass over it,
-//           and the player falls in (no damage: put back on floor clear of the edge)
+//           and the player falls in (1 damage, put back on floor clear of the edge)
 //   spike - metal floor spikes: enemies walk around them, bullets and bombs pass over them, bombs
 //           can't break them, and the player can cross them but takes 1 damage (again each second)
 // The obstacle list lives on the room instance in Globals.levelMap, so broken crates stay broken.
@@ -172,7 +172,7 @@ export function updateObstacles() {
 
     pushOut(p, p.size || 20, 'player');
 
-    // Pits: falling in doesn't hurt. It puts you back on solid floor, well clear of the edge
+    // Pits: falling in costs 1 health and puts you back on solid floor, well clear of the edge
     // (your whole body plus a gap), so you don't land teetering on the lip and drop straight in again.
     const r = p.size || 20, clear = r + 24;
     const pit = obstacles.find(o => o.type === 'pit' && o.x <= p.x && p.x <= o.x + o.w && o.y <= p.y && p.y <= o.y + o.h);
@@ -182,6 +182,7 @@ export function updateObstacles() {
         p.x = safe.x; p.y = safe.y;
         p.vx = 0; p.vy = 0;
         p.fellAt = Date.now();
+        takeDamage(1); // just the one: takeDamage skips it while you're still invulnerable
     } else if (!isBlocked(p.x, p.y, clear, 'enemy')) {
         p.lastSafe = { x: p.x, y: p.y };
     }
