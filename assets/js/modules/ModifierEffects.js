@@ -208,18 +208,10 @@ export function drawWind() {
     ctx.restore();
 }
 
-// --- Wrap: leave one side and come back on the other ---
-let wrapping = false;
-
-export const wrapsAround = () => wrapping;
-
-// Walk into a wall (not an open door) and you come out of the opposite wall, if there is room there
-// A wrap room is for your shots, not you (the walls still stop you).
-// A bullet that has left the room: in a wrap room it comes back in on the other side, once.
-// Returns true if it did.
-// (always: the Wall Wrap upgrade, in any room)
-export function wrapBullet(b, always = false) {
-    if (!(wrapping || always) || b.wrapped) return false;
+// --- Wall Wrap (a gun upgrade, no longer a room twist): a shot that has left the room comes back in
+// on the other side, once. Returns true if it did. ---
+export function wrapBullet(b) {
+    if (b.wrapped) return false;
     const w = Globals.canvas.width, h = Globals.canvas.height;
     if (b.x < 0) b.x += w; else if (b.x > w) b.x -= w;
     if (b.y < 0) b.y += h; else if (b.y > h) b.y -= h;
@@ -238,7 +230,6 @@ export function endModifier() {
     frost = 0;
     gust = 0;
     streaks = [];
-    wrapping = false;
     mirroring = false;
     if (squeezed) Globals.roomShrinkSize = 0;
     squeezed = false;
@@ -338,7 +329,6 @@ export function updateModifier() {
     else if (gust) gust = Math.max(0, gust - 0.02);
     if (gust) updateWind();
 
-    wrapping = modifierDoes('wrap', modifier) && active;
 
     mirroring = modifierDoes('mirror', modifier) && active;
     if (mirroring) updateMirror();

@@ -71,13 +71,13 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [x] Mini bosses on later levels (8 and 10): each level has two possible ones, and the seed picks which one you get and which room it is in.
 - [x] Boss rush (Level 9) uses the new versions, with a check that it is still beatable in one go.
 
-**2. More special rooms.** Built so far: backwards, squeeze, large, rotate, spiral, dizzy, wobble, wave, rush, dark, ice, wind, wrap.
+**2. More special rooms.** Built so far: backwards, squeeze, large, rotate, spiral, dizzy, wobble, wave, rush, dark, ice, wind. (Wrap was a room twist, then became the Wall Wrap gun upgrade: too good as a room.)
 - [x] Make % of rooms in a level special: I am seeing too many reverse controls. `modifierChance` is now the share of a level's rooms that get a twist, and the types are dealt from a shuffled deck, so each comes up once before any comes up twice.
 - [x] Make sure at least one special room is on each level. Any type, none favoured. `minModifiers` (1 in `game.json`) and a default list of every type. Levels 1 to 3 and the boss rush have no rooms with enemies, so they have none. Rotate, spiral and dizzy are on Level 10 now too, and the ghost chase leaves out the ones that close the walls.
 - [x] Dark: you only see a circle around you; shots light the way.
 - [x] Ice: you keep sliding.
 - [x] Wind: everything, bullets included, drifts one way.
-- [x] Wrap: leave one side, come back on the other (bullets too, once).
+- [x] Wrap: leave one side, come back on the other (bullets too, once). Now the Wall Wrap gun upgrade instead; Lost is Dark + Wind.
 - [x] Mirror: a copy of you moves the opposite way, and it can be hit too.
 - [x] Scroll: extra-large room you scroll through (also the missing Level 8 room).
 - [x] Mixed twists: pairs that work together, like spiral.

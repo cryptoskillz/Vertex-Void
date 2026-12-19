@@ -24,14 +24,14 @@ test('mixed twists do both of their parts, and the levels hand them out', async 
     const r = await page.evaluate(async () => {
         const M = await import('/assets/js/modules/RoomModifiers.js');
         const game = await (await fetch('/json/game.json')).json();
-        const parts = n => ['ice', 'wind', 'wave', 'wobble', 'dark', 'wrap', 'backwards', 'mirror'].filter(p => M.modifierDoes(p, n));
+        const parts = n => ['ice', 'wind', 'wave', 'wobble', 'dark', 'backwards', 'mirror'].filter(p => M.modifierDoes(p, n));
         return {
             blizzard: parts('blizzard'), seasick: parts('seasick'), lost: parts('lost'), funhouse: parts('funhouse'),
             inGame: ['mirror', 'scroll', 'blizzard', 'seasick', 'lost', 'funhouse'].filter(n => game.modifiers.includes(n)),
         };
     });
     expect(r).toEqual({
-        blizzard: ['ice', 'wind'], seasick: ['wave', 'wobble'], lost: ['dark', 'wrap'], funhouse: ['backwards', 'mirror'],
+        blizzard: ['ice', 'wind'], seasick: ['wave', 'wobble'], lost: ['wind', 'dark'], funhouse: ['backwards', 'mirror'],
         inGame: ['mirror', 'scroll', 'blizzard', 'seasick', 'lost', 'funhouse'],
     });
 });
