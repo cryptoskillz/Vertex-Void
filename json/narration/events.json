@@ -182,5 +182,65 @@
         {
             "you": "Was I ever?"
         }
+    ],
+    "bonus:speedy": [
+        {
+            "keeper": "fast. the room barely knew you were here. take it."
+        },
+        {
+            "keeper": "quick. where are you rushing to? here."
+        },
+        {
+            "keeper": "speed. a gift. now slow down."
+        }
+    ],
+    "bonus:perfect": [
+        {
+            "keeper": "not one shot wasted. take it."
+        },
+        {
+            "keeper": "clean. i almost approve."
+        },
+        {
+            "keeper": "perfect. suspicious. here."
+        }
+    ],
+    "bonus:noDamage": [
+        {
+            "keeper": "untouched. for now. take this."
+        },
+        {
+            "keeper": "not a scratch. she'd be disappointed."
+        },
+        {
+            "keeper": "they never laid a finger on you. here."
+        }
+    ],
+    "bonus:shooter": [
+        {
+            "keeper": "every shot found its mark. as yours always did."
+        },
+        {
+            "keeper": "sharp. keep aiming. here."
+        },
+        {
+            "keeper": "no misses. take it, and don't miss now."
+        }
+    ],
+    "bonus:key": [
+        {
+            "keeper": "a door opened for you. it left something."
+        },
+        {
+            "keeper": "you paid a key. the room pays back."
+        }
+    ],
+    "bonus:ghost": [
+        {
+            "keeper": "you beat her. take it. it changes nothing."
+        },
+        {
+            "keeper": "KWATZ! you beat her. who is the ghost now?"
+        }
     ]
 }

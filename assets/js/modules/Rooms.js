@@ -449,6 +449,7 @@ export function changeRoom(dx, dy) {
                 if (dropped) {
                     Globals.levelMap[nextCoord].bonusAwarded = true; // Mark bonus as awarded
                     showBanner("KEY BONUS!");
+                    emit(EVENTS.BONUS, { kind: 'key' });
                 }
             }
         }
@@ -803,6 +804,7 @@ export function updateRoomLock() {
             const record = logSpeedyRecord(timeTakenMs, Globals.roomData);
             speedyEffect(timeTakenMs, record);
             if (Globals.gameData.rewards) spawnRoomRewards(bonusDrops('speedy', Globals.roomData));
+            emit(EVENTS.BONUS, { kind: 'speedy' }); // the Keeper hands it over (Narrator.js)
             maybeRedShards('bonus'); // and a chance at red shards
         } else {
             log("Speedy Bonus Missed (or disabled).");
@@ -834,6 +836,7 @@ export function updateRoomLock() {
                     if (dropped) {
                         maybeRedShards('bonus'); // and a chance at red shards
                         spawnFloatingText(Globals.player.x, Globals.player.y - 80, "PERFECT BONUS!", "#9b59b6");
+                        emit(EVENTS.BONUS, { kind: 'perfect' });
                         Globals.perfectStreak = 0;
                     }
                 }
@@ -854,6 +857,7 @@ export function updateRoomLock() {
                     if (dropped) {
                         maybeRedShards('bonus'); // and a chance at red shards
                         spawnFloatingText(Globals.player.x, Globals.player.y - 40, "NO DAMAGE BONUS!", "#e74c3c");
+                        emit(EVENTS.BONUS, { kind: 'noDamage' });
                         Globals.noDamageStreak = 0;
                     }
                 }
@@ -874,6 +878,7 @@ export function updateRoomLock() {
                     if (dropped) {
                         maybeRedShards('bonus'); // and a chance at red shards
                         spawnFloatingText(Globals.player.x, Globals.player.y - 60, "SHARP SHOOTER!", "#f39c12");
+                        emit(EVENTS.BONUS, { kind: 'shooter' });
                         Globals.shooterStreak = 0;
                     }
                 }

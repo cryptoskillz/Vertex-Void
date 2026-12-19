@@ -1299,6 +1299,7 @@ export function updateEnemies() {
                 Globals.ghostKilled = true;
                 if (Globals.gameData.rewards && Globals.gameData.rewards.ghost) {
                     spawnRoomRewards(Globals.gameData.rewards.ghost, "GHOST BONUS");
+                    emit(EVENTS.BONUS, { kind: 'ghost' });
 
                     if (Globals.elements.perfect) {
                         Globals.elements.perfect.innerText = "GHOST BONUS!";
