@@ -80,7 +80,7 @@
                 "attr": "inventory.maxBombs",
                 "amount": 1
             },
-            "x": 350,
+            "x": 320,
             "y": 50,
             "action": "upgrade"
         },
@@ -296,7 +296,7 @@
                 "attr": "redShards",
                 "amount": 1
             },
-            "x": 90,
+            "x": 120,
             "y": 250,
             "action": "upgrade"
         },
@@ -315,7 +315,7 @@
                 "attr": "greenShards",
                 "amount": 1
             },
-            "x": 90,
+            "x": 120,
             "y": 350,
             "action": "upgrade"
         },
@@ -448,7 +448,26 @@
                 "attr": "torch",
                 "amount": 1
             },
-            "x": 400,
+            "x": 240,
+            "y": 555,
+            "action": "upgrade"
+        },
+        "switch 23": {
+            "name": "Secret Sense",
+            "shard": "red",
+            "colour": "#8e44ad",
+            "size": 40,
+            "count": 1,
+            "defaultCost": 2500,
+            "amountSpent": 0,
+            "maxAllowed": 1,
+            "item": null,
+            "modify": {
+                "type": "perk",
+                "attr": "secretSense",
+                "amount": 1
+            },
+            "x": 560,
             "y": 555,
             "action": "upgrade"
         }

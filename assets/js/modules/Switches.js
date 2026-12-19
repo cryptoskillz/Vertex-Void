@@ -1,7 +1,7 @@
 import { boxSides } from './Glasses.js';
 import { Globals } from './Globals.js';
 import { Save, KEYS, getUpgrades, saveUpgrades } from './Persistence.js';
-import { log, spawnFloatingText } from './Utils.js';
+import { log, spawnFloatingText, keyText } from './Utils.js';
 import { SFX } from './Audio.js';
 import { permanenceOn, ownsGunUpgrade, addGunUpgrades } from './Permanence.js';
 import { perkLevel } from './Perks.js';
@@ -554,7 +554,7 @@ export function drawSwitches() {
             drawLabel(`${s.amountSpent}/${s.defaultCost}`, y + size / 2 + 24);
             if (s.isPressed) {
                 ctx.fillStyle = '#f1c40f';
-                drawLabel('Press SPACE', y - size / 2 - 8);
+                drawLabel(keyText('Press SPACE'), y - size / 2 - 8);
             }
         } else {
             drawLabel(label, y + size / 2 + 18);

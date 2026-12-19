@@ -1,6 +1,6 @@
 // Kicked bombs slow down and stay in the room (the ghost bomb used to speed up every frame and zoom about)
 const { test, expect } = require('@playwright/test');
-const { openGame } = require('./helpers');
+const { openGame, playLevel } = require('./helpers');
 
 test('a kicked bomb slows down, even with friction above 1, and stays inside the room', async ({ page }) => {
     await openGame(page);
@@ -30,4 +30,32 @@ test('a kicked bomb slows down, even with friction above 1, and stays inside the
         expect(r[k].outside).toBe(false);
         expect(r[k].stopped).toBe(true);
     }
+});
+
+test('a bomb hits enemies much harder than it hits you: a normal bomb takes 10 off a tank, 2 off you', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 2);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const B = await import('/assets/js/modules/Bombs.js');
+        const normal = await (await fetch('/json/rewards/items/bombs/normal.json')).json();
+        Globals.bomb = { ...normal, location: 'rewards/items/bombs/normal.json' };
+        Globals.player.inventory.bombs = 3;
+        Globals.player.lastBomb = 0;
+        Globals.player.hp = Globals.player.maxHp = 10;
+        Globals.player.invulnUntil = 0;
+        Globals.bombs = [];
+        Globals.bossIntroEndTime = 0; // (the room's intro freeze keeps enemies safe)
+        const dropped = await B.dropBomb();
+        const b = Globals.bombs[0];
+        const tank = { type: 'tank', x: b.x + 40, y: b.y, hp: 25, maxHp: 25, size: 20 };
+        Globals.enemies = [tank];
+        b.explodeAt = Date.now() - 1;
+        for (let i = 0; i < 10; i++) { B.drawBombs(Globals.roomData.doors); await new Promise(r => setTimeout(r, 16)); }
+        return { dropped, tank: tank.hp, you: Globals.player.hp, enemyDamage: normal.explosion.enemyDamage };
+    });
+    expect(r.dropped).toBeTruthy();
+    expect(r.enemyDamage).toBe(10);
+    expect(r.tank).toBe(15);
+    expect(r.you).toBe(8);
 });

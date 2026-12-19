@@ -17,7 +17,9 @@ export const EVENTS = {
     ITEM_PICKED_UP: 'itemPickedUp',   // { item }  item config (type, name, location...)
     KEY_NEEDED: 'keyNeeded',          // {}                      pushing at a key door without a key (every frame)
     MAP_GIVEN: 'mapGiven',            // {}                      lost in a maze often enough to get the minimap
-    GIFT: 'gift',                     // { kind }                the Keeper left a 'key' or a 'bomb'
+    BONUS: 'bonus',                   // { kind }                a special reward: 'speedy', 'perfect', 'noDamage', 'shooter', 'key', 'ghost'
+    STUCK: 'stuck',                   // { kind }                no way on without a 'key' or a 'bomb' (the Keeper laughs, then gives)
+    GIFT: 'gift',                     // { kind, last }          the Keeper left a 'key' or a 'bomb' (last: his last one this level)
     LEVEL_COMPLETE: 'levelComplete',  // { level }
     GAME_OVER: 'gameOver',            // {}
     GAME_WON: 'gameWon',              // {}

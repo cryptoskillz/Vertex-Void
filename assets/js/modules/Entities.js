@@ -23,6 +23,16 @@ export * from './Pickups.js';
 
 // --- Player, doors, portal and level completion ---
 
+// Standing at one of the room's doors?
+function nearADoor(doors) {
+    const p = Globals.player, w = Globals.canvas.width, h = Globals.canvas.height, reach = BOUNDARY + (Globals.roomShrinkSize || 0) + 25;
+    const along = (pos, mid) => Math.abs(pos - mid) < DOOR_SIZE;
+    return (doors.top?.active && p.y <= reach && along(p.x, doors.top.x ?? w / 2))
+        || (doors.bottom?.active && p.y >= h - reach && along(p.x, doors.bottom.x ?? w / 2))
+        || (doors.left?.active && p.x <= reach && along(p.y, doors.left.y ?? h / 2))
+        || (doors.right?.active && p.x >= w - reach && along(p.y, doors.right.y ?? h / 2));
+}
+
 export function updateUse() {
     if (!Globals.keys["Space"]) return;
 
@@ -84,8 +94,9 @@ export function updateUse() {
     const roomLocked = Globals.isRoomLocked();
     const doors = Globals.roomData.doors || {};
 
-    // Feedback for Room Lock
+    // Feedback for Room Lock: only when you are at a door (Space / A anywhere else just does nothing)
     if (roomLocked) {
+        if (!nearADoor(doors)) return;
         log("Cannot use doors - Room is Locked (Enemies active)");
         spawnFloatingText(Globals.player.x, Globals.player.y - 40, "Room Locked!", "red");
         return;

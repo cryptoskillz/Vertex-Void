@@ -105,7 +105,7 @@ test('buying a perk in the upgrade room levels it up, up to its max', async ({ p
         return { levels, names: Globals.switches.filter(x => x.modify?.type === 'perk').map(x => x.name) };
     });
     expect(r.levels).toEqual([1, 2, 3, 3]);
-    expect(r.names.sort()).toEqual(["Can't Be Confused", 'Lucky', 'Magnet', 'More Green Shards', 'More Red Shards', 'Second Chance', 'Shop Discount', 'Starting Bomb', 'Starting Gun', 'Torch']);
+    expect(r.names.sort()).toEqual(["Can't Be Confused", 'Lucky', 'Magnet', 'More Green Shards', 'More Red Shards', 'Second Chance', 'Secret Sense', 'Shop Discount', 'Starting Bomb', 'Starting Gun', 'Torch']);
 });
 
 test('upgrade switches stay clear of the portal in the middle of the room', async ({ page }) => {
@@ -227,3 +227,11 @@ test('Torch: a dark room is barely lit without it, and lit well with it', async 
     expect(torch).toBeGreaterThan(dim * 1.6);
 });
 
+
+test('no upgrade switch sits in front of a door', () => {
+    const room = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'json/rooms/special/upgrade/room.json'), 'utf8'));
+    // The way in at each door: as wide as the door (50 either side of its middle), 80 deep
+    const w = room.width, h = room.height, lanes = [[w / 2 - 50, 0, w / 2 + 50, 80], [w / 2 - 50, h - 80, w / 2 + 50, h], [0, h / 2 - 50, 80, h / 2 + 50], [w - 80, h / 2 - 50, w, h / 2 + 50]];
+    const blocking = Object.values(room.switches).filter(s => { const r = (s.size || 40) / 2; return lanes.some(([l, t, rt, b]) => s.x + r > l && s.x - r < rt && s.y + r > t && s.y - r < b); }).map(s => s.name);
+    expect(blocking).toEqual([]);
+});

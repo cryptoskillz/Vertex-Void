@@ -145,6 +145,54 @@ export function relocateOutOfObstacles(list, kind = 'enemy') {
     });
 }
 
+// --- Out of reach: something walled in by crates (or walls) can't be shot or reached without a bomb.
+// That's allowed (a puzzle), but with no bomb the Keeper leaves you one (Gift.js walledIn) ---
+// The floor you can get to from the doors (and from where you stand) without breaking anything, as a grid.
+// Walls and crates block it; pits and spikes don't (your shots fly over them).
+const CELL = 20, BODY = 12; // cell size, and how wide a gap you (or a shot) need
+export function reachMap() {
+    const w = Globals.canvas?.width || 800, h = Globals.canvas?.height || 600;
+    const cols = Math.ceil(w / CELL), rows = Math.ceil(h / CELL), reach = new Uint8Array(cols * rows);
+    const solid = getObstacles().filter(o => !isFloor(o));
+    const open = (c, r) => {
+        const x = c * CELL + CELL / 2, y = r * CELL + CELL / 2;
+        return x > BOUNDARY && y > BOUNDARY && x < w - BOUNDARY && y < h - BOUNDARY && !solid.some(o => circleHits(o, x, y, BODY));
+    };
+    const queue = [];
+    const seed = (x, y) => {
+        const c = Math.floor(x / CELL), r = Math.floor(y / CELL);
+        for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+            const cc = Math.min(cols - 1, Math.max(0, c + dc)), rr = Math.min(rows - 1, Math.max(0, r + dr)), i = rr * cols + cc;
+            if (!reach[i] && open(cc, rr)) { reach[i] = 1; queue.push(i); }
+        }
+    };
+    const m = BOUNDARY + CELL * 1.5;
+    [[w / 2, m], [w / 2, h - m], [m, h / 2], [w - m, h / 2]].forEach(([x, y]) => seed(x, y)); // the doors
+    if (Globals.player) seed(Globals.player.x, Globals.player.y);
+    while (queue.length) {
+        const i = queue.pop(), c = i % cols, r = (i - c) / cols;
+        for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const cc = c + dc, rr = r + dr, j = rr * cols + cc;
+            if (cc < 0 || rr < 0 || cc >= cols || rr >= rows || reach[j] || !open(cc, rr)) continue;
+            reach[j] = 1; queue.push(j);
+        }
+    }
+    return { cols, rows, reach };
+}
+
+// Can you get at something at (x, y), size r? Some of the floor it covers is reachable. (Only what it covers:
+// a minion pressed against the inside of a crate wall must not count as reaching the floor outside it.)
+export function canReach(x, y, r = 15, map = reachMap()) {
+    const { cols, rows, reach } = map, near = r + CELL / 2, span = Math.ceil(near / CELL);
+    const c0 = Math.floor(x / CELL), r0 = Math.floor(y / CELL);
+    for (let dr = -span; dr <= span; dr++) for (let dc = -span; dc <= span; dc++) {
+        const c = c0 + dc, rr = r0 + dr;
+        if (c < 0 || rr < 0 || c >= cols || rr >= rows || !reach[rr * cols + c]) continue;
+        if (Math.hypot(c * CELL + CELL / 2 - x, rr * CELL + CELL / 2 - y) <= near) return true;
+    }
+    return false;
+}
+
 // A bomb blast breaks crates in its radius
 export function blastObstacles(x, y, radius) {
     let broke = 0;
@@ -164,6 +212,9 @@ export function blastObstacles(x, y, radius) {
     return broke;
 }
 
+// How long after a fall that hurt a pit can't hurt you again (ms)
+export const PIT_COOLDOWN = 3000;
+
 // Per-frame upkeep: pits, spikes, and pushing anything that ended up inside an obstacle back out
 export function updateObstacles() {
     const obstacles = getObstacles();
@@ -172,7 +223,7 @@ export function updateObstacles() {
 
     pushOut(p, p.size || 20, 'player');
 
-    // Pits: falling in costs 1 health and puts you back on solid floor, well clear of the edge
+    // Pits: falling in costs 1 health (once every few seconds, see PIT_COOLDOWN) and puts you back on solid floor, well clear of the edge
     // (your whole body plus a gap), so you don't land teetering on the lip and drop straight in again.
     const r = p.size || 20, clear = r + 24;
     const pit = obstacles.find(o => o.type === 'pit' && o.x <= p.x && p.x <= o.x + o.w && o.y <= p.y && p.y <= o.y + o.h);
@@ -182,7 +233,13 @@ export function updateObstacles() {
         p.x = safe.x; p.y = safe.y;
         p.vx = 0; p.vy = 0;
         p.fellAt = Date.now();
-        takeDamage(1, { everyTime: true }); // 1 for each fall, even straight after the last one
+        // 1 health for a fall, then a few seconds when falling in again only puts you back (game.json
+        // "pitCooldown", in ms), so a few quick slips can't drain you before you know what happened
+        // (and like spikes, not while you are flashing from another hit, or in the room freeze)
+        if (!p.invuln && p.fellAt >= (p.invulnUntil || 0) && p.fellAt >= (p.pitSafeUntil || 0)) {
+            p.pitSafeUntil = p.fellAt + (Globals.gameData?.pitCooldown ?? PIT_COOLDOWN);
+            takeDamage(1);
+        }
     } else if (!isBlocked(p.x, p.y, clear, 'enemy')) {
         p.lastSafe = { x: p.x, y: p.y };
     }

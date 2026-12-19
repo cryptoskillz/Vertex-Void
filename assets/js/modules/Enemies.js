@@ -702,6 +702,18 @@ function spawnerEntry(cfg) {
     return normal.length ? { type: normal[0][0] } : null;
 }
 
+// --- ECHO SNR: an enemy with "copiesYourGun" fires your gun's bullets (how many, the spread, speed, size, curve,
+// homing, wall bounce), as they are right now. His own "gun" file fills in the rest; they always hurt you,
+// at his damage, and never faster than once every half second.
+const COPIED = ['speed', 'size', 'curve', 'number', 'spreadRate', 'homing', 'wallBounce', 'range', 'geometry'];
+function copyOfYourGun(en) {
+    const base = (en._ownGun ??= en.gunConfig);
+    const yours = Globals.gun?.Bullet || {}, Bullet = { ...base.Bullet };
+    COPIED.forEach(k => { if (yours[k] !== undefined) Bullet[k] = yours[k]; });
+    Object.assign(Bullet, { canDamagePlayer: true, damage: base.Bullet?.damage || 1, fireRate: Math.max(0.5, base.Bullet?.fireRate || 1), colour: base.Bullet?.colour || en.color });
+    return { ...base, Bullet };
+}
+
 export function liveMinions(pad) {
     return Globals.enemies.filter(e => e.minionOf === pad.spawnerId && !e.isDead);
 }
@@ -999,6 +1011,7 @@ export function updateEnemies() {
                         .catch(e => { en.gunConfig = { error: true }; });
                 }
             }
+            if (en.copiesYourGun && (en._ownGun || (en.gunConfig && !en.gunConfig.error))) en.gunConfig = copyOfYourGun(en); // Echo Snr: your bullets, as they are right now (once his own gun has loaded)
             if (en.gunConfig && !en.gunConfig.error && Globals.player.hp > 0) {
                 const dist = Math.hypot(Globals.player.x - en.x, Globals.player.y - en.y);
                 if (dist < 500) {
@@ -1014,11 +1027,16 @@ export function updateEnemies() {
                     }
 
                     if (!en.lastShot || now - en.lastShot > fireRate) {
-                        const angle = Math.atan2(Globals.player.y - en.y, Globals.player.x - en.x);
+                        const aim = Math.atan2(Globals.player.y - en.y, Globals.player.x - en.x);
                         const speed = en.gunConfig.Bullet?.speed || 4;
-                        const vx = Math.cos(angle) * speed; const vy = Math.sin(angle) * speed;
-                        const sx = en.x + Math.cos(angle) * (en.size + 5); const sy = en.y + Math.sin(angle) * (en.size + 5);
-                        spawnBullet(sx, sy, vx, vy, en.gunConfig, "enemy", en);
+                        // "number" shots in a fan "spreadRate" radians apart, as your gun does
+                        const count = en.gunConfig.Bullet?.number || 1, spreadRate = en.gunConfig.Bullet?.spreadRate || 0.2;
+                        for (let k = 0; k < count; k++) {
+                            const angle = aim + (count > 1 ? (k - (count - 1) / 2) * spreadRate : 0);
+                            const vx = Math.cos(angle) * speed; const vy = Math.sin(angle) * speed;
+                            const sx = en.x + Math.cos(angle) * (en.size + 5); const sy = en.y + Math.sin(angle) * (en.size + 5);
+                            spawnBullet(sx, sy, vx, vy, en.gunConfig, "enemy", en);
+                        }
                         en.lastShot = now;
                     }
                 }
@@ -1299,6 +1317,7 @@ export function updateEnemies() {
                 Globals.ghostKilled = true;
                 if (Globals.gameData.rewards && Globals.gameData.rewards.ghost) {
                     spawnRoomRewards(Globals.gameData.rewards.ghost, "GHOST BONUS");
+                    emit(EVENTS.BONUS, { kind: 'ghost' });
 
                     if (Globals.elements.perfect) {
                         Globals.elements.perfect.innerText = "GHOST BONUS!";
@@ -1914,6 +1933,22 @@ export function drawEnemies() {
         // DRAWING SHAPE
         const size = Math.max(1, en.size + sizeMod); // (a tiny enemy pulsing must not go below nothing)
         const currentY = en.y + bounceY;
+
+        // A gun barrel (one for each shot in its fan) pointing at you, under the body, like yours
+        if (en.gun && !en.spawner && en.shape !== 'cannon' && !en.isDead && en.type !== 'ghost') {
+            const n = Math.min(en.gunConfig?.Bullet?.number || 1, 8), fan = en.gunConfig?.Bullet?.spreadRate || 0.2;
+            const aim = Math.atan2(Globals.player.y - currentY, Globals.player.x - en.x);
+            const fill = Globals.ctx.fillStyle;
+            Globals.ctx.fillStyle = '#555';
+            for (let k = 0; k < n; k++) {
+                Globals.ctx.save();
+                Globals.ctx.translate(en.x, currentY);
+                Globals.ctx.rotate(aim + (n > 1 ? (k - (n - 1) / 2) * fan : 0));
+                Globals.ctx.fillRect(0, -Math.max(3, size * 0.2), size + 10, Math.max(6, size * 0.4));
+                Globals.ctx.restore();
+            }
+            Globals.ctx.fillStyle = fill;
+        }
 
         // 3D Effect (Extrusion)
         if (!en.spawner && (en["3d"] || isGlobal3D)) {

@@ -7,7 +7,7 @@ import { drawDark, drawIce, drawWind, drawMirror, drawSqueezeEdge, squeezeBox, s
 import { wantedPosterShown } from './Trophies.js';
 import { Globals } from './Globals.js';
 import { DOOR_SIZE, DOOR_THICKNESS, DEBUG_FLAGS } from './Constants.js';
-import { triggerSpeech } from './Utils.js';
+import { triggerSpeech, keyText } from './Utils.js';
 import { updateUI, drawMinimap, drawTutorial, drawBossIntro, drawRoomIntro, drawDebugLogs, drawFloatingTexts } from './UI.js';
 import { isStartRoom } from './Level.js';
 import { drawPlayer, drawBulletsAndShards, drawItems, drawEnemies, drawBombs } from './Entities.js';
@@ -532,7 +532,7 @@ export function drawHomeRoomObjects() {
         Globals.ctx.fillStyle = "white";
         Globals.ctx.font = "14px monospace";
         Globals.ctx.textAlign = "center";
-        Globals.ctx.fillText("Press Space to open bank", px, py - 40);
+        Globals.ctx.fillText(keyText("Press Space to open bank"), px, py - 40);
     }
 
     // Bed is x:50-130, y:50-190. Expand box by ~30px for interaction
@@ -550,7 +550,7 @@ export function drawHomeRoomObjects() {
             Globals.ctx.fillStyle = "red";
             Globals.ctx.fillText("Player well rested", 90, 40);
         } else {
-            Globals.ctx.fillText("Press Space to sleep", 90, 40);
+            Globals.ctx.fillText(keyText("Press Space to sleep"), 90, 40);
         }
     }
 

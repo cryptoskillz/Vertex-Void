@@ -32,6 +32,7 @@
         "restitution": 0.5
     },
     "explosion": {
+        "enemyDamage": 25,
         "radius": 200,
         "explosionDuration": 1000,
         "explosionColour": "#ff2a00",

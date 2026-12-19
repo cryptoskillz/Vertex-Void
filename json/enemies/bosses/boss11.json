@@ -1,0 +1,56 @@
+{
+    "type": "boss",
+    "name": "Echo Snr",
+    "description": "Where you walked, he walks. What you shoot, he shoots.",
+    "hp": 30,
+    "alwaysAngry": false,
+    "angryAfterHit": 0.1,
+    "angryTime": 5000,
+    "damage": 2,
+    "knockback": 100,
+    "shake": 2,
+    "speed": 0.5,
+    "size": 40,
+    "color": "#1f5f8b",
+    "hitColor": "#ffffff",
+    "deathType": "fadeaway",
+    "deathDuration": 30,
+    "shape": "circle",
+    "gun": "json/rewards/items/guns/enemy/peashooter.json",
+    "solid": true,
+    "moveType": {
+        "type": "track",
+        "x": 0,
+        "y": 0
+    },
+    "special": true,
+    "rest": 1500,
+    "moves": [
+        {
+            "type": "echo",
+            "windup": 1100,
+            "speed": 10,
+            "stun": 1000
+        }
+    ],
+    "phases": [
+        {
+            "below": 0.6,
+            "banner": "LIKE FATHER, LIKE SON",
+            "color": "#8e44ad",
+            "moves": [
+                {
+                    "type": "decoys",
+                    "count": 3
+                },
+                {
+                    "type": "echo",
+                    "windup": 1000,
+                    "speed": 11,
+                    "stun": 1000
+                }
+            ]
+        }
+    ],
+    "copiesYourGun": true
+}
