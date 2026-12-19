@@ -1,4 +1,5 @@
 // What room modifiers do while you play (the list of them is in RoomModifiers.js)
+import { SFX } from './Audio.js';
 import { Globals } from './Globals.js';
 import { log, showBanner, spawnFloatingText } from './Utils.js';
 import { freeSpot, isBlocked, isBoxy } from './Obstacles.js';
@@ -343,6 +344,8 @@ function updateSqueeze() {
     if (t >= 1) {
         const next = { wait: ['in', 450], in: ['hold', rand(1500, 3000)], hold: ['out', 900], out: ['wait', rand(2000, 4500)] }[pulse.phase];
         pulse = { phase: next[0], start: played, len: next[1], shape: next[0] === 'in' ? squeezeShape() : pulse.shape };
+        if (next[0] === 'in') SFX.squeezeIn();
+        else if (next[0] === 'out') SFX.squeezeOut();
     }
 }
 

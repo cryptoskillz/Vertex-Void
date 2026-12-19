@@ -430,3 +430,19 @@ test('a large room: the bigger you grow, the heavier you are (you slide on), the
     expect(r.shot).toBeCloseTo(r.base * r.growth, 0);
     expect(errors).toEqual([]);
 });
+
+test('a squeeze room makes a sound as it snaps in and as it springs back out', async ({ page }) => {
+    const errors = await openGame(page); await playLevel(page, 5); await page.waitForTimeout(500);
+    const r = await page.evaluate(async () => {
+        const { SFX } = await import('/assets/js/modules/Audio.js');
+        const played = [];
+        const a = SFX.squeezeIn, b = SFX.squeezeOut;
+        SFX.squeezeIn = () => { played.push('in'); a(); }; SFX.squeezeOut = () => { played.push('out'); b(); };
+        (await import('/assets/js/modules/Debug.js')).twistRoom('squeeze');
+        (await import('/assets/js/modules/Globals.js')).Globals.player.invulnUntil = Date.now() + 99999;
+        for (let i = 0; i < 300 && played.length < 2; i++) await new Promise(r => setTimeout(r, 100));
+        return played;
+    });
+    expect(r.slice(0, 2)).toEqual(['in', 'out']);
+    expect(errors).toEqual([]);
+});
