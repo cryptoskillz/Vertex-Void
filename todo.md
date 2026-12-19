@@ -46,7 +46,7 @@ The player is the bad guy and the bosses are the good guys. This is revealed slo
 - Level 5: Oh My God, Level 5, fourth boss ✅
 - [x] Level 6: golden-path maze ("7-4"). A wrong door takes you back to the start room, so only the perfect path reaches the boss. The minimap trail stays yellow while you are right, and the end pays a bonus. Music: `74.mp3`, rendered from `74.IT`.
 - [x] Level 7: Ghost chase. She follows you through every door and gets faster; no boss, and no short route to the exit.
-- [x] Level 8: Crazy rooms: every room has a twist (backwards, squeeze, large, rotate, spiral, dizzy, wobble, wave).
+- [x] Level 8: Crazy rooms: every room has a twist (backwards, shrink, squeeze, large, rotate, spiral, dizzy, wobble, wave).
 - [ ] Level 8: scroll rooms (moved to Phase 2).
 - [x] Level 9: Boss rush: every boss in turn. `bossKilled` waits for the last one.
 - [x] Level 10: a few hard rooms, then the final boss. Clearing it unlocks Permanence Mode.
@@ -71,7 +71,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [x] Mini bosses on later levels (8 and 10): each level has two possible ones, and the seed picks which one you get and which room it is in.
 - [x] Boss rush (Level 9) uses the new versions, with a check that it is still beatable in one go.
 
-**2. More special rooms.** Built so far: backwards, squeeze, large, rotate, spiral, dizzy, wobble, wave, rush, dark, ice, wind. (Wrap was a room twist, then became the Wall Wrap gun upgrade: too good as a room.)
+**2. More special rooms.** Built so far: backwards, shrink (was squeeze), squeeze (snaps in and springs back), large, rotate, spiral, dizzy, wobble, wave, rush, dark, ice, wind. (Wrap was a room twist, then became the Wall Wrap gun upgrade: too good as a room.)
 - [x] Make % of rooms in a level special: I am seeing too many reverse controls. `modifierChance` is now the share of a level's rooms that get a twist, and the types are dealt from a shuffled deck, so each comes up once before any comes up twice.
 - [x] Make sure at least one special room is on each level. Any type, none favoured. `minModifiers` (1 in `game.json`) and a default list of every type. Levels 1 to 3 and the boss rush have no rooms with enemies, so they have none. Rotate, spiral and dizzy are on Level 10 now too, and the ghost chase leaves out the ones that close the walls.
 - [x] Dark: you only see a circle around you; shots light the way.

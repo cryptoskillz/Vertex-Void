@@ -12,13 +12,14 @@ let room = null;      // the room the state below belongs to
 let banner = null;    // waiting to be shown
 let played = 0;       // ms played in it since the freeze ended (pausing doesn't count)
 let lastFrame = 0;
-let squeezed = false; // the walls are in because of a squeeze room, not the ghost
+let squeezed = false; // the walls are in because of a shrink or squeeze room, not the ghost
+let pulse = null;     // a squeeze room's squeeze: { phase, start, len, depth }
 let shown = null;      // the modifier last seen in this room (the ghost can bring one in part way through)
 
 const SQUEEZE_MIN = 120; // the player dies when the space left is this narrow
 
-// How long a squeeze room takes to close: three times its speedy goal, at least 40 seconds
-const squeezeTime = () => Math.max(40000, 3 * speedGoalFor(Globals.roomData));
+// How long a shrink room takes to close: three times its speedy goal, at least 40 seconds
+const shrinkTime = () => Math.max(40000, 3 * speedGoalFor(Globals.roomData));
 
 const LARGE_MAX = 45;      // radius: the ring layout's gaps are 100 wide, so the player can always get through
 const LARGE_TIME = 15000;  // ms to get there: fast at first, so you see it happen, then slower and slower
@@ -233,15 +234,16 @@ export function endModifier() {
     mirroring = false;
     if (squeezed) Globals.roomShrinkSize = 0;
     squeezed = false;
+    pulse = null;
     room = null;
     shown = null;
 }
 
-function updateSqueeze() {
+function updateShrink() {
     const most = (Math.min(Globals.canvas.width, Globals.canvas.height) - SQUEEZE_MIN) / 2;
     squeezed = true;
     // (the ghost closes the walls too: whichever is further in wins)
-    Globals.roomShrinkSize = Math.max(Globals.roomShrinkSize || 0, most * Math.min(1, played / squeezeTime()));
+    Globals.roomShrinkSize = Math.max(Globals.roomShrinkSize || 0, most * Math.min(1, played / shrinkTime()));
     pushInside();
     if (Globals.roomShrinkSize >= most && Globals.player.hp > 0 && !Globals.player.invuln && !Globals.gameData.debug?.godMode) {
         log("Crushed by the walls");
@@ -252,6 +254,28 @@ function updateSqueeze() {
 
 // Keep the player and the enemies between the moving walls. Obstacles stay put and are swallowed, so
 // anything caught between one and a wall hops to the nearest free spot.
+// Squeeze: every few seconds the walls snap in a random way (never far enough to crush you), hold there a
+// moment, then spring back out with a wobble. Then a breather, and again.
+const rand = (a, b) => a + Math.random() * (b - a);
+function updateSqueeze() {
+    const most = (Math.min(Globals.canvas.width, Globals.canvas.height) - SQUEEZE_MIN) / 2;
+    squeezed = true;
+    if (!pulse) pulse = { phase: 'wait', start: played, len: rand(1500, 3000), depth: 0 };
+    const t = Math.min(1, (played - pulse.start) / pulse.len);
+    let size = 0;
+    if (pulse.phase === 'in') size = pulse.depth * (1 - (1 - t) ** 3); // fast, then easing in
+    else if (pulse.phase === 'hold') size = pulse.depth;
+    else if (pulse.phase === 'out') size = Math.max(0, pulse.depth * Math.cos(t * Math.PI * 2.5) * (1 - t) ** 2); // springs back
+    if (t >= 1) {
+        const next = { wait: ['in', 450], in: ['hold', rand(1500, 3000)], hold: ['out', 900], out: ['wait', rand(2000, 4500)] }[pulse.phase];
+        pulse = { ...pulse, phase: next[0], start: played, len: next[1], depth: next[0] === 'in' ? most * rand(0.35, 0.75) : pulse.depth };
+    }
+    // (the ghost creeps the walls in too, a little each frame: keep what she added, and whichever is further in wins)
+    pulse.ghost = (pulse.ghost || 0) + Math.max(0, (Globals.roomShrinkSize || 0) - (pulse.set ?? 0));
+    Globals.roomShrinkSize = pulse.set = Math.max(pulse.ghost, size);
+    pushInside();
+}
+
 function pushInside() {
     const s = Globals.roomShrinkSize, w = Globals.canvas.width, h = Globals.canvas.height;
     const inside = (v, r, size) => size - 2 * (s + r) < 0 ? size / 2 : Math.max(s + r, Math.min(size - s - r, v));
@@ -296,7 +320,8 @@ export function updateModifier() {
     if (active) played += Math.max(0, Math.min(100, now - lastFrame));
     lastFrame = now;
 
-    if (modifierDoes('squeeze', modifier) && active) updateSqueeze();
+    if (modifierDoes('shrink', modifier) && active) updateShrink();
+    else if (modifierDoes('squeeze', modifier) && active) updateSqueeze();
     else if (squeezed) {
         // Beaten: the walls slide back
         Globals.roomShrinkSize = Math.max(0, Globals.roomShrinkSize - 4);

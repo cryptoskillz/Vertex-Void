@@ -25,6 +25,7 @@ test('rolling a ghost twist: the chance, the list, and the rooms that never get 
         };
     });
     expect(r).toMatchObject({ always: 'wave', never: null, defaults: 'rotate', defaultMiss: null, noReversed: null, unknownNames: null, ownModifier: null, boss: null, secret: null, trophy: null, upgrade: 'rotate', idle: null, chance: 0.1 });
+    expect(r.list).not.toContain('shrink');
     expect(r.list).not.toContain('squeeze');
     expect(r.list).not.toContain('backwards');
     expect(errors).toEqual([]);

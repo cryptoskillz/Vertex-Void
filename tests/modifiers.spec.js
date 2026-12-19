@@ -52,12 +52,12 @@ test('a backwards room reverses moving but not aiming, and says so', async ({ pa
     expect(errors).toEqual([]);
 });
 
-test('a squeeze room closes in, keeps everyone inside, and opens again when cleared', async ({ page }) => {
+test('a shrink room closes in, keeps everyone inside, and opens again when cleared', async ({ page }) => {
     const errors = await openGame(page);
     await playLevel(page, 5);
     await page.waitForTimeout(500);
     // A wall right where the corner enemy gets pushed, and 4000 ms of speed goal (so 40 s to close)
-    await enterRoom(page, { modifier: 'squeeze', _speedGoal: 4000, obstacles: [{ type: 'wall', x: 125, y: 125, w: 60, h: 60 }] });
+    await enterRoom(page, { modifier: 'shrink', _speedGoal: 4000, obstacles: [{ type: 'wall', x: 125, y: 125, w: 60, h: 60 }] });
     await expect.poll(async () => (await look(page)).banner).toBe('THE WALLS CLOSE IN');
     await page.waitForTimeout(1000);
     const a = await look(page);
@@ -89,11 +89,11 @@ test('a squeeze room closes in, keeps everyone inside, and opens again when clea
     expect(errors).toEqual([]);
 });
 
-test('a squeeze room crushes you if the walls get there first, and the next room is full size', async ({ page }) => {
+test('a shrink room crushes you if the walls get there first, and the next room is full size', async ({ page }) => {
     const errors = await openGame(page);
     await playLevel(page, 5);
     await page.waitForTimeout(500);
-    await enterRoom(page, { modifier: 'squeeze', width: 600, height: 450 });
+    await enterRoom(page, { modifier: 'shrink', width: 600, height: 450 });
     await page.waitForTimeout(300);
     const shrink = (s) => page.evaluate(async (s) => { (await import('/assets/js/modules/Globals.js')).Globals.roomShrinkSize = s; }, s);
     await shrink(150);
@@ -109,10 +109,41 @@ test('a squeeze room crushes you if the walls get there first, and the next room
         return Globals.roomShrinkSize;
     });
     expect(left).toBe(0);
-    await enterRoom(page, { modifier: 'squeeze', width: 600, height: 450 });
+    await enterRoom(page, { modifier: 'shrink', width: 600, height: 450 });
     await page.waitForTimeout(300);
     await shrink(165);
     await expect.poll(async () => (await look(page)).state).toBe(2); // game over
+    expect(errors).toEqual([]);
+});
+
+test('a squeeze room snaps in now and then, springs back out, never crushes you, and stops when cleared', async ({ page }) => {
+    const errors = await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    await enterRoom(page, { modifier: 'squeeze', width: 600, height: 450, enemies: [{ type: 'grunt', count: 1, x: 100, y: 100, moveType: { type: 'static', x: 100, y: 100 } }] });
+    await expect.poll(async () => (await look(page)).banner).toBe('FEEL THE SQUEEZE');
+    // Watch the walls for 12 seconds of play
+    const sizes = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        Globals.player.invulnUntil = Date.now() + 60000;
+        const out = [];
+        for (let i = 0; i < 120; i++) { await new Promise(r => setTimeout(r, 100)); out.push(Math.round(Globals.roomShrinkSize || 0)); }
+        return out;
+    });
+    const most = (450 - 120) / 2;
+    expect(Math.max(...sizes)).toBeGreaterThan(30);           // it squeezed in
+    expect(Math.max(...sizes)).toBeLessThan(most);            // never all the way
+    const firstIn = sizes.findIndex(v => v > 30);
+    expect(sizes.slice(firstIn).some(v => v === 0)).toBe(true); // and sprang back out
+    expect((await look(page)).state).toBe(1);
+    // Beaten: the walls go back and stay back
+    await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        Globals.roomFreezeUntil = Date.now() - 2000;
+        Globals.enemies.forEach(e => { e.hp = 0; });
+    });
+    await page.waitForTimeout(3000);
+    expect(await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.roomShrinkSize)).toBe(0);
     expect(errors).toEqual([]);
 });
 
@@ -235,6 +266,7 @@ test('every level with rooms of enemies has at least one special room, and any t
         expect(s.names.every(n => s.list.includes(n)), `level ${level}`).toBe(true);
     }
     // The ghost chase leaves out the twists that close the walls (she does that already)
+    expect(seen[7].list).not.toContain('shrink');
     expect(seen[7].list).not.toContain('squeeze');
     expect(seen[7].list).not.toContain('spiral');
     // Level 4 has no list of its own: it gets the default, every type

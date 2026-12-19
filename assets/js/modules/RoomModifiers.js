@@ -11,9 +11,10 @@ import { perkLevel } from './Perks.js';
 
 export const MODIFIERS = {
     backwards: { label: 'Backwards (controls reversed)', banner: 'CONTROLS REVERSED' },
-    squeeze: { label: 'Squeeze (the walls close in)', banner: 'THE WALLS CLOSE IN' },
+    shrink: { label: 'Shrink (the walls close in)', banner: 'THE WALLS CLOSE IN' },
+    squeeze: { label: 'Squeeze (the room squeezes in now and then, then springs back)', banner: 'FEEL THE SQUEEZE' },
     rotate: { label: 'Rotate (the room turns)', banner: 'THE ROOM IS TURNING' },
-    spiral: { label: 'Spiral (the room turns and the walls close in)', banner: 'DOWN THE DRAIN', does: ['rotate', 'squeeze'] },
+    spiral: { label: 'Spiral (the room turns and the walls close in)', banner: 'DOWN THE DRAIN', does: ['rotate', 'shrink'] },
     dizzy: { label: 'Dizzy (the room turns, and your controls turn with it)', banner: 'WHICH WAY IS UP?', does: ['rotate'], controlsTurn: true },
     wobble: { label: 'Wobble (the room sways a little)', banner: 'STEADY NOW' },
     wave: { label: 'Wave (the room ripples like a cosine wave)', banner: 'RIDE THE WAVE' },
