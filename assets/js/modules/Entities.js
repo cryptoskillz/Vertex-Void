@@ -446,6 +446,7 @@ function proceedLevelComplete() {
         log("Level Complete. Returning to Welcome Screen. Pending Next Level:", nextLevel);
         // The loadout carries on past the welcome screen
         saveLoadout();
+        Save.set(KEYS.LOADOUT_CARRIED, 'true');
         Save.set(KEYS.TRANSITION, 'true');
         Save.set(KEYS.CURRENT_LEVEL, nextLevel);
         Save.set(KEYS.PLAYER_STATE, Globals.player);
@@ -487,6 +488,7 @@ function proceedLevelComplete() {
         log("Proceeding to Next Level:", nextLevel);
         // Carry the loadout (with modifiers) into the next level
         saveLoadout();
+        Save.set(KEYS.LOADOUT_CARRIED, 'true');
         Save.set(KEYS.TRANSITION, 'true');
         Save.set(KEYS.CURRENT_LEVEL, nextLevel);
         Save.set(KEYS.PLAYER_STATE, Globals.player);

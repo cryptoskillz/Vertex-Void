@@ -319,3 +319,28 @@ test('beating Pip drops the peashooter and a bomb; leave them and the Keeper not
     });
     expect(r).toEqual({ items: ['', 'normal.json', 'peashooter.json'], both: true, bomb: true, gunLines: 2 });
 });
+
+test('leave Pip\'s gun and bomb on the floor and take the portal: level 3 starts with no gun and no bomb', async ({ page }) => {
+    await bossRoom(page, 2);
+    await page.evaluate(async () => {
+        G.enemies.filter(e => e.type === 'boss').forEach(e => { e.hp = 0; });
+        for (let i = 0; i < 60 && !(G.portal.active && G.groundItems.length >= 2); i++) await new Promise(r => setTimeout(r, 100));
+        const { handleLevelComplete } = await import('/assets/js/modules/Entities.js');
+        handleLevelComplete();
+    });
+    // Through any unlock screen to level 3
+    await expect.poll(async () => page.evaluate(async () => {
+        document.getElementById('unlock-ok-btn')?.click();
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        return Globals.gameState === 1 && !Globals.isInitializing && /Bran|3/.test(Globals.gameData?.name + (Globals.gameData?.bossRoom || '')) && !!Globals.player;
+    }), { timeout: 20000 }).toBe(true);
+    await page.waitForTimeout(1200);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { gunId, bombId } = await import('/assets/js/modules/Persistence.js');
+        return { level: Globals.gameData.bossRoom, gun: gunId(), bomb: bombId() };
+    });
+    expect(r.level).toContain('boss3');
+    expect(r.gun).toBeNull();
+    expect(r.bomb).toBeNull();
+});

@@ -1240,7 +1240,9 @@ export async function startGame(keepState = false) {
             // If keepState is true, 'gun' and 'bomb' globals retain their runtime modifications (upgrades).
             if (!keepState || !Globals.gun || Object.keys(Globals.gun).length === 0) {
                 const start = Globals.startWeapons || {};
-                applyLoadout(await resolveLoadout({ startGun: start.gun, startBomb: start.bomb }));
+                // Walking in from the last level carries over exactly what you had: empty hands stay empty
+                // (you left Pip's gun and bomb on the floor). Only a run that starts here is handed the pair.
+                applyLoadout(await resolveLoadout({ startGun: start.gun, startBomb: start.bomb, allowStartingItems: !keepState }));
                 saveLoadout();
             } else {
                 log("Keeping existing Weapon State (Gun/Bomb globals preserved in RAM)");

@@ -12,6 +12,7 @@ export const KEYS = {
     LEVEL_SPLITS: 'rogue_level_splits',
     LOADOUT: 'vv_loadout',
     LOADOUT_CHECKPOINT: 'vv_loadout_checkpoint',
+    LOADOUT_CARRIED: 'vv_loadout_carried', // set at a portal: the next level gets exactly the loadout saved, even an empty one
 
     // Progress kept between runs
     STATS: 'rogue_stats',
@@ -55,7 +56,7 @@ export const SESSION_KEYS = [KEYS.PLAYER_STATE, KEYS.TRANSITION, KEYS.CURRENT_LE
 
 // Wiped by "New Game". The current_*/base_* keys are the pre-Persistence loadout keys.
 export const HARD_RESET_KEYS = [
-    KEYS.LOADOUT, KEYS.LOADOUT_CHECKPOINT,
+    KEYS.LOADOUT, KEYS.LOADOUT_CHECKPOINT, KEYS.LOADOUT_CARRIED,
     KEYS.PLAYER_STATE, KEYS.TRANSITION, KEYS.CURRENT_LEVEL,
     KEYS.PERMANENCE, KEYS.NARRATOR_SAID,
     KEYS.STATS, KEYS.SPEEDY_RECORDS, KEYS.UNLOCKED_IDS, KEYS.UNLOCKS, KEYS.CURRENCY_RED, KEYS.HUD_SEEN,

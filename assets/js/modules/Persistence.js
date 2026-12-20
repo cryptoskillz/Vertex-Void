@@ -84,7 +84,7 @@ export function forgetRun() {
     // A new run: the Starting Gun/Bomb upgrades drop again and Second Chance revives are back
     Globals.startGunPending = Globals.startBombPending = true;
     Globals.revivesUsed = 0;
-    [LOADOUT_KEY, KEYS.LOADOUT_CHECKPOINT, LEGACY.gun, LEGACY.bomb, ...LEGACY.ids, ...OLD_CHECKPOINT].forEach(Save.remove);
+    [LOADOUT_KEY, KEYS.LOADOUT_CHECKPOINT, KEYS.LOADOUT_CARRIED, LEGACY.gun, LEGACY.bomb, ...LEGACY.ids, ...OLD_CHECKPOINT].forEach(Save.remove);
 }
 
 // What a fresh player starts with. Boss 2 hands out the first gun and bomb, so a run that starts past it
@@ -122,6 +122,10 @@ export async function fetchItemConfig(kind, id) {
 // allowStartingItems=false means "carry over only" (level transitions keep exactly what you had).
 export async function resolveLoadout({ startGun = null, startBomb = null, allowStartingItems = true } = {}) {
     const saved = loadLoadout();
+    // A loadout carried through a portal, even an empty one, is what you have: leave Pip's gun and bomb on the
+    // floor and you arrive with empty hands. Only a run that starts afresh is handed the starting pair.
+    // (The mark stays until the run is forgotten: the level loads the loadout more than once.)
+    if (Save.str(KEYS.LOADOUT_CARRIED)) allowStartingItems = false;
     const [gun, bomb] = await Promise.all([
         saved.gun || (allowStartingItems ? fetchItemConfig('gun', startGun) : null),
         saved.bomb || (allowStartingItems ? fetchItemConfig('bomb', startBomb) : null),
