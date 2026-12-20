@@ -53,7 +53,7 @@
     ],
     "puzzle": {
         "hint": "LIGHT EVERY TARGET AT ONCE: SHOOT A LIT ONE TO KEEP IT LIT",
-        "keepLit": 6000,
+        "keepLit": 10000,
         "targets": [
             {
                 "x": 200,
