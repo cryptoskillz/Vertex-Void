@@ -152,6 +152,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
   - [x] Dizzy: the room turns and the controls turn with it. In the other turning rooms the controls match the screen.
   - [x] Backwards: reversed controls (room JSON `modifier`, see `RoomModifiers.js`).
   - [x] Secret: random, hidden behind walls, not on the golden path (a level's `secretrooms`; `json/rooms/secret/stash`). A bomb shows the door, a key opens it.
+  - [ ] Rotating room (Chris, 20 Dec): the room turns as you move. Walk left and it tilts/rotates left, and so on. Could become a gravity puzzle (blocks, items or the player slide or fall the way the room tilts). Unlike Rotate, which turns on its own, this one turns with you.
 - [ ] Maybe require Space to enter special rooms.
 
 ## Gameplay & mechanics
