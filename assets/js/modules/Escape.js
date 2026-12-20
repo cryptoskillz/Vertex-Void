@@ -179,6 +179,9 @@ function sendOff(e, going) {
 export function updateEscape(room = Globals.roomData) {
     const e = stateOf(room);
     if (!e) return;
+    // Beaten the normal way while the chain was running (the enemies killed, the puzzle solved): the chain goes,
+    // and it's an ordinary clear (its drops and streaks, Rooms.js)
+    if (e.stage === 'chain' && room.cleared && !e.pocket) { e.stage = 'cancelled'; e.sw = null; return; }
     if (e.stage === 'chain' && e.sw && !ghostLocked() && Date.now() - e.sw.born >= READY_MS && onIt(e.sw)) {
         e.i++;
         SFX.doorUnlocked?.();

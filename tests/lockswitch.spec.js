@@ -491,3 +491,24 @@ test('a new run from the main menu at level 4 really offers them in the start ro
         return Globals.groundItems.filter(i => i.offered).map(i => i.offered).sort().join();
     }), { timeout: 15000 }).toBe('bomb,gun');
 });
+
+test('kill the enemies while the escape chain is running: the chain goes, the lock switch stays down, and it is an ordinary clear', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    await lockedRoom(page);
+    const r = await page.evaluate(async () => {
+        const R = await import('/assets/js/modules/Escape.js');
+        Object.assign(G.player, { x: __lock().x, y: __lock().y });
+        await __wait(300);
+        const e = G.roomData._escape;
+        // One switch of the chain pressed, then the enemy dies
+        Object.assign(G.player, { x: e.sw.x, y: e.sw.y });
+        for (let k = 0; k < 40 && e.i === 0; k++) await __wait(60);
+        const pressed = e.i;
+        Object.assign(G.player, { x: G.canvas.width / 2, y: G.canvas.height / 2 + 150 });
+        G.enemies.forEach(en => { en.hp = 0; en.isDead = true; });
+        await __wait(500);
+        return { pressed, stage: e.stage, amber: !!e.sw, down: __lock().down, escaped: !!G.roomData._escaped, cleared: !!G.roomData.cleared, locked: G.isRoomLocked(), canEscape: R.canEscape(G.roomData) };
+    });
+    expect(r).toEqual({ pressed: 1, stage: 'cancelled', amber: false, down: true, escaped: false, cleared: true, locked: false, canEscape: false });
+});
