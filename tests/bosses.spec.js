@@ -39,16 +39,24 @@ test('Boss 2 is too scared to fight: it runs from you, never hurts you, and a sh
         // Stand on it: it gets hurt, you don't
         p.invuln = false; p.invulnUntil = 0;
         const hp = p.hp, was = b.hp;
+        // Each shove lands: a squeal and a bump of the screen (which the pad rumbles with)
+        const { SFX } = await import('/assets/js/modules/Audio.js');
+        let squeals = 0, shook = 0;
+        const yelp = SFX.yelp; SFX.yelp = (...a) => { squeals++; return yelp(...a); };
+        const watch = setInterval(() => { if (B.G.screenShake.endAt > Date.now() && B.G.screenShake.power > 0) shook++; }, 30);
         Object.assign(p, { x: b.x + 10, y: b.y });
         await new Promise(r => setTimeout(r, 700));
+        clearInterval(watch); SFX.yelp = yelp;
         p.invuln = true;
-        return { ran, lost: hp - p.hp, dealt: was - b.hp, moves: b.moves.length, attacked: !!b.act?.move };
+        return { ran, lost: hp - p.hp, dealt: was - b.hp, moves: b.moves.length, attacked: !!b.act?.move, squeals, shook: shook > 0 };
     });
     expect(r.ran).toBeGreaterThan(0);
     expect(r.lost).toBe(0);
     expect(r.dealt).toBeGreaterThan(1);
     expect(r.moves).toBe(0);
     expect(r.attacked).toBe(false);
+    expect(r.squeals).toBeGreaterThan(1);
+    expect(r.shook).toBe(true);
     expect(errors).toEqual([]);
 });
 

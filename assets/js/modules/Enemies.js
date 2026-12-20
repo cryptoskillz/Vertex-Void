@@ -1067,6 +1067,12 @@ export function updateEnemies() {
                         en.nextShove = now + 250;
                         en.hp -= thornsDmg * (isStunned(en) ? 2 : 1);
                         en.hitTimer = 5;
+                        // A shove that doesn't hurt you back (a harmless boss like Pip, or a dazed one) still lands:
+                        // a squeal and a bump, so you hear it and the pad feels it (the shake rumbles, Gamepad.js)
+                        if (en.harmless || isStunned(en)) {
+                            SFX.yelp(0.15);
+                            if (Globals.screenShake) { Globals.screenShake.power = Math.max(Globals.screenShake.endAt > now ? Globals.screenShake.power : 0, 5); Globals.screenShake.endAt = Math.max(Globals.screenShake.endAt || 0, now + 140); }
+                        }
                     }
                 } else if (thornsDmg > 0 && !en.frozen && !en.invulnerable && !en.indestructible) {
                     en.hp -= thornsDmg;
