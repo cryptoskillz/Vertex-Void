@@ -153,7 +153,7 @@ const ROOM_LINES = ['trophy', 'home', 'matrix', 'shop', 'upgrade'];
 const pickOne = list => list[Math.floor(Math.random() * list.length)];
 
 // Leaving a room with its handouts still on the floor (Pip's peashooter and bomb): 'gun', 'bomb', 'both' or null
-let pacifierFired = false; // the THWACK for firing the pacifier comes once
+let pacifierFired = false, confettiSaid = false; // the THWACK for firing the pacifier comes once
 
 function leftTools(room = Globals.roomData) {
     const special = Array.isArray(room?.item?.special) ? room.item.special : [];
@@ -205,7 +205,12 @@ export async function setupNarrator() {
     on(EVENTS.MAP_GIVEN, () => say(lines.mazeMap));
     on(EVENTS.TOOLS_OFFERED, () => { if (lines.toolsOffered?.length) say([pickOne(lines.toolsOffered)]); });
     // The pacifist run's prize, and the moment you find out what it does
-    on(EVENTS.PACIFIER_GIVEN, () => { pacifierFired = false; if (lines.pacifierGiven?.length) say([pickOne(lines.pacifierGiven)]); });
+    on(EVENTS.PACIFIER_GIVEN, () => { pacifierFired = confettiSaid = false; if (lines.pacifierGiven?.length) say([pickOne(lines.pacifierGiven)]); });
+    on(EVENTS.CONFETTI, () => {
+        if (confettiSaid || !lines.confetti?.length) return;
+        confettiSaid = true;
+        say([pickOne(lines.confetti)]);
+    });
     on(EVENTS.PACIFIER_FIRED, () => {
         if (pacifierFired || !lines.pacifierFired?.length) return;
         pacifierFired = true;

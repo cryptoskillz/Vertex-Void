@@ -4,6 +4,7 @@
         "bombs/remote",
         "bombs/red",
         "bombs/ghost",
+        "bombs/confetti",
         "game/audio/music",
         "game/audio/soundeffects",
         "game/logic/items",

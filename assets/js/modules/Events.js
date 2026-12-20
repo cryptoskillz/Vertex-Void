@@ -23,6 +23,7 @@ export const EVENTS = {
     PUZZLE: 'puzzle',                 // { kind, room }          a puzzle room: 'solved', 'skipped' (beat the timer), 'tooSlow', 'wrong', 'stuck'
     ESCAPE: 'escape',
     PACIFIER_GIVEN: 'pacifierGiven',  // {}                      a pacifist run's last boss escaped: the pacifier is on the floor (Rooms.js)
+    CONFETTI: 'confetti',             // {}                      the confetti bomb went off (Bombs.js)
     PACIFIER_FIRED: 'pacifierFired',  // {}                      the trigger pulled on the pacifier (Weapons.js)
     TOOLS_OFFERED: 'toolsOffered',    // { kinds }               a new run at level 4 with no gun/bomb: the Keeper puts them down (Perks.js)
     DEJA_VU: 'dejaVu',                // { to }                  a wrong turn in the maze sends you back (Maze.js)                 // { kind, room, pocket }  the lock switch's way out (Escape.js): 'offer' (shut in: bring it), 'beyond' (it came to you), 'start', 'done', 'boss', 'out'

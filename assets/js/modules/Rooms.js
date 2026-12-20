@@ -920,21 +920,28 @@ export function updateRoomLock() {
 // A whole run without killing anything, out of the last boss's room by the lock switch: the Keeper puts down
 // the pacifier, a gun that does nothing, and it is unlocked for good (on the unlock screen at the portal)
 export const PACIFIER = 'rewards/items/guns/player/pacifier.json';
+export const CONFETTI_BOMB = 'rewards/items/bombs/confetti.json';
 export async function pacifistGun(room = Globals.roomData) {
     if (!room?.completedItMate || Save.str(KEYS.RUN_KILLED) === 'true' || room._pacifierGiven) return null;
     room._pacifierGiven = true;
-    try {
-        const data = await (await fetch('json/' + PACIFIER)).json();
-        data.location = PACIFIER;
-        const w = room.width || Globals.canvas.width, h = room.height || Globals.canvas.height;
+    // The pacifier, and the confetti bomb beside it
+    const w = room.width || Globals.canvas.width, h = room.height || Globals.canvas.height;
+    const put = async (location, dx) => {
+        const data = await (await fetch('json/' + location)).json();
+        data.location = location;
         const item = {
-            x: w / 2, y: h / 2 + 130, data, // (below the middle: clear of the portal)
+            x: w / 2 + dx, y: h / 2 + 130, data, // (below the middle: clear of the portal)
             roomX: Globals.player.roomX, roomY: Globals.player.roomY,
             vx: 0, vy: 0, solid: true, moveable: true, friction: 0.9, size: 15,
             floatOffset: Math.random() * 100
         };
         Globals.groundItems.push(item);
-        Globals.foundUnlocks = [...new Set([...(Globals.foundUnlocks || []), 'guns/player/pacifier'])];
+        return item;
+    };
+    try {
+        const item = await put(PACIFIER, -60);
+        await put(CONFETTI_BOMB, 60);
+        Globals.foundUnlocks = [...new Set([...(Globals.foundUnlocks || []), 'guns/player/pacifier', 'bombs/confetti'])];
         emit(EVENTS.PACIFIER_GIVEN, {});
         return item;
     } catch (e) { console.warn('No pacifier', e); return null; }

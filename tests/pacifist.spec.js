@@ -56,7 +56,7 @@ test('escaping the last boss on a pacifist run puts the pacifier on the floor, u
             unlocks: Globals.foundUnlocks,
         };
     });
-    expect(r).toEqual({ notLast: null, killer: null, again: null, gun: 'pacifier', floor: ['pacifier'], unlocks: ['guns/player/pacifier'] });
+    expect(r).toEqual({ notLast: null, killer: null, again: null, gun: 'pacifier', floor: ['pacifier', 'confetti bomb'], unlocks: ['guns/player/pacifier', 'bombs/confetti'] });
     await expect.poll(() => keeper(page)).toContain('wow. a nice gun.');
 
     // Pick it up and pull the trigger: nothing comes out, and he says so
@@ -115,4 +115,40 @@ test('in the maze, a room you escaped stays escaped: come back after it has fill
         };
     });
     expect(r).toEqual({ left: 0, kills: 0, killsInRoom: 0, shards: 0, runKilled: null });
+});
+
+test('the confetti bomb hurts and pushes no one, but breaks crates; the Keeper has a word, once', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const B = await import('/assets/js/modules/Bombs.js');
+        const N = await import('/assets/js/modules/Narrator.js');
+        N.hush();
+        Globals.bomb = await (await fetch('/json/rewards/items/bombs/confetti.json')).json();
+        Globals.player.inventory.bombs = 5;
+        Globals.roomData.obstacles = [{ type: 'crate', x: 300, y: 300, w: 40, h: 40 }];
+        Globals.enemies = [{ type: 'grunt', hp: 5, maxHp: 5, x: 340, y: 330, size: 20, isDead: false, frozen: true }];
+        Object.assign(Globals.player, { x: 360, y: 300, hp: 5, invulnUntil: 0, invuln: false });
+        Globals.particles = [];
+        Globals.bombs = [];
+        await B.dropBomb();
+        const b = Globals.bombs[0];
+        Object.assign(b, { x: 320, y: 320, explodeAt: Date.now() });
+        const at = { x: Globals.player.x, y: Globals.player.y };
+        await new Promise(r => setTimeout(r, 120));
+        const colours = new Set(Globals.particles.map(p => p.color)).size;
+        await new Promise(r => setTimeout(r, 600));
+        const crate = (Globals.roomData.obstacles || []).find(o => o.type === 'crate');
+        return {
+            confetti: b.confetti, enemyHp: Globals.enemies[0]?.hp, hp: Globals.player.hp,
+            moved: Math.hypot(Globals.player.x - at.x, Globals.player.y - at.y) > 2,
+            crateGone: !crate || !!crate.broken || !!crate.destroyed || crate.hp <= 0,
+            colours,
+        };
+    });
+    expect(r).toMatchObject({ confetti: true, enemyHp: 5, hp: 5, moved: false, crateGone: true });
+    expect(r.colours).toBeGreaterThan(4);
+    await expect.poll(() => keeper(page)).toMatch(/THWACK! (a party|confetti)/);
 });

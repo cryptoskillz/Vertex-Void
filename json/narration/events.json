@@ -639,5 +639,13 @@
         {
             "keeper": "THWACK! a gun as useful as your mercy."
         }
+    ],
+    "confetti": [
+        {
+            "keeper": "THWACK! a party. for whom?"
+        },
+        {
+            "keeper": "THWACK! confetti. the room is not impressed."
+        }
     ]
 }
