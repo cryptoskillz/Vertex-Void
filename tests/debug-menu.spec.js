@@ -124,3 +124,11 @@ test('debug keys: Ctrl+number opens a page (straight into its search), Ctrl+lett
     await expect(page.locator('#debug-tabs button.on')).toHaveAttribute('data-page', 'spawnRoom');
     expect(errors).toEqual([]);
 });
+
+test('the game starts with the debug window left on its Spawn Item page (it used to stop at a blank title)', async ({ page }) => {
+    await page.addInitScript(() => { if (!sessionStorage.getItem('vv_seeded')) { localStorage.setItem('vv_debug_page', 'spawn'); sessionStorage.setItem('vv_seeded', '1'); } });
+    const errors = await openGame(page);
+    await playLevel(page, 1);
+    expect(errors.filter(e => /forEach|Error starting/.test(e))).toEqual([]);
+    await expect.poll(() => page.locator('#debug-form select option').count(), { timeout: 10000 }).toBeGreaterThan(5);
+});
