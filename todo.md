@@ -16,6 +16,11 @@ The player is the bad guy and the bosses are the good guys. This is revealed slo
 - [x] The narrator speaks like Ummon in Dan Simmons' *The Fall of Hyperion* (riddles, questions answered with questions), which also helps hide that the Keeper is the ghost: your wife. All the narration is rewritten: riddles, the odd slip about her, and a THWACK! before a piece of advice (the screen jumps and it cracks).
 - [x] First boss runs away scared: that was the point, it teaches you are the bad guy from the start. Its leap is gone and touching it never hurts you (`harmless`); the leap waits in `miniGameMoves` for a mini game.
 - [ ] Mini game with the first boss's leap.
+- [x] Restart is now Replay Level (it kept being pressed by mistake). New Run starts at level 4 once the intros are beaten.
+- [x] No special levels back to back: The Elder Warden (Halo, the Elder Warden, who copies your gun; plain Halo doesn't), Twist of Fate and Echoes go between them. Boss room 7 is the Ghost Break.
+- [x] Deja vu: in the maze you're pleased to kill them all again, and the Keeper answers (KWATZ!).
+- [x] The action key fires the way you face when there's nothing to use.
+- [ ] Bomb-me floor tiles: give them a hint (a cracked look) so you know to bomb them.
 - [x] Second boss is mad you killed his brother (the first boss), so his charge makes sense. The Keeper says so when you walk into his room.
 - [x] Loading is a little slow in the browser (https://vertexvoid.cryptoskillz.com/). game.html now fetches every module and the first JSON files at once instead of one after another, and the `?t=` cache busting is gone, so the browser can use what it has.
 - [x] Room transitions: you saw the old room for a moment when you died and restarted. A black curtain now drops at once and lifts onto the new room, and each door fades the next room in.
@@ -126,8 +131,10 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 
 ## Phase 4: Pacifist route
 - [x] Groundwork: a lock switch in every room that locks its doors. It goes down with a clunk as the doors lock and pops up when the room is beaten (room JSON `lockSwitch`, or a switch with action `lock`).
-- [ ] Every room has switches you stand on for X seconds (or in sequence, or with your weight) to open the doors.
-- [ ] Boss rooms: portal opens by standing on tile(s) for a set time or in a sequence.
+- [x] Lock switch escape (20 Dec, `Escape.js`): step on the red switch and 3 to 5 amber switches pop up one at a time; hit them all and the doors open. Enemies that can walk out run off; turrets and enemies boxed in by pits or walls power down. No kill, no bonuses, but the room's drops still come. In puzzle rooms it only rises once the puzzle can't be done. It never beats the ghost's lock.
+- [x] Boss rooms (Pip and Bran too): with no gun and no bomb the switch shows; its chain sends the boss off and opens the portal (the boss isn't beaten).
+- [x] Pacifist streak, with a HUD unlock and a bonus. An enemy that runs into you and dies doesn't end it.
+- [x] Beating (or escaping) Pip drops the peashooter and a bomb to take or leave; the Keeper notices what you leave, and mocks gun modifiers picked up with no gun. A portal carries exactly what you had.
 - [ ] Finish the game without killing anyone → Pacifist Gun.
 
 ## Rooms & level generation
@@ -240,7 +247,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Permanent unlocks can be bought with red shards once Permanence Mode is unlocked.
 
 ## Engine
-- [ ] Mobile, touch screen and gamepad support.
+- [ ] Mobile and touch screen support. (Gamepad is built: rumble, and with a pad in use no screen names a keyboard key.)
 - [ ] `matter.js` physics.
 
 ---
