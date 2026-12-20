@@ -52,7 +52,7 @@
         }
     ],
     "puzzle": {
-        "hint": "LIGHT EVERY TARGET AT ONCE: SHOOT A LIT ONE TO KEEP IT LIT",
+        "hint": "CHALLENGE: ALL TARGETS LIT AT ONCE IN 45 SECONDS",
         "keepLit": 10000,
         "targets": [
             {
@@ -95,6 +95,7 @@
                     "speed": 1.6
                 }
             }
-        ]
+        ],
+        "timeLimit": 45000
     }
 }

@@ -1,6 +1,6 @@
 {
     "name": "Crystal Rush",
-    "description": "watch the order. then shoot it. quickly.",
+    "description": "watch the order. then shoot it. quickly. beat the clock and i'll pay. lose and you just leave.",
     "hardness": 5,
     "keyBonus": 1.0,
     "grid": 40,
@@ -58,11 +58,10 @@
     ],
     "enemies": [],
     "puzzle": {
-        "hint": "WATCH, THEN SHOOT THEM IN ORDER: 15 SECONDS",
+        "hint": "CHALLENGE: WATCH, THEN SHOOT THEM IN ORDER IN 25 SECONDS",
         "sequence": {
             "shootable": true,
             "hidden": true,
-            "timeLimit": 15000,
             "switches": [
                 {
                     "x": 860,
@@ -89,6 +88,7 @@
                     "y": 140
                 }
             ]
-        }
+        },
+        "timeLimit": 25000
     }
 }

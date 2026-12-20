@@ -505,5 +505,21 @@
         {
             "keeper": "a crate prison. i've seen worse. i've built worse. move."
         }
+    ],
+    "puzzle:timeout": [
+        {
+            "keeper": "time's up. the door's open. nothing for you. as usual."
+        },
+        {
+            "keeper": "too slow. go on. leave. empty handed."
+        }
+    ],
+    "puzzle:challenge": [
+        {
+            "keeper": "in time. fine. take it and stop smiling."
+        },
+        {
+            "keeper": "you beat the clock. the clock will recover. you won't."
+        }
     ]
 }

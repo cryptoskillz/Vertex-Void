@@ -235,6 +235,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Replace `localStorage` with a local DB (SQLite via `sql.js` or `absurd-sql`) that can sync to a server.
 - [ ] Store permanent unlocks, permanent modifiers, session and global stats.
 - [ ] Speedrun leaderboard: player name, level and time, stored on the server.
+- [ ] Speed run pane (Chris, 20 Dec): unlocked the first time you finish the game, under Stats. Shows room times, level times and game time, each against the world record, with live splits like speed run timers (ahead/behind, best splits). Times stored in Cloudflare D1, collected from every production game. Submissions go through our server only: a server key that only production holds, so times can't be posted from anywhere else.
 - [ ] Permanent unlocks can be bought with red shards once Permanence Mode is unlocked.
 
 ## Engine

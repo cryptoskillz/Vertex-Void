@@ -276,11 +276,11 @@ export async function updateUI() {
     if (inPuzzle) {
         puzzleEl.classList.toggle('hud-dim', !clock);
         const label = document.getElementById('pt-label');
-        const text = !clock ? 'PUZZLE' : clock.done ? (clock.skipped ? 'SKIPPED' : 'SOLVED') : 'HURRY';
+        const text = !clock ? 'PUZZLE' : clock.failed ? 'TIME UP' : clock.done ? (clock.skipped ? 'SKIPPED' : 'BEATEN') : 'HURRY';
         if (label && label.textContent !== text) label.textContent = text;
         fixedDigits(document.getElementById('pt-val'), clock ? `${two(Math.floor(clock.ms / 1000))}.${two(Math.floor((clock.ms % 1000) / 10))}` : '--.--');
-        puzzleEl.classList.toggle('hud-won', !!clock?.done);
-        puzzleEl.classList.toggle('hud-spent', !!clock && !clock.done && clock.ms <= 0);
+        puzzleEl.classList.toggle('hud-won', !!clock?.done && !clock.failed);
+        puzzleEl.classList.toggle('hud-spent', !!clock && (clock.failed || (!clock.done && clock.ms <= 0)));
     }
 
     // --- GHOST TIMER: only once the ghost has been after you this run ---

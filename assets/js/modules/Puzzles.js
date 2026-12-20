@@ -29,6 +29,8 @@
 //                doors don't wait for them): cracked switches only a bomb blast sets off, before or after it's solved.
 //                Each is a chance at an item from the pool ("bonusChance", 0.35; shards otherwise). One hidden behind
 //                crates or a wall ("prize": true) pays out "itemChance" of the time (1 if not set).
+//   "timeLimit": (ms, on the puzzle) makes it a challenge: the clock starts when the room wakes up. Beat it and
+//                something from the pool drops; run out of time and the doors open anyway, with nothing for you.
 //   "hint":      a line shown at the top of the room until it is done
 // Enemies can be in a puzzle room too: kill them all before the speedy timer runs out and the puzzle is skipped.
 // Miss the time and the puzzle has to be done (and they still have to die).
@@ -614,14 +616,34 @@ function moveOut(p) {
     if (best) { p.x = best.x; p.y = best.y; p.vx = 0; p.vy = 0; p.lastSafe = { x: best.x, y: best.y }; }
 }
 
+// --- Challenges (a "timeLimit" on the puzzle) ---
+
+// Time left in a challenge (counting from when the room woke up), or null if this puzzle isn't one
+export function challengeLeft(room = Globals.roomData, t = now()) {
+    const P = puzzleOf(room), s = room?._pz;
+    if (!P?.timeLimit || !s) return null;
+    const from = Math.max(s.enteredAt || t, Globals.roomFreezeUntil || 0);
+    return P.timeLimit - Math.max(0, t - from);
+}
+
+// Beat the clock: something from the pool, where you are
+function challengeDrop(room) {
+    const item = pickDrop(dropPool('uncommon')) || pickDrop(dropPool('common'));
+    const p = Globals.player;
+    if (!item || !p) return;
+    Globals.groundItems.push({ challenge: true, x: p.x, y: p.y - 50, data: item, roomX: p.roomX, roomY: p.roomY, vx: 0, vy: 0, friction: 0.9, solid: true, moveable: true, size: 15, floatOffset: Math.random() * 100 });
+    spawnFloatingText(p.x, p.y - 80, 'in time. take it.', '#f1c40f');
+}
+
 // --- The puzzle timer (a HUD piece you unlock, see UI.js) ---
 // Only in a timed puzzle (switches with a "timeLimit"), like the speedy timer: it shows the time you get, counts
 // down once you start, and goes back to the full time if it runs out (the puzzle starts again). Solved, it stops
 // on what you had left. null: no timed puzzle here (most puzzle rooms have none).
 export function puzzleClock(room = Globals.roomData) {
     const P = puzzleOf(room), s = room?._pz, limit = P?.sequence?.timeLimit;
-    if (!P || !s || !limit) return null;
-    if (s.solved) return { ms: Math.max(0, s.leftMs ?? 0), down: true, done: true, skipped: !!s.skipped };
+    if (!P || !s || !(limit || P.timeLimit)) return null;
+    if (s.solved) return { ms: Math.max(0, s.leftMs ?? 0), down: true, done: true, skipped: !!s.skipped, failed: !!s.failed };
+    if (P.timeLimit) return { ms: Math.max(0, challengeLeft(room)), down: true, done: false };
     if (s.next > 0) return { ms: Math.max(0, limit - (Date.now() - s.firstHit)), down: true, done: false };
     return { ms: limit, down: true, done: false };
 }
@@ -672,6 +694,10 @@ export function updatePuzzles() {
         if (t - s.pacifistAt > PACIFIST_MS) return solve(room, false, 'pacifist');
     }
 
+    // A challenge (a timed puzzle): out of time, the room lets you go, empty handed
+    const left = challengeLeft(room, t);
+    if (left !== null && left <= 0) return solve(room, false, 'timeout');
+
     if (P.reset) {
         const p = Globals.player, on = p && inBox(p.x, p.y, P.reset.x, P.reset.y, (P.reset.size || 40) / 2);
         if (on && !s.onReset) resetBlocks(room);
@@ -693,19 +719,31 @@ export function updatePuzzles() {
 
 function solve(room, skipped, how = null) {
     const s = room._pz;
+    const challenge = challengeLeft(room);
     s.solved = true;
     s.solvedMs = Date.now() - Math.max(s.enteredAt || 0, Globals.roomFreezeUntil || 0);
     const limit = room.puzzle?.sequence?.timeLimit;
-    if (limit) s.leftMs = s.next > 0 && s.firstHit ? Math.max(0, limit - (Date.now() - s.firstHit)) : limit;
+    if (challenge !== null) s.leftMs = Math.max(0, challenge);
+    else if (limit) s.leftMs = s.next > 0 && s.firstHit ? Math.max(0, limit - (Date.now() - s.firstHit)) : limit;
     s.skipped = skipped;
+    if (how === 'timeout') { // a challenge you didn't beat: the doors open, and that's all
+        s.failed = true;
+        if (s.crane) Object.assign(s.crane, { driving: false, state: 'idle' });
+        wrong();
+        showBanner("TIME'S UP");
+        log('Puzzle challenge failed (out of time)');
+        emit(EVENTS.PUZZLE, { kind: 'timeout', room });
+        return;
+    }
+    if (challenge !== null && !skipped && how !== 'pacifist') challengeDrop(room);
     if (s.crane) Object.assign(s.crane, { driving: false, state: 'idle' });
     const { x, y } = Globals.player;
     burst(x, y, skipped ? '#3498db' : '#2ecc71', 40, 9);
     [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.15, 'triangle', 0.12), i * 90));
-    showBanner(how === 'pacifist' ? 'PACIFIST' : skipped ? 'PUZZLE SKIPPED!' : 'SOLVED!');
+    showBanner(how === 'pacifist' ? 'PACIFIST' : skipped ? 'PUZZLE SKIPPED!' : challenge !== null ? 'CHALLENGE BEATEN!' : 'SOLVED!');
     Globals.puzzlesSolved = (Globals.puzzlesSolved || 0) + 1;
     log(skipped ? 'Puzzle skipped (beat the timer)' : 'Puzzle solved');
-    if (how !== 'pacifist') emit(EVENTS.PUZZLE, { kind: skipped ? 'skipped' : 'solved', room }); // (he already had his say)
+    if (how !== 'pacifist') emit(EVENTS.PUZZLE, { kind: skipped ? 'skipped' : challenge !== null ? 'challenge' : 'solved', room }); // (he already had his say)
 }
 
 // --- Drawing (on the floor, under the player) ---

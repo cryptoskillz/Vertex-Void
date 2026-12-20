@@ -490,7 +490,7 @@ test('the puzzle timer (an unlock) is only in timed puzzles: it counts down like
         await window.__frame(); await window.__frame();
         const left = Pz.puzzleClock();
         const untimed = Pz.puzzleClock({ puzzle: { tiles: {} }, _pz: { solved: false } });
-        return { waiting: waiting.down && waiting.ms === 15000, running: running.down && running.ms < 15000, shown, stopped: left.done && left.ms === a && a > 0 && a < 15000, untimed };
+        return { waiting: waiting.down && waiting.ms <= 25000 && waiting.ms > 15000, running: running.down && running.ms < waiting.ms, shown, stopped: left.done && left.ms === a && a > 0 && a < 25000, untimed };
     });
     expect(r).toEqual({ waiting: true, running: true, shown: true, stopped: true, untimed: null });
 });
@@ -662,4 +662,30 @@ test('puzzle rooms: the speedy timer works with no enemies (the puzzle has a spe
     expect(r.shown).toBe(true);
     expect(r.ghosted).toBe(true);
     expect(r.val).toContain('--');
+});
+
+test('timed puzzles are challenges: beat the clock and an item drops; run out and the doors open with nothing', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await enter(page, 'crystal_rush', { room: { enemies: [] } });
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const Pz = await import('/assets/js/modules/Puzzles.js');
+        await window.__frame();
+        // Beaten in time
+        Globals.groundItems = [];
+        Pz.solvePuzzle();
+        const beaten = { solved: Globals.roomData._pz.solved, failed: !!Globals.roomData._pz.failed, drops: Globals.groundItems.filter(i => i.challenge).length };
+        // A fresh go, run out of time
+        delete Globals.roomData._pz;
+        Globals.groundItems = [];
+        await window.__frame();
+        Globals.roomData._pz.enteredAt = Date.now() - 60000;
+        Globals.roomFreezeUntil = 0;
+        await window.__frame();
+        const clock = Pz.puzzleClock();
+        return { beaten, out: { solved: Globals.roomData._pz.solved, failed: Globals.roomData._pz.failed, drops: Globals.groundItems.filter(i => i.challenge).length, clock: clock.failed && clock.done } };
+    });
+    expect(r.beaten).toEqual({ solved: true, failed: false, drops: 1 });
+    expect(r.out).toEqual({ solved: true, failed: true, drops: 0, clock: true });
 });
