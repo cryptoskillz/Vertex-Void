@@ -32,8 +32,8 @@
 //   "timeLimit": (ms, on the puzzle) makes it a challenge: the clock starts when the room wakes up. Beat it and
 //                something from the pool drops; run out of time and the doors open anyway, with nothing for you.
 //   "hint":      a line shown at the top of the room until it is done
-// Enemies can be in a puzzle room too: kill them all before the speedy timer runs out and the puzzle is skipped.
-// Miss the time and the puzzle has to be done (and they still have to die).
+// Enemies can be in a puzzle room too: they have to die and the puzzle has to be done (killing them never solves
+// it). The speedy goal covers both.
 import { Globals } from './Globals.js';
 import { SFX } from './Audio.js';
 import { log, spawnFloatingText, showBanner, keyText } from './Utils.js';
@@ -80,6 +80,9 @@ const wrong = () => { SFX.puzzleWrong ? SFX.puzzleWrong() : SFX.cantDoIt?.(); };
 
 // --- Setting up ---
 
+// How long a speedy solve of this puzzle takes ("speedGoal" on the puzzle, or from the room's hardness)
+const puzzleGoal = room => room.puzzle?.speedGoal || (Globals.gameData?.puzzleSpeedGoal?.base ?? 10000) + (Globals.gameData?.puzzleSpeedGoal?.perHardness ?? 6000) * (room.hardness || 3);
+
 // The first time the room is seen: its blocks join its obstacles, and each part gets its state
 function setup(room) {
     const P = room.puzzle, s = room._pz = { solved: false, mistakes: 0 };
@@ -100,10 +103,10 @@ function setup(room) {
     if (P.targets) s.lit = P.targets.map(() => 0);
     if (P.bombSwitches) s.bombed = (P.bombSwitches.switches || []).map(() => false);
     s.done = {};
-    // The speedy timer works here too: with enemies it's theirs (kill them in time to skip the puzzle); with none,
+    // The speedy timer works here too: with enemies it's theirs plus the puzzle's (see updatePuzzles); with none,
     // the puzzle itself has a speed goal ("speedGoal" on the puzzle, or worked out from the room's hardness)
     if (!(room.speedGoal > 0) && !(room._speedGoal > 0) && !enemyEntries(room).some(e => (e.count ?? 1) > 0)) {
-        room._speedGoal = P.speedGoal || (Globals.gameData?.puzzleSpeedGoal?.base ?? 10000) + (Globals.gameData?.puzzleSpeedGoal?.perHardness ?? 6000) * (room.hardness || 3);
+        room._speedGoal = puzzleGoal(room);
     }
     log('Puzzle room set up:', Object.keys(P).join(', '));
 }
@@ -676,16 +679,11 @@ export function updatePuzzles() {
     if (s.solved) return;
     const t = now();
 
-    // The way out of a puzzle: kill everything in the room before the speedy timer runs out
-    const hadEnemies = enemyEntries(room).some(e => (e.count ?? 1) > 0);
-    if (hadEnemies && t > (Globals.roomFreezeUntil || 0)) {
-        const alive = (Globals.enemies || []).some(e => !e.isDead && !e.indestructible && e.type !== 'ghost' && e.type !== 'ghost_trophy');
-        const goal = speedGoalFor(room), spent = t - (Globals.roomFreezeUntil || 0);
-        if (alive || rushPending(room)) {
-            if (goal > 0 && spent > goal && !s.tooSlow) { s.tooSlow = true; emit(EVENTS.PUZZLE, { kind: 'tooSlow', room }); }
-        } else if (Globals.enemies?.length && goal > 0 && spent <= goal && !s.tooSlow) {
-            return solve(room, true);
-        }
+    // Killing the enemies never solves a puzzle (Chris, 20 Dec). With enemies in the room, the speedy goal is
+    // theirs plus the puzzle's, so a speedy clear means both
+    if (!s.goalAdded && !(room.speedGoal > 0) && room._speedGoal > 0 && enemyEntries(room).some(e => (e.count ?? 1) > 0)) {
+        room._speedGoal += puzzleGoal(room);
+        s.goalAdded = true;
     }
 
     // Target practice with no gun: the Keeper calls it a pacifist run and lets you go

@@ -401,10 +401,10 @@
     ],
     "puzzle:speed": [
         {
-            "keeper": "they're in here too. kill them before the clock does and you can skip the thinking."
+            "keeper": "they're in here too. killing them won't do your thinking for you."
         },
         {
-            "you": "My favourite kind of shortcut."
+            "you": "Worth a try."
         }
     ],
     "puzzle:crane": [

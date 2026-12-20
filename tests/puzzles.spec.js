@@ -1,5 +1,5 @@
 // Puzzle rooms (Puzzles.js): the doors stay shut until the puzzle is done, every kind of puzzle can be done,
-// beating the room's enemies inside the speedy time skips the puzzle, and a solved puzzle stays solved.
+// killing the room's enemies never solves it, and a solved puzzle stays solved.
 const { test, expect } = require('@playwright/test');
 const { openGame, playLevel } = require('./helpers');
 
@@ -323,21 +323,22 @@ test('lights out: it starts unsolved and stepping on the right tiles lights them
     expect((await state(page)).solved).toBe(true);
 });
 
-test('speed skip: kill the enemies inside the speedy time and the puzzle is skipped; too slow and it stays', async ({ page }) => {
+test('killing the enemies never solves a puzzle, and the speedy goal covers them and the puzzle', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 5);
-    for (const fast of [true, false]) {
-        await enter(page, 'switchback', { room: { speedGoal: fast ? 60000 : 50 } });
-        const r = await page.evaluate(async () => {
-            const { Globals } = await import('/assets/js/modules/Globals.js');
-            Globals.enemies = [{ type: 'grunt', hp: 5, x: -999, y: -999, isDead: false, frozen: true }];
-            await window.__frame(); await window.__frame();
-            Globals.enemies[0].isDead = true;
-            await window.__frame(); await window.__frame();
-            return { solved: Globals.roomData._pz.solved, skipped: !!Globals.roomData._pz.skipped, tooSlow: !!Globals.roomData._pz.tooSlow };
-        });
-        expect(r).toEqual(fast ? { solved: true, skipped: true, tooSlow: false } : { solved: false, skipped: false, tooSlow: true });
-    }
+    await enter(page, 'switchback');
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const R = await import('/assets/js/modules/Rewards.js');
+        Globals.roomData._speedGoal = 5000;
+        delete Globals.roomData._pz.goalAdded;
+        Globals.enemies = [{ type: 'grunt', hp: 5, x: -999, y: -999, isDead: false, frozen: true }];
+        await window.__frame(); await window.__frame();
+        Globals.enemies[0].isDead = true;
+        await window.__frame(); await window.__frame();
+        return { solved: Globals.roomData._pz.solved, goal: R.speedGoalFor(Globals.roomData) };
+    });
+    expect(r).toEqual({ solved: false, goal: 5000 + 10000 + 6000 * 3 });
 });
 
 test('the ghost waits while a puzzle is being done, and puzzle rooms get no lock switch', async ({ page }) => {
