@@ -220,6 +220,7 @@ export const SFX = {
         osc.stop(Globals.audioCtx.currentTime + 0.5);
     },
     yelp: (vol = 0.2) => playTone(600, 'triangle', 0.1, vol),
+    powerDown: (vol = 0.1) => { playTone(220, 'sawtooth', 0.3, vol); playTone(110, 'square', 0.35, vol * 0.6); }, // a turret switching off
     pickup: (vol = 0.2) => playTone(1200, 'sine', 0.1, vol),
     coin: (vol = 0.2) => playTone(1500, 'square', 0.1, vol),
     coin: (vol = 0.2) => playTone(1500, 'square', 0.1, vol),

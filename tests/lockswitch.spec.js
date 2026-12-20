@@ -344,3 +344,44 @@ test('leave Pip\'s gun and bomb on the floor and take the portal: level 3 starts
     expect(r.gun).toBeNull();
     expect(r.bomb).toBeNull();
 });
+
+test('escape: a turret powers down where it stands, one stuck on a pit island fizzles out too, one that can walk runs; none of it is a kill', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    await lockedRoom(page);
+    const r = await page.evaluate(async () => {
+        const { on, EVENTS } = await import('/assets/js/modules/Events.js');
+        const kills = [];
+        on(EVENTS.ENEMY_KILLED, () => kills.push('kill'));
+        const stats = JSON.stringify([G.killEnemyCount, G.killsInRoom]), streak = G.pacifistStreak || 0;
+        // A pit ring round (200,200) with an enemy in the middle; a turret; a walker in the open
+        const W = G.canvas.width, H = G.canvas.height;
+        G.roomData.obstacles = [
+            { type: 'pit', x: 140, y: 140, w: 120, h: 30 }, { type: 'pit', x: 140, y: 230, w: 120, h: 30 },
+            { type: 'pit', x: 140, y: 140, w: 30, h: 120 }, { type: 'pit', x: 230, y: 140, w: 30, h: 120 },
+        ];
+        const { getObstacles } = await import('/assets/js/modules/Obstacles.js');
+        G.enemies = [
+            { type: 'grunt', hp: 5, x: 200, y: 200, size: 12, isDead: false, frozen: true, speed: 1 },
+            { type: 'tank', hp: 5, x: W - 100, y: 100, size: 20, isDead: false, frozen: true, speed: 0, moveType: { type: 'static' } },
+            { type: 'grunt', hp: 5, x: W / 2 + 120, y: H / 2, size: 15, isDead: false, frozen: true, speed: 1 },
+        ];
+        const pitsSeen = getObstacles().filter(o => o.type === 'pit').length;
+        Object.assign(G.player, { x: __lock().x, y: __lock().y });
+        await __wait(200);
+        await __runChain();
+        const e = G.roomData._escape;
+        const runners = e.runners.map(x => ({ fizzle: !!x.fizzle, turret: !!x.turret, x: Math.round(x.x) }));
+        // A late spawn after the escape leaves too
+        G.enemies.push({ type: 'grunt', hp: 5, x: W / 2 - 120, y: H / 2, size: 15, isDead: false, frozen: true, speed: 1 });
+        await __wait(1600);
+        return { pitsSeen, runners, left: G.enemies.length, gone: e.runners.length, kills, drops: G.groundItems.length, same: JSON.stringify([G.killEnemyCount, G.killsInRoom]) === stats, streakHeld: (G.pacifistStreak || 0) >= streak && (G.pacifistStreak || 0) > 0 };
+    });
+    expect(r.pitsSeen).toBe(4);
+    expect(r.runners).toEqual([
+        { fizzle: true, turret: false, x: expect.any(Number) },
+        { fizzle: true, turret: true, x: expect.any(Number) },
+        { fizzle: false, turret: false, x: expect.any(Number) },
+    ]);
+    expect(r).toMatchObject({ left: 0, gone: 0, kills: [], drops: 0, same: true, streakHeld: true }); // (an escape adds to the pacifist streak)
+});

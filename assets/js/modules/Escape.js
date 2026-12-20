@@ -23,6 +23,7 @@ const MIN = 3, MAX = 5;          // how many switches in a chain
 const SIZE = 30;                 // an escape switch (the lock switch's size)
 const FAR = 160;                 // the next one is at least this far from you, if it can be
 const RUN_MS = 1400;             // how long the runners take to get out
+const FIZZLE_MS = 900;           // how long a turret (or something stuck) takes to power down and go
 const READY_MS = 400;            // a switch has to have popped up before it counts (a tiny pocket puts it under you)
 
 const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets;
@@ -135,21 +136,42 @@ function finish(room, e) {
         room._escaped = true;
         if (puzzlePending(room) && room._pz?.unsolvable) escapePuzzle(room); // (one that can still be done waits for you)
         if (room._rush) room._rush.wave = rushWaves(room).length; // no more waves
-        // Everything still standing runs off: out of the fight, off the nearest side
-        const W = Globals.canvas?.width || 800, H = Globals.canvas?.height || 600;
-        const going = (Globals.enemies || []).filter(en => !en.isDead && !en.indestructible && en.type !== 'ghost' && en.type !== 'ghost_trophy');
-        e.runners = going.map(en => {
-            const sides = [[en.x, -80], [en.x, H + 80], [-80, en.y], [W + 80, en.y]];
-            const [tx, ty] = sides.sort((a, b) => Math.hypot(a[0] - en.x, a[1] - en.y) - Math.hypot(b[0] - en.x, b[1] - en.y))[0];
-            return { x: en.x, y: en.y, tx, ty, size: en.size || 20, color: en.color || '#c0392b', alpha: 1, v: 0, at: Date.now() };
-        });
+        const going = stillStanding();
         const boss = going.some(en => en.type === 'boss');
-        Globals.enemies = (Globals.enemies || []).filter(en => !going.includes(en));
-        Globals.bullets = (Globals.bullets || []).filter(b => b.ownerType !== 'enemy');
+        sendOff(e, going);
         emit(EVENTS.ESCAPE, { kind: boss ? 'boss' : 'done', room, ran: going.length });
     }
     if (e.pocket) breakOut();
     if (!e.unlock) emit(EVENTS.ESCAPE, { kind: 'out', room });
+}
+
+const stillStanding = () => (Globals.enemies || []).filter(en => !en.isDead && !en.indestructible && en.type !== 'ghost' && en.type !== 'ghost_trophy');
+const isTurret = en => en.speed === 0 || en.moveType === 'static' || en.moveType?.type === 'static';
+
+// Everything still standing leaves the fight. Those that can walk to a door run off the nearest side. A turret
+// can't move, and something stuck (on an island in the pits, walled in) can't get out: they power down where they
+// stand and fizzle away. None of it is a kill: no drops, no kill stats, no trophy, the pacifist streak holds.
+function sendOff(e, going) {
+    if (!going.length) return;
+    const W = Globals.canvas?.width || 800, H = Globals.canvas?.height || 600;
+    let walk = null;
+    const runners = going.map(en => {
+        const base = { x: en.x, y: en.y, size: en.size || 20, color: en.color || '#c0392b', alpha: 1, v: 0, at: Date.now() };
+        if (!isTurret(en)) {
+            walk = walk || reachMap(false, true);
+            if (canReach(en.x, en.y, Math.min(en.size || 20, 15), walk)) {
+                const sides = [[en.x, -80], [en.x, H + 80], [-80, en.y], [W + 80, en.y]];
+                const [tx, ty] = sides.sort((a, b) => Math.hypot(a[0] - en.x, a[1] - en.y) - Math.hypot(b[0] - en.x, b[1] - en.y))[0];
+                return { ...base, tx, ty };
+            }
+        }
+        return { ...base, fizzle: true, turret: isTurret(en) };
+    });
+    if (runners.some(r => r.fizzle)) SFX.powerDown?.();
+    e.runners = [...(e.runners || []), ...runners];
+    e.stuck = (e.stuck || 0) + runners.filter(r => r.fizzle).length;
+    Globals.enemies = (Globals.enemies || []).filter(en => !going.includes(en));
+    Globals.bullets = (Globals.bullets || []).filter(b => b.ownerType !== 'enemy');
 }
 
 // Each frame (from updateSwitches)
@@ -161,9 +183,12 @@ export function updateEscape(room = Globals.roomData) {
         SFX.doorUnlocked?.();
         if (e.i >= e.total) finish(room, e); else next(room, e);
     }
+    // Anything that turns up after the room was escaped (a late spawn) leaves the same way
+    if (e.stage === 'done' && room._escaped) sendOff(e, stillStanding());
     // The runners
     const t = Date.now();
     e.runners = (e.runners || []).filter(r => {
+        if (r.fizzle) { r.alpha = Math.max(0, 1 - (t - r.at) / FIZZLE_MS); return r.alpha > 0; }
         r.v = Math.min(14, r.v + 0.6);
         const dx = r.tx - r.x, dy = r.ty - r.y, d = Math.hypot(dx, dy) || 1;
         r.x += dx / d * r.v; r.y += dy / d * r.v;
@@ -198,8 +223,22 @@ export function drawEscape(ctx, room = Globals.roomData) {
         ctx.globalAlpha = r.alpha;
         ctx.fillStyle = r.color;
         ctx.beginPath();
-        ctx.arc(r.x, r.y, r.size, 0, Math.PI * 2);
-        ctx.fill();
+        if (r.fizzle) {
+            // Powering down: it greys, shrinks and flickers out where it stands
+            const k = r.alpha;
+            ctx.globalAlpha = k * (0.6 + 0.4 * Math.sin(Date.now() / 30));
+            ctx.fillStyle = k > 0.5 ? r.color : '#7f8c8d';
+            ctx.arc(r.x, r.y, r.size * (0.4 + 0.6 * k), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ecf0f1';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(r.x - r.size * k, r.y); ctx.lineTo(r.x + r.size * k, r.y); // (the screen-off line)
+            ctx.stroke();
+        } else {
+            ctx.arc(r.x, r.y, r.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
         ctx.restore();
     });
 }
