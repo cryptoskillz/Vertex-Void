@@ -650,6 +650,13 @@ export function playerHit(en, checkInvuln = true, applyKnockback = false, shakes
             // Push player away
             Globals.player.x += nx * needed;
             Globals.player.y += ny * needed;
+            // A bounce that doesn't hurt (you can't be hurt just now) still thuds. Hurt, takeDamage makes the sound.
+            // (a few times a second at most: you can stay pressed against it)
+            const now = Date.now();
+            if (!applyDamage && now >= (Globals.player.nextBump || 0)) {
+                Globals.player.nextBump = now + 250;
+                SFX.bump();
+            }
         }
 
         // Clamp to bounds

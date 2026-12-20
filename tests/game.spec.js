@@ -580,3 +580,30 @@ test('New Run starts from the start level (level 4 once the intros are beaten), 
     await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); await Globals.newRun(); });
     await expect.poll(levelNow, { timeout: 15000 }).toContain('levels/4.json');
 });
+
+test('bouncing off an enemy while you cannot be hurt still thuds (a few times a second at most); hurt, it is the hurt sound', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { SFX } = await import('/assets/js/modules/Audio.js');
+        const E = await import('/assets/js/modules/Entities.js');
+        const heard = [];
+        const bump = SFX.bump, hurt = SFX.playerHit;
+        SFX.bump = () => heard.push('bump'); SFX.playerHit = () => heard.push('hurt');
+        const en = { x: 400, y: 300, size: 20, damage: 1 };
+        const p = Globals.player;
+        Object.assign(p, { x: 405, y: 300, invulnUntil: Date.now() + 5000, invuln: false, hp: 5 });
+        E.playerHit(en, true, true);
+        Object.assign(p, { x: 405, y: 300 });
+        E.playerHit(en, true, true);          // pressed against it: no second thud yet
+        const whileSafe = [...heard];
+        heard.length = 0;
+        Object.assign(p, { x: 405, y: 300, invulnUntil: 0, nextBump: 0 });
+        E.playerHit(en, true, true);
+        SFX.bump = bump; SFX.playerHit = hurt;
+        return { whileSafe, hurt: heard };
+    });
+    expect(r.whileSafe).toEqual(['bump']);
+    expect(r.hurt).toEqual(['hurt']);
+});
