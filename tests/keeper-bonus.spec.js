@@ -33,6 +33,7 @@ test('a speedy room clear tells the Keeper', async ({ page }) => {
         const { on, EVENTS } = await import('/assets/js/modules/Events.js');
         const En = await import('/assets/js/modules/Enemies.js');
         window.__bonus = []; on(EVENTS.BONUS, ({ kind }) => window.__bonus.push(kind));
+        Globals.gameData.showSpeedyTimer = true; // the speedy timer is an unlock: no bonus without it
         Object.assign(Globals.roomData, { cleared: false, speedGoal: 5000, _clearMs: undefined, _speedy: undefined });
         Globals.enemies = [];
         En.spawnEnemyAt('grunt', 100, 100);
@@ -40,4 +41,29 @@ test('a speedy room clear tells the Keeper', async ({ page }) => {
         Globals.enemies.forEach(e => { e.hp = 0; e.isDead = true; });
     });
     await expect.poll(() => page.evaluate(() => window.__bonus)).toContain('speedy');
+});
+
+test('no speedy bonus until the speedy timer (a HUD unlock) is unlocked', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 1);
+    await page.waitForTimeout(500);
+    await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { on, EVENTS } = await import('/assets/js/modules/Events.js');
+        const En = await import('/assets/js/modules/Enemies.js');
+        window.__bonus = []; on(EVENTS.BONUS, ({ kind }) => window.__bonus.push(kind));
+        const { Save, KEYS } = await import('/assets/js/modules/Storage.js');
+        window.__G = Globals;
+        Globals.gameData.showSpeedyTimer = false;
+        Save.set(KEYS.UNLOCKED_IDS, []);
+        Object.assign(Globals.roomData, { cleared: false, speedGoal: 5000, _clearMs: undefined, _speedy: undefined });
+        Globals.enemies = [];
+        En.spawnEnemyAt('grunt', 100, 100);
+        Globals.roomFreezeUntil = Date.now() - 2000;
+        Globals.enemies.forEach(e => { e.hp = 0; e.isDead = true; });
+    });
+    await expect.poll(() => page.evaluate(() => window.__G.roomData.cleared)).toBe(true);
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => ({ bonus: window.__bonus, speedy: !!window.__G.roomData._speedy }));
+    expect(r).toEqual({ bonus: expect.not.arrayContaining(['speedy']), speedy: false });
 });

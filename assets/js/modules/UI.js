@@ -9,7 +9,7 @@ import { log, padButton } from './Utils.js';
 import { isStartRoom } from './Level.js';
 import { mazeMap } from './Maze.js';
 import { gunId, bombId, forgetRun, Save, KEYS, getUnlockedIds, wipeSession } from './Persistence.js';
-import { speedGoalFor, speedyRecord } from './Rewards.js';
+import { speedGoalFor, speedyRecord, speedyOn as speedyUnlocked } from './Rewards.js';
 import { puzzleClock } from './Puzzles.js';
 import { renderStats, renderMinimapCard, renderModsCard, setPiece, layoutHud, flashPiece, setGhostMode } from './HUD.js';
 
@@ -243,7 +243,7 @@ export async function updateUI() {
 
     // --- SPEEDY TIMER: only in a room that has a speed goal ---
     const speedyTimer = document.getElementById('speedy-timer');
-    const speedyOn = Globals.gameData.showSpeedyTimer == true || unlockedIds.includes('speedytimer');
+    const speedyOn = speedyUnlocked();
     const speedGoal = speedyOn ? speedGoalFor(Globals.roomData) : undefined;
     setPiece(speedyTimer, !!(speedGoal > 0));
     if (speedGoal > 0) {

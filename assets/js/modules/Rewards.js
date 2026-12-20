@@ -10,7 +10,7 @@
 //   speedGoal        - when a room sets no speedGoal (or 0): base + perHp * the room's total enemy hp (ms).
 //                      A gauntlet counts its full set of minions; a rush room adds up all its waves and delays
 import { Globals } from './Globals.js';
-import { Save, KEYS } from './Storage.js';
+import { Save, KEYS, getUnlockedIds } from './Storage.js';
 import { rushWaves } from './RushWaves.js';
 import { roomModifier } from './RoomModifiers.js';
 
@@ -96,6 +96,10 @@ export function keyBonusDrops(table, room = Globals.roomData) {
     });
     return out;
 }
+
+// The speedy timer is a HUD piece you unlock: until you have it (or game.json's showSpeedyTimer), there's no
+// speedy bonus at all, in any room (Chris, 20 Dec)
+export const speedyOn = () => Globals.gameData?.showSpeedyTimer == true || getUnlockedIds().includes('speedytimer');
 
 // Speedy-bonus time limit (ms) for a room
 export function speedGoalFor(room = Globals.roomData) {

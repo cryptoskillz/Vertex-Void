@@ -20,7 +20,7 @@ import { endModifier } from './ModifierEffects.js';
 import { isMaze, isWrongTurn, wrongTurn, refillRooms, mazeHealthDrop } from './Maze.js';
 import { isChase } from './Chase.js';
 import { puzzlePending } from './Puzzles.js';
-import { roomClearDrops, bonusDrops, keyBonusDrops, roomHardness, streakHardness, speedGoalFor, setAutoSpeedGoal, logSpeedyRecord } from './Rewards.js';
+import { roomClearDrops, bonusDrops, keyBonusDrops, roomHardness, streakHardness, speedGoalFor, setAutoSpeedGoal, logSpeedyRecord, speedyOn } from './Rewards.js';
 
 // Position player on opposite side of door (exactly on the boundary and centered on the DOOR)
 export function spawnPlayer(dx, dy, data) {
@@ -799,7 +799,8 @@ export function updateRoomLock() {
         Globals.roomData._clearMs = timeTakenMs;
 
         // Fix: check timeTakenMs > 100 to avoid glitch "instant clears"
-        if (speedyLimitMs > 0 && timeTakenMs > 100 && timeTakenMs <= speedyLimitMs) {
+        // Only once you've unlocked the speedy timer (a HUD piece): no timer, no speedy bonus
+        if (speedyOn() && speedyLimitMs > 0 && timeTakenMs > 100 && timeTakenMs <= speedyLimitMs) {
             log("SPEEDY BONUS AWARDED!");
             Globals.speedyBonusCount++;
             Globals.speedyBonusSessionCount++;
