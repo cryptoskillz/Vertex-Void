@@ -603,10 +603,10 @@ export function blastPuzzle(x, y, radius) {
 
 // --- Shut in: walled in by crates (or blocks) with no bomb, the doors out of reach ---
 // Started in there (a restart or the debug room picker puts you at a fixed spot): you're moved out at once.
-// Got yourself shut in: after a moment the Keeper breaks you out (crates first, then the blocks go home, then
-// he just moves you). Any room, not only puzzle rooms. Returns true while he's doing it.
+// Got yourself shut in: the Keeper mocks you but won't help (Chris, 20 Dec). After a moment the lock switch comes
+// into your pocket instead (Escape.js bringSwitch). Any room, not only puzzle rooms. Returns true while shut in.
 const BOXED_MS = 2500;
-let boxed = null, lastBoxLook = 0; // { room, since, said }
+let boxed = null, lastBoxLook = 0; // { room, since, said, offered }
 export function updateBoxedIn() {
     const p = Globals.player, room = Globals.roomData, t = now();
     if (!p || !room || !(room.obstacles || []).length) { boxed = null; return false; }
@@ -622,17 +622,40 @@ export function updateBoxedIn() {
     }
     if (!boxed) { boxed = { room, since: t, said: false }; return true; }
     if (!boxed.said) { boxed.said = true; emit(EVENTS.PUZZLE, { kind: 'boxedIn', room }); }
-    if (t - boxed.since < BOXED_MS) return true;
-    for (const r of [70, 100, 140, 190]) { // break the crates around you, a ring at a time
-        blastObstacles(p.x, p.y, r);
+    if (t - boxed.since < BOXED_MS || boxed.offered) return true;
+    // The Keeper won't get you out (that would be helping). The lock switch comes into your pocket instead:
+    // its chain stays in there with you, and the last one breaks you out (Escape.js)
+    boxed.offered = true;
+    emit(EVENTS.ESCAPE, { kind: 'offer', room, pocket: true });
+    return true;
+}
+
+// The end of an escape chain you did shut in (Escape.js): the crates round you give, a ring at a time
+export function breakOut() {
+    const p = Globals.player, room = Globals.roomData;
+    if (!p || !room) return;
+    const shut = () => !canReach(p.x, p.y, p.size || 20, reachMap(false));
+    for (const r of [70, 100, 140, 190]) {
         if (!shut()) break;
+        blastObstacles(p.x, p.y, r);
     }
     if (shut() && blocks(room).length) resetBlocks(room);
     if (shut()) moveOut(p);
     burst(p.x, p.y, '#bbb', 20, 7);
     SFX.explode?.(0.12);
     boxed = null;
-    return false;
+}
+
+// The lock switch's escape (Escape.js): the doors open, the puzzle left undone. Nothing for it: no banner,
+// no reward, no challenge drop, and it doesn't make the puzzle harder next time.
+export function escapePuzzle(room = Globals.roomData) {
+    if (!puzzlePending(room)) return false;
+    if (!room._pz) setup(room);
+    const s = room._pz;
+    Object.assign(s, { solved: true, skipped: true, escaped: true });
+    if (s.crane) Object.assign(s.crane, { driving: false, state: 'idle' });
+    log('Puzzle escaped (the lock switch)');
+    return true;
 }
 
 function moveOut(p) {

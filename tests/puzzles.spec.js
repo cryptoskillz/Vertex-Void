@@ -18,6 +18,7 @@ async function enter(page, name, opts = {}) {
         Globals.enemies = [];
         Globals.bullets = [];
         Globals.groundItems = [];
+        Globals.switches = []; // (the last room's lock switch would still be lying about)
         Globals.roomFreezeUntil = Date.now() - 1;
         Object.assign(Globals.player, { x: 640, y: 660, vx: 0, vy: 0, hp: 10, invulnUntil: Date.now() + 600000 });
         window.__frame = () => new Promise(r => setTimeout(r, 80));
@@ -341,21 +342,62 @@ test('killing the enemies never solves a puzzle, and the speedy goal covers them
     expect(r).toEqual({ solved: false, goal: 5000 + 10000 + 6000 * 3 });
 });
 
-test('the ghost waits while a puzzle is being done, and puzzle rooms get no lock switch', async ({ page }) => {
+test('the ghost waits while a puzzle is being done', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 5);
     await enter(page, 'claw_machine');
     const r = await page.evaluate(async () => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
-        const S = await import('/assets/js/modules/Switches.js');
         Globals.player.roomX = 3; Globals.player.roomY = 3;
         Globals.ghostSpawned = false;
         Globals.roomStartTime = Date.now() - 999999;
         await window.__frame(); await window.__frame();
-        S.spawnSwitches({ ...Globals.roomData, enemies: [{ type: 'grunt' }] });
-        return { ghost: Globals.ghostSpawned, locks: Globals.switches.filter(s => s.action === 'lock').length };
+        return { ghost: Globals.ghostSpawned };
     });
-    expect(r).toEqual({ ghost: false, locks: 0 });
+    expect(r).toEqual({ ghost: false });
+});
+
+test('every puzzle room gets a lock switch, clear of the puzzle; its escape leaves the puzzle skipped, with nothing for it', async ({ page }) => {
+    test.setTimeout(60000);
+    await openGame(page);
+    await playLevel(page, 5);
+    const clash = await page.evaluate(async (names) => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const S = await import('/assets/js/modules/Switches.js');
+        const E = await import('/assets/js/modules/Escape.js');
+        const out = [];
+        for (const n of names) {
+            const room = await (await fetch(`/json/rooms/puzzle/${n}/room.json`)).json();
+            Globals.canvas.width = room.width; Globals.canvas.height = room.height;
+            S.spawnSwitches(room);
+            const locks = Globals.switches.filter(s => s.action === 'lock');
+            if (locks.length !== 1) { out.push(`${n}: ${locks.length} lock switches`); continue; }
+            const s = locks[0], r = s.size / 2;
+            if (E.puzzleBoxes(room).some(b => s.x + r > b.x && s.x - r < b.x + b.w && s.y + r > b.y && s.y - r < b.y + b.h)) out.push(`${n}: on the puzzle`);
+            if ((room.obstacles || []).some(o => s.x + r > o.x && s.x - r < o.x + o.w && s.y + r > o.y && s.y - r < o.y + o.h)) out.push(`${n}: in an obstacle`);
+        }
+        return out;
+    }, ROOMS);
+    expect(clash).toEqual([]);
+
+    await enter(page, 'crystal_rush', { room: { enemies: [] } });
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const S = await import('/assets/js/modules/Switches.js');
+        const Pz = await import('/assets/js/modules/Puzzles.js');
+        S.spawnSwitches(Globals.roomData);
+        await window.__frame(); await window.__frame();
+        const lock = Globals.switches.find(s => s.action === 'lock');
+        const up = !lock.down;
+        await window.__at(lock.x, lock.y, 3);
+        const e = Globals.roomData._escape;
+        for (let n = 0; e && e.stage === 'chain' && n < 12; n++) await window.__at(e.sw.x, e.sw.y, 7);
+        await window.__frame(); await window.__frame();
+        const s = Globals.roomData._pz;
+        return { up, stage: e?.stage, solved: s.solved, skipped: s.skipped, escaped: !!s.escaped, drops: Globals.groundItems.length, harder: Pz.timesSolvedThisRun(Globals.roomData), down: lock.down };
+    });
+    expect(r).toEqual({ up: true, stage: 'done', solved: true, skipped: true, escaped: true, drops: 0, harder: 0, down: true });
+    expect((await state(page)).locked).toBe(false);
 });
 
 test('levels swap some ordinary rooms for puzzle rooms (never the start), each a different one', async ({ page }) => {
@@ -576,7 +618,7 @@ test('blast range: an exploding target sets off the ones near it, hurts enemies,
     expect(r).toEqual({ chain: true, farOnesLeft: true, safe: true, enemyHit: true, hurt: true });
 });
 
-test('shut in by crates with no bomb: the Keeper breaks you out (and starting in there just moves you out)', async ({ page }) => {
+test("shut in by crates with no bomb: the Keeper won't help, the lock switch comes into your pocket and its chain breaks you out (starting in there just moves you out)", async ({ page }) => {
     test.setTimeout(60000);
     await openGame(page);
     await playLevel(page, 5);
@@ -585,27 +627,40 @@ test('shut in by crates with no bomb: the Keeper breaks you out (and starting in
         const { Globals } = await import('/assets/js/modules/Globals.js');
         const { on, EVENTS } = await import('/assets/js/modules/Events.js');
         const O = await import('/assets/js/modules/Obstacles.js');
+        const S = await import('/assets/js/modules/Switches.js');
+        S.spawnSwitches(Globals.roomData);
         const kinds = [];
         on(EVENTS.PUZZLE, ({ kind }) => kinds.push(kind));
+        on(EVENTS.ESCAPE, ({ kind }) => kinds.push('escape:' + kind));
         const p = Globals.player;
         p.inventory.bombs = 0;
         Globals.bombs = [];
         Globals.roomFreezeUntil = 0;
         p.x = 300; p.y = 180;
+        const freed = () => O.canReach(p.x, p.y, p.size || 20, O.reachMap(false));
         await window.__frame();
-        const shutAtFirst = !O.canReach(p.x, p.y, p.size || 20, O.reachMap(false));
-        for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 90)); await window.__frame(); }
-        const out = O.canReach(p.x, p.y, p.size || 20, O.reachMap(false));
+        const shutAtFirst = !freed();
+        for (let i = 0; i < 80 && !kinds.includes('escape:beyond'); i++) await new Promise(r => setTimeout(r, 50));
+        const stillShut = !freed(); // he didn't break you out
+        const lock = Globals.switches.find(s => s.action === 'lock');
+        // (this pocket is a single crate-sized hole: the switch comes to where you stand, away from the doors' floor)
+        const inPocket = Math.hypot(lock.x - p.x, lock.y - p.y) < 60 && !O.canReach(lock.x, lock.y, 12, O.reachMap(false));
+        await window.__at(lock.x, lock.y, 10);
+        const e = Globals.roomData._escape;
+        for (let n = 0; e && e.stage === 'chain' && n < 12; n++) {
+            if (O.canReach(e.sw.x, e.sw.y, 12, O.reachMap(false))) return { error: 'a chain switch outside your pocket' };
+            await window.__at(e.sw.x, e.sw.y, 8);
+        }
+        const out = freed();
         // A restart into the room at that spot (the room still waking up): moved out at once, no fuss
         Globals.roomData.obstacles.forEach(o => { if (o.type === 'crate') o.destroyed = false; });
         p.x = 300; p.y = 180;
         Globals.roomFreezeUntil = Date.now() + 1000;
         await new Promise(r => setTimeout(r, 450)); await window.__frame();
-        const movedAtOnce = O.canReach(p.x, p.y, p.size || 20, O.reachMap(false));
-        const cratesLeft = Globals.roomData.obstacles.filter(o => o.type === 'crate' && !o.destroyed).length;
-        return { shutAtFirst, out, said: kinds.includes('boxedIn'), movedAtOnce, cratesLeft };
+        const movedAtOnce = freed();
+        return { shutAtFirst, stillShut, inPocket, chain: e?.stage, out, said: kinds.includes('boxedIn') && kinds.includes('escape:beyond'), movedAtOnce };
     });
-    expect(r).toEqual({ shutAtFirst: true, out: true, said: true, movedAtOnce: true, cratesLeft: 8 });
+    expect(r).toEqual({ shutAtFirst: true, stillShut: true, inPocket: true, chain: 'done', out: true, said: true, movedAtOnce: true });
 });
 
 test('lights out: down to the last dark tile, standing on it lights just that one and solves it', async ({ page }) => {

@@ -991,7 +991,7 @@ test('the upgrade room has its own lines, not the shop\'s', async ({ page }) => 
     expect(errors).toEqual([]);
 });
 
-test('an enemy boxed in by crates stays there; with no bomb to get at it, the Keeper leaves one', async ({ page }) => {
+test('an enemy boxed in by crates stays there; with no bomb to get at it, the Keeper only laughs and the lock switch comes to you', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 5);
     await tools(page);
@@ -1029,5 +1029,8 @@ test('an enemy boxed in by crates stays there; with no bomb to get at it, the Ke
         return [withBomb, G.walledIn()];
     });
     expect(lying).toEqual([null, 'bomb']);
-    await expect.poll(() => page.evaluate(() => T.Globals.groundItems.filter(i => /bomb/.test(i.data.location || '')).length), { timeout: 15000 }).toBe(1);
+    // He laughs, but no bomb: the lock switch comes to you instead (Escape.js)
+    await expect.poll(() => page.evaluate(() => !!T.Globals.roomData._switchBrought), { timeout: 15000 }).toBe(true);
+    const after = await page.evaluate(() => ({ bombs: T.Globals.groundItems.filter(i => /bomb/.test(i.data.location || '')).length, lock: !!T.Globals.switches.find(s => s.action === 'lock') }));
+    expect(after).toEqual({ bombs: 0, lock: true });
 });

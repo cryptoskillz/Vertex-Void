@@ -1,7 +1,8 @@
 // Gift.js - The Keeper helps when you are stuck: a key when only a key door leads on, a bomb when only a
 // hidden door does. He laughs at you first, and leaves it a few seconds later, if you're still stuck.
 // He looks every few seconds as well as on coming into a room, so using your last bomb on the wrong wall
-// gets noticed too. So does a fight you can't finish: an enemy walled in by crates, and no bomb.
+// gets noticed too. So does a fight you can't finish: an enemy walled in by crates, and no bomb (then he only
+// laughs, and the lock switch comes to you: Escape.js).
 // Trying key doors again and again without a key also earns one key, once per level.
 import { Globals } from './Globals.js';
 import { emit, on, EVENTS } from './Events.js';
@@ -89,7 +90,10 @@ function consider(kind, recheck = stuckWithout) {
     emit(EVENTS.STUCK, { kind, n: gifts });
     setTimeout(async () => {
         const still = pending?.kind === kind && Globals.gameState === STATES.PLAY && recheck() === kind;
-        if (still) await offer(kind);
+        // A fight you can't reach: he laughs, but he won't hand you a bomb (Chris, 20 Dec: helping you is out
+        // of character). The lock switch comes to you instead, and its escape gets you out (Escape.js).
+        if (still && recheck === walledIn) emit(EVENTS.ESCAPE, { kind: 'offer', room: Globals.roomData, pocket: false });
+        else if (still) await offer(kind);
         pending = null;
     }, MOCK_FIRST_MS);
 }
@@ -113,6 +117,7 @@ const beaten = () => Globals.roomData?.cleared || Globals.levelMap?.[`${Globals.
 // Shut in with something you can't get at (walled in by crates) and no bomb: 'bomb', or null
 export function walledIn() {
     if (beaten() || Globals.player?.inventory?.bombs > 0) return null;
+    if (Globals.roomData?._switchBrought || Globals.roomData?._escape) return null; // the switch is already yours
     const live = (Globals.enemies || []).filter(e => !e.isDead && !e.indestructible && e.type !== 'ghost' && !e.isStatDisplay && !e.partOf);
     if (!live.length) return null;
     const map = reachMap();

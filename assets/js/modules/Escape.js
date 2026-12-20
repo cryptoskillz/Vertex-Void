@@ -1,0 +1,217 @@
+// Escape.js - The lock switch is the way out of a room you can't (or won't) beat (Chris, 20 Dec).
+// While the doors are shut the lock switch stands up. Step on it and a chain of 3 to 5 switches starts:
+// one at a time, somewhere on the floor you can get to. Step on the last and the room gives up: the doors
+// open, the enemies run off, a puzzle counts as skipped. Nothing is earned: no clear drops, no bonuses, no
+// streaks, no speedy time, no boss prize. It's how a pacifist gets through, and how nobody gets soft locked.
+//   - Boss rooms: only for a pacifist (no gun and no bombs). With either you can fight, so no switch.
+//   - The ghost's lock: the switch goes down like the doors and can't be pressed. Special bombs only.
+//   - The boss rush finale has its own use for the switch (RushFinale.js), so no escape there.
+//   - Shut in by crates with no bomb (Puzzles.js updateBoxedIn), or a fight you can't reach (Gift.js): the
+//     Keeper won't help, but the switch comes to you. The chain then stays in your pocket of floor, and the
+//     last one breaks you out.
+import { Globals } from './Globals.js';
+import { SFX } from './Audio.js';
+import { emit, on, EVENTS } from './Events.js';
+import { spawnFloatingText } from './Utils.js';
+import { reachMap, canReach, getObstacles } from './Obstacles.js';
+import { rushWaves } from './RushWaves.js';
+import { puzzlePending, escapePuzzle, breakOut } from './Puzzles.js';
+
+const MIN = 3, MAX = 5;          // how many switches in a chain
+const SIZE = 30;                 // an escape switch (the lock switch's size)
+const FAR = 160;                 // the next one is at least this far from you, if it can be
+const RUN_MS = 1400;             // how long the runners take to get out
+const READY_MS = 400;            // a switch has to have popped up before it counts (a tiny pocket puts it under you)
+
+const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets;
+// Armed: a gun, or a bomb to throw. A boss can only be escaped by someone with neither.
+export const armed = () => hasGun() || (Globals.player?.inventory?.bombs || 0) > 0;
+// The ghost has you locked in: only her special bombs get you out
+export const ghostLocked = () => (Globals.enemies || []).some(e => e.type === 'ghost' && e.locksRoom && !e.isDead);
+
+const stateOf = (room = Globals.roomData) => room?._escape;
+export const escaping = (room = Globals.roomData) => stateOf(room)?.stage === 'chain';
+export const escaped = (room = Globals.roomData) => stateOf(room)?.stage === 'done';
+
+// Does the lock switch work in this room right now? (pocket: it came to you because you're shut in)
+export function canEscape(room = Globals.roomData, pocket = false) {
+    if (!room || room.finale || stateOf(room) || ghostLocked()) return false;
+    if (pocket) return true;
+    if (!Globals.isRoomLocked?.()) return false;
+    return !room.isBoss || !armed();
+}
+
+// Is the lock switch hidden? In a boss room it is, unless you're a pacifist (or it's your way out of crates)
+export const switchHidden = (room = Globals.roomData, s) => !!room?.isBoss && !s?.pocket && !escaping(room) && armed();
+
+// --- Where a switch can go ---
+
+// Everything in a puzzle that's on the floor: pads, blocks, tiles, targets, the claw cabinet, conveyors...
+export function puzzleBoxes(room) {
+    const out = [];
+    const walk = (v) => {
+        if (!v || typeof v !== 'object') return;
+        if (Array.isArray(v)) return v.forEach(walk);
+        if (typeof v.x === 'number' && typeof v.y === 'number') {
+            if (v.cols || v.rows) { // a grid of tiles
+                const size = v.size || 80, gap = v.gap ?? 24;
+                out.push({ x: v.x, y: v.y, w: (v.cols || 3) * (size + gap), h: (v.rows || 3) * (size + gap) });
+            } else if (v.w && v.h) out.push({ x: v.x, y: v.y, w: v.w, h: v.h });
+            else { const r = (v.size || 40) / 2 + 10; out.push({ x: v.x - r, y: v.y - r, w: r * 2, h: r * 2 }); }
+        }
+        Object.values(v).forEach(walk);
+    };
+    walk(room.puzzle);
+    return out;
+}
+
+// A spot for the next switch: open floor you can walk to (in your pocket if you're shut in), off the
+// door lanes, the portal, the puzzle and anything on the floor, as far from you as it can be
+export function escapeSpot(room = Globals.roomData, pocket = false, avoid = []) {
+    const W = Globals.canvas?.width || room.width || 800, H = Globals.canvas?.height || room.height || 600;
+    const r = SIZE / 2 + 10, edge = 50, p = Globals.player || { x: W / 2, y: H / 2 };
+    const all = reachMap(true), doors = pocket ? reachMap(false) : null;
+    const solid = getObstacles().filter(o => o && !o.destroyed);
+    const parts = puzzleBoxes(room);
+    const hit = (b, x, y) => x + r > b.x && x - r < b.x + b.w && y + r > b.y && y - r < b.y + b.h;
+    const lanes = [[W / 2, 0], [W / 2, H], [0, H / 2], [W, H / 2]];
+    const ok = (x, y, strict) => {
+        if (solid.some(o => hit(o, x, y)) || parts.some(b => hit(b, x, y))) return false;
+        if (!canReach(x, y, 12, all)) return false;
+        if (pocket && canReach(x, y, 12, doors)) return false;
+        if (strict && (lanes.some(([dx, dy]) => Math.hypot(dx - x, dy - y) < 110) || (Math.abs(x - W / 2) < 90 && Math.abs(y - H / 2) < 90))) return false;
+        return !avoid.some(a => a && Math.hypot(a.x - x, a.y - y) < SIZE * 2);
+    };
+    for (const strict of [true, false]) {
+        const spots = [];
+        for (let x = edge; x <= W - edge; x += 20) for (let y = edge; y <= H - edge; y += 20) if (ok(x, y, strict)) spots.push({ x, y });
+        if (!spots.length) continue;
+        const far = spots.filter(s => Math.hypot(s.x - p.x, s.y - p.y) >= FAR);
+        const pool = far.length ? far : spots;
+        return pool[Math.floor(Math.random() * pool.length)];
+    }
+    return { x: p.x, y: p.y }; // nowhere at all: under your feet
+}
+
+// --- The chain ---
+
+export function startEscape(room = Globals.roomData, { pocket = false } = {}) {
+    if (!canEscape(room, pocket)) return false;
+    const unlock = !!Globals.isRoomLocked?.() && (!room.isBoss || !armed());
+    const e = room._escape = { stage: 'chain', total: MIN + Math.floor(Math.random() * (MAX - MIN + 1)), i: 0, pocket, unlock, sw: null, runners: [] };
+    next(room, e);
+    SFX.doorUnlocked?.();
+    emit(EVENTS.ESCAPE, { kind: 'start', room, pocket });
+    return true;
+}
+
+function next(room, e) {
+    const lock = (Globals.switches || []).find(s => s.action === 'lock');
+    const spot = escapeSpot(room, e.pocket, [e.sw, lock]);
+    e.sw = { x: spot.x, y: spot.y, size: SIZE, born: Date.now() };
+}
+
+function onIt(sw) {
+    const p = Globals.player;
+    return !!p && Math.hypot(p.x - sw.x, p.y - sw.y) < sw.size;
+}
+
+function finish(room, e) {
+    e.stage = 'done';
+    e.sw = null;
+    SFX.roomUnlock?.();
+    if (e.unlock) {
+        room._escaped = true;
+        if (puzzlePending(room)) escapePuzzle(room);
+        if (room._rush) room._rush.wave = rushWaves(room).length; // no more waves
+        // Everything still standing runs off: out of the fight, off the nearest side
+        const W = Globals.canvas?.width || 800, H = Globals.canvas?.height || 600;
+        const going = (Globals.enemies || []).filter(en => !en.isDead && !en.indestructible && en.type !== 'ghost' && en.type !== 'ghost_trophy');
+        e.runners = going.map(en => {
+            const sides = [[en.x, -80], [en.x, H + 80], [-80, en.y], [W + 80, en.y]];
+            const [tx, ty] = sides.sort((a, b) => Math.hypot(a[0] - en.x, a[1] - en.y) - Math.hypot(b[0] - en.x, b[1] - en.y))[0];
+            return { x: en.x, y: en.y, tx, ty, size: en.size || 20, color: en.color || '#c0392b', alpha: 1, v: 0, at: Date.now() };
+        });
+        const boss = going.some(en => en.type === 'boss');
+        Globals.enemies = (Globals.enemies || []).filter(en => !going.includes(en));
+        Globals.bullets = (Globals.bullets || []).filter(b => b.ownerType !== 'enemy');
+        emit(EVENTS.ESCAPE, { kind: boss ? 'boss' : 'done', room, ran: going.length });
+    }
+    if (e.pocket) breakOut();
+    if (!e.unlock) emit(EVENTS.ESCAPE, { kind: 'out', room });
+}
+
+// Each frame (from updateSwitches)
+export function updateEscape(room = Globals.roomData) {
+    const e = stateOf(room);
+    if (!e) return;
+    if (e.stage === 'chain' && e.sw && !ghostLocked() && Date.now() - e.sw.born >= READY_MS && onIt(e.sw)) {
+        e.i++;
+        spawnFloatingText(e.sw.x, e.sw.y - 24, `${e.i}/${e.total}`, '#f1c40f');
+        SFX.doorUnlocked?.();
+        if (e.i >= e.total) finish(room, e); else next(room, e);
+    }
+    // The runners
+    const t = Date.now();
+    e.runners = (e.runners || []).filter(r => {
+        r.v = Math.min(14, r.v + 0.6);
+        const dx = r.tx - r.x, dy = r.ty - r.y, d = Math.hypot(dx, dy) || 1;
+        r.x += dx / d * r.v; r.y += dy / d * r.v;
+        r.alpha = Math.max(0, 1 - (t - r.at) / RUN_MS);
+        return r.alpha > 0 && d > 10;
+    });
+}
+
+// A switch in the chain: up, amber, with how far along you are
+export function drawEscape(ctx, room = Globals.roomData) {
+    const e = stateOf(room);
+    if (!e) return;
+    if (e.stage === 'chain' && e.sw && !ghostLocked()) {
+        const { x, y, size } = e.sw, pulse = 0.5 + 0.5 * Math.sin(Date.now() / 160);
+        const pop = Math.min(1, (Date.now() - e.sw.born) / 200); // it pops up
+        const s = size * (0.5 + 0.5 * pop);
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.fillRect(x - s / 2 + 3, y - s / 2 + 3, s, s);
+        ctx.shadowColor = '#f1c40f';
+        ctx.shadowBlur = 8 + 10 * pulse;
+        ctx.fillStyle = '#e6a817';
+        ctx.fillRect(x - s / 2, y - s / 2 - 4, s, s);
+        ctx.shadowBlur = 0;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+        ctx.strokeRect(x - s / 2, y - s / 2 - 4, s, s);
+        ctx.font = "10px 'Press Start 2P'";
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${e.i + 1}/${e.total}`, x, y - s / 2 - 10);
+        ctx.restore();
+    }
+    (e.runners || []).forEach(r => {
+        ctx.save();
+        ctx.globalAlpha = r.alpha;
+        ctx.fillStyle = r.color;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+}
+
+// The switch comes to you: shut in by crates (pocket), or a fight out of reach. The Keeper won't help.
+export function bringSwitch(room = Globals.roomData, pocket = false) {
+    if (!room || stateOf(room) || ghostLocked() || room.finale) return false;
+    let s = (Globals.switches || []).find(sw => sw.action === 'lock');
+    if (!s) {
+        s = { action: 'lock', locked: false, state: 'idle', cooldown: 0, isPressed: false, name: 'LOCK', size: SIZE };
+        Globals.switches.push(s);
+    }
+    const spot = escapeSpot(room, pocket, []);
+    Object.assign(s, { x: spot.x, y: spot.y, pocket, brought: Date.now() });
+    room._switchBrought = true;
+    emit(EVENTS.ESCAPE, { kind: 'beyond', room, pocket });
+    return true;
+}
+
+// Shut in with no bomb, or a fight you can't reach: Puzzles.js / Gift.js ask for the switch
+on(EVENTS.ESCAPE, ({ kind, pocket }) => { if (kind === 'offer') bringSwitch(Globals.roomData, !!pocket); });

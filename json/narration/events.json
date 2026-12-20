@@ -497,13 +497,13 @@
     ],
     "puzzle:boxedIn": [
         {
-            "keeper": "boxed yourself in. no bomb. pathetic. hold still."
+            "keeper": "boxed yourself in. no bomb. pathetic."
         },
         {
-            "keeper": "KWATZ! out you get. don't make me do that again."
+            "keeper": "KWATZ! a crate prison, and you built it."
         },
         {
-            "keeper": "a crate prison. i've seen worse. i've built worse. move."
+            "keeper": "a crate prison. i've seen worse. i've built worse."
         }
     ],
     "puzzle:timeout": [
@@ -528,6 +528,43 @@
         },
         {
             "keeper": "familiar? good. it remembers you too. it's harder now."
+        }
+    ],
+    "escape:beyond": [
+        {
+            "keeper": "the room is beyond you. the cat can be skinned another way."
+        },
+        {
+            "keeper": "no help from me. the floor has ideas of its own."
+        }
+    ],
+    "escape:start": [
+        {
+            "keeper": "a way out. how like you."
+        },
+        {
+            "keeper": "running already? go on. step on them."
+        }
+    ],
+    "escape:done": [
+        {
+            "keeper": "they ran. you didn't fight. noted."
+        },
+        {
+            "keeper": "the door opens for cowards too."
+        }
+    ],
+    "escape:boss": [
+        {
+            "keeper": "he left. you didn't win. there's a difference."
+        },
+        {
+            "keeper": "KWATZ! no blood, no prize. the way on is open anyway."
+        }
+    ],
+    "escape:out": [
+        {
+            "keeper": "out. don't thank me. it wasn't me."
         }
     ]
 }

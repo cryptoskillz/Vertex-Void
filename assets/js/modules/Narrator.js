@@ -223,6 +223,13 @@ export async function setupNarrator() {
         if (!pick?.length || (current && kind !== 'tooSlow')) return;
         say([pick[Math.floor(Math.random() * pick.length)]]);
     });
+    // The lock switch's way out (Escape.js): one line, picked at random. How it ends always gets said.
+    on(EVENTS.ESCAPE, ({ kind }) => {
+        const pick = lines[`escape:${kind}`];
+        if (!pick?.length || (current && (kind === 'start' || kind === 'offer'))) return;
+        if (kind !== 'start') hush();
+        say([pick[Math.floor(Math.random() * pick.length)]]);
+    });
     on(EVENTS.ROOM_CLEARED, ({ room }) => {
         if (room?.modifier === 'funhouse') sayOnce('funhouseBeaten'); // each one: the controls are yours again
     });

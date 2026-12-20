@@ -1411,7 +1411,7 @@ export function update() {
         Globals.player.invulnUntil = Math.max(Globals.player.invulnUntil || 0, Globals.roomFreezeUntil);
     }
 
-    updateBoxedIn(); // shut in by crates with no bomb: the Keeper breaks you out
+    updateBoxedIn(); // shut in by crates with no bomb: the lock switch comes to you (Escape.js)
     updatePuzzles(); // A puzzle room's pads, switches, blocks and the rest (before the doors are checked)
     updateRoomLock();
     updateBombDropping();

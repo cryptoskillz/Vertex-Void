@@ -754,7 +754,7 @@ export function updateRoomLock() {
         }
     }
 
-    if (expectsEnemies && !hasEnemiesList && !Globals.roomData.cleared) {
+    if (expectsEnemies && !hasEnemiesList && !Globals.roomData.cleared && !Globals.roomData._escaped) {
         // Room expects enemies, but none found in list. 
         // Do not clear. Wait for spawnEnemies() to populate list.
         return;
@@ -770,6 +770,10 @@ export function updateRoomLock() {
         emit(EVENTS.ROOM_CLEARED, { x: Globals.player.roomX, y: Globals.player.roomY, room: Globals.roomData });
         const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`; // Fixed space typo
         if (Globals.visitedRooms[currentCoord]) Globals.visitedRooms[currentCoord].cleared = true;
+
+        // Got out by the lock switch (Escape.js): the doors open, and that's all. No drops, no bonuses, and the
+        // streaks neither grow nor break.
+        if (Globals.roomData._escaped) return;
 
         // Trigger Room Rewards
         // Room's own "item" table, or the game's table for its hardness

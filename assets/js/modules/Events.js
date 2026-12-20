@@ -21,6 +21,7 @@ export const EVENTS = {
     STUCK: 'stuck',                   // { kind }                no way on without a 'key' or a 'bomb' (the Keeper laughs, then gives)
     GIFT: 'gift',                     // { kind, last }          the Keeper left a 'key' or a 'bomb' (last: his last one this level)
     PUZZLE: 'puzzle',                 // { kind, room }          a puzzle room: 'solved', 'skipped' (beat the timer), 'tooSlow', 'wrong', 'stuck'
+    ESCAPE: 'escape',                 // { kind, room, pocket }  the lock switch's way out (Escape.js): 'offer' (shut in: bring it), 'beyond' (it came to you), 'start', 'done', 'boss', 'out'
     LEVEL_COMPLETE: 'levelComplete',  // { level }
     GAME_OVER: 'gameOver',            // {}
     GAME_WON: 'gameWon',              // {}
