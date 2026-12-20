@@ -752,13 +752,13 @@ export function showCredits() {
     Globals.creditsStartTime = Date.now();
 
     // Cleanup old listener just in case
-    if (Globals.creditsListener) document.removeEventListener('keyup', Globals.creditsListener);
+    if (Globals.creditsListener) window.removeEventListener('keyup', Globals.creditsListener);
 
     const closeCredits = (e) => {
         // Debounce slightly to prevent immediate skip if key held
         if (Date.now() - (Globals.creditsStartTime || 0) < 1500) return;
 
-        document.removeEventListener('keyup', closeCredits);
+        window.removeEventListener('keyup', closeCredits);
         Globals.creditsListener = null;
         creditsEl.style.display = 'none';
 
@@ -779,7 +779,7 @@ export function showCredits() {
     };
 
     Globals.creditsListener = closeCredits;
-    document.addEventListener('keyup', closeCredits);
+    window.addEventListener('keyup', closeCredits); // (on window: the pad's presses are sent there, and never reach document)
 }
 
 export function updateGameStats(statType, data) {

@@ -298,3 +298,21 @@ test('on a pad no screen names a keyboard key: the unlock screen, the portal war
     await page.keyboard.press('KeyQ');
     await expect.poll(texts).toEqual({ unlock: 'CONTINUE (Enter)', proceed: 'PROCEED (ENTER)', del: '(D) DELETE' });
 });
+
+test('pad: A on the end credits goes back to the menu, as a key does', async ({ page }) => {
+    await fakePad(page);
+    await openGame(page);
+    await playLevel(page, 4);
+    await ready(page);
+    await page.evaluate(async () => {
+        const UI = await import('/assets/js/modules/UI.js');
+        UI.showCredits();
+    });
+    await page.waitForTimeout(1600); // (the credits ignore a press for a moment)
+    await pressUntil(page, 0, () => page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { STATES } = await import('/assets/js/modules/Constants.js');
+        return Globals.gameState !== STATES.CREDITS;
+    }));
+    await press(page, 0, false);
+});
