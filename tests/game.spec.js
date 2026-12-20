@@ -558,3 +558,25 @@ test('the modifiers panel is an unlock: under the minimap it lists your gun modi
     await expect(page.locator('#mods-stats')).toContainText(/DAMAGE\s*\S+\s*\+\d+%/);
     expect(errors).toEqual([]);
 });
+
+test('New Run starts from the start level (level 4 once the intros are beaten), not the level you are on; Replay Level stays put', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 6);
+    const levelNow = () => page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { Save, KEYS } = await import('/assets/js/modules/Storage.js');
+        return Globals.isInitializing || Globals.gameState !== 1 ? null : Save.str(KEYS.CURRENT_LEVEL) || Globals.gameData.startLevel;
+    });
+    // Intros beaten: the start level unlock says level 4
+    await page.evaluate(async () => {
+        const { Save, KEYS } = await import('/assets/js/modules/Storage.js');
+        const u = Save.json(KEYS.UNLOCKS, {});
+        u['game.json'] = { ...(u['game.json'] || {}), startLevel: 'json/levels/4.json' };
+        Save.set(KEYS.UNLOCKS, u);
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        await Globals.restartGame(false); // Replay Level
+    });
+    await expect.poll(levelNow, { timeout: 15000 }).toContain('levels/6.json');
+    await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); await Globals.newRun(); });
+    await expect.poll(levelNow, { timeout: 15000 }).toContain('levels/4.json');
+});

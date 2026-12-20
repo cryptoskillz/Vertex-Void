@@ -1744,6 +1744,11 @@ export async function newRun(targetLevel = null, keepWeapons = false) {
     const seedInput = document.getElementById('seedInput');
     if (seedInput) seedInput.value = "";
 
+    // A new run starts from your start level (level 4 once the intro levels are beaten, the intro you're up to
+    // before that), not the level you are on: that's Replay Level. Forget the level you're on so initGame
+    // falls back to the start level (game.json's, with the start level unlocks applied).
+    if (!targetLevel) Save.remove(KEYS.CURRENT_LEVEL);
+
     // 2. Call initGame as if it's a restart (to skip welcome) but with the NEW seed already set?
     await initGame(true, targetLevel, keepWeapons);
 }

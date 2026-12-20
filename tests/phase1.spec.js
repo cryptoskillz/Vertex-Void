@@ -551,9 +551,12 @@ for (const how of ['restartGame', 'newRun']) {
             const { Globals } = T, p = Globals.player, { gunId } = await import('/assets/js/modules/Persistence.js');
             return { gun: gunId(), glasses: !!p['3dglasses'], shield: p.shield.active, maxHp: p.maxHp, homing: !!Globals.gun.Bullet?.homing, map: Globals.gameData.showMinimap };
         });
-        // Start with one upgrade bought for good
+        // Start with one upgrade bought for good (and the intros beaten: a new run starts at level 4)
         await page.evaluate(async () => {
             localStorage.setItem('game_upgrades', JSON.stringify([{ type: 'player', attr: 'maxHp', value: 2 }]));
+            const u = JSON.parse(localStorage.getItem('game_unlocks') || '{}');
+            u['game.json'] = { ...(u['game.json'] || {}), startLevel: 'json/levels/4.json' };
+            localStorage.setItem('game_unlocks', JSON.stringify(u));
             await T.Globals.restartGame(false);
         });
         await settle();
