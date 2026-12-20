@@ -333,9 +333,13 @@ test('the upgrade room only sells gun modifiers in Permanence Mode', async ({ pa
         Object.assign(Globals.player, { x: s.x, y: s.y });
         Globals.spaceHeld = false; S.updateSwitches();
         Globals.spaceHeld = true; S.updateSwitches(); Globals.spaceHeld = false;
-        return { extra: on.filter(n => !off.includes(n)), homing: Globals.gun.Bullet.homing, left: Globals.player.inventory.redShards };
+        const before = !!Globals.gun.Bullet.homing;
+        // It spawns for you to pick up, and works once you do
+        const token = Globals.groundItems.find(i => i.data?.type === 'upgrade');
+        await (await import('/assets/js/modules/Pickups.js')).pickupItem(token, 0);
+        return { extra: on.filter(n => !off.includes(n)), before, homing: Globals.gun.Bullet.homing, left: Globals.player.inventory.redShards };
     });
-    expect(r).toEqual({ extra: ['Homing Bullets', 'Pierce Bullets', 'Bounce Bullets', 'Explode Bullets'], homing: true, left: 49 });
+    expect(r).toEqual({ extra: ['Homing Bullets', 'Pierce Bullets', 'Bounce Bullets', 'Explode Bullets'], before: false, homing: true, left: 49 });
 });
 
 test('the narrator speaks at the start and end of a level, and you answer', async ({ page }) => {
