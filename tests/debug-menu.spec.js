@@ -13,7 +13,7 @@ test('Go to Room lists every room by kind, with names, hardness and files, and t
     expect(labels).toEqual(['Start and special rooms', 'Normal rooms', 'Grid layouts', 'Puzzle rooms', 'Boss rooms', 'Shops', 'Secret rooms']);
     const all = await page.locator('#debug-pick option').allInnerTexts();
     expect(all.some(t => t.includes('Level 6 boss · Echo') && t.includes('(bosses/boss6)'))).toBe(true);
-    expect(all.some(t => t.includes('Level 9 boss · boss rush'))).toBe(true);
+    expect(all.some(t => t.includes('Level 12 boss · boss rush'))).toBe(true); // (in the order you play them)
     expect(all.some(t => t.includes('Angry Tanks · hard 8') && t.includes('(normal/01_angry_tanks)'))).toBe(true);
     expect(all.some(t => t.includes('Item Room') && t.includes('(special/item)'))).toBe(true);
     expect(all.filter(t => t.includes('(layouts/')).length).toBeGreaterThanOrEqual(30);
@@ -22,7 +22,7 @@ test('Go to Room lists every room by kind, with names, hardness and files, and t
     expect(bosses).toEqual([...bosses].sort((a, b) => a - b));
 
     await page.fill('#debug-search', 'echo');
-    await expect(page.locator('#debug-pick option')).toHaveCount(1);
+    await expect(page.locator('#debug-pick option')).toHaveCount(2); // Echo's room and Echo Snr's
     await page.fill('#debug-search', 'corridor easy');
     const found = await page.locator('#debug-pick option').allInnerTexts();
     expect(found.length).toBeGreaterThan(0);
@@ -42,9 +42,14 @@ test('Go to Level lists the levels by number and name, with their bosses', async
     await page.locator('#debug-tabs [data-page="level"]').click();
     await expect(page.locator('#debug-pick option').first()).not.toHaveText('Loading...', { timeout: 10000 });
     const all = await page.locator('#debug-pick option').allInnerTexts();
-    expect(all.length).toBe(11);
-    expect(all[9]).toBe('9. Boss Rush');
+    expect(all.length).toBe(14);
+    // In the order you play them: an ordinary level between each pair of special ones
+    expect(all[12]).toBe('12. Boss Rush');
     expect(all[6]).toContain('boss: Echo');
+    expect(all[7]).toContain('boss: Halo, the Elder Warden');
+    expect(all[8]).toBe('8. Ghost Chase');
+    expect(all[9]).toContain('boss: Vertigo, the Room Twister');
+    expect(all[11]).toContain('boss: Echo Snr');
     expect(errors).toEqual([]);
 });
 

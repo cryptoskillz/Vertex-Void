@@ -23,7 +23,7 @@ async function enterTrophyRoom(page, combos, types = {}) {
 test('collection total counts every species that can spawn', async ({ page }) => {
     await openGame(page);
     await loadLevel(page, 4);
-    const { total, expected } = await page.evaluate(async () => {
+    const { total, expected, oldWrong } = await page.evaluate(async () => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
         const T = await import('/assets/js/modules/Trophies.js');
         const tmpl = Globals.enemyTemplates;
@@ -33,10 +33,11 @@ test('collection total counts every species that can spawn', async ({ page }) =>
         return {
             total: T.buildTrophyCatalog().length,
             expected: normals * cfg.variants.length * cfg.shapes.length + specials,
+            oldWrong: Object.keys(tmpl).length * (cfg.variants.length + cfg.shapes.length), // (the old bug's sum)
         };
     });
     expect(total).toBe(expected);
-    expect(total).not.toBe(112);
+    expect(total).not.toBe(oldWrong);
 });
 
 test('kills, caps and old save keys add up', async ({ page }) => {

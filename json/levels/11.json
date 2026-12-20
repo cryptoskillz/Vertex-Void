@@ -1,0 +1,183 @@
+{
+    "name": "The Elder Warden",
+    "description": "Two rings, one gun: yours",
+    "NoRooms": 11,
+    "music": "assets/music/level_04.mp3",
+    "startRoom": "json/rooms/special/start/room.json",
+    "bossRoom": "json/rooms/bosses/boss11/room.json",
+    "trophyRoom": {
+        "active": true,
+        "room": "json/rooms/secret/trophy/room.json"
+    },
+    "homeRoom": {
+        "active": true,
+        "room": "json/rooms/secret/home/room.json"
+    },
+    "matrixRoom": {
+        "active": true,
+        "room": "json/rooms/secret/matrix/room.json"
+    },
+    "shop": {
+        "active": true,
+        "room": "json/rooms/shops/shop_1/room.json"
+    },
+    "itemRoom": {
+        "active": true,
+        "chance": 1,
+        "room": "json/rooms/special/item/room.json"
+    },
+    "challengeRoom": {
+        "active": true,
+        "chance": 0.5,
+        "room": "json/rooms/special/challenge/room.json"
+    },
+    "sacrificeRoom": {
+        "active": true,
+        "chance": 0.4,
+        "room": "json/rooms/special/sacrifice/room.json"
+    },
+    "upgradeRoom": {
+        "room": "json/rooms/special/upgrade/room.json"
+    },
+    "puzzleRooms": {
+        "chance": 0.8,
+        "max": 3,
+        "rooms": [
+            "json/rooms/puzzle/switchback/room.json",
+            "json/rooms/puzzle/crystal_order/room.json",
+            "json/rooms/puzzle/simon_says/room.json",
+            "json/rooms/puzzle/dead_weight/room.json",
+            "json/rooms/puzzle/heavy_lifting/room.json",
+            "json/rooms/puzzle/conveyor_works/room.json",
+            "json/rooms/puzzle/shooting_gallery/room.json",
+            "json/rooms/puzzle/quick_draw/room.json",
+            "json/rooms/puzzle/blast_range/room.json",
+            "json/rooms/puzzle/crystal_rush/room.json",
+            "json/rooms/puzzle/claw_machine/room.json",
+            "json/rooms/puzzle/mirror_mirror/room.json",
+            "json/rooms/puzzle/lights_out/room.json",
+            "json/rooms/puzzle/demolition/room.json",
+            "json/rooms/puzzle/powder_keg/room.json"
+        ]
+    },
+    "availablerooms": [
+        "json/rooms/normal/01_angry_tanks/room.json",
+        "json/rooms/normal/02_tank_and_turret/room.json",
+        "json/rooms/normal/03_two_small_grunts/room.json",
+        "json/rooms/normal/04_two_grunts/room.json",
+        "json/rooms/normal/05_large_grunts/room.json",
+        "json/rooms/normal/06_lots_of_turrets/room.json",
+        "json/rooms/normal/07_speedy_pack/room.json",
+        "json/rooms/normal/08_treasure_swarm/room.json",
+        "json/rooms/normal/09_every_size/room.json",
+        "json/rooms/normal/10_mega_grunt/room.json",
+        "json/rooms/normal/11_mega_and_gunners/room.json",
+        "json/rooms/normal/12_gauntlet/room.json",
+        "json/rooms/normal/13_rush/room.json",
+        "json/rooms/layouts/01_crate_corners/room.json",
+        "json/rooms/layouts/02_pillar_hall/room.json",
+        "json/rooms/layouts/03_pit_turrets/room.json",
+        "json/rooms/layouts/04_crate_corridor/room.json",
+        "json/rooms/layouts/05_spike_steps/room.json",
+        "json/rooms/layouts/06_crate_stash/room.json",
+        "json/rooms/layouts/07_long_lanes/room.json",
+        "json/rooms/layouts/08_tank_alley/room.json",
+        "json/rooms/layouts/09_four_pits/room.json",
+        "json/rooms/layouts/10_the_ring/room.json",
+        "json/rooms/layouts/11_turret_moat/room.json",
+        "json/rooms/layouts/12_tank_pipe/room.json",
+        "json/rooms/layouts/13_bunkers/room.json",
+        "json/rooms/layouts/14_spike_garden/room.json",
+        "json/rooms/layouts/15_great_hall/room.json",
+        "json/rooms/layouts/16_l_ambush/room.json",
+        "json/rooms/layouts/17_pit_islands/room.json",
+        "json/rooms/layouts/18_gauntlet_box/room.json",
+        "json/rooms/layouts/19_gun_alcoves/room.json",
+        "json/rooms/layouts/20_spike_prize/room.json"
+    ],
+    "specialrooms": [
+        ""
+    ],
+    "secretrooms": [
+        "json/rooms/secret/stash/room.json"
+    ],
+    "roomSizes": [
+        [
+            960,
+            560
+        ],
+        [
+            960,
+            720
+        ],
+        [
+            1120,
+            600
+        ],
+        [
+            1440,
+            720
+        ],
+        [
+            1440,
+            840
+        ]
+    ],
+    "layouts": [
+        "pillars",
+        "crates",
+        "lshape",
+        "cross",
+        "ring",
+        "pits",
+        "spikes",
+        "bunker"
+    ],
+    "layoutChance": 0.6,
+    "modifiers": [
+        "backwards",
+        "shrink",
+        "squeeze",
+        "large",
+        "rotate",
+        "spiral",
+        "dizzy",
+        "wobble",
+        "wave",
+        "dark",
+        "ice",
+        "wind",
+        "mirror",
+        "blizzard",
+        "seasick",
+        "lost",
+        "funhouse"
+    ],
+    "modifierChance": 0.25,
+    "narration": {
+        "intro": [
+            "you got out of the maze. it let you."
+        ],
+        "outro": [
+            "two rings. she was guarding you from yourself. it didn't take."
+        ],
+        "player": {
+            "intro": [
+                {
+                    "you": "It didn't have a door I liked."
+                },
+                {
+                    "keeper": "KWATZ! every door is the same door. you just keep opening it."
+                }
+            ]
+        }
+    },
+    "miniBoss": {
+        "room": "json/rooms/special/miniboss/room.json",
+        "bosses": [
+            "double",
+            "prickles",
+            "mrbrood"
+        ]
+    }
+}

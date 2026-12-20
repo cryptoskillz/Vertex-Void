@@ -1,5 +1,5 @@
 {
-    "name": "Boss Room 7",
+    "name": "Ghost Break",
     "description": "The way out. She won't follow you in here.",
     "keyBonus": 1,
     "speedGoal": 0,
@@ -34,7 +34,7 @@
         "unlockChance": 1,
         "rarity": "common"
     },
-    "nextLevel": "json/levels/8.json",
+    "nextLevel": "json/levels/12.json",
     "welcomeScreen": false,
     "completedItMate": false
 }

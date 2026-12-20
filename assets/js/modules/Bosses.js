@@ -10,6 +10,9 @@
 //   "rest":   ms of walking about between moves
 //   "phases": [{ "below": 0.5, "banner": "...", "regrow": true, ...any fields to change }]
 //   "ring":   { "count", "radius", "spin", ...any limb fields }  shield pieces that circle it
+//   "ring2":  the same again: a second ring (give it the other "spin" and it turns the other way)
+//   "twister": { "every", "warn", "twists": [modifier names] }  its attack is the room: every "every" ms (after
+//             "warn" ms of warning) the room takes a new twist (RoomModifiers.js). It goes when the boss does.
 //   "split":  { "at": 0.5, "into": 2, "times": 2, "scale": 0.7 }  breaks into smaller ones
 //   "poop":   { "every", "timer", "radius", "damage", "max" }  drops bombs. Shoot one to set it off: only then does it hurt them
 // "harmless": true  touching it never hurts you (the first boss is too scared to fight back).
@@ -24,6 +27,8 @@ import { inTrophyRoom } from './Trophies.js';
 import { spawnBullet } from './Weapons.js';
 import { getObstacles, isBlocked, isBoxy } from './Obstacles.js';
 import { assemble } from './Transformer.js';
+import { MODIFIERS } from './RoomModifiers.js';
+import { endModifier } from './ModifierEffects.js';
 
 const FRAME = 1000 / 60;
 const TRAIL_MS = 2500; // how much of your path an echo remembers
@@ -258,18 +263,22 @@ function updateMoves(en, ms) {
 
 // Turn "ring" into limbs (Transformer.js makes them)
 export function growRing(en) {
-    const { count = 8, radius, spin, ...limb } = en.ring;
-    en.limbs = Array.from({ length: count }, () => ({ part: 'shield', shape: 'circle', size: 24, hp: 3, damage: 1, ...limb, x: 0, y: 0 }));
+    en.limbs = [en.ring, en.ring2].filter(Boolean).flatMap((r, ring) => {
+        const { count = 8, radius, spin, ...limb } = r;
+        return Array.from({ length: count }, (_, ringSlot) => ({ part: 'shield', shape: 'circle', size: 24, hp: 3, damage: 1, ...limb, ring, ringSlot, ringCount: count, x: 0, y: 0 }));
+    });
 }
 
 function placeParts(en, ms) {
     const parts = partsOf(en);
     if (en.ring) {
         en.ringAngle = (en.ringAngle || 0) + (en.ring.spin ?? 0.01) * ms / FRAME;
+        if (en.ring2) en.ring2Angle = (en.ring2Angle || 0) + (en.ring2.spin ?? -0.01) * ms / FRAME;
         parts.filter(p => p.part === 'shield').forEach(p => {
-            const a = en.ringAngle + p.slot * Math.PI * 2 / en.limbs.length;
-            p.x = en.x + Math.cos(a) * en.ring.radius;
-            p.y = en.y + Math.sin(a) * en.ring.radius;
+            const r = p.ring ? en.ring2 || en.ring : en.ring, turn = p.ring ? en.ring2Angle || 0 : en.ringAngle;
+            const a = turn + (p.ringSlot ?? p.slot) * Math.PI * 2 / (p.ringCount || en.limbs.length);
+            p.x = en.x + Math.cos(a) * r.radius;
+            p.y = en.y + Math.sin(a) * r.radius;
         });
     }
     parts.filter(p => p.part === 'gun').forEach(g => {
@@ -349,13 +358,45 @@ function updatePoop(en, ms) {
     SFX.yelp(0.15);
 }
 
+// --- The Room Twister: the room is its attack ---
+// Never the twists that could kill or trap you on their own (shrink, spiral) or that change the room's size (scroll)
+const NO_TWIST = ['shrink', 'spiral', 'scroll'];
+export const twistsOf = en => (en.twister?.twists || ['rotate', 'wobble', 'wave', 'backwards', 'dizzy', 'squeeze', 'ice', 'wind'])
+    .filter(t => MODIFIERS[t] && !NO_TWIST.includes(t));
+
+function setTwist(name) {
+    const room = Globals.roomData;
+    if (!room || (room.bossTwist || null) === (name || null)) return;
+    if (name) room.bossTwist = name; else delete room.bossTwist;
+    endModifier(); // the old twist lets go; the new one starts with its banner (ModifierEffects.js)
+}
+
+function updateTwister(en, ms) {
+    const c = en.twister, every = c.every || 9000, warn = c.warn || 1500;
+    en.twistIn = (en.twistIn ?? (c.first ?? 3000)) - ms;
+    if (en.twistIn <= warn && !en.twistWarned) {
+        en.twistWarned = true;
+        spawnFloatingText(en.x, en.y - en.size - 20, 'THE ROOM TWISTS...', '#9b59b6');
+        SFX.roomLock?.();
+        shake(6, warn);
+    }
+    if (en.twistIn > 0) return;
+    const now = Globals.roomData?.bossTwist, pool = twistsOf(en).filter(t => t !== now);
+    if (pool.length) setTwist(pool[Math.floor(Math.random() * pool.length)]);
+    en.twistIn = every;
+    en.twistWarned = false;
+    log(`${en.name}: the room twists (${Globals.roomData?.bossTwist})`);
+}
+
 let last = 0;
 
 // Each frame, after the enemies have moved
 export function updateBosses(now = Date.now()) {
     const ms = Math.min(100, Math.max(0, now - last)); // (nothing is missed or rushed after a pause)
     last = now;
-    Globals.enemies.filter(en => en.moves || en.phases || en.ring || en.split || en.poop).forEach(en => {
+    // A twist stays only while a twister is there to hold it (dead, run off or left behind: the room lets go)
+    if (Globals.roomData?.bossTwist && !Globals.enemies.some(e => e.twister && !e.isDead)) setTwist(null);
+    Globals.enemies.filter(en => en.moves || en.phases || en.ring || en.split || en.poop || en.twister).forEach(en => {
         if (en.isDead) {
             partsOf(en).forEach(p => { p.isDead = true; p.deathTimer = 30; }); // shields, fakes and guns go with it
             if (en.poop && !familyLeft(en)) Globals.bombs = Globals.bombs.filter(b => b.fromBoss !== en.family || b.exploding);
@@ -370,6 +411,7 @@ export function updateBosses(now = Date.now()) {
             if (en.split) updateSplit(en, now);
             if (en.moves) updateMoves(en, ms);
             if (en.poop && !en.frozen) updatePoop(en, ms);
+            if (en.twister && !en.frozen) updateTwister(en, ms);
         }
         if (en.act?.move?.type !== 'echo') fakesOf(en).forEach(d => { if (d.act?.step === 'trace') d.act = null; }); // cut short: they walk again
         placeParts(en, waiting ? 0 : ms);

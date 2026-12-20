@@ -407,7 +407,7 @@ export function updateModifier() {
         if (modifier && modifier === room.ghostModifier) { banner = MODIFIERS[modifier].banner; played = 0; }
         shown = modifier;
     }
-    const ghostTwist = !!modifier && modifier === room.ghostModifier;
+    const ghostTwist = !!modifier && (modifier === room.ghostModifier || modifier === room.bossTwist);
     // Wait for any other banner (a key bonus) to finish
     if (banner && Globals.elements.perfect?.style.display !== 'block') {
         showBanner(banner);

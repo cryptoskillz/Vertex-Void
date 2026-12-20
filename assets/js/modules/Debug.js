@@ -553,9 +553,15 @@ async function levelCatalog() {
         if (!data) break;
         const bossFile = data.bossRoom && (await getJson(data.bossRoom))?.boss;
         const bossKey = bossFile?.split('/').pop().replace('.json', '');
-        list.push({ n, path, name: data.name, bossRoom: data.bossRoom, boss: bossKey ? (Globals.enemyTemplates?.[bossKey]?.name || bossKey) : '' });
+        list.push({ file: n, n, path, name: data.name, bossRoom: data.bossRoom, next: (await getJson(data.bossRoom || data.startRoom))?.nextLevel, boss: bossKey ? (Globals.enemyTemplates?.[bossKey]?.name || bossKey) : '' });
     }
-    return (levels = list);
+    // In the order you play them: follow each boss room's nextLevel from level 0 (the files keep their old
+    // numbers, so saves still point at the right level: the new ones between the special levels are 11 to 13)
+    const ordered = [], byPath = p => list.find(l => l.path === String(p || '').replace(/^\//, ''));
+    for (let l = list[0]; l && !ordered.includes(l); l = byPath(l.next)) ordered.push(l);
+    list.filter(l => !ordered.includes(l)).forEach(l => ordered.push(l));
+    ordered.forEach((l, i) => { l.n = i; });
+    return (levels = ordered);
 }
 
 const HARD = h => !h ? '' : h <= 3 ? `easy ${h}` : h <= 6 ? `medium ${h}` : `hard ${h}`;

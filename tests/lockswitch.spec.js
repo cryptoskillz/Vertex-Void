@@ -225,8 +225,11 @@ test('pacifist streak: escaping a locked room counts, a kill resets it, the goal
         await __wait(200);
         Object.assign(G.player, { x: __lock().x, y: __lock().y });
         await __wait(200);
+        const real = Math.random;
+        Math.random = () => 0.01; // (the drop itself is a roll: make it land)
         await __runChain();
         await __wait(300);
+        Math.random = real;
         const chip = document.getElementById('pacifist-count');
         return { afterEscape, killed, afterKill, paid: bonus.includes('pacifist'), reset: G.pacifistStreak, drops: G.groundItems.length > 0, chip: !!chip };
     });

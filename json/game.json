@@ -96,7 +96,7 @@
     "endGameMusic": "assets/music/endgame.mp3",
     "ghostMusic": "assets/music/ghost.mp3",
     "trophyMusic": "assets/music/trophyroom.mp3",
-    "levelCount": 10,
+    "levelCount": 13,
     "permanenceMode": {
         "hp": 1.5,
         "damage": 1.5,

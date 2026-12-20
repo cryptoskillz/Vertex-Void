@@ -46,6 +46,7 @@ const ghostIn = room => room === Globals.roomData && !!Globals.enemies?.some(e =
 // The room's modifier, or null. A room the ghost brought a twist to (room.ghostModifier) has it
 // while she is in there, and only then.
 export function roomModifier(room = Globals.roomData) {
+    if (room && MODIFIERS[room.bossTwist]) return room.bossTwist; // the Room Twister's (Bosses.js)
     if (room && MODIFIERS[room.ghostModifier] && !room.isBoss && !room.isSecret && ghostIn(room)) return room.ghostModifier;
     return ownModifier(room);
 }

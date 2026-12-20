@@ -50,8 +50,8 @@ The player is the bad guy and the bosses are the good guys. This is revealed slo
 - [ ] Level 8: scroll rooms (moved to Phase 2).
 - [x] Level 9: Boss rush: every boss in turn. `bossKilled` waits for the last one.
 - [x] Level 10: a few hard rooms, then the final boss. Clearing it unlocks Permanence Mode.
-- [ ] New level with a room twist boss.
-- [ ] New level for Echo Snr (boss11, the boss who fires your own bullets), before the Boss Rush. Until then he only turns up in the Boss Rush, after Echo.
+- [x] New level with a room twist boss. (Twist of Fate, level file 12, between the Ghost Chase and Crazy Rooms: Vertigo, the Room Twister)
+- [x] New level for Echo Snr (boss11), before the Boss Rush. (Echoes, level file 13, between Crazy Rooms and the Boss Rush; he's still in the Boss Rush too)
 - [x] Permanence Mode, light version: a switch on the welcome screen, tougher enemies, gun modifiers for red shards in the upgrade room.
 - [ ] Permanence Mode: flesh it out (more modifiers, levels of difficulty).
 - [x] Move the ending: boss6 leads to Level 7, boss10 ends the game, `levelCount` is 10.

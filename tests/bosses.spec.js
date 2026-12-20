@@ -219,3 +219,64 @@ test('Halo fires your bullets: as many, with your wall bounce, and they hurt you
     });
     expect(r).toEqual({ name: 'Halo, the Warden', shots: true, bounce: true, hurt: true, echoCopies: false, snrCopies: false });
 });
+
+test('Halo, the Elder Warden (level file 11): two rings turning opposite ways, and she copies your gun', async ({ page }) => {
+    await fight(page, 11, 'halosnr');
+    await page.waitForTimeout(400);
+    const r = await page.evaluate(async () => {
+        const b = B.boss(), shields = B.parts('shield');
+        const inner = shields.filter(p => !p.ring), outer = shields.filter(p => p.ring === 1);
+        const angle = p => Math.atan2(p.y - b.y, p.x - b.x);
+        const a0 = [angle(inner[0]), angle(outer[0])];
+        await new Promise(r => setTimeout(r, 400));
+        const a1 = [angle(inner[0]), angle(outer[0])];
+        const turned = a1.map((a, i) => Math.sign(Math.atan2(Math.sin(a - a0[i]), Math.cos(a - a0[i]))));
+        const dist = p => Math.round(Math.hypot(p.x - b.x, p.y - b.y));
+        return { name: b.name, inner: inner.length, outer: outer.length, radii: [dist(inner[0]), dist(outer[0])], opposite: turned[0] === -turned[1] && turned[0] !== 0, copies: !!b.copiesYourGun };
+    });
+    expect(r).toEqual({ name: 'Halo, the Elder Warden', inner: 8, outer: 10, radii: [88, 130], opposite: true, copies: true });
+});
+
+test('Vertigo, the Room Twister (level file 12): warns, then twists the room, a new twist each time; the room lets go when it dies', async ({ page }) => {
+    const errors = await fight(page, 12, 'twister');
+    const r = await page.evaluate(async () => {
+        const Rm = await import('/assets/js/modules/RoomModifiers.js');
+        const b = B.boss();
+        b.twistIn = 1600; b.twistWarned = false;
+        const twists = [];
+        for (let i = 0; i < 3; i++) {
+            const t = Date.now();
+            while (Date.now() - t < 4000 && Rm.roomModifier() === (twists[twists.length - 1] ?? null)) await new Promise(r => setTimeout(r, 50));
+            twists.push(Rm.roomModifier());
+            b.twistIn = 200; b.twistWarned = false;
+        }
+        const allowed = twists.every(t => B.Bosses.twistsOf(b).includes(t) || ['seasick', 'blizzard'].includes(t));
+        const changed = twists[0] !== twists[1] && twists[1] !== twists[2];
+        b.hp = 0;
+        await new Promise(r => setTimeout(r, 300));
+        return { twists: twists.length, allowed, changed, safe: twists.every(t => !['shrink', 'spiral', 'scroll'].includes(t)), after: Rm.roomModifier(), name: b.name };
+    });
+    expect(r).toEqual({ twists: 3, allowed: true, changed: true, safe: true, after: null, name: 'Vertigo, the Room Twister' });
+    expect(errors).toEqual([]);
+});
+
+test('the new levels sit between the special ones: no two special levels back to back', async ({ page }) => {
+    await openGame(page);
+    const chain = await page.evaluate(async () => {
+        const get = u => fetch('/' + u.replace(/^\//, '')).then(r => r.json());
+        const out = [];
+        for (let path = 'json/levels/0.json', n = 0; n < 20; n++) {
+            const lv = await get(path), boss = await get(lv.bossRoom || lv.startRoom); // (level 0 is its own boss room)
+            out.push({ file: path.match(/(\d+)\.json/)[1], name: lv.name, special: !!lv.type || lv.modifierChance === 1 || !!boss.rush, boss: boss.boss?.split('/').pop().replace('.json', '') || (boss.rush ? 'rush' : null), room: boss.name });
+            if (!boss.nextLevel || out.some(o => boss.nextLevel.endsWith(`/${o.file}.json`))) break;
+            path = boss.nextLevel;
+        }
+        return out;
+    });
+    expect(chain.map(l => l.file)).toEqual(['0', '1', '2', '3', '4', '5', '6', '11', '7', '12', '8', '13', '9', '10']);
+    expect(chain.filter((l, i) => l.special && chain[i + 1]?.special)).toEqual([]);
+    expect(chain.find(l => l.file === '11').boss).toBe('halosnr');
+    expect(chain.find(l => l.file === '12').boss).toBe('twister');
+    expect(chain.find(l => l.file === '13').boss).toBe('boss11');
+    expect(chain.find(l => l.file === '7').room).toBe('Ghost Break');
+});

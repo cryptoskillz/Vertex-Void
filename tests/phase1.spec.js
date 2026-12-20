@@ -133,7 +133,7 @@ test('ghost chase: she follows through every door, the doors stay open, and the 
     await expect.poll(() => page.evaluate(() => T.Globals.gameState)).toBe(1);
     await page.evaluate(() => { const p = T.Globals.goldenPath; for (let i = 5; i < p.length; i++) T.go(p[i]); });
     await expect.poll(() => page.evaluate(() => T.Globals.portal.active)).toBe(true);
-    expect(await page.evaluate(() => ({ boss: T.Globals.enemies.length, next: T.Globals.roomData.nextLevel }))).toEqual({ boss: 0, next: 'json/levels/8.json' });
+    expect(await page.evaluate(() => ({ boss: T.Globals.enemies.length, next: T.Globals.roomData.nextLevel }))).toEqual({ boss: 0, next: 'json/levels/12.json' }); // (Twist of Fate, then Crazy Rooms)
     expect(errors).toEqual([]);
 });
 
@@ -176,7 +176,7 @@ test('boss rush: every boss in turn, and only the last one sets off the curse', 
     await tools(page);
     await page.evaluate(() => { T.safe(); T.Globals.player.invuln = true; const p = T.Globals.goldenPath; p.slice(1).forEach(T.go); });
     const seen = [];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 9; i++) {
         const live = () => page.evaluate(() => T.Globals.enemies.filter(e => e.type === 'boss' && !e.isDead).map(e => e.templateId));
         await expect.poll(async () => (await live()).length, { timeout: 8000 }).toBe(1);
         seen.push((await live())[0]);
@@ -184,7 +184,7 @@ test('boss rush: every boss in turn, and only the last one sets off the curse', 
         await page.evaluate(() => T.Globals.enemies.forEach(e => { e.frozen = false; e.hp = 0; }));
         await expect.poll(async () => (await live()).includes(seen[i])).toBe(false);
     }
-    expect(seen).toEqual(['boss2', 'boss3', 'boss4', 'boss5', 'boss6', 'boss11', 'boss8']);
+    expect(seen).toEqual(['boss2', 'boss3', 'boss4', 'boss5', 'boss6', 'halosnr', 'twister', 'boss8', 'boss11']);
     // The ghost comes to mock you, and the portal waits for the switch (RushFinale.js)
     await expect.poll(() => page.evaluate(() => [T.Globals.bossKilled, T.Globals.portal.active, T.Globals.roomData._finale?.stage, T.Globals.roomData.nextLevel]), { timeout: 8000 }).toEqual([true, false, 'taunt', 'json/levels/10.json']);
     await page.evaluate(() => { const g = T.Globals.enemies.find(e => e.type === 'ghost' && e.finale); g.damage = 0; g.spawnTime -= g.cycle + 1; }); // (her second cycle, hurried along)
@@ -241,18 +241,19 @@ test('the Transformer: shielded until its limbs are off, then it changes and cha
     expect(errors).toEqual([]);
 });
 
-test('the levels lead from 4 to 10, and only the last boss ends the game', () => {
+test('the levels lead from 4 to the last, with an ordinary level between the special ones, and only the last boss ends the game', () => {
     const read = p => JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8'));
     let file = 'json/levels/4.json';
     const seen = [];
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 20; i++) {
         seen.push(file.match(/\d+/)[0]);
         const boss = read(read(file).bossRoom);
         if (boss.completedItMate) break;
         file = boss.nextLevel;
     }
-    expect(seen).toEqual(['4', '5', '6', '7', '8', '9', '10']);
-    expect(read('json/game.json').levelCount).toBe(10);
+    // (the files keep their numbers, so saves still work: 11 to 13 are the new levels between the special ones)
+    expect(seen).toEqual(['4', '5', '6', '11', '7', '12', '8', '13', '9', '10']);
+    expect(read('json/game.json').levelCount).toBe(13);
 });
 
 test('Permanence Mode: locked at first, makes enemies tougher, sells gun modifiers, and comes off again', async ({ page }) => {
@@ -426,7 +427,7 @@ test('the Keeper answers you back, THWACKs or KWATZes before advice, and talks a
 test('every level has narration, and every event line has text', () => {
     const fs = require('fs'), path = require('path');
     const read = p => JSON.parse(fs.readFileSync(path.join(__dirname, '..', p), 'utf8'));
-    for (let i = 0; i <= 10; i++) {
+    for (let i = 0; i <= 13; i++) {
         const n = read(`json/levels/${i}.json`).narration;
         expect(n.intro.length && n.outro.length, `level ${i}`).toBeTruthy();
     }
