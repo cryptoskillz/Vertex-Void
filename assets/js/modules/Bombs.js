@@ -597,6 +597,7 @@ export function drawBombs(doors) {
                         if (en.limbs && en.indestructible) return; // shoot its limbs off first
 
                         en.hp -= b.enemyDamage ?? b.damage;
+                        en.lastHitBy = 'weapon';
                         if (en.type === 'ghost') Globals.ghostHP = en.hp; // Sync Persistence
                         en.hitTimer = 10; // Visual flash
                         // Death Logic

@@ -410,7 +410,7 @@ test('every puzzle room gets a lock switch, clear of the puzzle; down while it c
         for (let n = 0; e && e.stage === 'chain' && n < 12; n++) await window.__at(e.sw.x, e.sw.y, 7);
         await window.__frame(); await window.__frame();
         const s = Globals.roomData._pz;
-        return { downWhileSolvable, noEscape, why, up, beyond: kinds.includes('beyond'), stage: e?.stage, solved: s.solved, skipped: s.skipped, escaped: !!s.escaped, drops: Globals.groundItems.length, harder: Pz.timesSolvedThisRun(Globals.roomData), down: lock.down };
+        return { downWhileSolvable, noEscape, why, up, beyond: kinds.includes('beyond'), stage: e?.stage, solved: s.solved, skipped: s.skipped, escaped: !!s.escaped, drops: Globals.groundItems.filter(i => i.challenge).length, harder: Pz.timesSolvedThisRun(Globals.roomData), down: lock.down };
     });
     expect(r).toEqual({ downWhileSolvable: true, noEscape: true, why: 'reach', up: true, beyond: true, stage: 'done', solved: true, skipped: true, escaped: true, drops: 0, harder: 0, down: true });
     expect((await state(page)).locked).toBe(false);

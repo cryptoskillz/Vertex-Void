@@ -83,7 +83,7 @@ test('the lock switch stands up while the doors are shut and goes down when the 
     expect(r).toEqual({ during: { locked: true, down: false }, after: { locked: false, down: true }, cleared: true, sounds: ['unlock'] });
 });
 
-test('escape: step on the lock switch, then each switch as it appears; the room opens, the enemies run, nothing is earned', async ({ page }) => {
+test('escape: step on the lock switch, then each switch as it appears; the room opens, the enemies run, no bonuses', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 4);
     await lockedRoom(page);
@@ -110,7 +110,7 @@ test('escape: step on the lock switch, then each switch as it appears; the room 
     expect(r.started.total).toBeGreaterThanOrEqual(3);
     expect(r.started.total).toBeLessThanOrEqual(5);
     expect(r.steps).toBe(r.started.total);
-    expect(r).toMatchObject({ apart: true, stage: 'done', enemies: 0, cleared: true, locked: false, drops: 0, bonus: [], streaksSame: true });
+    expect(r).toMatchObject({ apart: true, stage: 'done', enemies: 0, cleared: true, locked: false, bonus: [], streaksSame: true }); // (the room's drops come: their own test)
     expect(r.kinds).toEqual(['start', 'done']);
 });
 
@@ -383,5 +383,59 @@ test('escape: a turret powers down where it stands, one stuck on a pit island fi
         { fizzle: true, turret: true, x: expect.any(Number) },
         { fizzle: false, turret: false, x: expect.any(Number) },
     ]);
-    expect(r).toMatchObject({ left: 0, gone: 0, kills: [], drops: 0, same: true, streakHeld: true }); // (an escape adds to the pacifist streak)
+    expect(r).toMatchObject({ left: 0, gone: 0, kills: [], same: true, streakHeld: true }); // (the room's own drops do come: an escape gets those) // (an escape adds to the pacifist streak)
+});
+
+test('escape gives the room\'s drops once it opens; picking up a gun modifier with no gun gets mocked now and then; the escape lines are not every room', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    await lockedRoom(page);
+    const r = await page.evaluate(async () => {
+        const R = await import('/assets/js/modules/Rewards.js');
+        const N = await import('/assets/js/modules/Narrator.js');
+        const { emit, EVENTS } = await import('/assets/js/modules/Events.js');
+        const lines = await (await fetch('/json/narration/events.json')).json();
+        // A room whose table always drops something
+        G.roomData.item = { common: { count: 1, dropChance: 1 }, uncommon: { count: 0, dropChance: 0 }, rare: { count: 0, dropChance: 0 }, legendary: { count: 0, dropChance: 0 } };
+        Object.assign(G.player, { x: __lock().x, y: __lock().y });
+        await __wait(200);
+        await __runChain();
+        for (let i = 0; i < 30 && !G.groundItems.length; i++) await __wait(100);
+        const drops = G.groundItems.length;
+        // No gun, pick up a gun modifier: always mocked when the dice say so, once a level
+        G.gun = { Bullet: { NoBullets: true } };
+        const real = Math.random; Math.random = () => 0.01;
+        N.hush();
+        emit(EVENTS.ITEM_PICKED_UP, { item: { type: 'modifier', modify: 'gun', name: '2 way fire' } });
+        const mocked = lines.armingPacifist.map(l => l.keeper).includes(N.nowSaying().current?.keeper);
+        N.hush();
+        emit(EVENTS.ITEM_PICKED_UP, { item: { type: 'modifier', modify: 'gun', name: '2 way fire' } });
+        const twice = !!N.nowSaying().current;
+        // Escape lines: the first is said; with the dice against, the next rooms are quiet
+        emit(EVENTS.RUN_STARTED, {});
+        N.hush(); emit(EVENTS.ESCAPE, { kind: 'start' }); const first = !!N.nowSaying().current;
+        Math.random = () => 0.99;
+        let later = 0;
+        for (let i = 0; i < 6; i++) { G.player.roomX = 10 + i; N.hush(); emit(EVENTS.ESCAPE, { kind: 'start' }); emit(EVENTS.ESCAPE, { kind: 'done' }); if (N.nowSaying().current) later++; }
+        N.hush(); emit(EVENTS.ESCAPE, { kind: 'boss' }); const boss = !!N.nowSaying().current;
+        Math.random = real; N.hush();
+        return { drops, mocked, twice, first, later, boss };
+    });
+    expect(r).toEqual({ drops: 1, mocked: true, twice: false, first: true, later: 0, boss: true });
+});
+
+test('a pacifist streak survives an enemy that runs into you and dies of it, but not one you shoot', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    const r = await page.evaluate(async () => {
+        const { updateGameStats } = await import('/assets/js/modules/UI.js');
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        Globals.killsInRoom = 0;
+        updateGameStats('kill', { type: 'grunt', lastHitBy: 'contact' });
+        updateGameStats('kill', { type: 'grunt', lastHitBy: 'enemy' });
+        const afterContact = Globals.killsInRoom;
+        updateGameStats('kill', { type: 'grunt', lastHitBy: 'weapon' });
+        return { afterContact, afterShot: Globals.killsInRoom };
+    });
+    expect(r).toEqual({ afterContact: 0, afterShot: 1 });
 });

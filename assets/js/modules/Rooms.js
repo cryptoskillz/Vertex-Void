@@ -773,15 +773,14 @@ export function updateRoomLock() {
         if (Globals.visitedRooms[currentCoord]) Globals.visitedRooms[currentCoord].cleared = true;
 
         pacifistStreak(); // (the one thing an escape feeds)
-        // A room's own handouts drop even if you got out by the switch: they're the level's tools, not a reward
-        // (Pip's room puts down the peashooter and a bomb, to take or leave)
-        if (Globals.roomData._escaped && Array.isArray(Globals.roomData.item?.special) && Globals.roomData.item.special.length) {
-            spawnRoomRewards({ special: Globals.roomData.item.special });
+        // Got out by the lock switch (Escape.js): once the doors open the room's drops come down as if you'd
+        // cleared it (a pacifist still has to find tools somewhere; Pip's room puts down the peashooter and a
+        // bomb). That's all: no bonuses, no red shards, and the other streaks neither grow nor break.
+        if (Globals.roomData._escaped) {
+            const drops = roomClearDrops(Globals.roomData);
+            if (drops) spawnRoomRewards(drops);
+            return;
         }
-
-        // Got out by the lock switch (Escape.js): the doors open, and that's all. No drops, no bonuses, and the
-        // other streaks neither grow nor break.
-        if (Globals.roomData._escaped) return;
 
         // Trigger Room Rewards
         // Room's own "item" table, or the game's table for its hardness

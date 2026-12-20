@@ -1066,6 +1066,7 @@ export function updateEnemies() {
                     if (now >= (en.nextShove || 0) && !en.frozen && !en.invulnerable && !en.indestructible) {
                         en.nextShove = now + 250;
                         en.hp -= thornsDmg * (isStunned(en) ? 2 : 1);
+                        en.lastHitBy = 'contact';
                         en.hitTimer = 5;
                         // A shove that doesn't hurt you back (a harmless boss like Pip, or a dazed one) still lands:
                         // a squeal and a bump, so you hear it and the pad feels it (the shake rumbles, Gamepad.js)
@@ -1076,6 +1077,7 @@ export function updateEnemies() {
                     }
                 } else if (thornsDmg > 0 && !en.frozen && !en.invulnerable && !en.indestructible) {
                     en.hp -= thornsDmg;
+                    en.lastHitBy = 'contact'; // (it ran into you: that kill doesn't end a pacifist streak)
                     en.hitTimer = 5;
                     if (en.hp <= 0 && !en.isDead) { // Kill check handled by shared block below? No, separate logs usually.
                         // But shared block is safer. Let's rely on falling through.
@@ -1142,6 +1144,7 @@ export function updateEnemies() {
 
                 if (!en.indestructible && !en.invulnerable && Date.now() >= Globals.bossIntroEndTime) { // Only damage if not invuln/indestructible AND intro finished
                     en.hp -= finalDamage;
+                    en.lastHitBy = b.ownerType === 'enemy' ? 'enemy' : 'weapon'; // (another enemy's shot isn't your kill)
                     if (en.type === 'ghost') Globals.ghostHP = en.hp; // Sync Persistence
                     en.hitTimer = 10;
 
