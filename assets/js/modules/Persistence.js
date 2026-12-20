@@ -91,9 +91,11 @@ export function forgetRun() {
 // (an unlocked start level, or a restart there) gets the same basic pair rather than nothing.
 export function startingIds(player = {}) {
     const level = parseInt((Save.str(KEYS.CURRENT_LEVEL) || '').match(/levels\/(\d+)\.json$/)?.[1] ?? '0', 10);
+    // (A new run at level 4 isn't handed them: the Keeper puts them on the floor to take or leave, Perks.js offerTools)
+    const handed = level > 2 && !(Globals.freshRun && level === 4);
     return {
-        gun: Globals.gameData.gunType || player.gunType || (level > 2 ? 'peashooter' : null),
-        bomb: Globals.gameData.bombType || player.bombType || (level > 2 ? 'normal' : null),
+        gun: Globals.gameData.gunType || player.gunType || (handed ? 'peashooter' : null),
+        bomb: Globals.gameData.bombType || player.bombType || (handed ? 'normal' : null),
     };
 }
 

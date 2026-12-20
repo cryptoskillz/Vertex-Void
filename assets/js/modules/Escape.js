@@ -53,7 +53,8 @@ export function canEscape(room = Globals.roomData, pocket = false) {
     return !room.isBoss || !armed();
 }
 
-// Is the lock switch hidden? In a boss room it is, unless you're a pacifist (or it's your way out of crates)
+// Is the lock switch held down? In a boss room it is while you can fight (a gun or a bomb): you see it, pressed
+// in like the doors, and it rises if you're a pacifist (or it's your way out of crates). Switches.js draws it down.
 export const switchHidden = (room = Globals.roomData, s) => !!room?.isBoss && !s?.pocket && !escaping(room) && armed();
 
 // --- Where a switch can go ---

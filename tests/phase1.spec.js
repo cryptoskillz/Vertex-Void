@@ -572,7 +572,9 @@ for (const how of ['restartGame', 'newRun']) {
         expect(await sides(page)).toBe(true);
         await page.evaluate(how => T.Globals[how](), how);
         await settle();
-        expect(await state()).toEqual({ ...before, map: true });
+        // (a new run at level 4 isn't handed the gun: the Keeper puts it on the floor, to take or leave)
+        expect(await state()).toEqual({ ...before, map: true, ...(how === 'newRun' ? { gun: null } : {}) });
+        if (how === 'newRun') await expect.poll(() => page.evaluate(() => T.Globals.groundItems.filter(i => i.offered).length)).toBe(2);
         expect(before).toMatchObject({ gun: 'peashooter', glasses: false, shield: false, homing: false });
         expect(before.maxHp).toBe(12); // 10, and the upgrade
         expect(await sides(page)).toBe(false);

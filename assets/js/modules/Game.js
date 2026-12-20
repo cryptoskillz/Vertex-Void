@@ -21,7 +21,7 @@ import { updateRoomTransitions, isRoomLocked, updateRoomLock } from './Rooms.js'
 import { updatePuzzles, puzzleWantsSpace, updateBoxedIn, resetPuzzleRun } from './Puzzles.js';
 import { handleUnlocks, saveUnlockOverride } from './Unlocks.js';
 import { updateObstacles } from './Obstacles.js';
-import { spawnStartItems, trySecondChance } from './Perks.js';
+import { spawnStartItems, trySecondChance, offerTools } from './Perks.js';
 import { updateModifier, endModifier } from './ModifierEffects.js';
 
 // Placeholders for functions to be appended
@@ -1309,6 +1309,7 @@ export async function startGame(keepState = false) {
 
             // "Starting Gun" / "Starting Bomb" upgrades: free ones wait in the first room of the run
             spawnStartItems().forEach(it => spawnFloatingText(it.x, it.y - 30, it.startItem === 'gun' ? "STARTING GUN!" : "STARTING BOMB!", "#f1c40f"));
+            offerTools(); // a new run at level 4 with empty hands: the Keeper puts a gun and a bomb down
 
             renderDebugForm();
             updateUI();
@@ -1748,6 +1749,7 @@ export async function newRun(targetLevel = null, keepWeapons = false) {
     // before that), not the level you are on: that's Replay Level. Forget the level you're on so initGame
     // falls back to the start level (game.json's, with the start level unlocks applied).
     if (!targetLevel) Save.remove(KEYS.CURRENT_LEVEL);
+    Globals.freshRun = true;
 
     // 2. Call initGame as if it's a restart (to skip welcome) but with the NEW seed already set?
     await initGame(true, targetLevel, keepWeapons);
@@ -1784,6 +1786,7 @@ export function beginPlay() {
 
     // Check if we are in START state, then call startGame
     if (Globals.gameState === STATES.START) {
+        Globals.freshRun = !Save.str(KEYS.LOADOUT_CARRIED); // (not the welcome screen between levels)
         startGame(false); // Fresh start from welcome screen
     }
 }

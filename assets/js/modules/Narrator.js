@@ -155,11 +155,12 @@ const pickOne = list => list[Math.floor(Math.random() * list.length)];
 // Leaving a room with its handouts still on the floor (Pip's peashooter and bomb): 'gun', 'bomb', 'both' or null
 function leftTools(room = Globals.roomData) {
     const special = Array.isArray(room?.item?.special) ? room.item.special : [];
-    if (!special.length) return null;
+    const offered = Globals.toolsLeft || []; // what he put down at the start of the run and you haven't taken
+    if (!special.length && !offered.length) return null;
     const p = Globals.player;
     const from = loc => !!loc && special.some(s => s.endsWith(loc) || loc.endsWith(s)); // ("json/rewards/..." or "rewards/...")
     const here = (Globals.groundItems || []).filter(i => from(i.data?.location) && (i.roomX ?? p.roomX) === p.roomX && (i.roomY ?? p.roomY) === p.roomY);
-    const gun = here.some(i => /\/guns\//.test(i.data.location)), bomb = here.some(i => /\/bombs\//.test(i.data.location));
+    const gun = offered.includes('gun') || here.some(i => /\/guns\//.test(i.data.location)), bomb = offered.includes('bomb') || here.some(i => /\/bombs\//.test(i.data.location));
     return gun && bomb ? 'both' : gun ? 'gun' : bomb ? 'bomb' : null;
 }
 
@@ -178,6 +179,7 @@ export async function setupNarrator() {
         if (said.has(levelId('outro')) && !hadMap && !left) return;
         hush(); // the way out cuts off anything still being said
         if (left && lines[`leftTools:${left}`]?.length) say([pickOne(lines[`leftTools:${left}`])]);
+        Globals.toolsLeft = null; // (said once, at the end of the level they were put down in)
         if (hadMap) say(lines.mazeMapBack);
         sayOnce(levelId('outro'), keeper(levelLines().outro));
     });
@@ -190,6 +192,7 @@ export async function setupNarrator() {
     on(EVENTS.BOSS_KILLED, () => { quietRooms = 0; levelTalk('bossKilled'); });
     on(EVENTS.ITEM_PICKED_UP, ({ item }) => {
         playerLine(`onPickup:${item?.type}`);
+        if (item?.offered && Globals.toolsLeft) Globals.toolsLeft = Globals.toolsLeft.filter(k => k !== item.offered);
         // Something for a gun, picked up with no gun to put it on (a pacifist run): now and then he mocks you
         if (item?.type === 'modifier' && item.modify === 'gun' && !hasGun() && !armingMocked && !current && lines.armingPacifist?.length && Math.random() < ARMING_MOCK_CHANCE) {
             armingMocked = true;
@@ -198,6 +201,7 @@ export async function setupNarrator() {
         if (/ghostt*rap/i.test(item?.location || '')) sayOnce('ghostTrap');
     });
     on(EVENTS.MAP_GIVEN, () => say(lines.mazeMap));
+    on(EVENTS.TOOLS_OFFERED, () => { if (lines.toolsOffered?.length) say([pickOne(lines.toolsOffered)]); });
     // Special rewards are his to give: one line, picked at random, now and then (not over another line)
     on(EVENTS.BONUS, ({ kind }) => {
         const pick = lines[`bonus:${kind}`], now = Date.now();

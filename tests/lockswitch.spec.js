@@ -129,23 +129,23 @@ test('a boss room: no lock switch while you can fight (a gun or bombs); a pacifi
         G.portal.active = false;
         G.bossKilled = false;
         await __wait(200);
-        // With a gun: hidden, and standing on it does nothing
+        // With a gun: there but pressed down, and standing on it does nothing
         Object.assign(G.player, { x: __lock().x, y: __lock().y });
         await __wait(200);
-        const armed = { hidden: __lock().hidden, escape: !!G.roomData._escape };
+        const armed = { hidden: __lock().hidden, down: __lock().down, escape: !!G.roomData._escape };
         // No gun and no bombs: there it is
         G.player.x = 640; G.player.y = 500;
         G.gun = { Bullet: { NoBullets: true } };
         G.player.inventory.bombs = 0;
         await __wait(200);
-        const pacifist = { hidden: __lock().hidden };
+        const pacifist = { hidden: __lock().hidden, down: __lock().down };
         Object.assign(G.player, { x: __lock().x, y: __lock().y });
         await __wait(200);
         await __runChain();
         await __wait(400);
         return { armed, pacifist, bosses: G.enemies.filter(e => e.type === 'boss').length, portal: !!G.portal.active, bossKilled: !!G.bossKilled, kinds };
     });
-    expect(r).toEqual({ armed: { hidden: true, escape: false }, pacifist: { hidden: false }, bosses: 0, portal: true, bossKilled: false, kinds: ['start', 'boss'] });
+    expect(r).toEqual({ armed: { hidden: true, down: true, escape: false }, pacifist: { hidden: false, down: false }, bosses: 0, portal: true, bossKilled: false, kinds: ['start', 'boss'] });
 });
 
 test("the ghost's lock pushes the switch down: it can't be pressed, and a chain already going waits", async ({ page }) => {
@@ -438,4 +438,56 @@ test('a pacifist streak survives an enemy that runs into you and dies of it, but
         return { afterContact, afterShot: Globals.killsInRoom };
     });
     expect(r).toEqual({ afterContact: 0, afterShot: 1 });
+});
+
+test('a new run at level 4 with no gun or bomb: the Keeper puts a peashooter and a bomb down ("still scared..."); not on Replay Level', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { Save, KEYS } = await import('/assets/js/modules/Storage.js');
+        const P = await import('/assets/js/modules/Perks.js');
+        const N = await import('/assets/js/modules/Narrator.js');
+        const lines = await (await fetch('/json/narration/events.json')).json();
+        const strip = () => { Globals.gun = {}; Globals.bomb = {}; Globals.groundItems = []; Globals.roomData.isBoss = false; N.hush(); };
+        Save.set(KEYS.CURRENT_LEVEL, 'json/levels/4.json');
+        // Replay Level: no fresh run, nothing
+        strip(); Globals.freshRun = false;
+        const replay = (await P.offerTools()).length;
+        // New run at level 4
+        strip(); Globals.freshRun = true;
+        const items = await P.offerTools();
+        const said = N.nowSaying().current?.keeper;
+        const kinds = items.map(i => i.offered).sort();
+        const clear = items.every(i => Math.hypot(i.x - Globals.canvas.width / 2, i.y - Globals.canvas.height / 2) > 100);
+        // Only once
+        const again = (await P.offerTools()).length;
+        // A new run at level 5: nothing
+        strip(); Globals.freshRun = true; Save.set(KEYS.CURRENT_LEVEL, 'json/levels/5.json');
+        const level5 = (await P.offerTools()).length;
+        // Armed at level 4: nothing
+        strip(); Save.set(KEYS.CURRENT_LEVEL, 'json/levels/4.json'); Globals.freshRun = true;
+        Globals.gun = { Bullet: { damage: 1 } }; Globals.bomb = { name: 'normal' };
+        const armed = (await P.offerTools()).length;
+        N.hush();
+        return { replay, kinds, said, clear, again, level5, armed, line: lines.toolsOffered[0].keeper };
+    });
+    expect(r).toEqual({ replay: 0, kinds: ['bomb', 'gun'], said: 'still scared to use the things you love?', clear: true, again: 0, level5: 0, armed: 0, line: 'still scared to use the things you love?' });
+});
+
+test('a new run from the main menu at level 4 really offers them in the start room', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    await page.evaluate(async () => {
+        const { Save, KEYS } = await import('/assets/js/modules/Storage.js');
+        const u = Save.json(KEYS.UNLOCKS, {});
+        u['game.json'] = { ...(u['game.json'] || {}), startLevel: 'json/levels/4.json' };
+        Save.set(KEYS.UNLOCKS, u);
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        await Globals.newRun();
+    });
+    await expect.poll(() => page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        return Globals.groundItems.filter(i => i.offered).map(i => i.offered).sort().join();
+    }), { timeout: 15000 }).toBe('bomb,gun');
 });

@@ -161,12 +161,15 @@ function updateLockSwitch(s) {
         if (ghost) SFX.roomLock?.(); else SFX.roomUnlock?.(); // down like the doors, and back up when she lets go
     }
     s.ghost = ghost;
-    s.hidden = switchHidden(Globals.roomData, s);
+    // In a boss room while you can fight it's there but pressed down, like the doors; it rises once you're unarmed
+    const hidden = switchHidden(Globals.roomData, s);
+    if (s.hidden !== undefined && hidden !== s.hidden && locked && !ghost) { if (hidden) SFX.roomLock?.(); else SFX.roomUnlock?.(); }
+    s.hidden = hidden;
     // Up while the room is locked (or when it came to you, shut in): step on it to start the escape chain
     const inert = !s.pocket && puzzleInert(Globals.roomData); // a puzzle that can still be done
     if (s.inert !== undefined && inert !== s.inert && locked && !ghost) { if (inert) SFX.roomLock?.(); else SFX.roomUnlock?.(); }
     s.inert = inert;
-    s.down = !(locked || s.pocket) || ghost || inert || escaping() || !!Globals.roomData?._escape;
+    s.down = !(locked || s.pocket) || ghost || inert || s.hidden || escaping() || !!Globals.roomData?._escape;
     const p = Globals.player;
     s.isPressed = !!p && Math.hypot(p.x - s.x, p.y - s.y) < s.size;
     const settled = !s.brought || Date.now() - s.brought > 600; // (brought to you: under your feet, so a moment first)
@@ -179,8 +182,7 @@ function updateLockSwitch(s) {
 
 // A plain floor plate in muted colours: no icon or label, so it sits quietly in the room
 function drawLockSwitch(ctx, s) {
-    if (s.hidden && !s.hold) return; // a boss room, and you can fight
-    const { x, y, size } = s;
+    const { x, y, size } = s; // (a boss room while you can fight: drawn pressed down, s.down)
     // The finale drives it itself (down, or up and bright red to be hit); otherwise it's up while it can be used
     const locked = s.hold ? s.hold !== 'armed' : s.down !== false;
     const offset = locked ? 0 : -3;

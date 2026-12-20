@@ -13,7 +13,8 @@
 //   secretSense  - "Secret Sense": a sonar ping (and two knocks on a joypad) as you walk into a room with a
 //                  secret (bombable) wall that is still hidden (SecretSense.js)
 import { Globals } from './Globals.js';
-import { getUpgrades } from './Storage.js';
+import { getUpgrades, Save, KEYS } from './Storage.js';
+import { emit, EVENTS } from './Events.js';
 
 export const SHARD_BOOST_PER_LEVEL = 0.25;
 export const DISCOUNT_PER_LEVEL = 0.1;
@@ -112,4 +113,38 @@ export function spawnStartItems() {
             spawned.push(item);
         });
     return spawned;
+}
+
+// A new run at level 4 (from the main menu, or New Run) with no gun or bomb: the Keeper puts a peashooter and a
+// bomb on the floor of the start room, "still scared to use the things you love?". Take them or leave them (a
+// pacifist run goes on). Only then: not on Replay Level, not at later levels (Chris, 20 Dec).
+// Globals.freshRun is set by newRun and by starting from the welcome screen (not after a portal).
+const OFFER = { gun: 'rewards/items/guns/player/peashooter.json', bomb: 'rewards/items/bombs/normal.json' };
+export async function offerTools() {
+    const fresh = Globals.freshRun;
+    Globals.freshRun = false;
+    const level = parseInt((Save.str(KEYS.CURRENT_LEVEL) || '').match(/levels\/(\d+)\.json$/)?.[1] ?? '-1', 10);
+    if (!fresh || level !== 4 || Globals.roomData?.isBoss) return [];
+    const missing = [['gun', hasGun, -90], ['bomb', hasBomb, 90]].filter(([, has]) => !has());
+    if (!missing.length) return [];
+    const w = Globals.roomData?.width || Globals.canvas.width, h = Globals.roomData?.height || Globals.canvas.height;
+    const items = [];
+    for (const [kind, , dx] of missing) {
+        try {
+            const data = await (await fetch('json/' + OFFER[kind])).json();
+            if (!data.location) data.location = OFFER[kind];
+            data.offered = kind; // (the Keeper notices if it's still lying there when you leave: Narrator.js)
+            const item = {
+                x: w / 2 + dx, y: h / 2 + 130, data, // (below the middle: clear of the portal and the perk drops)
+                roomX: Globals.player.roomX, roomY: Globals.player.roomY,
+                vx: 0, vy: 0, solid: true, moveable: true, friction: 0.9, size: 15,
+                floatOffset: Math.random() * 100, offered: kind
+            };
+            Globals.groundItems.push(item);
+            items.push(item);
+        } catch (e) { console.warn('No offered ' + kind, e); }
+    }
+    Globals.toolsLeft = items.map(i => i.offered); // until picked up
+    if (items.length) emit(EVENTS.TOOLS_OFFERED, { kinds: items.map(i => i.offered) });
+    return items;
 }
