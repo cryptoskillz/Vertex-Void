@@ -34,6 +34,7 @@
 //   "hint":      a line shown at the top of the room until it is done
 // Enemies can be in a puzzle room too: they have to die and the puzzle has to be done (killing them never solves
 // it). The speedy goal covers both.
+import { hasGun } from './Armed.js';
 import { Globals } from './Globals.js';
 import { SFX } from './Audio.js';
 import { log, spawnFloatingText, showBanner, keyText } from './Utils.js';
@@ -58,7 +59,6 @@ const PAD = 50, SWITCH = 44, TILE = 60;
 const STUCK_MS = 75000; // the Keeper sighs if a puzzle takes this long
 const PACIFIST_MS = 3500; // no gun in a shooting puzzle: the doors open after this long
 const BLAST = 110, BLAST_DAMAGE = 5, CHAIN_MS = 140; // exploding targets
-const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets && !Globals.gun.Bullet.bubbles; // (the pacifier's bubbles hurt no one)
 
 let current = null; // the room the puzzle state below belongs to
 

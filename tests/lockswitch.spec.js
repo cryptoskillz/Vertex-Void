@@ -133,10 +133,11 @@ test('a boss room: no lock switch while you can fight (a gun or bombs); a pacifi
         Object.assign(G.player, { x: __lock().x, y: __lock().y });
         await __wait(200);
         const armed = { hidden: __lock().hidden, down: __lock().down, escape: !!G.roomData._escape };
-        // No gun and no bombs: there it is
+        // Nothing that hurts: there it is. The pacifier and the pacifier bomb (with bombs to throw) don't count
         G.player.x = 640; G.player.y = 500;
-        G.gun = { Bullet: { NoBullets: true } };
-        G.player.inventory.bombs = 0;
+        G.gun = await (await fetch('/json/rewards/items/guns/player/pacifier.json')).json();
+        G.bomb = await (await fetch('/json/rewards/items/bombs/pacifier.json')).json();
+        G.player.inventory.bombs = 3;
         await __wait(200);
         const pacifist = { hidden: __lock().hidden, down: __lock().down };
         Object.assign(G.player, { x: __lock().x, y: __lock().y });

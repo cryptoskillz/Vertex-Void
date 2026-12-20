@@ -12,6 +12,7 @@
 //   torch        - a dark room is lit by a torch: without one you can barely see past your own nose
 //   secretSense  - "Secret Sense": a sonar ping (and two knocks on a joypad) as you walk into a room with a
 //                  secret (bombable) wall that is still hidden (SecretSense.js)
+import { hasGun } from './Armed.js';
 import { Globals } from './Globals.js';
 import { getUpgrades, Save, KEYS } from './Storage.js';
 import { emit, EVENTS } from './Events.js';
@@ -84,7 +85,6 @@ export function startItemFor(kind, level, seed, templates) {
 }
 export const startGunFor = (level, seed, templates) => startItemFor('gun', level, seed, templates);
 
-const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets && !Globals.gun.Bullet.bubbles; // (the pacifier's bubbles hurt no one)
 const hasBomb = () => !!Globals.bomb && Object.keys(Globals.bomb).length > 0;
 
 // Drop them in the first room of a new run: once per run (a new run, restart or page load sets
