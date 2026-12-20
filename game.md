@@ -87,9 +87,9 @@ The game is **Level 0 (prologue) plus 10 levels**. Clearing Level 10 finishes th
 | 2 | Tooling Up | First gun and bomb, first real boss. | Boss 2 | **[built]** |
 | 3 | It Begins (For Real) | Second boss, more unlocks. | Boss 3 | **[built]** |
 | 4 | Sokath, His Eyes Uncovered | First real enemies, shops, secret rooms, ghost. The real game starts. | Boss 4 | **[built]** |
-| 5 | Oh My God, Level 5 | Full room pool, 10 rooms. | Boss 5 (The Guardian) | **[built]** |
+| 5 | Oh My God, Level 5 | Full room pool, 10 rooms. | Halo, the Warden (a ring of guards and her 360 shot; she does not copy your gun) | **[built]** |
 | 6 | 7-4 (Deja Vu) | Golden-path maze: a wrong door takes you back to the start room, shows the room behind it in red on the minimap and fills the beaten rooms with enemies again (doors open). The minimap is hidden until the fifth wrong door, when the Keeper hands it over, and gold rooms only open onto the one before and the one after; room names end in "deja vu". | Boss 6 | **[built]** |
-| 7 | The Elder Warden *(file 11)* | An ordinary level between the maze and the chase: no special levels back to back. | Halo, the Elder Warden (Halo with two rings turning against each other, harder charges, your gun) | **[built]** |
+| 7 | The Elder Warden *(file 11)* | An ordinary level between the maze and the chase: no special levels back to back. | Halo, the Elder Warden (Halo with two rings turning against each other, harder charges, and she fires your gun back at you: only she copies it) | **[built]** |
 | 8 | Ghost Chase *(file 7)* | The ghost follows you through every door, faster as you go. Doors never lock and there is no short route. The way out is the Ghost Break. | none, just the way out | **[built]** |
 | 9 | Twist of Fate *(file 12)* | An ordinary level, a taste of what's next. | Vertigo, the Room Twister (its attack is the room: a new twist every few seconds, with a warning) | **[built]** |
 | 10 | Crazy Rooms *(file 8)* | Every room has a twist (reverse, shrink, grow, rotate, turn and shrink at once, or turn with the controls turning too). Scroll is still planned. | The Keystone | **[built]** |

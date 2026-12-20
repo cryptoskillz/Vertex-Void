@@ -207,7 +207,7 @@ test('the Keystone: the BIG GUN locks on, hurts and blows a hole in the floor; s
     expect(errors).toEqual([]);
 });
 
-test('Halo fires your bullets: as many, with your wall bounce, and they hurt you (Echo and Echo Snr do not copy)', async ({ page }) => {
+test('the Elder Warden fires your bullets: as many, with your wall bounce, and they hurt you (plain Halo, Echo and Echo Snr do not copy)', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 1);
     const r = await page.evaluate(async () => {
@@ -218,14 +218,14 @@ test('Halo fires your bullets: as many, with your wall bounce, and they hurt you
         Globals.bossIntroEndTime = 0;
         Globals.roomFreezeUntil = 0;
         Globals.bullets = [];
-        Globals.enemies = En.spawnGroup({ type: 'boss5', count: 1, moveType: { x: 640, y: 200 } }, 0);
+        Globals.enemies = En.spawnGroup({ type: 'halosnr', count: 1, moveType: { x: 640, y: 200 } }, 0);
         Object.assign(Globals.player, { x: 640, y: 450 });
         const t = Date.now();
         while (Date.now() - t < 5000 && Globals.bullets.filter(b => b.ownerType === 'enemy').length < 3) await new Promise(r => setTimeout(r, 50));
         const shots = Globals.bullets.filter(b => b.ownerType === 'enemy');
-        return { name: Globals.enemies[0].name, shots: shots.length >= 3, bounce: shots.every(b => b.wallBounce), hurt: shots.every(b => b.canDamagePlayer), echoCopies: !!Globals.enemyTemplates?.boss6?.copiesYourGun, snrCopies: !!Globals.enemyTemplates?.boss11?.copiesYourGun };
+        return { name: Globals.enemies[0].name, shots: shots.length >= 3, bounce: shots.every(b => b.wallBounce), hurt: shots.every(b => b.canDamagePlayer), echoCopies: !!Globals.enemyTemplates?.boss6?.copiesYourGun, snrCopies: !!Globals.enemyTemplates?.boss11?.copiesYourGun, haloCopies: !!Globals.enemyTemplates?.boss5?.copiesYourGun, haloGun: Globals.enemyTemplates?.boss5?.gun || '' };
     });
-    expect(r).toEqual({ name: 'Halo, the Warden', shots: true, bounce: true, hurt: true, echoCopies: false, snrCopies: false });
+    expect(r).toEqual({ name: 'Halo, the Elder Warden', shots: true, bounce: true, hurt: true, echoCopies: false, snrCopies: false, haloCopies: false, haloGun: '' });
 });
 
 test('Halo, the Elder Warden (level file 11): two rings turning opposite ways, and she copies your gun', async ({ page }) => {
