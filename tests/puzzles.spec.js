@@ -469,7 +469,7 @@ test('shooting gallery with no gun: the Keeper calls it a pacifist run and the d
     expect((await state(page)).solved).toBe(true);
 });
 
-test('the puzzle timer (an unlock) counts up in a puzzle, down in a timed one, and stops when it is solved', async ({ page }) => {
+test('the puzzle timer (an unlock) is only in timed puzzles: it counts down like the speedy timer and stops when it is solved', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 5);
     await enter(page, 'crystal_rush');
@@ -488,9 +488,11 @@ test('the puzzle timer (an unlock) counts up in a puzzle, down in a timed one, a
         Pz.solvePuzzle();
         const a = Pz.puzzleClock().ms;
         await window.__frame(); await window.__frame();
-        return { waiting: waiting.down && waiting.ms === 15000, running: running.down && running.ms < 15000, shown, stopped: Pz.puzzleClock().done && Pz.puzzleClock().ms === a };
+        const left = Pz.puzzleClock();
+        const untimed = Pz.puzzleClock({ puzzle: { tiles: {} }, _pz: { solved: false } });
+        return { waiting: waiting.down && waiting.ms === 15000, running: running.down && running.ms < 15000, shown, stopped: left.done && left.ms === a && a > 0 && a < 15000, untimed };
     });
-    expect(r).toEqual({ waiting: true, running: true, shown: true, stopped: true });
+    expect(r).toEqual({ waiting: true, running: true, shown: true, stopped: true, untimed: null });
 });
 
 const TARGET_HELPERS = `
@@ -523,15 +525,15 @@ test('quick draw: shooting a lit target again starts its countdown again, and th
         const Pz = await import('/assets/js/modules/Puzzles.js');
         window.__G = Globals; eval(h);
         const P = Globals.roomData.puzzle, s = Globals.roomData._pz;
-        P.keepLit = 400;
+        P.keepLit = 1500;
         await window.__shoot(P.targets[0]);
         const first = s.lit[0];
-        await new Promise(r => setTimeout(r, 250));
+        await new Promise(r => setTimeout(r, 900));
         await window.__shoot(P.targets[0]); // topped up
         const topped = s.lit[0] > first;
-        await new Promise(r => setTimeout(r, 250));
+        await new Promise(r => setTimeout(r, 900));
         await window.__frame();
-        const stillLit = !!s.lit[0]; // 500ms since the first shot, 250 since the second
+        const stillLit = !!s.lit[0]; // 1.8s since the first shot, 0.9s since the second
         // With the puzzle timer on, a countdown is drawn over the lit target
         Globals.gameData.showPuzzleTimer = true;
         const texts = [];
@@ -641,4 +643,23 @@ test('lights out: already standing on the tile when it becomes the last dark one
     });
     expect(r).toEqual({ allLit: true });
     expect((await state(page)).solved).toBe(true);
+});
+
+test('puzzle rooms: the speedy timer works with no enemies (the puzzle has a speed goal), and the puzzle timer is ghosted when untimed', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await enter(page, 'dead_weight', { room: { enemies: [] } });
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const R = await import('/assets/js/modules/Rewards.js');
+        Globals.gameData.showPuzzleTimer = true;
+        for (let i = 0; i < 3; i++) await window.__frame();
+        await new Promise(r => setTimeout(r, 300));
+        const el = document.getElementById('puzzle-timer');
+        return { goal: R.speedGoalFor(Globals.roomData), shown: !el.classList.contains('hud-off'), ghosted: el.classList.contains('hud-dim'), val: document.getElementById('pt-val').textContent };
+    });
+    expect(r.goal).toBe(10000 + 6000 * 3);
+    expect(r.shown).toBe(true);
+    expect(r.ghosted).toBe(true);
+    expect(r.val).toContain('--');
 });

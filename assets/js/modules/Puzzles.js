@@ -98,6 +98,11 @@ function setup(room) {
     if (P.targets) s.lit = P.targets.map(() => 0);
     if (P.bombSwitches) s.bombed = (P.bombSwitches.switches || []).map(() => false);
     s.done = {};
+    // The speedy timer works here too: with enemies it's theirs (kill them in time to skip the puzzle); with none,
+    // the puzzle itself has a speed goal ("speedGoal" on the puzzle, or worked out from the room's hardness)
+    if (!(room.speedGoal > 0) && !(room._speedGoal > 0) && !enemyEntries(room).some(e => (e.count ?? 1) > 0)) {
+        room._speedGoal = P.speedGoal || (Globals.gameData?.puzzleSpeedGoal?.base ?? 10000) + (Globals.gameData?.puzzleSpeedGoal?.perHardness ?? 6000) * (room.hardness || 3);
+    }
     log('Puzzle room set up:', Object.keys(P).join(', '));
 }
 
@@ -610,17 +615,15 @@ function moveOut(p) {
 }
 
 // --- The puzzle timer (a HUD piece you unlock, see UI.js) ---
-// In a timed part (switches with a "timeLimit") it counts down once you start; otherwise it counts how long the
-// puzzle has taken, and stops when it's done. null: no puzzle here.
+// Only in a timed puzzle (switches with a "timeLimit"), like the speedy timer: it shows the time you get, counts
+// down once you start, and goes back to the full time if it runs out (the puzzle starts again). Solved, it stops
+// on what you had left. null: no timed puzzle here (most puzzle rooms have none).
 export function puzzleClock(room = Globals.roomData) {
-    const P = puzzleOf(room), s = room?._pz;
-    if (!P || !s) return null;
-    const t = Date.now(), from = Math.max(s.enteredAt || t, Globals.roomFreezeUntil || 0);
-    if (s.solved) return { ms: Math.max(0, s.solvedMs ?? 0), down: false, done: true, skipped: !!s.skipped };
-    const limit = P.sequence?.timeLimit;
-    if (limit && s.next > 0) return { ms: Math.max(0, limit - (t - s.firstHit)), down: true, done: false };
-    if (limit) return { ms: limit, down: true, done: false };
-    return { ms: Math.max(0, t - from), down: false, done: false };
+    const P = puzzleOf(room), s = room?._pz, limit = P?.sequence?.timeLimit;
+    if (!P || !s || !limit) return null;
+    if (s.solved) return { ms: Math.max(0, s.leftMs ?? 0), down: true, done: true, skipped: !!s.skipped };
+    if (s.next > 0) return { ms: Math.max(0, limit - (Date.now() - s.firstHit)), down: true, done: false };
+    return { ms: limit, down: true, done: false };
 }
 
 // --- Debug ---
@@ -692,6 +695,8 @@ function solve(room, skipped, how = null) {
     const s = room._pz;
     s.solved = true;
     s.solvedMs = Date.now() - Math.max(s.enteredAt || 0, Globals.roomFreezeUntil || 0);
+    const limit = room.puzzle?.sequence?.timeLimit;
+    if (limit) s.leftMs = s.next > 0 && s.firstHit ? Math.max(0, limit - (Date.now() - s.firstHit)) : limit;
     s.skipped = skipped;
     if (s.crane) Object.assign(s.crane, { driving: false, state: 'idle' });
     const { x, y } = Globals.player;

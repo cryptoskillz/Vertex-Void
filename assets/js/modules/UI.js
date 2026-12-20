@@ -266,18 +266,21 @@ export async function updateUI() {
         if (bestEl && bestEl.textContent !== bestText) bestEl.textContent = bestText;
     }
 
-    // --- PUZZLE TIMER (an unlock): in a puzzle room, how long it's taking, or what's left of a timed one ---
+    // --- PUZZLE TIMER (an unlock): in a timed puzzle, a countdown like the speedy timer (back to full if it runs
+    // out). In a puzzle room with no timer it sits there ghosted, like the other pieces you have but can't use here.
     const puzzleEl = document.getElementById('puzzle-timer');
     const puzzleOn = Globals.gameData.showPuzzleTimer == true || unlockedIds.includes('puzzletimer');
-    const clock = puzzleOn ? puzzleClock(Globals.roomData) : null;
-    setPiece(puzzleEl, !!clock);
-    if (clock) {
-        fixedDigits(document.getElementById('pt-val'), `${two(Math.floor(clock.ms / 1000))}.${two(Math.floor((clock.ms % 1000) / 10))}`);
+    const inPuzzle = puzzleOn && !!Globals.roomData?.puzzle;
+    const clock = inPuzzle ? puzzleClock(Globals.roomData) : null;
+    setPiece(puzzleEl, inPuzzle);
+    if (inPuzzle) {
+        puzzleEl.classList.toggle('hud-dim', !clock);
         const label = document.getElementById('pt-label');
-        const text = clock.done ? (clock.skipped ? 'SKIPPED' : 'SOLVED') : clock.down ? 'HURRY' : 'PUZZLE';
+        const text = !clock ? 'PUZZLE' : clock.done ? (clock.skipped ? 'SKIPPED' : 'SOLVED') : 'HURRY';
         if (label && label.textContent !== text) label.textContent = text;
-        puzzleEl.classList.toggle('hud-won', !!clock.done);
-        puzzleEl.classList.toggle('hud-spent', clock.down && clock.ms <= 0);
+        fixedDigits(document.getElementById('pt-val'), clock ? `${two(Math.floor(clock.ms / 1000))}.${two(Math.floor((clock.ms % 1000) / 10))}` : '--.--');
+        puzzleEl.classList.toggle('hud-won', !!clock?.done);
+        puzzleEl.classList.toggle('hud-spent', !!clock && !clock.done && clock.ms <= 0);
     }
 
     // --- GHOST TIMER: only once the ghost has been after you this run ---
