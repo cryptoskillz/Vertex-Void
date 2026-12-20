@@ -319,12 +319,12 @@
         }
     ],
     "dejaVu": {
-        "you": "Deja vu. I get to kill them all again. This isn't purgatory. This is fun.",
+        "you": "Deja vu. I get to kill them all again. Is this supposed to be purgatory? This is fun.",
         "keeper": [
-            "purgatory. KWATZ! whose clock do you think this is?",
-            "KWATZ! the wheel only turns because you keep pushing it.",
             "fun. the ox also thinks the field is his. KWATZ!",
-            "purgatory has no clock. you brought yours. KWATZ!"
+            "KWATZ! the wheel only turns because you keep pushing it.",
+            "whose clock do you think this is? KWATZ!",
+            "there is no clock here. you brought yours. KWATZ!"
         ]
     },
     "bonus:pacifist": [

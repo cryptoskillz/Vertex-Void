@@ -27,9 +27,10 @@ test('a deja vu can set off your line and one of the Keeper\'s answers, once a l
         const nextLevel = !!N.nowSaying().current?.you;
         Math.random = real;
         N.hush();
-        return { quiet, you: said[0]?.you, answered: lines.dejaVu.keeper.includes(said[1]?.keeper), again, nextLevel };
+        const neverPurgatory = lines.dejaVu.keeper.every(l => !/purgatory/i.test(l)); // (the Keeper keeps that word for Level 10)
+        return { quiet, you: said[0]?.you, answered: lines.dejaVu.keeper.includes(said[1]?.keeper), neverPurgatory, again, nextLevel };
     });
-    expect(r).toEqual({ quiet: true, you: "Deja vu. I get to kill them all again. This isn't purgatory. This is fun.", answered: true, again: false, nextLevel: true });
+    expect(r).toEqual({ quiet: true, you: "Deja vu. I get to kill them all again. Is this supposed to be purgatory? This is fun.", answered: true, neverPurgatory: true, again: false, nextLevel: true });
 });
 
 test('a wrong turn in the maze is a deja vu', async ({ page }) => {
