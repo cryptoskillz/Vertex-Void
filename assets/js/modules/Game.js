@@ -424,6 +424,12 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             }
         }
 
+        // The maze lent you its music (Maze.js giveMusic): give it back once you are out of the maze
+        if (Globals.musicLoan && !(Globals.gameData.type === 'maze' && nextLevel)) {
+            Globals.musicMuted = Globals.musicLoan.muted;
+            Globals.musicLoan = null;
+        }
+
         // Apply Enabled State to Global Config (replacing any string override with boolean)
         Globals.gameData.music = isMusicEnabled;
 

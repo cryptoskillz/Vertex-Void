@@ -44,7 +44,9 @@ export function giveMusic() {
     const locked = !Globals.gameData.music;
     if (!isMaze() || !(locked || (Globals.musicMuted && !musicGiven))) return false;
     musicGiven = true;
-    turnOnMusic(Globals.levelMusic);
+    // A loan for the maze only: the next level (or a new run, or the menu) has the music your unlocks allow (Game.js)
+    if (!Globals.musicLoan) Globals.musicLoan = { muted: Globals.musicMuted };
+    turnOnMusic(Globals.levelMusic, { forGood: false });
     return true;
 }
 
