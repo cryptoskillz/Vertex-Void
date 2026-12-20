@@ -152,3 +152,30 @@ test('the confetti bomb hurts and pushes no one, but breaks crates; the Keeper h
     expect(r.colours).toBeGreaterThan(4);
     await expect.poll(() => keeper(page)).toMatch(/THWACK! (a party|confetti)/);
 });
+
+test('holding the pacifier, you have a barrel like any gun: pastel pink, with a flower in it', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const E = await import('/assets/js/modules/Entities.js');
+        const look = () => {
+            const c = Globals.ctx;
+            c.setTransform(1, 0, 0, 1, 0, 0);
+            c.clearRect(0, 0, Globals.canvas.width, Globals.canvas.height);
+            Object.assign(Globals.player, { x: 300, y: 300, lastMoveX: 1, lastMoveY: 0 });
+            Globals.keys = {};
+            E.drawPlayer();
+            const [r, g, b, a] = c.getImageData(300 + Globals.player.size + 4, 300, 1, 1).data;
+            return a > 0 ? `${r},${g},${b}` : null;
+        };
+        Globals.gameState = -1; // (draw by hand)
+        Globals.gun = { Bullet: { NoBullets: true } };
+        const none = look();
+        Globals.gun = await (await fetch('/json/rewards/items/guns/player/pacifier.json')).json();
+        return { none, pacifier: look() };
+    });
+    expect(r.none).toBeNull();
+    expect(r.pacifier).toBe('255,192,217');
+});

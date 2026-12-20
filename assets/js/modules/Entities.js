@@ -893,7 +893,9 @@ export function drawPlayer() {
     // Gun Rendering (Barrels). Collected first and drawn below: with the 3D glasses on, every side
     // goes under every top, or a gun with many barrels (360, geometry) is a muddle of sides.
     const barrels = [];
-    if (Globals.gun && Globals.gun.Bullet && !Globals.gun.Bullet.NoBullets) {
+    // The pacifier has no bullets but is still a gun you hold: it gets a barrel (its own: pastel, with a flower)
+    const pacifier = Globals.gun?.name === 'pacifier';
+    if (Globals.gun && Globals.gun.Bullet && (!Globals.gun.Bullet.NoBullets || pacifier)) {
         const drawBarrel = (angle) => barrels.push(angle);
 
         // 1. Main Barrel (Based on Last Shooting Direction, then Movement)
@@ -952,7 +954,7 @@ export function drawPlayer() {
         draw();
         Globals.ctx.restore();
     };
-    const BARREL = "#555";
+    const BARREL = pacifier ? "#ffc0d9" : "#555";
     barrels.forEach(a => barrel(a, () => boxSides(Globals.ctx, 0, -4, Globals.player.size + 10, 8, BARREL, 8)));
 
     const isInv = Globals.player.invuln || now < (Globals.player.invulnUntil || 0);
@@ -971,6 +973,16 @@ export function drawPlayer() {
         Globals.ctx.fillStyle = BARREL;
         Globals.ctx.fillRect(0, -4, Globals.player.size + 10, 8); // Extend 10px beyond center
         drawTopEdge(Globals.ctx, c => c.rect(0, -4, Globals.player.size + 10, 8), BARREL);
+        if (pacifier) { // a little flower in the muzzle
+            const tip = Globals.player.size + 12;
+            Globals.ctx.fillStyle = '#ffffff';
+            for (let k = 0; k < 5; k++) {
+                const a = k * Math.PI * 2 / 5;
+                Globals.ctx.beginPath(); Globals.ctx.arc(tip + Math.cos(a) * 4, Math.sin(a) * 4, 3, 0, Math.PI * 2); Globals.ctx.fill();
+            }
+            Globals.ctx.fillStyle = '#f1c40f';
+            Globals.ctx.beginPath(); Globals.ctx.arc(tip, 0, 2.5, 0, Math.PI * 2); Globals.ctx.fill();
+        }
     }));
     Globals.ctx.fillStyle = isInv ? (Globals.player.invulColour || 'rgba(255,255,255,0.7)') : (Globals.player.colour || '#5dade2');
     Globals.ctx.beginPath();
