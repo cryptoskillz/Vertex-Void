@@ -3,7 +3,7 @@
 const { test, expect } = require('@playwright/test');
 const { openGame, playLevel } = require('./helpers');
 
-const ROOMS = ['switchback', 'crystal_order', 'simon_says', 'dead_weight', 'heavy_lifting', 'conveyor_works', 'shooting_gallery', 'claw_machine', 'mirror_mirror', 'lights_out'];
+const ROOMS = ['switchback', 'crystal_order', 'crystal_rush', 'simon_says', 'dead_weight', 'heavy_lifting', 'conveyor_works', 'shooting_gallery', 'claw_machine', 'mirror_mirror', 'lights_out', 'demolition', 'powder_keg'];
 
 // Put the player in a puzzle room (no enemies unless asked), with the room awake
 async function enter(page, name, opts = {}) {
@@ -375,4 +375,123 @@ test('levels swap some ordinary rooms for puzzle rooms (never the start), each a
         return found;
     });
     r.forEach(f => expect(f).toEqual({ n: 2, start: false, names: 2, modifier: false }));
+});
+
+test('bomb switches: only a blast sets them off, one bombed through to pays out an item, out of bombs drops one', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await enter(page, 'demolition', { room: { enemies: [] } });
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const Pz = await import('/assets/js/modules/Puzzles.js');
+        await window.__frame();
+        const cfg = Globals.roomData.puzzle.bombSwitches;
+        cfg.itemChance = 1;
+        const [open, hidden, walled] = cfg.switches;
+        await window.__at(open.x, open.y, 2);
+        const stepped = Globals.roomData._pz.bombed[0];
+        Globals.player.inventory.bombs = 0;
+        Globals.bombs = [];
+        Globals.roomData._pz.bombGiftAt = 0;
+        Globals.roomFreezeUntil = Date.now() - 5000;
+        await window.__at(640, 600, 2);
+        const gift = Globals.groundItems.some(it => /addbomb/.test(it.data?.location || ''));
+        Globals.groundItems = [];
+        Pz.blastPuzzle(open.x + 60, open.y, 100);
+        const items0 = Globals.groundItems.length;
+        Pz.blastPuzzle(hidden.x, hidden.y + 90, 100); // from outside the crates
+        const prize = Globals.groundItems.length - items0;
+        Pz.blastPuzzle(walled.x - 90, walled.y, 100);
+        await window.__frame();
+        return { stepped, gift, items0, prize };
+    });
+    expect(r).toEqual({ stepped: false, gift: true, items0: 0, prize: 1 });
+    expect((await state(page)).solved).toBe(true);
+});
+
+test('debug: Ctrl+K solves the puzzle, and the Puzzles page can make every level get its most puzzle rooms', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await enter(page, 'lights_out', { room: { enemies: [] } });
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const D = await import('/assets/js/modules/Debug.js');
+        const Pz = await import('/assets/js/modules/Puzzles.js');
+        const L = await import('/assets/js/modules/Level.js');
+        await window.__frame();
+        await D.runDebugAction('kill');
+        const solved = Globals.roomData._pz.solved;
+        const pages = D.DEBUG_PAGES.map(p => p.value);
+        Pz.forcePuzzles(true);
+        Globals.gameData.puzzleRooms.chance = 0;
+        const counts = [];
+        for (let i = 0; i < 4; i++) { Globals.levelMap = {}; L.generateLevel(Globals.gameData.NoRooms); counts.push(Object.values(Globals.levelMap).filter(e => e.roomData.puzzle).length); }
+        Pz.forcePuzzles(false);
+        return { solved, hasPage: pages.includes('puzzle'), counts };
+    });
+    expect(r.solved).toBe(true);
+    expect(r.hasPage).toBe(true);
+    r.counts.forEach(n => expect(n).toBe(3));
+});
+
+test('conveyors carry enemies and bombs too, and you as soon as you are half on one', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await enter(page, 'conveyor_works', { room: { enemies: [] } });
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        await window.__frame();
+        const belt = Globals.roomData.puzzle.conveyors[1]; // runs left, y 500-560
+        const en = { type: 'grunt', hp: 50, maxHp: 50, x: 700, y: 530, size: 15, speed: 0, damage: 0, frozen: true, freezeEnd: Date.now() + 60000 };
+        Globals.enemies = [en];
+        const bomb = { x: 800, y: 530, baseR: 15, exploding: false, vx: 0, vy: 0, timer: 99999, explodeAt: Date.now() + 99999 };
+        Globals.bombs.push(bomb);
+        Object.assign(Globals.player, { x: 900, y: belt.y - 5 }); // centre just off the belt, half on it
+        const before = { en: en.x, bomb: bomb.x, you: Globals.player.x };
+        await window.__frame(); await window.__frame(); await window.__frame();
+        Globals.bombs = [];
+        return { en: en.x < before.en - 5, bomb: bomb.x < before.bomb - 5, you: Globals.player.x < before.you - 5 };
+    });
+    expect(r).toEqual({ en: true, bomb: true, you: true });
+});
+
+test('shooting gallery with no gun: the Keeper calls it a pacifist run and the doors open', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await enter(page, 'shooting_gallery', { room: { enemies: [] } });
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { on, EVENTS } = await import('/assets/js/modules/Events.js');
+        const kinds = [];
+        on(EVENTS.PUZZLE, ({ kind }) => kinds.push(kind));
+        Globals.gun = { Bullet: { NoBullets: true } };
+        for (let i = 0; i < 70 && !Globals.roomData._pz?.solved; i++) await window.__frame();
+        return { kinds };
+    });
+    expect(r.kinds).toEqual(['pacifist']);
+    expect((await state(page)).solved).toBe(true);
+});
+
+test('the puzzle timer (an unlock) counts up in a puzzle, down in a timed one, and stops when it is solved', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await enter(page, 'crystal_rush');
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const Pz = await import('/assets/js/modules/Puzzles.js');
+        Globals.gameData.showPuzzleTimer = true;
+        await window.__frame();
+        const sw = Globals.roomData.puzzle.sequence.switches;
+        const waiting = Pz.puzzleClock();
+        Globals.bullets.push({ x: sw[0].x, y: sw[0].y, vx: 0, vy: 0, size: 5, ownerType: 'player', life: 100 });
+        await window.__frame(); await window.__frame();
+        const running = Pz.puzzleClock();
+        const el = document.getElementById('puzzle-timer');
+        const shown = !el.classList.contains('hud-off');
+        Pz.solvePuzzle();
+        const a = Pz.puzzleClock().ms;
+        await window.__frame(); await window.__frame();
+        return { waiting: waiting.down && waiting.ms === 15000, running: running.down && running.ms < 15000, shown, stopped: Pz.puzzleClock().done && Pz.puzzleClock().ms === a };
+    });
+    expect(r).toEqual({ waiting: true, running: true, shown: true, stopped: true });
 });

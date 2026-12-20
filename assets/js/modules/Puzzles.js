@@ -22,6 +22,9 @@
 //                control pad: you steer the claw and Space drops it. Get the gold ball into the chute. The others pay out.
 //   "tiles":     { x, y, cols, rows, size, gap, presses } lights out: stepping on a tile flips it and the ones next
 //                to it. Light them all. ("presses": how many random flips it starts from, so it can always be done.)
+//   "bombSwitches": { switches: [{ x, y, prize }], itemChance } cracked switches only a bomb blast sets off. One
+//                hidden behind crates or a wall ("prize": true) pays out an item from the pool when you bomb through
+//                to it ("itemChance" of the time, 1 if not set). Out of bombs with switches left: one is dropped for you.
 //   "hint":      a line shown at the top of the room until it is done
 // Enemies can be in a puzzle room too: kill them all before the speedy timer runs out and the puzzle is skipped.
 // Miss the time and the puzzle has to be done (and they still have to die).
@@ -36,6 +39,7 @@ import { speedGoalFor } from './Rewards.js';
 import { enemyEntries, rushPending } from './RushWaves.js';
 import { dropPool, pickDrop, spawnCurrencyShard } from './Pickups.js';
 import { moveVector } from './RoomModifiers.js';
+import { Save } from './Storage.js';
 
 const SIMON = [
     { colour: '#e74c3c', lit: '#ff9b8f', note: 330 },
@@ -45,6 +49,8 @@ const SIMON = [
 ];
 const PAD = 50, SWITCH = 44, TILE = 60;
 const STUCK_MS = 75000; // the Keeper sighs if a puzzle takes this long
+const PACIFIST_MS = 3500; // no gun in a shooting puzzle: the doors open after this long
+const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets;
 
 let current = null; // the room the puzzle state below belongs to
 
@@ -85,6 +91,7 @@ function setup(room) {
     if (P.sequence) s.next = 0;
     if (P.simon) s.simon = { round: 0, tune: [], phase: 'wait', at: 0 };
     if (P.targets) s.lit = P.targets.map(() => 0);
+    if (P.bombSwitches) s.bombed = (P.bombSwitches.switches || []).map(() => false);
     s.done = {};
     log('Puzzle room set up:', Object.keys(P).join(', '));
 }
@@ -208,14 +215,20 @@ function updateConveyors(P) {
     const p = Globals.player;
     P.conveyors.forEach(c => {
         const [ux, uy] = BELT[c.dir] || BELT.right, v = c.speed ?? 1.6;
-        const on = (x, y) => x > c.x && x < c.x + c.w && y > c.y && y < c.y + c.h;
-        if (p && on(p.x, p.y) && !onControls()) {
+        const on = (x, y, r = 0) => x > c.x - r && x < c.x + c.w + r && y > c.y - r && y < c.y + c.h + r;
+        // You ride it as soon as you are half on it
+        if (p && on(p.x, p.y, (p.size || 15) * 0.5) && !onControls()) {
             const nx = p.x + ux * v, ny = p.y + uy * v, r = p.size || 15;
             const W = Globals.canvas.width, H = Globals.canvas.height;
             if (!obstacleAt(nx, ny, r, 'player') && nx > BOUNDARY + r && nx < W - BOUNDARY - r && ny > BOUNDARY + r && ny < H - BOUNDARY - r) { p.x = nx; p.y = ny; }
         }
         blocks().forEach(b => { if (on(b.x + b.w / 2, b.y + b.h / 2) && slideBlock(b, ux * v, uy * v)) settleOnPad(b); });
-        (Globals.enemies || []).forEach(e => { if (!e.isDead && !e.flying && !e.spawner && e.type !== 'ghost' && on(e.x, e.y)) { e.x += ux * v; e.y += uy * v; } });
+        (Globals.enemies || []).forEach(e => {
+            if (e.isDead || e.flying || e.spawner || e.isBoss || e.type === 'ghost' || e.type === 'ghost_trophy' || !on(e.x, e.y, (e.size || 15) * 0.5)) return;
+            const nx = e.x + ux * v, ny = e.y + uy * v;
+            if (!obstacleAt(nx, ny, e.size || 15, 'player')) { e.x = nx; e.y = ny; } // (walls stop them; pushOut keeps them off the rest)
+        });
+        (Globals.bombs || []).forEach(b => { if (!b.exploding && on(b.x, b.y, (b.baseR || 15) * 0.5) && !obstacleAt(b.x + ux * v, b.y + uy * v, b.baseR || 15, 'player')) { b.x += ux * v; b.y += uy * v; } });
         (Globals.groundItems || []).forEach(it => { if (on(it.x, it.y)) { it.x += ux * v; it.y += uy * v; } });
     });
 }
@@ -470,6 +483,78 @@ function prizeOut(c, cr, q) {
     spawnCurrencyShard(pad.x + 60, pad.y, 'green', 3 + Math.floor(Math.random() * 6));
 }
 
+// --- Bomb switches ---
+
+// A bomb went off (Bombs.js): any bomb switch in the blast is set off for good
+export function blastPuzzle(x, y, radius) {
+    const room = Globals.roomData, P = puzzleOf(room), s = room?._pz;
+    if (!P?.bombSwitches || !s?.bombed || s.solved) return 0;
+    let hit = 0;
+    const cfg = P.bombSwitches;
+    (cfg.switches || []).forEach((sw, i) => {
+        if (s.bombed[i] || Math.hypot(sw.x - x, sw.y - y) > radius + (sw.size || SWITCH) / 2) return;
+        s.bombed[i] = true;
+        hit++;
+        burst(sw.x, sw.y, '#e67e22', 24, 7);
+        tone(300 + 120 * s.bombed.filter(Boolean).length, 0.2, 'square', 0.1);
+        // Bombed through to a hidden one: something from the pool falls out
+        if (sw.prize && Math.random() < (cfg.itemChance ?? 1)) {
+            const item = pickDrop(dropPool('uncommon')) || pickDrop(dropPool('common'));
+            if (item) {
+                Globals.groundItems.push({ x: sw.x, y: sw.y, data: item, roomX: Globals.player.roomX, roomY: Globals.player.roomY, vx: 0, vy: 0, friction: 0.9, solid: true, moveable: true, size: 15, floatOffset: Math.random() * 100 });
+                spawnFloatingText(sw.x, sw.y - 34, 'something was in there.', '#f1c40f');
+            }
+        }
+    });
+    if (s.bombed.every(Boolean)) s.done.bombSwitches = true;
+    return hit;
+}
+
+// Out of bombs with switches still to set off: the room drops you one (now and then, never a pile of them)
+function updateBombSwitches(P, s) {
+    if (s.bombed.every(Boolean)) { s.done.bombSwitches = true; return; }
+    const p = Globals.player, t = now();
+    if (!p || (p.inventory?.bombs || 0) > 0 || (Globals.bombs || []).some(b => !b.exploding)) return;
+    if (t - (s.bombGiftAt || 0) < 8000 || t < (Globals.roomFreezeUntil || 0) + 1500) return;
+    if ((Globals.groundItems || []).some(it => /inventory\/addbomb/.test(it.data?.location || ''))) return;
+    const bomb = (window.allItemTemplates || []).find(i => /inventory\/addbomb/.test(i?.location || ''));
+    if (!bomb) return;
+    s.bombGiftAt = t;
+    Globals.groundItems.push({ x: p.x + 40, y: p.y, data: bomb, roomX: p.roomX, roomY: p.roomY, vx: 0, vy: 0, friction: 0.9, solid: true, moveable: true, size: 15, floatOffset: Math.random() * 100 });
+    spawnFloatingText(p.x, p.y - 40, 'a bomb. for the switches. only the switches.', '#bbb');
+}
+
+// --- The puzzle timer (a HUD piece you unlock, see UI.js) ---
+// In a timed part (switches with a "timeLimit") it counts down once you start; otherwise it counts how long the
+// puzzle has taken, and stops when it's done. null: no puzzle here.
+export function puzzleClock(room = Globals.roomData) {
+    const P = puzzleOf(room), s = room?._pz;
+    if (!P || !s) return null;
+    const t = Date.now(), from = Math.max(s.enteredAt || t, Globals.roomFreezeUntil || 0);
+    if (s.solved) return { ms: Math.max(0, s.solvedMs ?? 0), down: false, done: true, skipped: !!s.skipped };
+    const limit = P.sequence?.timeLimit;
+    if (limit && s.next > 0) return { ms: Math.max(0, limit - (t - s.firstHit)), down: true, done: false };
+    if (limit) return { ms: limit, down: true, done: false };
+    return { ms: Math.max(0, t - from), down: false, done: false };
+}
+
+// --- Debug ---
+
+// Solve the puzzle in this room now (Debug: Puzzles, or Ctrl+K). Returns false if there isn't one.
+export function solvePuzzle(room = Globals.roomData) {
+    if (!puzzlePending(room)) return false;
+    if (!room._pz) setup(room);
+    solve(room, false);
+    return true;
+}
+
+// Debug: every level gets as many puzzle rooms as it allows (Level.js), from the next level loaded
+const FORCE_KEY = 'vv_debug_force_puzzles';
+export function forcePuzzles(on) {
+    if (on !== undefined) Save.set(FORCE_KEY, on ? '1' : '0');
+    return Save.str(FORCE_KEY) === '1';
+}
+
 // --- Each frame ---
 
 export function updatePuzzles() {
@@ -493,6 +578,12 @@ export function updatePuzzles() {
         }
     }
 
+    // Target practice with no gun: the Keeper calls it a pacifist run and lets you go
+    if (P.targets && !hasGun() && t > (Globals.roomFreezeUntil || 0)) {
+        if (!s.pacifistAt) { s.pacifistAt = t; emit(EVENTS.PUZZLE, { kind: 'pacifist', room }); }
+        if (t - s.pacifistAt > PACIFIST_MS) return solve(room, false, 'pacifist');
+    }
+
     if (P.reset) {
         const p = Globals.player, on = p && inBox(p.x, p.y, P.reset.x, P.reset.y, (P.reset.size || 40) / 2);
         if (on && !s.onReset) resetBlocks(room);
@@ -505,25 +596,27 @@ export function updatePuzzles() {
     if (P.targets) updateTargets(P, s);
     if (P.tiles) updateTiles(P, s);
     if (P.crane) updateCrane(P, s);
+    if (P.bombSwitches) updateBombSwitches(P, s);
 
-    const parts = ['pads', 'sequence', 'simon', 'targets', 'tiles', 'crane'].filter(k => P[k]);
+    const parts = ['pads', 'sequence', 'simon', 'targets', 'tiles', 'crane', 'bombSwitches'].filter(k => P[k]);
     if (parts.length && parts.every(k => s.done[k])) return solve(room, false);
 
     if (!s.stuckSaid && t - (s.enteredAt || t) > STUCK_MS) { s.stuckSaid = true; emit(EVENTS.PUZZLE, { kind: 'stuck', room }); }
 }
 
-function solve(room, skipped) {
+function solve(room, skipped, how = null) {
     const s = room._pz;
     s.solved = true;
+    s.solvedMs = Date.now() - Math.max(s.enteredAt || 0, Globals.roomFreezeUntil || 0);
     s.skipped = skipped;
     if (s.crane) Object.assign(s.crane, { driving: false, state: 'idle' });
     const { x, y } = Globals.player;
     burst(x, y, skipped ? '#3498db' : '#2ecc71', 40, 9);
     [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.15, 'triangle', 0.12), i * 90));
-    showBanner(skipped ? 'PUZZLE SKIPPED!' : 'SOLVED!');
+    showBanner(how === 'pacifist' ? 'PACIFIST' : skipped ? 'PUZZLE SKIPPED!' : 'SOLVED!');
     Globals.puzzlesSolved = (Globals.puzzlesSolved || 0) + 1;
     log(skipped ? 'Puzzle skipped (beat the timer)' : 'Puzzle solved');
-    emit(EVENTS.PUZZLE, { kind: skipped ? 'skipped' : 'solved', room });
+    if (how !== 'pacifist') emit(EVENTS.PUZZLE, { kind: skipped ? 'skipped' : 'solved', room }); // (he already had his say)
 }
 
 // --- Drawing (on the floor, under the player) ---
@@ -541,6 +634,7 @@ export function drawPuzzles() {
     if (P.sequence) drawSequence(ctx, P.sequence, s, solved, wrongFlash, t);
     if (P.simon) drawSimon(ctx, P.simon, s.simon, solved, wrongFlash);
     if (P.targets) P.targets.forEach((tg, i) => drawTarget(ctx, tg, solved || !!s.lit[i], t));
+    if (P.bombSwitches) (P.bombSwitches.switches || []).forEach((sw, i) => drawBombSwitch(ctx, sw, solved || !!s.bombed?.[i]));
     blocks(room).forEach(b => drawBlock(ctx, b, s.padWeight && b.on));
     if (P.crane) drawCrane(ctx, P.crane, s.crane, solved);
     if (P.hint && !solved) {
@@ -691,6 +785,28 @@ function drawTarget(ctx, tg, lit, t) {
         ctx.beginPath(); ctx.arc(at.x, at.y, r * (1 - i * 0.24), 0, Math.PI * 2); ctx.fill();
     });
     if (lit) { ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(at.x, at.y, r + 5, 0, Math.PI * 2); ctx.stroke(); }
+}
+
+// A cracked metal plate with a bomb on it; set off, it is blown open and glows
+function drawBombSwitch(ctx, sw, done) {
+    const size = sw.size || SWITCH, x = sw.x - size / 2, y = sw.y - size / 2;
+    ctx.fillStyle = done ? '#e67e22' : '#4a4a4a';
+    ctx.fillRect(x, y, size, size);
+    ctx.strokeStyle = done ? '#ffd8a8' : '#2b2b2b';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + 1.5, y + 1.5, size - 3, size - 3);
+    ctx.strokeStyle = done ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.6)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); // the cracks
+    ctx.moveTo(x + 6, y + 8); ctx.lineTo(sw.x - 3, sw.y - 2); ctx.lineTo(sw.x + 4, sw.y + 6); ctx.lineTo(x + size - 5, y + size - 7);
+    ctx.moveTo(sw.x - 3, sw.y - 2); ctx.lineTo(sw.x + 8, y + 6);
+    ctx.stroke();
+    if (!done) {
+        ctx.fillStyle = '#111';
+        ctx.beginPath(); ctx.arc(sw.x, sw.y + 3, size / 5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#e67e22';
+        ctx.beginPath(); ctx.moveTo(sw.x + 3, sw.y - size / 5 + 3); ctx.quadraticCurveTo(sw.x + 6, sw.y - size / 3, sw.x + 10, sw.y - size / 3); ctx.stroke();
+    }
 }
 
 function drawTiles(ctx, cfg, st, solved) {

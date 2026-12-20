@@ -5,6 +5,7 @@ import { applyLayout } from './Obstacles.js';
 import { spreadModifiers } from './RoomModifiers.js';
 import { isMaze } from './Maze.js';
 import { mirrorRoom } from './RoomGrid.js';
+import { forcePuzzles } from './Puzzles.js';
 
 // Optional side rooms, and the room type each one's template is tagged with
 const EXTRA_ROOMS = [
@@ -611,7 +612,7 @@ export function generateLevel(length, attempt = 0) {
             !extraCoords[c] && !Globals.secretRooms[c] && distances[c] > 1);
         const deck = [...puzzleTmpls];
         for (let i = 0; i < (pz.max ?? 1) && spots.length && deck.length; i++) {
-            if (Globals.random() >= (pz.chance ?? 0.5)) continue;
+            if (Globals.random() >= (forcePuzzles() ? 1 : pz.chance ?? 0.5)) continue; // (Debug: Puzzles can make it always)
             const spot = spots.splice(Math.floor(Globals.random() * spots.length), 1)[0];
             puzzleCoords[spot] = deck.splice(Math.floor(Globals.random() * deck.length), 1)[0];
             log('Puzzle room placed at:', spot, puzzleCoords[spot].name);

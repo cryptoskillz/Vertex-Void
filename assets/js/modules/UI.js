@@ -10,6 +10,7 @@ import { isStartRoom } from './Level.js';
 import { mazeMap } from './Maze.js';
 import { gunId, bombId, forgetRun, Save, KEYS, getUnlockedIds, wipeSession } from './Persistence.js';
 import { speedGoalFor, speedyRecord } from './Rewards.js';
+import { puzzleClock } from './Puzzles.js';
 import { renderStats, renderMinimapCard, renderModsCard, setPiece, layoutHud, flashPiece, setGhostMode } from './HUD.js';
 
 export function updateFloatingTexts() {
@@ -263,6 +264,20 @@ export async function updateUI() {
         const bestText = best !== undefined ? `BEST ${secs(best)}` : '';
         const bestEl = document.getElementById('st-best');
         if (bestEl && bestEl.textContent !== bestText) bestEl.textContent = bestText;
+    }
+
+    // --- PUZZLE TIMER (an unlock): in a puzzle room, how long it's taking, or what's left of a timed one ---
+    const puzzleEl = document.getElementById('puzzle-timer');
+    const puzzleOn = Globals.gameData.showPuzzleTimer == true || unlockedIds.includes('puzzletimer');
+    const clock = puzzleOn ? puzzleClock(Globals.roomData) : null;
+    setPiece(puzzleEl, !!clock);
+    if (clock) {
+        fixedDigits(document.getElementById('pt-val'), `${two(Math.floor(clock.ms / 1000))}.${two(Math.floor((clock.ms % 1000) / 10))}`);
+        const label = document.getElementById('pt-label');
+        const text = clock.done ? (clock.skipped ? 'SKIPPED' : 'SOLVED') : clock.down ? 'HURRY' : 'PUZZLE';
+        if (label && label.textContent !== text) label.textContent = text;
+        puzzleEl.classList.toggle('hud-won', !!clock.done);
+        puzzleEl.classList.toggle('hud-spent', clock.down && clock.ms <= 0);
     }
 
     // --- GHOST TIMER: only once the ghost has been after you this run ---

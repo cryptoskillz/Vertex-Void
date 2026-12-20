@@ -483,5 +483,16 @@
         {
             "keeper": "i'd help, but i'm enjoying this. no. i'm not."
         }
+    ],
+    "puzzle:pacifist": [
+        {
+            "keeper": "KWATZ! a pacifist run."
+        },
+        {
+            "you": "I didn't bring a gun."
+        },
+        {
+            "keeper": "then the target was never there. go."
+        }
     ]
 }

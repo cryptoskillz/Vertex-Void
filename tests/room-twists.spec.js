@@ -136,6 +136,7 @@ test('an enemy frozen by your shot looks icy (not the white of "can\'t be hurt")
         const en = Globals.enemies[0];
         Object.assign(en, { frozen: false, freezeEnd: 0, invulnerable: false, hp: 20 });
         Object.assign(Globals.gun.Bullet, { freezeChance: 1, freezeDuration: 5000, damage: 1 });
+        Object.assign(Globals.gameData, { freezeCap: 1, freezeMaxMs: 5000 }); // (in play the chance is capped at 1 in 4 and a freeze at 1.5 s)
         Globals.keys.ArrowRight = true;
         for (let i = 0; i < 60 && en.hp > 17; i++) await new Promise(r => setTimeout(r, 100));
         Globals.keys.ArrowRight = false;

@@ -40,8 +40,8 @@
         "room": "json/rooms/special/upgrade/room.json"
     },
     "puzzleRooms": {
-        "chance": 0.6,
-        "max": 2,
+        "chance": 0.8,
+        "max": 3,
         "rooms": [
             "json/rooms/puzzle/switchback/room.json",
             "json/rooms/puzzle/crystal_order/room.json",
@@ -52,7 +52,9 @@
             "json/rooms/puzzle/shooting_gallery/room.json",
             "json/rooms/puzzle/claw_machine/room.json",
             "json/rooms/puzzle/mirror_mirror/room.json",
-            "json/rooms/puzzle/lights_out/room.json"
+            "json/rooms/puzzle/lights_out/room.json",
+            "json/rooms/puzzle/demolition/room.json",
+            "json/rooms/puzzle/powder_keg/room.json"
         ]
     },
     "availablerooms": [

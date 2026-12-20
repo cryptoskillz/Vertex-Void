@@ -1,0 +1,11 @@
+{
+    "name": "Puzzle Timer",
+    "description": "Unlocks the Puzzle Timer: how long a puzzle is taking, or what's left of a timed one",
+    "unlock": "puzzletimer",
+    "json": "game.json",
+    "attr": "showPuzzleTimer",
+    "value": true,
+    "spawnable": true,
+    "hasItem": false,
+    "instantTrigger": true
+}

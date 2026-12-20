@@ -1,6 +1,6 @@
 {
     "name": "Crystal Order",
-    "description": "watch the order. then shoot it. quickly.",
+    "description": "watch the order. then shoot it. take your time. i won't enjoy it either way.",
     "hardness": 4,
     "keyBonus": 1.0,
     "grid": 40,
@@ -62,7 +62,6 @@
         "sequence": {
             "shootable": true,
             "hidden": true,
-            "timeLimit": 8000,
             "switches": [
                 {
                     "x": 860,

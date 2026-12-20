@@ -5,6 +5,7 @@ import { SFX, introMusic, fadeIn, fadeOut } from './Audio.js'; // Assuming SFX i
 import { log } from './Utils.js';
 import { updateUI } from './UI.js';
 import { saveLoadout, Save, KEYS, wipeEverything } from './Persistence.js';
+import * as Puzzles from './Puzzles.js';
 
 // The pages of the debug menu, each with its Ctrl+number shortcut (DEBUG_KEYS below has the rest)
 export const DEBUG_PAGES = [
@@ -16,6 +17,7 @@ export const DEBUG_PAGES = [
     { value: 'spawnRoom', label: 'Go to Room' },
     { value: 'level', label: 'Go to Level' },
     { value: 'twist', label: 'Room Twist' },
+    { value: 'puzzle', label: 'Puzzles' },
 ];
 const PAGE_KEY = 'vv_debug_page';
 let page = null;
@@ -399,6 +401,33 @@ export function renderDebugForm() {
         return;
     }
 
+    // PUZZLES: go to any puzzle room, solve the one you're in, and make every level's puzzle rooms turn up
+    if (type === 'puzzle') {
+        const Pz = Puzzles;
+        const bar = document.createElement('div');
+        bar.style.cssText = 'display:flex;gap:6px;padding:10px 10px 0';
+        const button = (text, colour, fn) => {
+            const b = document.createElement('button');
+            b.innerText = text;
+            createInputStyle(b);
+            b.style.background = colour;
+            b.style.cursor = 'pointer';
+            b.onclick = () => { b.blur(); fn(b); };
+            bar.appendChild(b);
+            return b;
+        };
+        button('SOLVE THIS PUZZLE', '#27ae60', () => toast(Pz.solvePuzzle() ? 'PUZZLE SOLVED' : 'NO PUZZLE HERE'));
+        const label = () => `PUZZLE ROOMS IN LEVELS: ${Pz.forcePuzzles() ? 'ALWAYS' : 'NORMAL'}`;
+        button(label(), '#8e44ad', b => { Pz.forcePuzzles(!Pz.forcePuzzles()); b.innerText = label(); toast(Pz.forcePuzzles() ? 'EVERY LEVEL GETS ITS MOST PUZZLE ROOMS (NEXT LEVEL)' : 'PUZZLE ROOMS BY CHANCE AGAIN'); });
+        debugForm.appendChild(bar);
+        pickerForm(debugForm, createInputStyle, {
+            title: 'Puzzle rooms', button: 'GO TO PUZZLE ROOM', empty: 'No puzzle rooms found.',
+            load: async () => (await roomCatalog()).filter(g => g.label === 'Puzzle rooms'),
+            go: path => { if (Globals.loadRoom) Globals.loadRoom(true, path, true); },
+        });
+        return;
+    }
+
     // ROOM TWIST: put any twist (or mixed twist) on the room you are in. Its enemies come back (a few
     // grunts if it had none), so the twist stays on until you beat them.
     if (type === 'twist') {
@@ -723,6 +752,7 @@ export async function runDebugAction(id) {
                 if (en.isDead || en.indestructible || en.type === 'ghost' || en.isStatDisplay) return;
                 Object.assign(en, { hp: 0, frozen: false, invulnerable: false, freezeEnd: 0 });
             });
+            Puzzles.solvePuzzle(); // and a puzzle room's puzzle is done
             break;
         case 'heal':
             if (Globals.player) Globals.player.hp = Globals.player.maxHp || Globals.player.hp;

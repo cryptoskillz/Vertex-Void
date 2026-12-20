@@ -12,6 +12,7 @@
         "game/logic/timer",
         "game/logic/speedytimer",
         "game/logic/ghosttimer",
+        "game/logic/puzzletimer",
         "game/logic/perfectcount",
         "game/logic/nodamagecount",
         "game/logic/shootercount",

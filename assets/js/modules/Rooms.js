@@ -17,7 +17,7 @@ import { updateRush } from './Enemies.js';
 import { enemyEntries, rushPending } from './RushWaves.js';
 import { aimVector, moveVector } from './RoomModifiers.js';
 import { endModifier } from './ModifierEffects.js';
-import { isMaze, isWrongTurn, wrongTurn, refillRooms } from './Maze.js';
+import { isMaze, isWrongTurn, wrongTurn, refillRooms, mazeHealthDrop } from './Maze.js';
 import { isChase } from './Chase.js';
 import { puzzlePending } from './Puzzles.js';
 import { roomClearDrops, bonusDrops, keyBonusDrops, roomHardness, streakHardness, speedGoalFor, setAutoSpeedGoal, logSpeedyRecord } from './Rewards.js';
@@ -777,6 +777,7 @@ export function updateRoomLock() {
         if (clearDrops) {
             spawnRoomRewards(clearDrops);
         }
+        mazeHealthDrop(); // a maze leans towards hearts (Maze.js)
 
         // A chance at red shards for beating a twist room, or a challenge or mini boss room
         const ownTwist = Globals.roomData.modifier && Globals.roomData.modifier !== Globals.roomData.ghostModifier;

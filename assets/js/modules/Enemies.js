@@ -23,6 +23,12 @@ import { updateBosses, isHolding, isStunned, familyLeft } from './Bosses.js';
 import { holdsPortal } from './RushFinale.js';
 import { puzzlePending } from './Puzzles.js';
 
+// Your shots' freeze: the most the chance can be, the longest a freeze lasts, and how long a thawed enemy
+// can't be frozen again
+export const FREEZE_CAP = 0.25;
+const FREEZE_MAX_MS = 1500;
+const FREEZE_REST_MS = 1500;
+
 // Functions will be appended below
 
 // Debug Spawn Helper
@@ -780,6 +786,9 @@ export function updateEnemies() {
                 en.frozen = false;
                 en.invulnerable = false;
                 en.iced = false;
+            } else if (en.iced) {
+                en.invulnerable = false; // frozen by your shot: it can always be hurt (it used to keep the room freeze's
+                                         // invulnerability while shots kept re-freezing it, and never died)
             }
         }
 
@@ -1204,10 +1213,14 @@ export function updateEnemies() {
                 // If it didn't take damage (indestructible/invuln) BUT is solid, it's a hit.
                 SFX.explode(0.08);
 
-                if (en.type !== 'ghost' && Math.random() < (Globals.gun.Bullet?.freezeChance || 0)) {
+                // Freeze: never one that can't be hurt, nor one that is still frozen or just thawed (so a fast gun
+                // can't keep it locked). The chance is capped (game.json "freezeCap"), however many you pick up.
+                const freezeChance = Math.min(Globals.gameData?.freezeCap ?? FREEZE_CAP, Globals.gun.Bullet?.freezeChance || 0);
+                if (en.type !== 'ghost' && !en.invulnerable && !en.frozen && now >= (en.freezeImmuneUntil || 0) && Math.random() < freezeChance) {
                     en.frozen = true;
                     en.iced = true; // frozen by your shot: it can still be hurt, so it looks icy, not white (see drawEnemies)
-                    en.freezeEnd = now + (Globals.gun.Bullet?.freezeDuration || 1000);
+                    en.freezeEnd = now + Math.min(Globals.gameData?.freezeMaxMs ?? FREEZE_MAX_MS, Globals.gun.Bullet?.freezeDuration || 1000);
+                    en.freezeImmuneUntil = en.freezeEnd + FREEZE_REST_MS;
                 }
 
                 if (Globals.gun.Bullet?.Explode?.active && !b.isShard) spawnBulletShards(b);

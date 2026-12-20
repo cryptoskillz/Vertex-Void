@@ -7,6 +7,7 @@ import { SFX } from './Audio.js';
 import { BOUNDARY } from './Constants.js';
 import { bombId } from './Persistence.js';
 import { takeDamage } from './Entities.js';
+import { blastPuzzle } from './Puzzles.js';
 import { blastObstacles } from './Obstacles.js';
 import { aimVector, moveVector } from './RoomModifiers.js';
 
@@ -529,6 +530,7 @@ export function drawBombs(doors) {
 
                 // Blasts break crates
                 blastObstacles(b.x, b.y, b.maxR);
+                blastPuzzle(b.x, b.y, b.maxR); // and a puzzle room's bomb switches
 
                 // --- PLAYER DAMAGE ---
                 if (b.canDamagePlayer) {
@@ -542,7 +544,8 @@ export function drawBombs(doors) {
                 Globals.enemies.forEach(en => {
                     if (b.fromBoss && !b.setOff) return; // a boss's bomb only hurts them if you set it off
                     const distEn = Math.hypot(b.x - en.x, b.y - en.y);
-                    if (distEn < b.maxR) {
+                    // The blast reaches the edge of an enemy, not just its middle (big ones were often missed)
+                    if (distEn - (en.size || 15) < b.maxR) {
                         // FIX: check invulnerability AND Boss Intro
                         if (Globals.bossIntroEndTime && Date.now() < Globals.bossIntroEndTime) return;
 
@@ -551,7 +554,9 @@ export function drawBombs(doors) {
                         for (const blocker of Globals.enemies) {
                             if (blocker === en) continue; // Don't block self
                             if (blocker.isDead) continue; // Dead don't block
-                            if (!blocker.solid) continue; // Only solid blocks
+                            // Only an enemy made to shield ("blocksBlasts": true) stops a blast. Every grunt is solid, so
+                            // with solid ones blocking, a crowd shielded itself and bombs felt weak.
+                            if (!blocker.blocksBlasts) continue;
 
                             // Optimization: Blocker must be closer than the target
                             const distBlocker = Math.hypot(b.x - blocker.x, b.y - blocker.y);

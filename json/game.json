@@ -104,6 +104,7 @@
     },
     "showTimer": false,
     "showSpeedyTimer": false,
+    "showPuzzleTimer": false,
     "showGhostimer": false,
     "showPerfectCount": false,
     "showNoDamageCount": false,

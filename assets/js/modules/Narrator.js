@@ -219,6 +219,7 @@ export async function setupNarrator() {
     // How the puzzle went: one line, picked at random (too slow always gets said; the rest wait for quiet)
     on(EVENTS.PUZZLE, ({ kind }) => {
         const pick = lines[`puzzle:${kind}`];
+        if (kind === 'pacifist' && pick) { hush(); say(pick); return; } // a whole exchange, at once
         if (!pick?.length || (current && kind !== 'tooSlow')) return;
         say([pick[Math.floor(Math.random() * pick.length)]]);
     });
