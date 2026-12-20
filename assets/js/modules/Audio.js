@@ -140,6 +140,13 @@ export const SFX = {
     // ...and springs back out: a boingy warble up
     squeezeOut: (vol = 0.1) => playWarp(110, 480, 0.8, vol, 9, 70, 'triangle'),
     shoot: (vol = 0.2) => playTone(400, 'square', 0.1, vol),
+    // A note (puzzle rooms play tunes and chimes with it)
+    tone: (freq, type = 'triangle', duration = 0.12, vol = 0.12) => playTone(freq, type, duration, vol),
+    // A puzzle done wrong: a low double buzz
+    puzzleWrong: (vol = 0.12) => {
+        playTone(140, 'sawtooth', 0.15, vol);
+        setTimeout(() => playTone(110, 'sawtooth', 0.25, vol), 160);
+    },
     explode: (vol = 0.1) => playTone(100, 'sawtooth', 0.3, vol),
     playerHit: (vol = 0.2) => playTone(150, 'sawtooth', 0.2, vol),
     click: (vol = 0.1) => playTone(800, 'sine', 0.05, vol),

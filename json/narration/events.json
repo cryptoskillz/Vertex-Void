@@ -351,5 +351,137 @@
                 "keeper": "THWACK! one more. last chance. then i leave you to your fate."
             }
         ]
+    ],
+    "puzzle": [
+        [
+            {
+                "keeper": "a puzzle. nothing dies in here."
+            },
+            {
+                "you": "Not even me?"
+            },
+            {
+                "keeper": "especially not you. that's the worst of it."
+            }
+        ],
+        [
+            {
+                "keeper": "switches. pads. a room that wants you to think."
+            },
+            {
+                "you": "I can think."
+            },
+            {
+                "keeper": "we'll see."
+            }
+        ],
+        [
+            {
+                "keeper": "no blood. no screaming. who builds these?"
+            }
+        ],
+        [
+            {
+                "keeper": "step on the pretty squares, killer. i'll wait."
+            }
+        ],
+        [
+            {
+                "keeper": "nobody ever died of a puzzle. more's the pity."
+            }
+        ],
+        [
+            {
+                "you": "Another one?"
+            },
+            {
+                "keeper": "i didn't make them. i'd have put teeth in them."
+            }
+        ]
+    ],
+    "puzzle:speed": [
+        {
+            "keeper": "they're in here too. kill them before the clock does and you can skip the thinking."
+        },
+        {
+            "you": "My favourite kind of shortcut."
+        }
+    ],
+    "puzzle:crane": [
+        {
+            "you": "A claw machine. Seriously?"
+        },
+        {
+            "keeper": "they're all rigged. you'd know about rigging."
+        }
+    ],
+    "puzzle:mirror": [
+        {
+            "keeper": "your reflection goes where you won't."
+        },
+        {
+            "you": "Story of my life."
+        },
+        {
+            "keeper": "KWATZ! then let it."
+        }
+    ],
+    "puzzle:skipped": [
+        {
+            "keeper": "of course. the knife over the brain."
+        },
+        {
+            "keeper": "THWACK! you skipped it. i would have too."
+        },
+        {
+            "keeper": "fast. the puzzle never stood a chance."
+        },
+        {
+            "keeper": "there. the only way you know how to solve anything."
+        }
+    ],
+    "puzzle:solved": [
+        {
+            "keeper": "solved. i felt nothing."
+        },
+        {
+            "keeper": "well done. nobody died. how dull."
+        },
+        {
+            "keeper": "the doors open. try not to look pleased."
+        },
+        {
+            "keeper": "all that, and not one body."
+        }
+    ],
+    "puzzle:tooSlow": [
+        {
+            "keeper": "too slow. now you have to think."
+        },
+        {
+            "keeper": "the clock's gone. the puzzle hasn't."
+        },
+        {
+            "keeper": "you'll have to use your head. the other end of the knife."
+        }
+    ],
+    "puzzle:wrong": [
+        {
+            "keeper": "wrong. it hurt nobody, sadly."
+        },
+        {
+            "keeper": "again. slower. you're embarrassing the switches."
+        },
+        {
+            "keeper": "if only you could shoot the answer."
+        }
+    ],
+    "puzzle:stuck": [
+        {
+            "keeper": "it's still a puzzle. it will still be a puzzle tomorrow."
+        },
+        {
+            "keeper": "i'd help, but i'm enjoying this. no. i'm not."
+        }
     ]
 }

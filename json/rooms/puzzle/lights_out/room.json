@@ -1,0 +1,51 @@
+{
+    "name": "Lights Out",
+    "description": "every tile you light puts another out. like people.",
+    "hardness": 3,
+    "keyBonus": 1.0,
+    "grid": 40,
+    "noLayout": true,
+    "fixedSize": true,
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [],
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "small",
+            "shape": "square",
+            "mode": "normal",
+            "count": 3
+        }
+    ],
+    "puzzle": {
+        "hint": "LIGHT EVERY TILE",
+        "tiles": {
+            "x": 455,
+            "y": 225,
+            "cols": 4,
+            "rows": 3,
+            "size": 70,
+            "gap": 30,
+            "presses": 3
+        }
+    }
+}

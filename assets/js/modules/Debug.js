@@ -508,6 +508,7 @@ const ROOM_GROUPS = [
     { folder: 'special', label: 'Start and special rooms' },
     { folder: 'normal', label: 'Normal rooms' },
     { folder: 'layouts', label: 'Grid layouts' },
+    { folder: 'puzzle', label: 'Puzzle rooms' },
     { folder: 'bosses', label: 'Boss rooms' },
     { folder: 'shops', label: 'Shops' },
     { folder: 'secret', label: 'Secret rooms' },

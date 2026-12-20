@@ -133,7 +133,8 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 ## Rooms & level generation
 - [x] Room variety (Dec 2026): hardness-weighted picks that ramp with depth and avoid repeats, size variants (`sizes` / level `roomSizes`), obstacles (wall, crate, pit, spike) with layout presets (level `layouts`, `layoutChance`), and the room editor draws obstacles and loads every room folder. Levels 1–3 left plain.
 - [x] Rewards fair for hardness (Dec 2026): hardness ladder for room-clear drops, bonuses sized by the streak's hardness, speedy timer from enemy health, key bonus fixed (read the wrong key), editor reward preview. Room hardness re-rated from enemy stats.
-- [ ] Puzzle rooms: switches + push blocks onto plates (needs obstacles, now built). Feeds the pacifist route.
+- [x] Puzzle rooms (Dec 2026, `Puzzles.js`, `json/rooms/puzzle/`): switches in order (some shootable, some hidden), Simon says, weight pads, push blocks (fill pits, stop on pads, reset plate), heavy pads, conveyors, target practice, a claw machine, lights out, and a mirror room where only your reflection can press one pad. Doors stay shut until it's done; done once per room per level. Kill the room's enemies inside the speedy time and the puzzle is skipped (speed runs). The ghost waits while you think. The Keeper hates them. Levels 4, 5, 8, 9, 10 (`puzzleRooms`: rooms, chance, max).
+- [ ] Puzzle rooms next: room editor tools for puzzle parts; puzzle rooms in the pacifist route; more rooms that mix parts (pads + targets, belts + switches).
 - [ ] Fast bullets as a room modifier. (Dark rooms are in Phase 2.)
 - [ ] Shop room can spawn a locked door as the only way to the boss. There should always be a keyless route; otherwise spawn a key in the start room as a hint.
 - [ ] Generate levels from `maxRooms` (plus player modifiers) instead of a static room list. (`minHardness`/`maxHardness` filtering is built.)

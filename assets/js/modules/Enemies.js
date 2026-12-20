@@ -21,6 +21,7 @@ import { assemble, updateTransformers } from './Transformer.js';
 import { toughen } from './Permanence.js';
 import { updateBosses, isHolding, isStunned, familyLeft } from './Bosses.js';
 import { holdsPortal } from './RushFinale.js';
+import { puzzlePending } from './Puzzles.js';
 
 // Functions will be appended below
 
@@ -1421,7 +1422,8 @@ export function updateGhost() {
     const combatMock = aliveEnemies.filter(en => en.type !== 'ghost');
 
     // (Nor in a chase, where the ghost comes whether or not there are enemies.)
-    if (!Globals.ghostEntry && combatMock.length > 0 && !isChase()) {
+    // (Nor while a puzzle is being done: nothing dies in a puzzle room.)
+    if (!Globals.ghostEntry && (combatMock.length > 0 || puzzlePending()) && !isChase()) {
         Globals.roomStartTime = now;
         return;
     }

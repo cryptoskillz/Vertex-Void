@@ -99,7 +99,7 @@ export function roomLocksDoors(room) {
 }
 
 function addLockSwitch(room) {
-    if (room.lockSwitch === false || !roomLocksDoors(room)) return;
+    if (room.lockSwitch === false || room.puzzle || !roomLocksDoors(room)) return; // (in a puzzle room it would look like part of the puzzle)
     const own = Globals.switches.find(s => s.action === 'lock');
     if (own) return Object.assign(own, { locked: false, state: 'idle' });
     const spot = room.lockSwitch?.x && room.lockSwitch?.y ? room.lockSwitch : lockSwitchSpot(room);

@@ -18,6 +18,7 @@ import { draw } from './Render.js';
 import * as Curtain from './Curtain.js';
 import { isChase } from './Chase.js';
 import { updateRoomTransitions, isRoomLocked, updateRoomLock } from './Rooms.js';
+import { updatePuzzles, puzzleWantsSpace } from './Puzzles.js';
 import { handleUnlocks, saveUnlockOverride } from './Unlocks.js';
 import { updateObstacles } from './Obstacles.js';
 import { spawnStartItems, trySecondChance } from './Perks.js';
@@ -907,6 +908,9 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             roomProtos.push(loadRoomFile(Globals.gameData.shop.room, 'shop'));
         }
 
+        // Puzzle rooms (Level.js swaps a few ordinary rooms for them; Puzzles.js runs them)
+        (Globals.gameData.puzzleRooms?.rooms || []).forEach(path => roomProtos.push(loadRoomFile(path, 'puzzle')));
+
         // Mini boss room
         if (Globals.gameData.miniBoss?.room) roomProtos.push(loadRoomFile(Globals.gameData.miniBoss.room, 'miniboss'));
 
@@ -1384,7 +1388,7 @@ export function update() {
     updateSFXToggle();
     updateRemoteDetonation(); // Remote Bombs - Check BEFORE Use consumes space
     updateBombInteraction(); // Kick/Interact with Bombs
-    if (Globals.keys["Space"] && !onUpgradeSwitch()) updateUse(); // on an upgrade switch, Space buys instead
+    if (Globals.keys["Space"] && !onUpgradeSwitch() && !puzzleWantsSpace()) updateUse(); // on an upgrade switch, Space buys instead (and at the claw machine it drops the claw)
     // Trapped by the ghost: no pause, restart or new run, she just laughs at you
     // (not in a chase, where she is there the whole level)
     if (Globals.ghostSpawned && !isChase()) {
@@ -1407,6 +1411,7 @@ export function update() {
         Globals.player.invulnUntil = Math.max(Globals.player.invulnUntil || 0, Globals.roomFreezeUntil);
     }
 
+    updatePuzzles(); // A puzzle room's pads, switches, blocks and the rest (before the doors are checked)
     updateRoomLock();
     updateBombDropping();
     checkRemoteExplosions(); // Check for off-screen booms

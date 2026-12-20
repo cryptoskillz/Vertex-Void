@@ -1,0 +1,100 @@
+{
+    "name": "Shooting Gallery",
+    "description": "targets. finally something you're good at.",
+    "hardness": 4,
+    "keyBonus": 1.0,
+    "grid": 40,
+    "noLayout": true,
+    "fixedSize": true,
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [
+        {
+            "type": "wall",
+            "x": 320,
+            "y": 320,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 920,
+            "y": 320,
+            "w": 40,
+            "h": 80
+        }
+    ],
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "speedy",
+            "shape": "square",
+            "mode": "normal",
+            "count": 2
+        }
+    ],
+    "puzzle": {
+        "hint": "LIGHT EVERY TARGET AT ONCE",
+        "keepLit": 6000,
+        "targets": [
+            {
+                "x": 200,
+                "y": 120
+            },
+            {
+                "x": 420,
+                "y": 120
+            },
+            {
+                "x": 860,
+                "y": 120
+            },
+            {
+                "x": 1080,
+                "y": 120
+            },
+            {
+                "x": 640,
+                "y": 220,
+                "move": {
+                    "dx": 260,
+                    "speed": 1.3
+                }
+            },
+            {
+                "x": 160,
+                "y": 520,
+                "move": {
+                    "dy": 100,
+                    "speed": 0.9
+                }
+            },
+            {
+                "x": 1120,
+                "y": 600,
+                "move": {
+                    "dx": -140,
+                    "speed": 1.6
+                }
+            }
+        ]
+    }
+}

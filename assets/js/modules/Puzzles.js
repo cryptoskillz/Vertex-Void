@@ -1,0 +1,778 @@
+// Puzzles.js - puzzle rooms, after Zelda and Isaac. A room with a "puzzle" keeps its doors shut until the
+// puzzle is done, and it stays done for the rest of the level (come back and the doors are open).
+// Nothing in a puzzle can hurt you, so the Keeper hates them (see Narrator.js).
+//
+// A puzzle is made of parts. Every part the room has must be done (pads all at once, the others for good):
+//   "pads":      [{ x, y, size, heavy, mirror }] weight pads: each must have something on it at the same time.
+//                Anything can hold one down (you, a block, an enemy) except: "heavy" ones only a block is
+//                heavy enough for, and "mirror" ones only your reflection can press (a "modifier": "mirror" room).
+//   "blocks":    [{ x, y, size }]  push blocks (x/y is the middle). Walk into one to push it. They stop on a pad,
+//                and drop into a pit and fill it. They go back where they started when you come back in.
+//   "reset":     { x, y }          a plate that puts the blocks back, for a block stuck in a corner
+//   "conveyors": [{ x, y, w, h, dir, speed }] belts (x/y top-left) that carry you, blocks, enemies and pickups
+//                "up" / "down" / "left" / "right"
+//   "sequence":  { switches: [{ x, y }], shootable, hidden, timeLimit } hit them in order (1, 2, 3...). A wrong
+//                one turns them all off. "hidden": the numbers show once at the start, then you remember them.
+//                "shootable": a shot hits one too. "timeLimit": ms from the first hit to the last.
+//   "simon":     { x, y, rounds: [3, 4, 5] } four coloured pads around x/y play a tune; step on them in the same
+//                order. Each round adds to the tune.
+//   "targets":   [{ x, y, size, move: { dx, dy, speed } }] shoot them all. "keepLit" (ms, on the puzzle): a lit
+//                target goes out again after that long, so they have to be lit together.
+//   "crane":     { x, y, w, h, control: { x, y }, prizes } a claw machine (x/y top-left of the cabinet). Stand on the
+//                control pad: you steer the claw and Space drops it. Get the gold ball into the chute. The others pay out.
+//   "tiles":     { x, y, cols, rows, size, gap, presses } lights out: stepping on a tile flips it and the ones next
+//                to it. Light them all. ("presses": how many random flips it starts from, so it can always be done.)
+//   "hint":      a line shown at the top of the room until it is done
+// Enemies can be in a puzzle room too: kill them all before the speedy timer runs out and the puzzle is skipped.
+// Miss the time and the puzzle has to be done (and they still have to die).
+import { Globals } from './Globals.js';
+import { SFX } from './Audio.js';
+import { log, spawnFloatingText, showBanner, keyText } from './Utils.js';
+import { emit, EVENTS } from './Events.js';
+import { obstacleAt } from './Obstacles.js';
+import { BOUNDARY } from './Constants.js';
+import { isMirroring, mirrorOf } from './ModifierEffects.js';
+import { speedGoalFor } from './Rewards.js';
+import { enemyEntries, rushPending } from './RushWaves.js';
+import { dropPool, pickDrop, spawnCurrencyShard } from './Pickups.js';
+import { moveVector } from './RoomModifiers.js';
+
+const SIMON = [
+    { colour: '#e74c3c', lit: '#ff9b8f', note: 330 },
+    { colour: '#27ae60', lit: '#8ff0b5', note: 392 },
+    { colour: '#2980b9', lit: '#9fd3ff', note: 494 },
+    { colour: '#f1c40f', lit: '#fff3a0', note: 587 },
+];
+const PAD = 50, SWITCH = 44, TILE = 60;
+const STUCK_MS = 75000; // the Keeper sighs if a puzzle takes this long
+
+let current = null; // the room the puzzle state below belongs to
+
+export const puzzleOf = (room = Globals.roomData) => (room && room.puzzle) || null;
+
+// Is there a puzzle in this room still to be done? (It keeps the doors shut, and the ghost away.)
+export function puzzlePending(room = Globals.roomData) {
+    return !!puzzleOf(room) && !room._pz?.solved;
+}
+
+const blocks = (room = Globals.roomData) => (room.obstacles || []).filter(o => o && o.type === 'block' && !o.destroyed);
+const now = () => Date.now();
+const inBox = (x, y, cx, cy, half) => Math.abs(x - cx) <= half && Math.abs(y - cy) <= half;
+const burst = (x, y, colour, n = 16, power = 5) => {
+    for (let i = 0; i < n; i++) Globals.particles?.push({ x, y, vx: (Math.random() - 0.5) * power, vy: (Math.random() - 0.5) * power, life: 1, maxLife: 0.6, size: 2 + Math.random() * 3, color: colour });
+};
+// The tone of a puzzle: notes for good, a buzz for wrong, a run for done
+const tone = (f, len = 0.12, type = 'triangle', vol = 0.12) => SFX.tone?.(f, type, len, vol);
+const wrong = () => { SFX.puzzleWrong ? SFX.puzzleWrong() : SFX.cantDoIt?.(); };
+
+// --- Setting up ---
+
+// The first time the room is seen: its blocks join its obstacles, and each part gets its state
+function setup(room) {
+    const P = room.puzzle, s = room._pz = { solved: false, mistakes: 0 };
+    room.obstacles = room.obstacles || [];
+    (P.blocks || []).forEach((b, i) => {
+        const size = b.size || PAD;
+        const home = { x: b.x - size / 2, y: b.y - size / 2 };
+        room.obstacles.push({ type: 'block', x: home.x, y: home.y, w: size, h: size, home, id: i });
+    });
+    if (P.crane) {
+        const c = P.crane;
+        room.obstacles.push({ type: 'cabinet', x: c.x, y: c.y, w: c.w, h: c.h });
+        s.crane = setupCrane(c);
+    }
+    if (P.tiles) s.tiles = setupTiles(P.tiles);
+    if (P.sequence) s.next = 0;
+    if (P.simon) s.simon = { round: 0, tune: [], phase: 'wait', at: 0 };
+    if (P.targets) s.lit = P.targets.map(() => 0);
+    s.done = {};
+    log('Puzzle room set up:', Object.keys(P).join(', '));
+}
+
+// Coming (back) into a room with an unsolved puzzle: blocks go home, half-done things start again
+function enter(room) {
+    const P = room.puzzle, s = room._pz;
+    if (s.solved) return;
+    resetBlocks(room, false);
+    s.next = 0; s.firstHit = 0;
+    if (s.simon) Object.assign(s.simon, { round: 0, tune: [], phase: 'wait', at: now() });
+    if (s.lit) s.lit = s.lit.map(() => 0);
+    s.enteredAt = now();
+    s.stuckSaid = false;
+    s.reveal = P.sequence?.hidden ? Math.max(now(), Globals.roomFreezeUntil || 0) : 0; // (once the room wakes up)
+    if (s.crane) Object.assign(s.crane, { state: 'idle', armed: false, held: null, z: 0 });
+}
+
+function resetBlocks(room, loud = true) {
+    let moved = false;
+    (room.obstacles || []).forEach(o => {
+        if (o.type === 'block' && o.home) {
+            if (o.x !== o.home.x || o.y !== o.home.y || o.destroyed) moved = true;
+            Object.assign(o, { x: o.home.x, y: o.home.y, destroyed: false, stickUntil: 0 });
+        }
+        if (o.type === 'pit' && o.filledBy !== undefined) { o.destroyed = false; delete o.filledBy; }
+    });
+    if (loud && moved) {
+        SFX.squeezeOut?.(0.06);
+        blocks(room).forEach(b => burst(b.x + b.w / 2, b.y + b.h / 2, '#9fb3c8', 10));
+    }
+}
+
+// --- Blocks ---
+
+// Is there room for a block at (x, y)? Walls, crates, spikes, other blocks and the room's edges stop it.
+// A pit doesn't: the block drops in (see fillPits).
+function blockFits(b, x, y) {
+    const W = Globals.canvas.width, H = Globals.canvas.height;
+    if (x < BOUNDARY || y < BOUNDARY || x + b.w > W - BOUNDARY || y + b.h > H - BOUNDARY) return false;
+    return !(Globals.roomData.obstacles || []).some(o => o && o !== b && !o.destroyed && o.type !== 'pit' &&
+        x < o.x + o.w && x + b.w > o.x && y < o.y + o.h && y + b.h > o.y);
+}
+
+// A block over a pit (most of it) drops in and fills it: the pit is floor from then on
+function fillPits(b) {
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const pit = (Globals.roomData.obstacles || []).find(o => o && o.type === 'pit' && !o.destroyed &&
+        cx > o.x && cx < o.x + o.w && cy > o.y && cy < o.y + o.h);
+    if (!pit) return;
+    b.destroyed = true;
+    pit.destroyed = true;
+    pit.filledBy = b.id;
+    SFX.explode?.(0.08);
+    burst(cx, cy, '#6b5644', 22, 6);
+    spawnFloatingText(cx, cy - 30, 'filled.', '#bbb');
+}
+
+// Slide a block, if it fits. Returns true if it moved.
+function slideBlock(b, dx, dy) {
+    if (!dx && !dy) return false;
+    if (!blockFits(b, b.x + dx, b.y + dy)) return false;
+    b.x += dx; b.y += dy;
+    fillPits(b);
+    return true;
+}
+
+// The player walked into a block: it moves half as fast as you (it's heavy), along the way you are going.
+// On a pad it settles in the middle and holds still for a moment, with a clunk.
+export function pushBlock(b, dx, dy) {
+    if (!b || b.type !== 'block') return false;
+    if (b.stickUntil && now() < b.stickUntil) return false;
+    const moved = slideBlock(b, dx * 0.5, dy * 0.5);
+    if (moved) settleOnPad(b);
+    return moved;
+}
+
+function settleOnPad(b) {
+    const pads = puzzleOf()?.pads || [];
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const pad = pads.find(p => !p.mirror && inBox(cx, cy, p.x, p.y, 10));
+    if (!pad || b.on === pad) { if (!pad) b.on = null; return; }
+    if (!blockFits(b, pad.x - b.w / 2, pad.y - b.h / 2)) return;
+    b.x = pad.x - b.w / 2; b.y = pad.y - b.h / 2;
+    b.on = pad;
+    b.stickUntil = now() + 450;
+    SFX.roomLock?.(0.08);
+}
+
+// --- Weight pads ---
+
+// What is holding the pad down, if anything: 'block', 'you', 'mirror', 'enemy' or null
+function weightOn(pad) {
+    const half = (pad.size || PAD) / 2, p = Globals.player;
+    if (pad.mirror) {
+        if (!isMirroring() || !p) return null;
+        const m = mirrorOf(p);
+        return inBox(m.x, m.y, pad.x, pad.y, half) ? 'mirror' : null;
+    }
+    if (blocks().some(b => inBox(b.x + b.w / 2, b.y + b.h / 2, pad.x, pad.y, half + 4))) return 'block';
+    if (pad.heavy) return null;
+    if (p && inBox(p.x, p.y, pad.x, pad.y, half)) return 'you';
+    const heavyEnough = e => !e.isDead && !e.flying && !e.isStatDisplay && e.type !== 'ghost' && e.type !== 'ghost_trophy';
+    if ((Globals.enemies || []).some(e => heavyEnough(e) && inBox(e.x, e.y, pad.x, pad.y, half))) return 'enemy';
+    return null;
+}
+
+function updatePads(P, s) {
+    s.padWeight = P.pads.map(weightOn);
+    const down = s.padWeight.filter(Boolean).length;
+    if (down > (s.padsDown || 0)) tone(300 + down * 80, 0.1, 'square', 0.08);
+    s.padsDown = down;
+    if (down === P.pads.length) s.done.pads = true;
+}
+
+// --- Conveyors ---
+
+const BELT = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
+function updateConveyors(P) {
+    const p = Globals.player;
+    P.conveyors.forEach(c => {
+        const [ux, uy] = BELT[c.dir] || BELT.right, v = c.speed ?? 1.6;
+        const on = (x, y) => x > c.x && x < c.x + c.w && y > c.y && y < c.y + c.h;
+        if (p && on(p.x, p.y) && !onControls()) {
+            const nx = p.x + ux * v, ny = p.y + uy * v, r = p.size || 15;
+            const W = Globals.canvas.width, H = Globals.canvas.height;
+            if (!obstacleAt(nx, ny, r, 'player') && nx > BOUNDARY + r && nx < W - BOUNDARY - r && ny > BOUNDARY + r && ny < H - BOUNDARY - r) { p.x = nx; p.y = ny; }
+        }
+        blocks().forEach(b => { if (on(b.x + b.w / 2, b.y + b.h / 2) && slideBlock(b, ux * v, uy * v)) settleOnPad(b); });
+        (Globals.enemies || []).forEach(e => { if (!e.isDead && !e.flying && !e.spawner && e.type !== 'ghost' && on(e.x, e.y)) { e.x += ux * v; e.y += uy * v; } });
+        (Globals.groundItems || []).forEach(it => { if (on(it.x, it.y)) { it.x += ux * v; it.y += uy * v; } });
+    });
+}
+
+// --- Switches in order ---
+
+function updateSequence(P, s) {
+    const seq = P.sequence, list = seq.switches || [], p = Globals.player, t = now();
+    if (s.next >= list.length) { s.done.sequence = true; return; }
+    if (seq.timeLimit && s.next > 0 && t - s.firstHit > seq.timeLimit) {
+        s.next = 0;
+        wrong();
+        spawnFloatingText(p.x, p.y - 40, 'too slow.', '#e74c3c');
+        s.flashWrong = t;
+        return;
+    }
+    list.forEach((sw, i) => {
+        const size = sw.size || SWITCH;
+        const stood = p && Math.hypot(p.x - sw.x, p.y - sw.y) < size * 0.6;
+        let shot = null;
+        if (seq.shootable) {
+            shot = (Globals.bullets || []).find(b => b.ownerType === 'player' && !b.markedForDeletion && Math.hypot(b.x - sw.x, b.y - sw.y) < size / 2 + (b.size || 5));
+            if (shot) shot.markedForDeletion = true;
+        }
+        const hit = (stood && !sw._on) || shot;
+        sw._on = stood;
+        if (!hit || i < s.next) return;
+        if (i === s.next) {
+            if (s.next === 0) s.firstHit = t;
+            s.next++;
+            tone(440 * Math.pow(2, s.next / 6), 0.14);
+            burst(sw.x, sw.y, '#f39c12', 10);
+            if (s.next >= list.length) s.done.sequence = true;
+        } else {
+            s.next = 0;
+            s.mistakes++;
+            s.flashWrong = t;
+            wrong();
+            spawnFloatingText(sw.x, sw.y - 34, 'wrong.', '#e74c3c');
+            if (seq.hidden) s.reveal = t + 500; // they show you the order again
+            if (s.mistakes % 3 === 0) emit(EVENTS.PUZZLE, { kind: 'wrong', room: Globals.roomData });
+        }
+    });
+}
+
+// --- Simon says ---
+
+const simonPads = cfg => {
+    const size = cfg.size || 70, gap = size / 2 + 10;
+    return [[-gap, -gap], [gap, -gap], [gap, gap], [-gap, gap]].map(([dx, dy], i) => ({ x: cfg.x + dx, y: cfg.y + dy, size, ...SIMON[i] }));
+};
+
+function updateSimon(P, s) {
+    const cfg = P.simon, sm = s.simon, rounds = cfg.rounds || [3, 4, 5], pads = simonPads(cfg), t = now(), p = Globals.player;
+    const STEP = cfg.stepMs || 520;
+    if (sm.round >= rounds.length) { s.done.simon = true; return; }
+    if (t < (Globals.roomFreezeUntil || 0)) { sm.at = t; return; }
+    // Which pad you are on (only a step onto one counts)
+    const onPad = p ? pads.findIndex(pd => inBox(p.x, p.y, pd.x, pd.y, pd.size / 2)) : -1;
+    const stepped = onPad >= 0 && onPad !== sm.on ? onPad : -1;
+    sm.on = onPad;
+
+    if (sm.phase === 'wait' && t - sm.at > 900) {
+        while (sm.tune.length < rounds[sm.round]) sm.tune.push(Math.floor(Math.random() * 4));
+        Object.assign(sm, { phase: 'show', at: t, shown: -1 });
+    }
+    if (sm.phase === 'show') {
+        const n = Math.floor((t - sm.at) / STEP);
+        const lit = (t - sm.at) % STEP < STEP * 0.65 ? n : -1;
+        if (n >= sm.tune.length) { Object.assign(sm, { phase: 'input', idx: 0, lit: -1 }); return; }
+        sm.lit = lit >= 0 ? sm.tune[lit] : -1;
+        if (lit >= 0 && lit !== sm.shown) { sm.shown = lit; tone(SIMON[sm.tune[lit]].note, STEP / 1000 * 0.6); }
+        return;
+    }
+    if (sm.phase === 'input') {
+        if (sm.lit >= 0 && t - sm.litAt > 250) sm.lit = -1;
+        if (stepped < 0) return;
+        sm.lit = stepped; sm.litAt = t;
+        if (stepped === sm.tune[sm.idx]) {
+            tone(SIMON[stepped].note, 0.25);
+            if (++sm.idx >= sm.tune.length) {
+                sm.round++;
+                burst(cfg.x, cfg.y, '#fff', 20);
+                if (sm.round >= rounds.length) { s.done.simon = true; return; }
+                spawnFloatingText(cfg.x, cfg.y - pads[0].size * 1.4, `${sm.round}/${rounds.length}`, '#fff');
+                Object.assign(sm, { phase: 'wait', at: t });
+            }
+        } else {
+            wrong();
+            s.mistakes++;
+            s.flashWrong = t;
+            spawnFloatingText(cfg.x, cfg.y - pads[0].size * 1.4, 'wrong. listen.', '#e74c3c');
+            if (s.mistakes % 3 === 0) emit(EVENTS.PUZZLE, { kind: 'wrong', room: Globals.roomData });
+            Object.assign(sm, { phase: 'wait', at: t + 500 }); // the same tune again
+        }
+    }
+}
+
+// --- Target practice ---
+
+function targetAt(tg, t = now()) {
+    const m = tg.move;
+    if (!m) return { x: tg.x, y: tg.y };
+    const k = Math.sin((t / 1000) * (m.speed || 1) + (m.phase || 0));
+    return { x: tg.x + (m.dx || 0) * k, y: tg.y + (m.dy || 0) * k };
+}
+
+function updateTargets(P, s) {
+    const t = now(), keep = P.keepLit || 0;
+    P.targets.forEach((tg, i) => {
+        if (keep && s.lit[i] && t - s.lit[i] > keep) { s.lit[i] = 0; tone(200, 0.15, 'sine', 0.06); }
+        const at = targetAt(tg, t), r = (tg.size || 36) / 2;
+        const shot = (Globals.bullets || []).find(b => b.ownerType === 'player' && !b.markedForDeletion && Math.hypot(b.x - at.x, b.y - at.y) < r + (b.size || 5));
+        if (!shot) return;
+        shot.markedForDeletion = true;
+        if (!s.lit[i]) { tone(660 + 60 * s.lit.filter(Boolean).length, 0.1, 'square', 0.08); burst(at.x, at.y, '#f1c40f', 12); }
+        s.lit[i] = t;
+    });
+    if (s.lit.every(Boolean)) s.done.targets = true;
+}
+
+// --- Lights out ---
+
+function setupTiles(cfg) {
+    const n = (cfg.cols || 3) * (cfg.rows || 3);
+    for (let tries = 0; tries < 50; tries++) {
+        const on = new Array(n).fill(true);
+        const picks = new Set();
+        while (picks.size < Math.min(n, cfg.presses || 3)) picks.add(Math.floor(Math.random() * n));
+        picks.forEach(i => flipTile(cfg, on, i));
+        if (on.some(v => !v)) return { on, stand: -1 };
+    }
+    return { on: new Array(n).fill(false), stand: -1 };
+}
+
+const tileBox = (cfg, i) => {
+    const size = cfg.size || TILE, gap = cfg.gap ?? 24, cols = cfg.cols || 3;
+    const c = i % cols, r = Math.floor(i / cols);
+    return { x: cfg.x + c * (size + gap), y: cfg.y + r * (size + gap), size };
+};
+
+function flipTile(cfg, on, i) {
+    const cols = cfg.cols || 3, rows = cfg.rows || 3, c = i % cols, r = Math.floor(i / cols);
+    [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dc, dr]) => {
+        const nc = c + dc, nr = r + dr;
+        if (nc >= 0 && nc < cols && nr >= 0 && nr < rows) on[nr * cols + nc] = !on[nr * cols + nc];
+    });
+}
+
+function updateTiles(P, s) {
+    const cfg = P.tiles, st = s.tiles, p = Globals.player;
+    const stand = p ? st.on.findIndex((_, i) => { const b = tileBox(cfg, i); return p.x > b.x && p.x < b.x + b.size && p.y > b.y && p.y < b.y + b.size; }) : -1;
+    if (stand >= 0 && stand !== st.stand) {
+        flipTile(cfg, st.on, stand);
+        tone(st.on[stand] ? 620 : 380, 0.1);
+    }
+    st.stand = stand;
+    if (st.on.every(Boolean)) s.done.tiles = true;
+}
+
+// --- The claw machine ---
+
+const CHUTE = 70;
+
+function setupCrane(c) {
+    const prizes = [], n = Math.max(2, c.prizes || 6), r = 15;
+    const chute = { x: c.x + 10, y: c.y + c.h - CHUTE - 10, size: CHUTE };
+    for (let i = 0; i < n * 40 && prizes.length < n; i++) {
+        const x = c.x + 30 + Math.random() * (c.w - 60), y = c.y + c.h * 0.35 + Math.random() * (c.h * 0.65 - 30);
+        if (x < chute.x + chute.size + 25 && y > chute.y - 25) continue;
+        if (prizes.some(q => Math.hypot(q.x - x, q.y - y) < r * 2.6)) continue;
+        prizes.push({ x, y, r, gold: prizes.length === 0, colour: ['#e84393', '#00cec9', '#6c5ce7', '#fd79a8', '#55efc4', '#fab1a0'][prizes.length % 6] });
+    }
+    return { x: c.x + c.w / 2, y: c.y + 40, z: 0, state: 'idle', armed: false, held: null, chute, prizes };
+}
+
+const controlPad = c => ({ x: c.control?.x ?? c.x + c.w / 2, y: c.control?.y ?? c.y + c.h + 50, size: PAD });
+
+// Are you at the claw machine's controls? (You stand still and the claw moves instead.)
+export function onControls(room = Globals.roomData) {
+    const cr = room?._pz?.crane;
+    return !!cr && !room._pz.solved && (cr.driving || cr.state !== 'idle');
+}
+
+// Space belongs to the claw while you are at the controls
+export const puzzleWantsSpace = () => onControls();
+
+function updateCrane(P, s) {
+    const c = P.crane, cr = s.crane, p = Globals.player, pad = controlPad(c);
+    const onPad = p && inBox(p.x, p.y, pad.x, pad.y, pad.size / 2);
+    if (!onPad && cr.state === 'idle') { cr.armed = true; cr.driving = false; }
+    if (onPad && cr.armed && cr.state === 'idle' && !cr.driving) {
+        cr.driving = true;
+        Object.assign(p, { x: pad.x, y: pad.y, vx: 0, vy: 0 });
+        SFX.click?.(0.15);
+    }
+    const speed = 3.2, minX = c.x + 25, maxX = c.x + c.w - 25, minY = c.y + 25, maxY = c.y + c.h - 25;
+    if (cr.driving && cr.state === 'idle') {
+        const [mx, my] = moveVector();
+        cr.x = Math.max(minX, Math.min(maxX, cr.x + mx * speed));
+        cr.y = Math.max(minY, Math.min(maxY, cr.y + my * speed));
+        if (Globals.keys.Space) {
+            Globals.keys.Space = false;
+            cr.state = 'down';
+            tone(220, 0.3, 'sawtooth', 0.05);
+        }
+        return;
+    }
+    if (cr.state === 'down') {
+        cr.z = Math.min(1, cr.z + 0.025);
+        if (cr.z >= 1) {
+            const near = cr.prizes.filter(q => !q.out).map(q => ({ q, d: Math.hypot(q.x - cr.x, q.y - cr.y) })).sort((a, b) => a.d - b.d)[0];
+            // Dead centre always holds. A bit off, it might.
+            if (near && near.d < near.q.r + 8 && (near.d < 7 || Math.random() < 0.55)) { cr.held = near.q; tone(520, 0.1, 'square', 0.08); }
+            else if (near && near.d < near.q.r + 8) { spawnFloatingText(cr.x, cr.y - 30, 'slipped.', '#bbb'); }
+            cr.state = 'up';
+        }
+    } else if (cr.state === 'up') {
+        cr.z = Math.max(0, cr.z - 0.025);
+        if (cr.z <= 0) cr.state = 'carry';
+    } else if (cr.state === 'carry') {
+        const tx = cr.chute.x + cr.chute.size / 2, ty = cr.chute.y + cr.chute.size / 2;
+        const dx = tx - cr.x, dy = ty - cr.y, d = Math.hypot(dx, dy);
+        // A weak claw: now and then it lets go on the way
+        if (cr.held && !cr.held.gold && Math.random() < 0.003) { spawnFloatingText(cr.x, cr.y - 30, 'dropped it.', '#bbb'); cr.held = null; }
+        if (d < 2.5) { cr.state = 'release'; cr.at = now(); }
+        else { cr.x += (dx / d) * 2.5; cr.y += (dy / d) * 2.5; }
+    } else if (cr.state === 'release') {
+        if (cr.held) prizeOut(c, cr, cr.held);
+        cr.held = null;
+        cr.state = 'idle';
+        cr.driving = false;
+        cr.armed = false; // step off and on again for another go
+    }
+    if (cr.held) { cr.held.x = cr.x; cr.held.y = cr.y; }
+}
+
+function prizeOut(c, cr, q) {
+    q.out = true;
+    const pad = controlPad(c);
+    SFX.coin?.(0.15);
+    burst(cr.chute.x + CHUTE / 2, cr.chute.y + CHUTE / 2, q.gold ? '#f1c40f' : q.colour, 18);
+    if (q.gold) { Globals.roomData._pz.done.crane = true; return; }
+    // The other prizes: shards mostly, now and then something better
+    if (Math.random() < 0.25) {
+        const item = pickDrop(dropPool('common')) || pickDrop(dropPool('uncommon'));
+        if (item) {
+            Globals.groundItems.push({ x: pad.x + 60, y: pad.y, data: item, roomX: Globals.player.roomX, roomY: Globals.player.roomY, vx: 0, vy: 2, friction: 0.9, solid: true, moveable: true, size: 15, floatOffset: Math.random() * 100 });
+            return;
+        }
+    }
+    spawnCurrencyShard(pad.x + 60, pad.y, 'green', 3 + Math.floor(Math.random() * 6));
+}
+
+// --- Each frame ---
+
+export function updatePuzzles() {
+    const room = Globals.roomData, P = puzzleOf(room);
+    if (!P) { current = null; return; }
+    if (!room._pz) setup(room);
+    const s = room._pz;
+    if (current !== room) { current = room; enter(room); }
+    if (s.solved) return;
+    const t = now();
+
+    // The way out of a puzzle: kill everything in the room before the speedy timer runs out
+    const hadEnemies = enemyEntries(room).some(e => (e.count ?? 1) > 0);
+    if (hadEnemies && t > (Globals.roomFreezeUntil || 0)) {
+        const alive = (Globals.enemies || []).some(e => !e.isDead && !e.indestructible && e.type !== 'ghost' && e.type !== 'ghost_trophy');
+        const goal = speedGoalFor(room), spent = t - (Globals.roomFreezeUntil || 0);
+        if (alive || rushPending(room)) {
+            if (goal > 0 && spent > goal && !s.tooSlow) { s.tooSlow = true; emit(EVENTS.PUZZLE, { kind: 'tooSlow', room }); }
+        } else if (Globals.enemies?.length && goal > 0 && spent <= goal && !s.tooSlow) {
+            return solve(room, true);
+        }
+    }
+
+    if (P.reset) {
+        const p = Globals.player, on = p && inBox(p.x, p.y, P.reset.x, P.reset.y, (P.reset.size || 40) / 2);
+        if (on && !s.onReset) resetBlocks(room);
+        s.onReset = on;
+    }
+    if (P.conveyors) updateConveyors(P);
+    if (P.pads) updatePads(P, s);
+    if (P.sequence) updateSequence(P, s);
+    if (P.simon) updateSimon(P, s);
+    if (P.targets) updateTargets(P, s);
+    if (P.tiles) updateTiles(P, s);
+    if (P.crane) updateCrane(P, s);
+
+    const parts = ['pads', 'sequence', 'simon', 'targets', 'tiles', 'crane'].filter(k => P[k]);
+    if (parts.length && parts.every(k => s.done[k])) return solve(room, false);
+
+    if (!s.stuckSaid && t - (s.enteredAt || t) > STUCK_MS) { s.stuckSaid = true; emit(EVENTS.PUZZLE, { kind: 'stuck', room }); }
+}
+
+function solve(room, skipped) {
+    const s = room._pz;
+    s.solved = true;
+    s.skipped = skipped;
+    if (s.crane) Object.assign(s.crane, { driving: false, state: 'idle' });
+    const { x, y } = Globals.player;
+    burst(x, y, skipped ? '#3498db' : '#2ecc71', 40, 9);
+    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.15, 'triangle', 0.12), i * 90));
+    showBanner(skipped ? 'PUZZLE SKIPPED!' : 'SOLVED!');
+    Globals.puzzlesSolved = (Globals.puzzlesSolved || 0) + 1;
+    log(skipped ? 'Puzzle skipped (beat the timer)' : 'Puzzle solved');
+    emit(EVENTS.PUZZLE, { kind: skipped ? 'skipped' : 'solved', room });
+}
+
+// --- Drawing (on the floor, under the player) ---
+
+export function drawPuzzles() {
+    const room = Globals.roomData, P = puzzleOf(room), ctx = Globals.ctx;
+    if (!P || !ctx || !room._pz) return;
+    const s = room._pz, t = now(), solved = s.solved;
+    const wrongFlash = s.flashWrong && t - s.flashWrong < 400;
+    ctx.save();
+    if (P.conveyors) P.conveyors.forEach(c => drawConveyor(ctx, c, t));
+    if (P.tiles) drawTiles(ctx, P.tiles, s.tiles, solved);
+    if (P.reset) drawReset(ctx, P.reset, s.onReset);
+    if (P.pads) P.pads.forEach((pad, i) => drawPad(ctx, pad, solved || !!s.padWeight?.[i], solved));
+    if (P.sequence) drawSequence(ctx, P.sequence, s, solved, wrongFlash, t);
+    if (P.simon) drawSimon(ctx, P.simon, s.simon, solved, wrongFlash);
+    if (P.targets) P.targets.forEach((tg, i) => drawTarget(ctx, tg, solved || !!s.lit[i], t));
+    blocks(room).forEach(b => drawBlock(ctx, b, s.padWeight && b.on));
+    if (P.crane) drawCrane(ctx, P.crane, s.crane, solved);
+    if (P.hint && !solved) {
+        ctx.font = "12px 'Press Start 2P'";
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.fillText(P.hint, Globals.canvas.width / 2, 48);
+    }
+    ctx.restore();
+}
+
+function drawPad(ctx, pad, down, solved) {
+    const size = pad.size || PAD, x = pad.x - size / 2, y = pad.y - size / 2, off = down ? 0 : -4;
+    const base = pad.mirror ? '#7f8c9a' : pad.heavy ? '#4b4f58' : '#7d5a2c';
+    const top = solved ? '#2ecc71' : down ? (pad.mirror ? '#d6eaf8' : '#f39c12') : base;
+    if (!down) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x + 4, y + 4, size, size); }
+    ctx.fillStyle = top;
+    ctx.fillRect(x, y + off, size, size);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.strokeRect(x + 1.5, y + off + 1.5, size - 3, size - 3);
+    // What it takes: a weight (heavy), a mirror's dashed ring, or a plain step
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    const cx = pad.x, cy = pad.y + off;
+    if (pad.heavy) {
+        ctx.beginPath(); ctx.moveTo(cx - 12, cy + 10); ctx.lineTo(cx + 12, cy + 10); ctx.lineTo(cx + 7, cy - 6); ctx.lineTo(cx - 7, cy - 6); ctx.closePath(); ctx.fill();
+        ctx.fillRect(cx - 3, cy - 11, 6, 5);
+    } else if (pad.mirror) {
+        ctx.setLineDash([3, 3]); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+    } else {
+        ctx.lineWidth = 2;
+        ctx.strokeRect(cx - 10, cy - 10, 20, 20);
+    }
+}
+
+function drawBlock(ctx, b, onPad) {
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(b.x + 5, b.y + 6, b.w, b.h);
+    ctx.fillStyle = '#5c6b7a';
+    ctx.fillRect(b.x, b.y - 6, b.w, b.h);
+    ctx.fillStyle = '#3e4a56';
+    ctx.fillRect(b.x, b.y + b.h - 6, b.w, 6); // its front face
+    ctx.strokeStyle = onPad ? '#2ecc71' : '#9fb3c8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(b.x + 1, b.y - 5, b.w - 2, b.h - 2);
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.moveTo(b.x + 8, b.y + 2); ctx.lineTo(b.x + b.w - 8, b.y + b.h - 14);
+    ctx.moveTo(b.x + b.w - 8, b.y + 2); ctx.lineTo(b.x + 8, b.y + b.h - 14);
+    ctx.stroke();
+}
+
+function drawReset(ctx, r, on) {
+    const size = r.size || 40;
+    ctx.fillStyle = on ? '#16a085' : '#2c3e50';
+    ctx.fillRect(r.x - size / 2, r.y - size / 2, size, size);
+    ctx.strokeStyle = '#1abc9c';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(r.x, r.y, size / 4, 0.3, Math.PI * 1.8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r.x + size / 4, r.y - 8); ctx.lineTo(r.x + size / 4 + 4, r.y - 1); ctx.lineTo(r.x + size / 4 - 4, r.y - 1); ctx.fill();
+    ctx.font = "8px 'Press Start 2P'";
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#1abc9c';
+    ctx.fillText('RESET', r.x, r.y + size / 2 + 12);
+}
+
+function drawConveyor(ctx, c, t) {
+    const [ux, uy] = BELT[c.dir] || BELT.right, v = c.speed ?? 1.6;
+    ctx.fillStyle = '#20262d';
+    ctx.fillRect(c.x, c.y, c.w, c.h);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(c.x, c.y, c.w, c.h); ctx.clip();
+    const along = ux ? c.w : c.h, across = ux ? c.h : c.w, step = 30, shift = ((t / 16) * v) % step;
+    ctx.strokeStyle = 'rgba(241, 196, 15, 0.45)';
+    ctx.lineWidth = 4;
+    for (let d = -step; d < along + step; d += step) {
+        const k = (ux + uy > 0) ? d + shift : along - d - shift;
+        const tip = 10 * (ux + uy > 0 ? 1 : -1);
+        ctx.beginPath();
+        if (ux) { const x = c.x + k; ctx.moveTo(x - tip, c.y + across * 0.2); ctx.lineTo(x, c.y + across / 2); ctx.lineTo(x - tip, c.y + across * 0.8); }
+        else { const y = c.y + k; ctx.moveTo(c.x + across * 0.2, y - tip); ctx.lineTo(c.x + across / 2, y); ctx.lineTo(c.x + across * 0.8, y - tip); }
+        ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#596673';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(c.x + 1, c.y + 1, c.w - 2, c.h - 2);
+}
+
+function drawSequence(ctx, seq, s, solved, wrongFlash, t) {
+    const list = seq.switches || [];
+    const reveal = s.reveal && t - s.reveal < list.length * 700 + 600;
+    list.forEach((sw, i) => {
+        const size = sw.size || SWITCH, lit = solved || i < s.next;
+        const showing = reveal && Math.floor((t - s.reveal) / 700) === i;
+        const col = wrongFlash ? '#c0392b' : lit ? '#f39c12' : showing ? '#fff3a0' : seq.shootable ? '#8e44ad' : '#34495e';
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.beginPath(); ctx.arc(sw.x + 3, sw.y + 4, size / 2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        if (seq.shootable) { ctx.moveTo(sw.x, sw.y - size / 2); ctx.lineTo(sw.x + size / 2.4, sw.y); ctx.lineTo(sw.x, sw.y + size / 2); ctx.lineTo(sw.x - size / 2.4, sw.y); ctx.closePath(); }
+        else ctx.arc(sw.x, sw.y, size / 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = lit ? '#fff3a0' : 'rgba(255,255,255,0.35)';
+        ctx.stroke();
+        if (!seq.hidden || lit || showing || solved) {
+            ctx.font = "14px 'Press Start 2P'";
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = lit ? '#2c1a00' : '#fff';
+            ctx.fillText(String(i + 1), sw.x, sw.y + 1);
+            ctx.textBaseline = 'alphabetic';
+        }
+    });
+}
+
+function drawSimon(ctx, cfg, sm, solved, wrongFlash) {
+    simonPads(cfg).forEach((pd, i) => {
+        const lit = solved || sm?.lit === i;
+        const x = pd.x - pd.size / 2, y = pd.y - pd.size / 2;
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.fillRect(x + 4, y + 5, pd.size, pd.size);
+        ctx.fillStyle = wrongFlash ? '#5a1010' : lit ? pd.lit : pd.colour;
+        ctx.globalAlpha = lit || wrongFlash ? 1 : 0.55;
+        ctx.fillRect(x, y, pd.size, pd.size);
+        ctx.globalAlpha = 1;
+        if (lit) { ctx.shadowColor = pd.lit; ctx.shadowBlur = 25; ctx.fillRect(x, y, pd.size, pd.size); ctx.shadowBlur = 0; }
+        ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 1.5, y + 1.5, pd.size - 3, pd.size - 3);
+    });
+    const rounds = cfg.rounds || [3, 4, 5];
+    ctx.font = "10px 'Press Start 2P'";
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff';
+    const label = solved ? 'DONE' : sm?.phase === 'show' ? 'LISTEN' : sm?.phase === 'input' ? 'YOUR TURN' : `${Math.min(rounds.length, (sm?.round || 0) + 1)}/${rounds.length}`;
+    ctx.fillText(label, cfg.x, cfg.y + 4);
+}
+
+function drawTarget(ctx, tg, lit, t) {
+    const at = targetAt(tg, t), r = (tg.size || 36) / 2;
+    ['#ecf0f1', '#c0392b', '#ecf0f1', '#c0392b'].forEach((c, i) => {
+        ctx.fillStyle = lit ? (i % 2 ? '#f1c40f' : '#fff9d6') : c;
+        ctx.beginPath(); ctx.arc(at.x, at.y, r * (1 - i * 0.24), 0, Math.PI * 2); ctx.fill();
+    });
+    if (lit) { ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(at.x, at.y, r + 5, 0, Math.PI * 2); ctx.stroke(); }
+}
+
+function drawTiles(ctx, cfg, st, solved) {
+    st.on.forEach((on, i) => {
+        const b = tileBox(cfg, i), lit = solved || on;
+        ctx.fillStyle = lit ? '#1abc9c' : '#1c2833';
+        ctx.fillRect(b.x, b.y, b.size, b.size);
+        if (lit) { ctx.shadowColor = '#1abc9c'; ctx.shadowBlur = 14; ctx.fillRect(b.x + 6, b.y + 6, b.size - 12, b.size - 12); ctx.shadowBlur = 0; }
+        ctx.strokeStyle = lit ? '#a3f7e6' : '#34495e';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(b.x + 1, b.y + 1, b.size - 2, b.size - 2);
+    });
+}
+
+function drawCrane(ctx, c, cr, solved) {
+    // The cabinet: a dark floor behind glass, a chute in the corner, a rail along the top
+    ctx.fillStyle = '#12091f';
+    ctx.fillRect(c.x, c.y, c.w, c.h);
+    const ch = cr.chute;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(ch.x, ch.y, ch.size, ch.size);
+    ctx.strokeStyle = '#f1c40f';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(ch.x + 1, ch.y + 1, ch.size - 2, ch.size - 2);
+    ctx.font = "8px 'Press Start 2P'";
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f1c40f';
+    ctx.fillText('PRIZE', ch.x + ch.size / 2, ch.y + ch.size / 2 + 3);
+    cr.prizes.forEach(q => {
+        if (q.out || q === cr.held) return;
+        drawBall(ctx, q.x, q.y, q.r, q.gold ? '#f1c40f' : q.colour, q.gold);
+    });
+    // The claw: its shadow on the floor shrinks as it goes down, and the claw itself gets smaller (further away)
+    const scale = 1 - cr.z * 0.35;
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath(); ctx.ellipse(cr.x, cr.y + 4, 16 * (0.6 + cr.z * 0.4), 8 * (0.6 + cr.z * 0.4), 0, 0, Math.PI * 2); ctx.fill();
+    if (cr.held) drawBall(ctx, cr.x, cr.y, cr.held.r * scale, cr.held.gold ? '#f1c40f' : cr.held.colour, cr.held.gold);
+    ctx.strokeStyle = '#bdc3c7';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(c.x + 4, cr.y - 20); ctx.lineTo(c.x + c.w - 4, cr.y - 20); ctx.stroke(); // the rail
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cr.x, cr.y - 20); ctx.lineTo(cr.x, cr.y - 6 * scale); ctx.stroke(); // the cable
+    const open = cr.held ? 0.35 : cr.state === 'down' ? 1 : 0.7;
+    ctx.lineWidth = 4 * scale;
+    [-1, 0, 1].forEach(k => {
+        const a = Math.PI / 2 + k * open;
+        ctx.beginPath();
+        ctx.moveTo(cr.x, cr.y - 6 * scale);
+        ctx.lineTo(cr.x + Math.cos(a) * 18 * scale, cr.y - 6 * scale + Math.sin(a) * 18 * scale);
+        ctx.stroke();
+    });
+    ctx.fillStyle = '#95a5a6';
+    ctx.beginPath(); ctx.arc(cr.x, cr.y - 6 * scale, 6 * scale, 0, Math.PI * 2); ctx.fill();
+    // The glass and the frame
+    ctx.fillStyle = 'rgba(160, 220, 255, 0.07)';
+    ctx.fillRect(c.x, c.y, c.w, c.h);
+    ctx.strokeStyle = solved ? '#2ecc71' : '#e84393';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(c.x + 3, c.y + 3, c.w - 6, c.h - 6);
+    // The control pad, and what to press
+    const pad = controlPad(c);
+    ctx.fillStyle = cr.driving ? '#e84393' : '#6c3483';
+    ctx.fillRect(pad.x - pad.size / 2, pad.y - pad.size / 2, pad.size, pad.size);
+    ctx.strokeStyle = '#f8c3dc';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(pad.x - pad.size / 2 + 1, pad.y - pad.size / 2 + 1, pad.size - 2, pad.size - 2);
+    if (!solved) {
+        ctx.font = "9px 'Press Start 2P'";
+        ctx.fillStyle = '#f8c3dc';
+        const text = cr.driving && cr.state === 'idle' ? keyText('MOVE, SPACE TO DROP') : cr.state !== 'idle' ? '...' : 'STAND HERE';
+        ctx.fillText(text, pad.x, pad.y + pad.size / 2 + 14);
+    }
+}
+
+function drawBall(ctx, x, y, r, colour, gold) {
+    ctx.fillStyle = colour;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.3, 0, Math.PI * 2); ctx.fill();
+    if (gold) {
+        ctx.strokeStyle = `rgba(255, 240, 150, ${0.5 + 0.5 * Math.sin(Date.now() / 200)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, y, r + 4, 0, Math.PI * 2); ctx.stroke();
+    }
+}

@@ -10,7 +10,7 @@ test('Go to Room lists every room by kind, with names, hardness and files, and t
     const groups = page.locator('#debug-pick optgroup');
     await expect(groups.first()).toBeAttached({ timeout: 10000 });
     const labels = await groups.evaluateAll(gs => gs.map(g => g.label.replace(/ \(\d+\)$/, '')));
-    expect(labels).toEqual(['Start and special rooms', 'Normal rooms', 'Grid layouts', 'Boss rooms', 'Shops', 'Secret rooms']);
+    expect(labels).toEqual(['Start and special rooms', 'Normal rooms', 'Grid layouts', 'Puzzle rooms', 'Boss rooms', 'Shops', 'Secret rooms']);
     const all = await page.locator('#debug-pick option').allInnerTexts();
     expect(all.some(t => t.includes('Level 6 boss · Echo') && t.includes('(bosses/boss6)'))).toBe(true);
     expect(all.some(t => t.includes('Level 9 boss · boss rush'))).toBe(true);

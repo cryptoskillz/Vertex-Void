@@ -19,6 +19,7 @@ import { aimVector, moveVector } from './RoomModifiers.js';
 import { endModifier } from './ModifierEffects.js';
 import { isMaze, isWrongTurn, wrongTurn, refillRooms } from './Maze.js';
 import { isChase } from './Chase.js';
+import { puzzlePending } from './Puzzles.js';
 import { roomClearDrops, bonusDrops, keyBonusDrops, roomHardness, streakHardness, speedGoalFor, setAutoSpeedGoal, logSpeedyRecord } from './Rewards.js';
 
 // Position player on opposite side of door (exactly on the boundary and centered on the DOOR)
@@ -657,6 +658,7 @@ function isUnbeaten() {
     }
 
     if (rushPending(Globals.roomData)) return true; // more waves to come
+    if (puzzlePending(Globals.roomData)) return true; // a puzzle still to do (Puzzles.js)
 
     const aliveEnemies = Globals.enemies.filter(en => !en.isDead && !en.indestructible);
 

@@ -24,6 +24,7 @@ let quietRooms = 0;       // new rooms in a row without a kill
 let deaths = 0;
 let askedGhostTime = false; // "how long has it been?", once a run, while you can't see the ghost timer
 let lastBonusLine = 0;
+let puzzleRooms = 0;      // puzzle rooms walked into this run (his complaints take turns)
 const BONUS_LINE_GAP = 20000; // ms between his bonus lines, so a good run isn't all talk
 const said = new Set();   // things said since the page loaded (or the game was last finished)
 
@@ -203,8 +204,23 @@ export async function setupNarrator() {
         if (type) sayOnce(type);
         if (room?._type === 'boss') levelTalk('boss');
         if (firstVisit && ++quietRooms >= 10) sayOnce('pacifistHint');
+        // A puzzle room: he hates them (nothing dies). The claw machine and the mirror get their own line.
+        if (room?.puzzle && firstVisit && !room._pz?.solved) {
+            const P = room.puzzle;
+            if (P.crane && !said.has('puzzle:crane')) sayOnce('puzzle:crane');
+            else if (room.modifier === 'mirror' && !said.has('puzzle:mirror')) sayOnce('puzzle:mirror');
+            else if (!current) say(nth(lines.puzzle, puzzleRooms));
+            puzzleRooms++;
+            if ((room.enemies || []).length) sayOnce('puzzle:speed');
+        }
         // A funhouse: the Keeper says what's going on (the first one each run), and that it's over when it is
         if (room?.modifier === 'funhouse' && !room.cleared) { said.delete('funhouseBeaten'); sayOnce('funhouse'); }
+    });
+    // How the puzzle went: one line, picked at random (too slow always gets said; the rest wait for quiet)
+    on(EVENTS.PUZZLE, ({ kind }) => {
+        const pick = lines[`puzzle:${kind}`];
+        if (!pick?.length || (current && kind !== 'tooSlow')) return;
+        say([pick[Math.floor(Math.random() * pick.length)]]);
     });
     on(EVENTS.ROOM_CLEARED, ({ room }) => {
         if (room?.modifier === 'funhouse') sayOnce('funhouseBeaten'); // each one: the controls are yours again

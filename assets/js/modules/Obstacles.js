@@ -25,7 +25,9 @@ export function getObstacles(room = Globals.roomData) {
 
 // Floor hazards: the player can step on them, enemies keep off, shots pass over
 const isFloor = o => o.type === 'pit' || o.type === 'spike';
-const blocksMovers = o => o.type === 'wall' || o.type === 'crate' || isFloor(o) || !o.type;
+// (push blocks and the claw machine's cabinet are solid too: Puzzles.js draws them)
+const PUZZLE_SOLIDS = ['block', 'cabinet'];
+const blocksMovers = o => o.type === 'wall' || o.type === 'crate' || PUZZLE_SOLIDS.includes(o.type) || isFloor(o) || !o.type;
 const blocksShots = o => !isFloor(o);
 
 // Closest point on a rectangle to (x, y)
@@ -289,7 +291,7 @@ export function bulletHitsObstacle(b, bounce = false) {
 
 export function drawObstacles() {
     const ctx = Globals.ctx;
-    const obstacles = getObstacles();
+    const obstacles = getObstacles().filter(o => !PUZZLE_SOLIDS.includes(o.type));
     if (!ctx || !obstacles.length) return;
     const t = Date.now() / 1000;
     ctx.save();

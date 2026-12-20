@@ -39,6 +39,22 @@
     "upgradeRoom": {
         "room": "json/rooms/special/upgrade/room.json"
     },
+    "puzzleRooms": {
+        "chance": 0.6,
+        "max": 2,
+        "rooms": [
+            "json/rooms/puzzle/switchback/room.json",
+            "json/rooms/puzzle/crystal_order/room.json",
+            "json/rooms/puzzle/simon_says/room.json",
+            "json/rooms/puzzle/dead_weight/room.json",
+            "json/rooms/puzzle/heavy_lifting/room.json",
+            "json/rooms/puzzle/conveyor_works/room.json",
+            "json/rooms/puzzle/shooting_gallery/room.json",
+            "json/rooms/puzzle/claw_machine/room.json",
+            "json/rooms/puzzle/mirror_mirror/room.json",
+            "json/rooms/puzzle/lights_out/room.json"
+        ]
+    },
     "availablerooms": [
         "json/rooms/normal/01_angry_tanks/room.json",
         "json/rooms/normal/02_tank_and_turret/room.json",

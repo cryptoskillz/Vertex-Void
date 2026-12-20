@@ -9,7 +9,8 @@ import { saveLoadout, forgetRun, Save, KEYS } from './Persistence.js';
 import { updateUI, showCredits, saveGameStats } from './UI.js';
 import { pickupItem, calculateShardDrop } from './Pickups.js';
 import { boostShards } from './Perks.js';
-import { isBlocked as obstacleBlocks } from './Obstacles.js';
+import { isBlocked as obstacleBlocks, obstacleAt } from './Obstacles.js';
+import { pushBlock, onControls } from './Puzzles.js';
 import { inTrophyRoom } from './Trophies.js';
 import { aimVector, moveVector } from './RoomModifiers.js';
 
@@ -672,6 +673,9 @@ export function updateMovementAndDoors(doors, roomLocked) {
         return;
     }
 
+    // At the claw machine's controls you stand still: your moves steer the claw (Puzzles.js)
+    if (onControls()) return;
+
     // --- PHYSICS MOMENTUM (Knockback/Slide) ---
     if (Math.abs(Globals.player.vx || 0) > 0.1 || Math.abs(Globals.player.vy || 0) > 0.1) {
         Globals.player.x += (Globals.player.vx || 0);
@@ -749,6 +753,9 @@ export function updateMovementAndDoors(doors, roomLocked) {
                 }
 
                 // Room obstacles (walls, crates)
+                // (walking into a push block shoves it along first)
+                const blockX = obstacleAt(nextX, Globals.player.y, Globals.player.size, 'player');
+                if (blockX?.type === 'block') pushBlock(blockX, dx * Globals.player.speed, 0);
                 if (obstacleBlocks(nextX, Globals.player.y, Globals.player.size, 'player')) collided = true;
 
                 Globals.bombs.forEach(b => {
@@ -807,6 +814,8 @@ export function updateMovementAndDoors(doors, roomLocked) {
                 }
 
                 // Room obstacles (walls, crates)
+                const blockY = obstacleAt(Globals.player.x, nextY, Globals.player.size, 'player');
+                if (blockY?.type === 'block') pushBlock(blockY, 0, dy * Globals.player.speed);
                 if (obstacleBlocks(Globals.player.x, nextY, Globals.player.size, 'player')) collided = true;
 
                 // Bomb Collision (Vertical)

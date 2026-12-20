@@ -12,6 +12,7 @@ test('every room that locks its doors gets one lock switch, clear of the portal 
         const out = { combat: 0, bad: [], quiet: 0 };
         for (const [coord, entry] of Object.entries(Globals.levelMap)) {
             const room = entry.roomData;
+            if (room.puzzle) continue; // (puzzle rooms have none: see puzzles.spec.js)
             S.spawnSwitches(room);
             const locks = Globals.switches.filter(s => s.action === 'lock');
             const w = room.width || 800, h = room.height || 600;
