@@ -199,7 +199,7 @@ test('the Keystone: the BIG GUN locks on, hurts and blows a hole in the floor; s
     expect(errors).toEqual([]);
 });
 
-test('Echo Snr fires your bullets: as many, with your wall bounce, and they hurt you', async ({ page }) => {
+test('Echo fires your bullets: as many, with your wall bounce, and they hurt you (Echo Snr has his own gun)', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 1);
     const r = await page.evaluate(async () => {
@@ -210,12 +210,12 @@ test('Echo Snr fires your bullets: as many, with your wall bounce, and they hurt
         Globals.bossIntroEndTime = 0;
         Globals.roomFreezeUntil = 0;
         Globals.bullets = [];
-        Globals.enemies = En.spawnGroup({ type: 'boss11', count: 1, moveType: { x: 640, y: 200 } }, 0);
+        Globals.enemies = En.spawnGroup({ type: 'boss6', count: 1, moveType: { x: 640, y: 200 } }, 0);
         Object.assign(Globals.player, { x: 640, y: 450 });
         const t = Date.now();
         while (Date.now() - t < 5000 && Globals.bullets.filter(b => b.ownerType === 'enemy').length < 3) await new Promise(r => setTimeout(r, 50));
         const shots = Globals.bullets.filter(b => b.ownerType === 'enemy');
-        return { name: Globals.enemies[0].name, shots: shots.length >= 3, bounce: shots.every(b => b.wallBounce), hurt: shots.every(b => b.canDamagePlayer) };
+        return { name: Globals.enemies[0].name, shots: shots.length >= 3, bounce: shots.every(b => b.wallBounce), hurt: shots.every(b => b.canDamagePlayer), snrCopies: !!Globals.enemyTemplates?.boss11?.copiesYourGun };
     });
-    expect(r).toEqual({ name: 'Echo Snr', shots: true, bounce: true, hurt: true });
+    expect(r).toEqual({ name: 'Echo', shots: true, bounce: true, hurt: true, snrCopies: false });
 });

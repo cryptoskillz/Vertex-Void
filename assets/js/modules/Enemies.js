@@ -709,7 +709,7 @@ function spawnerEntry(cfg) {
     return normal.length ? { type: normal[0][0] } : null;
 }
 
-// --- ECHO SNR: an enemy with "copiesYourGun" fires your gun's bullets (how many, the spread, speed, size, curve,
+// --- ECHO (level 6 boss): an enemy with "copiesYourGun" fires your gun's bullets (how many, the spread, speed, size, curve,
 // homing, wall bounce), as they are right now. His own "gun" file fills in the rest; they always hurt you,
 // at his damage, and never faster than once every half second.
 const COPIED = ['speed', 'size', 'curve', 'number', 'spreadRate', 'homing', 'wallBounce', 'range', 'geometry'];
@@ -1021,7 +1021,7 @@ export function updateEnemies() {
                         .catch(e => { en.gunConfig = { error: true }; });
                 }
             }
-            if (en.copiesYourGun && (en._ownGun || (en.gunConfig && !en.gunConfig.error))) en.gunConfig = copyOfYourGun(en); // Echo Snr: your bullets, as they are right now (once his own gun has loaded)
+            if (en.copiesYourGun && (en._ownGun || (en.gunConfig && !en.gunConfig.error))) en.gunConfig = copyOfYourGun(en); // Echo: your bullets, as they are right now (once his own gun has loaded)
             if (en.gunConfig && !en.gunConfig.error && Globals.player.hp > 0) {
                 const dist = Math.hypot(Globals.player.x - en.x, Globals.player.y - en.y);
                 if (dist < 500) {
