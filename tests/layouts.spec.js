@@ -300,3 +300,56 @@ test('the walls stop your edge, not your middle: in the tank pipe the gap above 
     expect(r.topY).toBeGreaterThanOrEqual(20 + r.size - 0.5);
     expect(r.past).toEqual([false, false]);
 });
+
+test('every door leads somewhere that has a door back, on every level, and walking through and back brings you home', async ({ page }) => {
+    await openGame(page);
+    const problems = [];
+    for (let lvl = 0; lvl <= 13; lvl++) {
+        await loadLevel(page, lvl);
+        problems.push(...await page.evaluate(async () => {
+            const { Globals: G } = await import('/assets/js/modules/Globals.js');
+            const { generateLevel } = await import('/assets/js/modules/Level.js');
+            const dirs = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] };
+            const opp = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
+            const out = [];
+            for (const seed of [663746, 7, 12345]) {
+                G.setSeed(seed);
+                generateLevel(G.gameData.NoRooms);
+                for (const [c, cell] of Object.entries(G.levelMap)) {
+                    const [x, y] = c.split(',').map(Number);
+                    for (const [n, [dx, dy]] of Object.entries(dirs)) {
+                        if (!cell.roomData?.doors?.[n]?.active) continue;
+                        const nb = G.levelMap[`${x + dx},${y + dy}`];
+                        if (!nb) out.push(`level ${G.gameData.name} seed ${seed}: ${c} ${n} door leads nowhere`);
+                        else if (!nb.roomData?.doors?.[opp[n]]?.active) out.push(`level ${G.gameData.name} seed ${seed}: ${c} ${n} has no door back`);
+                    }
+                }
+            }
+            return out;
+        }));
+    }
+    expect(problems).toEqual([]);
+    // Walking: through a door and back again is where you started (not a maze, where a wrong door sends you to the start)
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    const walked = await page.evaluate(async () => {
+        const { Globals: G } = await import('/assets/js/modules/Globals.js');
+        const R = await import('/assets/js/modules/Rooms.js');
+        const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]], names = ['top', 'bottom', 'left', 'right'];
+        const out = [];
+        for (const c of Object.keys(G.levelMap)) {
+            const [x, y] = c.split(',').map(Number);
+            dirs.forEach(([dx, dy], i) => {
+                if (!G.levelMap[c].roomData?.doors?.[names[i]]?.active || !G.levelMap[`${x + dx},${y + dy}`]) return;
+                R.changeRoom(x - G.player.roomX, y - G.player.roomY);
+                R.changeRoom(dx, dy);
+                const mid = `${G.player.roomX},${G.player.roomY}`;
+                R.changeRoom(-dx, -dy);
+                const back = `${G.player.roomX},${G.player.roomY}`;
+                if (mid !== `${x + dx},${y + dy}` || back !== c) out.push(`${c} ${names[i]}: to ${mid}, back to ${back}`);
+            });
+        }
+        return out;
+    });
+    expect(walked).toEqual([]);
+});
