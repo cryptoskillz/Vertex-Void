@@ -152,7 +152,8 @@ export function relocateOutOfObstacles(list, kind = 'enemy') {
 // The floor you can get to from the doors (and from where you stand) without breaking anything, as a grid.
 // Walls and crates block it; pits and spikes don't (your shots fly over them).
 const CELL = 20, BODY = 12; // cell size, and how wide a gap you (or a shot) need
-export function reachMap() {
+// (withPlayer false: only from the doors, to tell if you are shut in)
+export function reachMap(withPlayer = true) {
     const w = Globals.canvas?.width || 800, h = Globals.canvas?.height || 600;
     const cols = Math.ceil(w / CELL), rows = Math.ceil(h / CELL), reach = new Uint8Array(cols * rows);
     const solid = getObstacles().filter(o => !isFloor(o));
@@ -170,7 +171,7 @@ export function reachMap() {
     };
     const m = BOUNDARY + CELL * 1.5;
     [[w / 2, m], [w / 2, h - m], [m, h / 2], [w - m, h / 2]].forEach(([x, y]) => seed(x, y)); // the doors
-    if (Globals.player) seed(Globals.player.x, Globals.player.y);
+    if (withPlayer && Globals.player) seed(Globals.player.x, Globals.player.y);
     while (queue.length) {
         const i = queue.pop(), c = i % cols, r = (i - c) / cols;
         for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {

@@ -1,6 +1,6 @@
 {
     "name": "Powder Keg",
-    "description": "weight on the pad. fire in the hole.",
+    "description": "weight on the pad. the cracked plates are for people with bombs and greed.",
     "hardness": 4,
     "keyBonus": 1.0,
     "grid": 40,
@@ -93,7 +93,7 @@
     ],
     "enemies": [],
     "puzzle": {
-        "hint": "A BLOCK ON THE PAD, A BOMB ON EACH SWITCH",
+        "hint": "A BLOCK ON THE PAD (CRACKED ONES: BOMB THEM FOR A BONUS)",
         "pads": [
             {
                 "x": 880,

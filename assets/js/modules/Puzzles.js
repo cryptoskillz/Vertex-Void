@@ -17,14 +17,18 @@
 //   "simon":     { x, y, rounds: [3, 4, 5] } four coloured pads around x/y play a tune; step on them in the same
 //                order. Each round adds to the tune.
 //   "targets":   [{ x, y, size, move: { dx, dy, speed } }] shoot them all. "keepLit" (ms, on the puzzle): a lit
-//                target goes out again after that long, so they have to be lit together.
+//                target goes out again after that long, so they have to be lit together. Shooting a lit (yellow)
+//                target again starts its time again. With the puzzle timer unlock, each lit one shows what it has left.
+//                "explode": true (on a target, or "explodeTargets" on the puzzle): it blows up when shot. The blast
+//                (radius "blast", 110) hurts enemies, hurts you if you're too close, and sets off the targets near it.
 //   "crane":     { x, y, w, h, control: { x, y }, prizes } a claw machine (x/y top-left of the cabinet). Stand on the
 //                control pad: you steer the claw and Space drops it. Get the gold ball into the chute. The others pay out.
 //   "tiles":     { x, y, cols, rows, size, gap, presses } lights out: stepping on a tile flips it and the ones next
 //                to it. Light them all. ("presses": how many random flips it starts from, so it can always be done.)
-//   "bombSwitches": { switches: [{ x, y, prize }], itemChance } cracked switches only a bomb blast sets off. One
-//                hidden behind crates or a wall ("prize": true) pays out an item from the pool when you bomb through
-//                to it ("itemChance" of the time, 1 if not set). Out of bombs with switches left: one is dropped for you.
+//   "bombSwitches": { switches: [{ x, y, prize }], itemChance, bonusChance } a bonus, not part of the puzzle (the
+//                doors don't wait for them): cracked switches only a bomb blast sets off, before or after it's solved.
+//                Each is a chance at an item from the pool ("bonusChance", 0.35; shards otherwise). One hidden behind
+//                crates or a wall ("prize": true) pays out "itemChance" of the time (1 if not set).
 //   "hint":      a line shown at the top of the room until it is done
 // Enemies can be in a puzzle room too: kill them all before the speedy timer runs out and the puzzle is skipped.
 // Miss the time and the puzzle has to be done (and they still have to die).
@@ -32,14 +36,14 @@ import { Globals } from './Globals.js';
 import { SFX } from './Audio.js';
 import { log, spawnFloatingText, showBanner, keyText } from './Utils.js';
 import { emit, EVENTS } from './Events.js';
-import { obstacleAt } from './Obstacles.js';
+import { obstacleAt, reachMap, canReach, blastObstacles, freeSpot, isBlocked } from './Obstacles.js';
 import { BOUNDARY } from './Constants.js';
 import { isMirroring, mirrorOf } from './ModifierEffects.js';
 import { speedGoalFor } from './Rewards.js';
 import { enemyEntries, rushPending } from './RushWaves.js';
 import { dropPool, pickDrop, spawnCurrencyShard } from './Pickups.js';
 import { moveVector } from './RoomModifiers.js';
-import { Save } from './Storage.js';
+import { Save, getUnlockedIds } from './Storage.js';
 
 const SIMON = [
     { colour: '#e74c3c', lit: '#ff9b8f', note: 330 },
@@ -50,6 +54,7 @@ const SIMON = [
 const PAD = 50, SWITCH = 44, TILE = 60;
 const STUCK_MS = 75000; // the Keeper sighs if a puzzle takes this long
 const PACIFIST_MS = 3500; // no gun in a shooting puzzle: the doors open after this long
+const BLAST = 110, BLAST_DAMAGE = 5, CHAIN_MS = 140; // exploding targets
 const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets;
 
 let current = null; // the room the puzzle state below belongs to
@@ -104,6 +109,7 @@ function enter(room) {
     s.next = 0; s.firstHit = 0;
     if (s.simon) Object.assign(s.simon, { round: 0, tune: [], phase: 'wait', at: now() });
     if (s.lit) s.lit = s.lit.map(() => 0);
+    s.booms = []; s.fuses = [];
     s.enteredAt = now();
     s.stuckSaid = false;
     s.reveal = P.sequence?.hidden ? Math.max(now(), Globals.roomFreezeUntil || 0) : 0; // (once the room wakes up)
@@ -336,19 +342,59 @@ function targetAt(tg, t = now()) {
     return { x: tg.x + (m.dx || 0) * k, y: tg.y + (m.dy || 0) * k };
 }
 
+const explodes = (P, tg) => !!(tg.explode ?? P.explodeTargets);
+
 function updateTargets(P, s) {
     const t = now(), keep = P.keepLit || 0;
+    s.booms = s.booms || []; s.fuses = s.fuses || [];
+    // Targets set off by a blast go up a moment later, so a chain ripples
+    const due = s.fuses.filter(f => t >= f.at);
+    s.fuses = s.fuses.filter(f => t < f.at); // (before they go up: each can light new fuses)
+    due.forEach(f => { if (!s.lit[f.i]) blowTarget(P, s, f.i, t); });
+    s.booms = s.booms.filter(b => t - b.at < 450);
     P.targets.forEach((tg, i) => {
-        if (keep && s.lit[i] && t - s.lit[i] > keep) { s.lit[i] = 0; tone(200, 0.15, 'sine', 0.06); }
+        const boom = explodes(P, tg);
+        if (keep && !boom && s.lit[i] && t - s.lit[i] > keep) { s.lit[i] = 0; tone(200, 0.15, 'sine', 0.06); }
+        if (boom && s.lit[i]) return; // already blown up
         const at = targetAt(tg, t), r = (tg.size || 36) / 2;
         const shot = (Globals.bullets || []).find(b => b.ownerType === 'player' && !b.markedForDeletion && Math.hypot(b.x - at.x, b.y - at.y) < r + (b.size || 5));
         if (!shot) return;
         shot.markedForDeletion = true;
+        if (boom) { blowTarget(P, s, i, t); return; }
         if (!s.lit[i]) { tone(660 + 60 * s.lit.filter(Boolean).length, 0.1, 'square', 0.08); burst(at.x, at.y, '#f1c40f', 12); }
+        else { tone(880, 0.06, 'square', 0.05); burst(at.x, at.y, '#fff9d6', 6, 3); } // topped up: its time starts again
         s.lit[i] = t;
     });
     if (s.lit.every(Boolean)) s.done.targets = true;
 }
+
+// An exploding target goes up: it counts as hit, hurts what's near, and lights the fuse of the targets near it
+function blowTarget(P, s, i, t) {
+    const tg = P.targets[i], at = targetAt(tg, t), radius = tg.blast || P.blast || BLAST;
+    s.lit[i] = t;
+    s.booms.push({ x: at.x, y: at.y, r: radius, at: t });
+    SFX.explode?.(0.2);
+    burst(at.x, at.y, '#e67e22', 26, 9);
+    burst(at.x, at.y, '#f1c40f', 14, 6);
+    const p = Globals.player;
+    if (p && Math.hypot(p.x - at.x, p.y - at.y) - (p.size || 0) < radius) Globals.takeDamage?.(1);
+    (Globals.enemies || []).forEach(en => {
+        if (en.isDead || en.isStatDisplay || en.onShow || en.indestructible) return;
+        if (Math.hypot(en.x - at.x, en.y - at.y) - (en.size || 15) >= radius) return;
+        en.hp -= tg.damage || P.blastDamage || BLAST_DAMAGE;
+        en.hitTimer = 10;
+        if (en.hp <= 0 && en.type !== 'boss' && en.type !== 'miniboss') { en.isDead = true; en.deathTimer = 30; }
+    });
+    blastPuzzle(at.x, at.y, radius); // bomb switches too
+    P.targets.forEach((other, j) => {
+        if (j === i || s.lit[j] || !explodes(P, other) || s.fuses.some(f => f.i === j)) return;
+        const o = targetAt(other, t);
+        if (Math.hypot(o.x - at.x, o.y - at.y) < radius) s.fuses.push({ i: j, at: t + CHAIN_MS });
+    });
+}
+
+// The puzzle timer unlock (or showPuzzleTimer in game.json) also puts a countdown over each lit target
+const puzzleTimerOn = () => Globals.gameData?.showPuzzleTimer == true || getUnlockedIds().includes('puzzletimer');
 
 // --- Lights out ---
 
@@ -382,7 +428,9 @@ function updateTiles(P, s) {
     const cfg = P.tiles, st = s.tiles, p = Globals.player;
     const stand = p ? st.on.findIndex((_, i) => { const b = tileBox(cfg, i); return p.x > b.x && p.x < b.x + b.size && p.y > b.y && p.y < b.y + b.size; }) : -1;
     if (stand >= 0 && stand !== st.stand) {
-        flipTile(cfg, st.on, stand);
+        // Down to the last dark tile: stepping on it lights just that one (all of them at once was too hard)
+        if (!st.on[stand] && st.on.filter(on => !on).length === 1) st.on[stand] = true;
+        else flipTile(cfg, st.on, stand);
         tone(st.on[stand] ? 620 : 380, 0.1);
     }
     st.stand = stand;
@@ -488,7 +536,7 @@ function prizeOut(c, cr, q) {
 // A bomb went off (Bombs.js): any bomb switch in the blast is set off for good
 export function blastPuzzle(x, y, radius) {
     const room = Globals.roomData, P = puzzleOf(room), s = room?._pz;
-    if (!P?.bombSwitches || !s?.bombed || s.solved) return 0;
+    if (!P?.bombSwitches || !s?.bombed) return 0; // (a bonus: still there once the puzzle is done)
     let hit = 0;
     const cfg = P.bombSwitches;
     (cfg.switches || []).forEach((sw, i) => {
@@ -497,31 +545,63 @@ export function blastPuzzle(x, y, radius) {
         hit++;
         burst(sw.x, sw.y, '#e67e22', 24, 7);
         tone(300 + 120 * s.bombed.filter(Boolean).length, 0.2, 'square', 0.1);
-        // Bombed through to a hidden one: something from the pool falls out
-        if (sw.prize && Math.random() < (cfg.itemChance ?? 1)) {
-            const item = pickDrop(dropPool('uncommon')) || pickDrop(dropPool('common'));
-            if (item) {
-                Globals.groundItems.push({ x: sw.x, y: sw.y, data: item, roomX: Globals.player.roomX, roomY: Globals.player.roomY, vx: 0, vy: 0, friction: 0.9, solid: true, moveable: true, size: 15, floatOffset: Math.random() * 100 });
-                spawnFloatingText(sw.x, sw.y - 34, 'something was in there.', '#f1c40f');
-            }
+        // A chance at something from the pool (a hidden one, bombed through to, pays out more often)
+        const chance = sw.prize ? (cfg.itemChance ?? 1) : (sw.chance ?? cfg.bonusChance ?? 0.35);
+        const item = Math.random() < chance && (pickDrop(dropPool('uncommon')) || pickDrop(dropPool('common')));
+        if (item) {
+            Globals.groundItems.push({ x: sw.x, y: sw.y, data: item, roomX: Globals.player.roomX, roomY: Globals.player.roomY, vx: 0, vy: 0, friction: 0.9, solid: true, moveable: true, size: 15, floatOffset: Math.random() * 100 });
+            spawnFloatingText(sw.x, sw.y - 34, sw.prize ? 'something was in there.' : 'a bonus. for breaking things.', '#f1c40f');
+        } else {
+            spawnCurrencyShard(sw.x, sw.y, 'green', 2 + Math.floor(Math.random() * 4));
         }
     });
-    if (s.bombed.every(Boolean)) s.done.bombSwitches = true;
     return hit;
 }
 
-// Out of bombs with switches still to set off: the room drops you one (now and then, never a pile of them)
-function updateBombSwitches(P, s) {
-    if (s.bombed.every(Boolean)) { s.done.bombSwitches = true; return; }
-    const p = Globals.player, t = now();
-    if (!p || (p.inventory?.bombs || 0) > 0 || (Globals.bombs || []).some(b => !b.exploding)) return;
-    if (t - (s.bombGiftAt || 0) < 8000 || t < (Globals.roomFreezeUntil || 0) + 1500) return;
-    if ((Globals.groundItems || []).some(it => /inventory\/addbomb/.test(it.data?.location || ''))) return;
-    const bomb = (window.allItemTemplates || []).find(i => /inventory\/addbomb/.test(i?.location || ''));
-    if (!bomb) return;
-    s.bombGiftAt = t;
-    Globals.groundItems.push({ x: p.x + 40, y: p.y, data: bomb, roomX: p.roomX, roomY: p.roomY, vx: 0, vy: 0, friction: 0.9, solid: true, moveable: true, size: 15, floatOffset: Math.random() * 100 });
-    spawnFloatingText(p.x, p.y - 40, 'a bomb. for the switches. only the switches.', '#bbb');
+// --- Shut in: walled in by crates (or blocks) with no bomb, the doors out of reach ---
+// Started in there (a restart or the debug room picker puts you at a fixed spot): you're moved out at once.
+// Got yourself shut in: after a moment the Keeper breaks you out (crates first, then the blocks go home, then
+// he just moves you). Any room, not only puzzle rooms. Returns true while he's doing it.
+const BOXED_MS = 2500;
+let boxed = null, lastBoxLook = 0; // { room, since, said }
+export function updateBoxedIn() {
+    const p = Globals.player, room = Globals.roomData, t = now();
+    if (!p || !room || !(room.obstacles || []).length) { boxed = null; return false; }
+    const shut = () => !canReach(p.x, p.y, p.size || 20, reachMap(false));
+    if (boxed?.room !== room) boxed = null;
+    if (!boxed && t - lastBoxLook < 400) return false; // (the reach map is not free: look now and then)
+    lastBoxLook = t;
+    if (!shut()) { boxed = null; return false; }
+    if ((p.inventory?.bombs || 0) > 0 || (Globals.bombs || []).some(b => !b.exploding)) { boxed = null; return false; }
+    if (t < (Globals.roomFreezeUntil || 0) + 600 && !boxed) { // you started in there: just move you out
+        moveOut(p);
+        return true;
+    }
+    if (!boxed) { boxed = { room, since: t, said: false }; return true; }
+    if (!boxed.said) { boxed.said = true; emit(EVENTS.PUZZLE, { kind: 'boxedIn', room }); }
+    if (t - boxed.since < BOXED_MS) return true;
+    for (const r of [70, 100, 140, 190]) { // break the crates around you, a ring at a time
+        blastObstacles(p.x, p.y, r);
+        if (!shut()) break;
+    }
+    if (shut() && blocks(room).length) resetBlocks(room);
+    if (shut()) moveOut(p);
+    burst(p.x, p.y, '#bbb', 20, 7);
+    SFX.explode?.(0.12);
+    boxed = null;
+    return false;
+}
+
+function moveOut(p) {
+    const W = Globals.canvas?.width || 800, H = Globals.canvas?.height || 600;
+    const map = reachMap(false);
+    let best = null;
+    for (let y = 60; y < H - 40; y += 20) for (let x = 60; x < W - 40; x += 20) {
+        if (isBlocked(x, y, (p.size || 20) + 4) || !canReach(x, y, 15, map)) continue;
+        const d = Math.hypot(x - p.x, y - p.y);
+        if (!best || d < best.d) best = { x, y, d };
+    }
+    if (best) { p.x = best.x; p.y = best.y; p.vx = 0; p.vy = 0; p.lastSafe = { x: best.x, y: best.y }; }
 }
 
 // --- The puzzle timer (a HUD piece you unlock, see UI.js) ---
@@ -596,9 +676,8 @@ export function updatePuzzles() {
     if (P.targets) updateTargets(P, s);
     if (P.tiles) updateTiles(P, s);
     if (P.crane) updateCrane(P, s);
-    if (P.bombSwitches) updateBombSwitches(P, s);
 
-    const parts = ['pads', 'sequence', 'simon', 'targets', 'tiles', 'crane', 'bombSwitches'].filter(k => P[k]);
+    const parts = ['pads', 'sequence', 'simon', 'targets', 'tiles', 'crane'].filter(k => P[k]);
     if (parts.length && parts.every(k => s.done[k])) return solve(room, false);
 
     if (!s.stuckSaid && t - (s.enteredAt || t) > STUCK_MS) { s.stuckSaid = true; emit(EVENTS.PUZZLE, { kind: 'stuck', room }); }
@@ -633,8 +712,16 @@ export function drawPuzzles() {
     if (P.pads) P.pads.forEach((pad, i) => drawPad(ctx, pad, solved || !!s.padWeight?.[i], solved));
     if (P.sequence) drawSequence(ctx, P.sequence, s, solved, wrongFlash, t);
     if (P.simon) drawSimon(ctx, P.simon, s.simon, solved, wrongFlash);
-    if (P.targets) P.targets.forEach((tg, i) => drawTarget(ctx, tg, solved || !!s.lit[i], t));
-    if (P.bombSwitches) (P.bombSwitches.switches || []).forEach((sw, i) => drawBombSwitch(ctx, sw, solved || !!s.bombed?.[i]));
+    if (P.targets) {
+        const clocks = !solved && P.keepLit && puzzleTimerOn();
+        P.targets.forEach((tg, i) => {
+            const boom = explodes(P, tg);
+            const left = clocks && !boom && s.lit[i] ? Math.max(0, P.keepLit - (t - s.lit[i])) : null;
+            drawTarget(ctx, tg, solved || !!s.lit[i], t, { boom, left, fuse: s.fuses?.some(f => f.i === i) });
+        });
+        (s.booms || []).forEach(b => drawBoom(ctx, b, t));
+    }
+    if (P.bombSwitches) (P.bombSwitches.switches || []).forEach((sw, i) => drawBombSwitch(ctx, sw, !!s.bombed?.[i]));
     blocks(room).forEach(b => drawBlock(ctx, b, s.padWeight && b.on));
     if (P.crane) drawCrane(ctx, P.crane, s.crane, solved);
     if (P.hint && !solved) {
@@ -778,13 +865,42 @@ function drawSimon(ctx, cfg, sm, solved, wrongFlash) {
     ctx.fillText(label, cfg.x, cfg.y + 4);
 }
 
-function drawTarget(ctx, tg, lit, t) {
+function drawTarget(ctx, tg, lit, t, { boom = false, left = null, fuse = false } = {}) {
     const at = targetAt(tg, t), r = (tg.size || 36) / 2;
-    ['#ecf0f1', '#c0392b', '#ecf0f1', '#c0392b'].forEach((c, i) => {
+    if (boom && lit) { // blown up: a scorch mark
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath(); ctx.arc(at.x, at.y, r * 1.1, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(230,126,34,0.6)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(at.x, at.y, r * 0.6, 0, Math.PI * 2); ctx.stroke();
+        return;
+    }
+    const rings = boom ? ['#2c2c2c', '#e67e22', '#2c2c2c', fuse && Math.floor(t / 60) % 2 ? '#fff' : '#e74c3c'] : ['#ecf0f1', '#c0392b', '#ecf0f1', '#c0392b'];
+    rings.forEach((c, i) => {
         ctx.fillStyle = lit ? (i % 2 ? '#f1c40f' : '#fff9d6') : c;
         ctx.beginPath(); ctx.arc(at.x, at.y, r * (1 - i * 0.24), 0, Math.PI * 2); ctx.fill();
     });
+    if (boom) { // a little fuse on top, so it reads as a bomb
+        ctx.strokeStyle = '#e67e22'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(at.x, at.y - r); ctx.quadraticCurveTo(at.x + 4, at.y - r - 8, at.x + 9, at.y - r - 9); ctx.stroke();
+        ctx.fillStyle = Math.floor(t / 120) % 2 ? '#f1c40f' : '#e74c3c';
+        ctx.beginPath(); ctx.arc(at.x + 9, at.y - r - 9, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
     if (lit) { ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(at.x, at.y, r + 5, 0, Math.PI * 2); ctx.stroke(); }
+    if (left !== null) { // the puzzle timer: what this one has left
+        ctx.font = "10px 'Press Start 2P'";
+        ctx.textAlign = 'center';
+        ctx.fillStyle = left < 1500 ? '#e74c3c' : '#f1c40f';
+        ctx.fillText((left / 1000).toFixed(1), at.x, at.y - r - 10);
+    }
+}
+
+function drawBoom(ctx, b, t) {
+    const k = Math.min(1, (t - b.at) / 450);
+    ctx.strokeStyle = `rgba(241,196,15,${1 - k})`;
+    ctx.lineWidth = 6 * (1 - k) + 1;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (0.3 + 0.7 * k), 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = `rgba(230,126,34,${0.35 * (1 - k)})`;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (0.3 + 0.7 * k), 0, Math.PI * 2); ctx.fill();
 }
 
 // A cracked metal plate with a bomb on it; set off, it is blown open and glows

@@ -18,7 +18,7 @@ import { draw } from './Render.js';
 import * as Curtain from './Curtain.js';
 import { isChase } from './Chase.js';
 import { updateRoomTransitions, isRoomLocked, updateRoomLock } from './Rooms.js';
-import { updatePuzzles, puzzleWantsSpace } from './Puzzles.js';
+import { updatePuzzles, puzzleWantsSpace, updateBoxedIn } from './Puzzles.js';
 import { handleUnlocks, saveUnlockOverride } from './Unlocks.js';
 import { updateObstacles } from './Obstacles.js';
 import { spawnStartItems, trySecondChance } from './Perks.js';
@@ -1411,6 +1411,7 @@ export function update() {
         Globals.player.invulnUntil = Math.max(Globals.player.invulnUntil || 0, Globals.roomFreezeUntil);
     }
 
+    updateBoxedIn(); // shut in by crates with no bomb: the Keeper breaks you out
     updatePuzzles(); // A puzzle room's pads, switches, blocks and the rest (before the doors are checked)
     updateRoomLock();
     updateBombDropping();

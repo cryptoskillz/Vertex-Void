@@ -3,7 +3,7 @@
 const { test, expect } = require('@playwright/test');
 const { openGame, playLevel } = require('./helpers');
 
-const ROOMS = ['switchback', 'crystal_order', 'crystal_rush', 'simon_says', 'dead_weight', 'heavy_lifting', 'conveyor_works', 'shooting_gallery', 'claw_machine', 'mirror_mirror', 'lights_out', 'demolition', 'powder_keg'];
+const ROOMS = ['switchback', 'crystal_order', 'crystal_rush', 'simon_says', 'dead_weight', 'heavy_lifting', 'conveyor_works', 'shooting_gallery', 'quick_draw', 'blast_range', 'claw_machine', 'mirror_mirror', 'lights_out', 'demolition', 'powder_keg'];
 
 // Put the player in a puzzle room (no enemies unless asked), with the room awake
 async function enter(page, name, opts = {}) {
@@ -224,7 +224,7 @@ test('conveyors carry blocks onto pads and carry you along', async ({ page }) =>
 test('target practice: shots light targets, lit ones go out after keepLit, all lit at once solves it', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 5);
-    await enter(page, 'shooting_gallery', { room: { enemies: [] } });
+    await enter(page, 'quick_draw', { room: { enemies: [] } });
     const r = await page.evaluate(async () => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
         const P = Globals.roomData.puzzle;
@@ -377,7 +377,7 @@ test('levels swap some ordinary rooms for puzzle rooms (never the start), each a
     r.forEach(f => expect(f).toEqual({ n: 2, start: false, names: 2, modifier: false }));
 });
 
-test('bomb switches: only a blast sets them off, one bombed through to pays out an item, out of bombs drops one', async ({ page }) => {
+test('bomb switches are a bonus: the doors do not wait for them, a blast sets one off (even after) for a chance at an item', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 5);
     await enter(page, 'demolition', { room: { enemies: [] } });
@@ -386,27 +386,24 @@ test('bomb switches: only a blast sets them off, one bombed through to pays out 
         const Pz = await import('/assets/js/modules/Puzzles.js');
         await window.__frame();
         const cfg = Globals.roomData.puzzle.bombSwitches;
-        cfg.itemChance = 1;
-        const [open, hidden, walled] = cfg.switches;
+        const [open, hidden] = cfg.switches;
         await window.__at(open.x, open.y, 2);
         const stepped = Globals.roomData._pz.bombed[0];
-        Globals.player.inventory.bombs = 0;
-        Globals.bombs = [];
-        Globals.roomData._pz.bombGiftAt = 0;
-        Globals.roomFreezeUntil = Date.now() - 5000;
-        await window.__at(640, 600, 2);
-        const gift = Globals.groundItems.some(it => /addbomb/.test(it.data?.location || ''));
-        Globals.groundItems = [];
-        Pz.blastPuzzle(open.x + 60, open.y, 100);
-        const items0 = Globals.groundItems.length;
-        Pz.blastPuzzle(hidden.x, hidden.y + 90, 100); // from outside the crates
-        const prize = Globals.groundItems.length - items0;
-        Pz.blastPuzzle(walled.x - 90, walled.y, 100);
+        // The puzzle is the switches in order; it is solved without touching the bomb switches
+        Pz.solvePuzzle();
         await window.__frame();
-        return { stepped, gift, items0, prize };
+        const solvedWithout = Globals.roomData._pz.solved && !Globals.roomData._pz.bombed.some(Boolean);
+        Globals.groundItems = [];
+        cfg.bonusChance = 0;
+        Pz.blastPuzzle(open.x + 60, open.y, 100); // after: still works, shards this time
+        const items0 = Globals.groundItems.filter(i => i.data && !i.data.currency && !/shard/i.test(i.data.location || i.data.type || '')).length;
+        const set0 = Globals.roomData._pz.bombed[0];
+        const before = Globals.groundItems.length;
+        Pz.blastPuzzle(hidden.x, hidden.y + 90, 100); // a hidden one, bombed through to from outside the crates
+        const prize = Globals.groundItems.length - before;
+        return { stepped, solvedWithout, set0, items0, prize };
     });
-    expect(r).toEqual({ stepped: false, gift: true, items0: 0, prize: 1 });
-    expect((await state(page)).solved).toBe(true);
+    expect(r).toEqual({ stepped: false, solvedWithout: true, set0: true, items0: 0, prize: 1 });
 });
 
 test('debug: Ctrl+K solves the puzzle, and the Puzzles page can make every level get its most puzzle rooms', async ({ page }) => {
@@ -494,4 +491,135 @@ test('the puzzle timer (an unlock) counts up in a puzzle, down in a timed one, a
         return { waiting: waiting.down && waiting.ms === 15000, running: running.down && running.ms < 15000, shown, stopped: Pz.puzzleClock().done && Pz.puzzleClock().ms === a };
     });
     expect(r).toEqual({ waiting: true, running: true, shown: true, stopped: true });
+});
+
+const TARGET_HELPERS = `
+    const at = tg => { const m = tg.move; if (!m) return tg; const k = Math.sin((Date.now() / 1000) * (m.speed || 1) + (m.phase || 0)); return { x: tg.x + (m.dx || 0) * k, y: tg.y + (m.dy || 0) * k }; };
+    window.__shoot = async tg => { const p = at(tg); window.__G.bullets.push({ x: p.x, y: p.y, vx: 0, vy: 0, size: 5, ownerType: 'player', life: 100 }); await window.__frame(); };
+`;
+
+test('shooting gallery is untimed: lit targets stay lit', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await enter(page, 'shooting_gallery', { room: { enemies: [] } });
+    const r = await page.evaluate(async (h) => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        window.__G = Globals; eval(h);
+        const P = Globals.roomData.puzzle;
+        await window.__shoot(P.targets[0]);
+        await new Promise(r => setTimeout(r, 300));
+        await window.__frame();
+        return { keepLit: P.keepLit ?? null, lit: !!Globals.roomData._pz.lit[0] };
+    }, TARGET_HELPERS);
+    expect(r).toEqual({ keepLit: null, lit: true });
+});
+
+test('quick draw: shooting a lit target again starts its countdown again, and the timer unlock shows it', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await enter(page, 'quick_draw', { room: { enemies: [] } });
+    const r = await page.evaluate(async (h) => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const Pz = await import('/assets/js/modules/Puzzles.js');
+        window.__G = Globals; eval(h);
+        const P = Globals.roomData.puzzle, s = Globals.roomData._pz;
+        P.keepLit = 400;
+        await window.__shoot(P.targets[0]);
+        const first = s.lit[0];
+        await new Promise(r => setTimeout(r, 250));
+        await window.__shoot(P.targets[0]); // topped up
+        const topped = s.lit[0] > first;
+        await new Promise(r => setTimeout(r, 250));
+        await window.__frame();
+        const stillLit = !!s.lit[0]; // 500ms since the first shot, 250 since the second
+        // With the puzzle timer on, a countdown is drawn over the lit target
+        Globals.gameData.showPuzzleTimer = true;
+        const texts = [];
+        const orig = Globals.ctx.fillText;
+        Globals.ctx.fillText = function (t, ...a) { texts.push(String(t)); return orig.call(this, t, ...a); };
+        Pz.drawPuzzles();
+        Globals.ctx.fillText = orig;
+        Globals.gameData.showPuzzleTimer = false;
+        return { topped, stillLit, countdown: texts.some(t => /^\d\.\d$/.test(t)) };
+    }, TARGET_HELPERS);
+    expect(r).toEqual({ topped: true, stillLit: true, countdown: true });
+});
+
+test('blast range: an exploding target sets off the ones near it, hurts enemies, and hurts you up close', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await enter(page, 'blast_range', { room: { enemies: [] } });
+    const r = await page.evaluate(async (h) => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        window.__G = Globals; eval(h);
+        const P = Globals.roomData.puzzle, s = Globals.roomData._pz;
+        const en = { type: 'grunt', x: 245, y: 170, size: 15, hp: 3 };
+        Globals.enemies.push(en);
+        Globals.player.x = 640; Globals.player.y = 600;
+        Globals.bossIntroEndTime = 0;
+        const hp0 = Globals.player.hp;
+        await window.__shoot(P.targets[0]);
+        for (let i = 0; i < 8; i++) { await new Promise(r => setTimeout(r, 80)); await window.__frame(); }
+        const chain = [0, 1, 2].every(i => !!s.lit[i]);
+        const farOnesLeft = !s.lit[3];
+        const safe = Globals.player.hp === hp0;
+        // Up close it hurts
+        Globals.player.invulnUntil = 0; Globals.player.invulnerable = false;
+        const t = P.targets[3];
+        Globals.player.x = t.x; Globals.player.y = t.y + 50;
+        await window.__shoot(t);
+        return { chain, farOnesLeft, safe, enemyHit: en.hp <= 0 || en.isDead === true, hurt: Globals.player.hp < hp0 };
+    }, TARGET_HELPERS);
+    expect(r).toEqual({ chain: true, farOnesLeft: true, safe: true, enemyHit: true, hurt: true });
+});
+
+test('shut in by crates with no bomb: the Keeper breaks you out (and starting in there just moves you out)', async ({ page }) => {
+    test.setTimeout(60000);
+    await openGame(page);
+    await playLevel(page, 5);
+    await enter(page, 'powder_keg', { room: { enemies: [] } });
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { on, EVENTS } = await import('/assets/js/modules/Events.js');
+        const O = await import('/assets/js/modules/Obstacles.js');
+        const kinds = [];
+        on(EVENTS.PUZZLE, ({ kind }) => kinds.push(kind));
+        const p = Globals.player;
+        p.inventory.bombs = 0;
+        Globals.bombs = [];
+        Globals.roomFreezeUntil = 0;
+        p.x = 300; p.y = 180;
+        await window.__frame();
+        const shutAtFirst = !O.canReach(p.x, p.y, p.size || 20, O.reachMap(false));
+        for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 90)); await window.__frame(); }
+        const out = O.canReach(p.x, p.y, p.size || 20, O.reachMap(false));
+        // A restart into the room at that spot (the room still waking up): moved out at once, no fuss
+        Globals.roomData.obstacles.forEach(o => { if (o.type === 'crate') o.destroyed = false; });
+        p.x = 300; p.y = 180;
+        Globals.roomFreezeUntil = Date.now() + 1000;
+        await new Promise(r => setTimeout(r, 450)); await window.__frame();
+        const movedAtOnce = O.canReach(p.x, p.y, p.size || 20, O.reachMap(false));
+        const cratesLeft = Globals.roomData.obstacles.filter(o => o.type === 'crate' && !o.destroyed).length;
+        return { shutAtFirst, out, said: kinds.includes('boxedIn'), movedAtOnce, cratesLeft };
+    });
+    expect(r).toEqual({ shutAtFirst: true, out: true, said: true, movedAtOnce: true, cratesLeft: 8 });
+});
+
+test('lights out: down to the last dark tile, standing on it lights just that one and solves it', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await enter(page, 'lights_out', { room: { enemies: [] } });
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        await window.__frame();
+        const cfg = Globals.roomData.puzzle.tiles, st = Globals.roomData._pz.tiles;
+        st.on = st.on.map(() => true);
+        st.on[1] = false;
+        const x = cfg.x + 1 * (cfg.size + cfg.gap) + cfg.size / 2, y = cfg.y + cfg.size / 2;
+        await window.__at(x, y);
+        await window.__frame();
+        return { allLit: st.on.every(Boolean) };
+    });
+    expect(r).toEqual({ allLit: true });
+    expect((await state(page)).solved).toBe(true);
 });

@@ -1,7 +1,7 @@
 {
     "name": "Shooting Gallery",
-    "description": "targets. finally something you're good at.",
-    "hardness": 4,
+    "description": "targets. finally something you're good at. no hurry. there never is, in here.",
+    "hardness": 3,
     "keyBonus": 1.0,
     "grid": 40,
     "noLayout": true,
@@ -52,8 +52,7 @@
         }
     ],
     "puzzle": {
-        "hint": "LIGHT EVERY TARGET AT ONCE",
-        "keepLit": 6000,
+        "hint": "SHOOT EVERY TARGET",
         "targets": [
             {
                 "x": 200,

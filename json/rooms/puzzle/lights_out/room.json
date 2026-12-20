@@ -37,7 +37,7 @@
         }
     ],
     "puzzle": {
-        "hint": "LIGHT EVERY TILE",
+        "hint": "A TILE FLIPS ITSELF AND ITS NEIGHBOURS. ONE LEFT? STAND ON IT",
         "tiles": {
             "x": 455,
             "y": 225,
@@ -46,6 +46,14 @@
             "size": 70,
             "gap": 30,
             "presses": 3
+        },
+        "bombSwitches": {
+            "switches": [
+                {
+                    "x": 1180,
+                    "y": 120
+                }
+            ]
         }
     }
 }

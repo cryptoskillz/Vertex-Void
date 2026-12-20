@@ -494,5 +494,16 @@
         {
             "keeper": "then the target was never there. go."
         }
+    ],
+    "puzzle:boxedIn": [
+        {
+            "keeper": "boxed yourself in. no bomb. pathetic. hold still."
+        },
+        {
+            "keeper": "KWATZ! out you get. don't make me do that again."
+        },
+        {
+            "keeper": "a crate prison. i've seen worse. i've built worse. move."
+        }
     ]
 }

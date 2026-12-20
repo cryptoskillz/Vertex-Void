@@ -1,6 +1,6 @@
 {
     "name": "Demolition",
-    "description": "switches you can only blow up. at last, a puzzle in your language.",
+    "description": "switches in order. the cracked ones are a bonus, if you brought bombs. i hope you didn't.",
     "hardness": 3,
     "keyBonus": 1.0,
     "grid": 40,
@@ -164,7 +164,27 @@
         }
     ],
     "puzzle": {
-        "hint": "BOMB EVERY CRACKED SWITCH",
+        "hint": "HIT THE SWITCHES IN ORDER (CRACKED ONES: BOMB THEM FOR A BONUS)",
+        "sequence": {
+            "switches": [
+                {
+                    "x": 240,
+                    "y": 560
+                },
+                {
+                    "x": 640,
+                    "y": 220
+                },
+                {
+                    "x": 880,
+                    "y": 600
+                },
+                {
+                    "x": 1160,
+                    "y": 300
+                }
+            ]
+        },
         "bombSwitches": {
             "switches": [
                 {
@@ -181,8 +201,7 @@
                     "y": 540,
                     "prize": true
                 }
-            ],
-            "itemChance": 0.6
+            ]
         }
     }
 }
