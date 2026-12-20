@@ -273,3 +273,28 @@ test('your Wall Bounce is yours: enemy shots still stop at the walls; a refilled
     });
     expect(r).toEqual({ enemyShotGone: true, fresh: true, refilled: false });
 });
+
+test('on a pad no screen names a keyboard key: the unlock screen, the portal warning, the delete-save box; typing brings them back', async ({ page }) => {
+    await fakePad(page);
+    await openGame(page);
+    await playLevel(page, 1);
+    await ready(page);
+    // Some screens with key hints, open at once (the unlock screen's own markup, and two modals)
+    await page.evaluate(() => {
+        const u = document.createElement('div');
+        u.innerHTML = '<div id="unlock-ok-btn">CONTINUE (Enter)</div>';
+        document.body.appendChild(u);
+    });
+    const texts = () => page.evaluate(() => ({
+        unlock: document.getElementById('unlock-ok-btn').textContent.trim(),
+        proceed: [...document.querySelectorAll('#portalWarningModal button')][0].textContent.trim(),
+        del: [...document.querySelectorAll('#newGameModal button')][0].textContent.trim().replace(/\s+/g, ' '),
+    }));
+    // Use the pad (a stick nudge)
+    await page.evaluate(() => { window.__pad.axes = [0.9, 0, 0, 0]; });
+    await expect.poll(texts).toEqual({ unlock: 'CONTINUE', proceed: 'PROCEED', del: 'DELETE' });
+    await page.evaluate(() => { window.__pad.axes = [0, 0, 0, 0]; });
+    // Type: the keys come back
+    await page.keyboard.press('KeyQ');
+    await expect.poll(texts).toEqual({ unlock: 'CONTINUE (Enter)', proceed: 'PROCEED (ENTER)', del: '(D) DELETE' });
+});

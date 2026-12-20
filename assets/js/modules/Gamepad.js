@@ -71,15 +71,20 @@ function activeMenu() {
     return null;
 }
 
-// Menu buttons name their keys, "Replay Level (0)". On a pad you pick them with the d-pad and A, so the keys go
-// while the pad is what you last used, and come back once you type.
-const HINT = /\s*\(([^()]*)\)\s*$/;
-function keyHints(menu) {
-    if (!menu) return;
-    for (const b of menu.buttons) {
-        const text = b.innerText;
-        if (Globals.usingPad && HINT.test(text)) { b.dataset.keyLabel = text; b.innerText = text.replace(HINT, ''); }
-        else if (!Globals.usingPad && b.dataset.keyLabel) { if (!HINT.test(text)) b.innerText = b.dataset.keyLabel; delete b.dataset.keyLabel; }
+// Buttons name their keys, "Replay Level (0)", "CONTINUE (Enter)". On a pad you pick them with the d-pad and A,
+// so the keys go while the pad is what you last used, and come back once you type. Every button on every screen
+// (menus, the unlock screen, the portal warning...), not only the menu the pad is in, and it swaps live.
+const HINT = /\s*\(([A-Za-z0-9]{1,6})\)\s*$|^\s*\(([A-Za-z0-9]{1,6})\)\s*/; // "Continue (Enter)", "(D) DELETE"
+const HINTED = 'button, #unlock-ok-btn, [data-key-hint]';
+export function keyHints(root = document) {
+    for (const b of root.querySelectorAll(HINTED)) {
+        if (b.children.length) continue; // (only plain labels: a button with markup inside keeps it)
+        const text = b.textContent.trim();
+        if (Globals.usingPad && HINT.test(text)) { b.dataset.keyLabel = text; b.dataset.padLabel = text.replace(HINT, '').replace(/\s+/g, ' ').trim(); b.textContent = b.dataset.padLabel; }
+        else if (!Globals.usingPad && b.dataset.keyLabel) {
+            if (text === b.dataset.padLabel) b.textContent = b.dataset.keyLabel; // (unless the game has changed it since)
+            delete b.dataset.keyLabel; delete b.dataset.padLabel;
+        }
     }
 }
 
@@ -261,7 +266,7 @@ function frame() {
     requestAnimationFrame(frame);
     const pad = readPads();
     watchShakes();
-    keyHints(activeMenu());
+    if (Globals.usingPad || document.querySelector('[data-key-label]')) keyHints();
     if (!pad) { if (held.size) holdOnly(new Set()); prevButtons = []; return; }
 
     const now = performance.now();
