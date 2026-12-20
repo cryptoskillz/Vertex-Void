@@ -71,7 +71,7 @@ function activeMenu() {
     return null;
 }
 
-// Menu buttons name their keys, "Restart (0)". On a pad you pick them with the d-pad and A, so the keys go
+// Menu buttons name their keys, "Replay Level (0)". On a pad you pick them with the d-pad and A, so the keys go
 // while the pad is what you last used, and come back once you type.
 const HINT = /\s*\(([^()]*)\)\s*$/;
 function keyHints(menu) {

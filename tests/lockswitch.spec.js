@@ -191,3 +191,46 @@ test('lockSwitch false leaves it out, and x/y places it', async ({ page }) => {
     });
     expect(r).toEqual({ none: 0, at: [123, 456], action: 'lock' });
 });
+
+// The pacifist streak (a HUD unlock, like the shooter one): locked rooms left without a kill. An escape counts,
+// a kill resets it, and the streak pays like the others when it reaches its goal.
+test('pacifist streak: escaping a locked room counts, a kill resets it, the goal pays out and the Keeper says so', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    await lockedRoom(page);
+    const r = await page.evaluate(async () => {
+        const { on, EVENTS } = await import('/assets/js/modules/Events.js');
+        const UI = await import('/assets/js/modules/UI.js');
+        const bonus = []; on(EVENTS.BONUS, ({ kind }) => bonus.push(kind));
+        G.pacifistStreak = 0;
+        G.killsInRoom = 0;
+        Object.assign(G.player, { x: __lock().x, y: __lock().y });
+        await __wait(200);
+        await __runChain();
+        await __wait(300);
+        const afterEscape = G.pacifistStreak;
+        UI.updateGameStats('kill', { type: 'grunt' }); // a kill anywhere ends it... (counted against the room)
+        const killed = G.killsInRoom;
+        // ...and a room left after a kill resets it
+        G.roomData.cleared = false; G.roomData._escape = undefined; G.roomData._escaped = undefined;
+        G.enemies = [{ type: 'grunt', hp: 0, x: 60, y: 60, size: 20, isDead: true }];
+        await __wait(300);
+        const afterKill = G.pacifistStreak;
+        // One short of the goal, then an escape: it pays
+        G.gameData.rewards = G.gameData.rewards || true;
+        G.pacifistStreak = (G.gameData.pacifistGoal || 3) - 1;
+        G.killsInRoom = 0; G.groundItems = [];
+        G.roomData.cleared = false; G.roomData._escape = undefined; G.roomData._escaped = undefined;
+        G.enemies = [{ type: 'grunt', hp: 5, maxHp: 5, x: 60, y: 60, size: 20, isDead: false, frozen: true }];
+        await __wait(200);
+        Object.assign(G.player, { x: __lock().x, y: __lock().y });
+        await __wait(200);
+        await __runChain();
+        await __wait(300);
+        const chip = document.getElementById('pacifist-count');
+        return { afterEscape, killed, afterKill, paid: bonus.includes('pacifist'), reset: G.pacifistStreak, drops: G.groundItems.length > 0, chip: !!chip };
+    });
+    expect(r).toEqual({ afterEscape: 1, killed: 1, afterKill: 0, paid: true, reset: 0, drops: true, chip: true });
+    const line = await page.evaluate(async () => (await (await fetch('/json/narration/events.json')).json())['bonus:pacifist']?.length);
+    expect(line).toBeGreaterThan(0);
+});

@@ -312,6 +312,8 @@ export async function updateUI() {
         Globals.noDamageStreak, Globals.gameData.noDamageGoal || 3);
     streak('shooter-count', 'sc-val', Globals.gameData.showShooterCount || unlockedIds.includes('shootercount'),
         Globals.shooterStreak, Globals.gameData.shooterGoal || 3);
+    streak('pacifist-count', 'pa-val', Globals.gameData.showPacifistCount || unlockedIds.includes('pacifistcount'),
+        Globals.pacifistStreak, Globals.gameData.pacifistGoal || 3);
 }
 
 // ... DEBUG EDITOR ...
@@ -393,7 +395,7 @@ export function drawTutorial() {
 
         actions.push({ label: "NEW RUN", key: "9" });
 
-        actions.push({ label: "RESTART", key: "0" });
+        actions.push({ label: "REPLAY LEVEL", key: "0" });
 
 
         actions.forEach(action => {
@@ -785,12 +787,14 @@ export function updateGameStats(statType, data) {
         Globals.killEnemyCount++;
         Globals.killEnemySessionCount++;
         trackEnemyKill(data);
+        Globals.killsInRoom = (Globals.killsInRoom || 0) + 1; // (a kill ends a pacifist streak: Rooms.js)
         emit(EVENTS.ENEMY_KILLED, { enemy: data });
     }
     if (statType === 'bossKill') {
         Globals.killBossCount++;
         Globals.killBossSessionCount++;
         trackEnemyKill(data);
+        Globals.killsInRoom = (Globals.killsInRoom || 0) + 1;
         emit(EVENTS.BOSS_KILLED, { enemy: data });
     }
     if (statType === 'death') {
@@ -916,6 +920,7 @@ export function resetSessionStats() {
     Globals.perfectStreak = 0;
     Globals.noDamageStreak = 0;
     Globals.shooterStreak = 0;
+    Globals.pacifistStreak = 0;
 }
 
 // --- PORTAL WARNING MODAL ---

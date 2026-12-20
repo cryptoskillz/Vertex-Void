@@ -47,7 +47,7 @@ Along the way it slowly becomes clear that the "enemies" you are gunning down ar
   | 10 | "this is purgatory." · "it was always purgatory." · "you came in with blood on your hands and asked for a gun." | "And you gave me one." | "you can stay as long as you like. you will." |
 
 - **Ghost Realm lines:** Narrator and ghost together: "you brought her here." / "YOU BROUGHT ME HERE." · "every one of them had a name. you never read them." · Ghost: "WHY DID YOU DO THIS TO ME?" You: "You were in the way." · Narrator, in the ghost's colour: "I was always the one talking. I wanted you to see it." · Last line, you, in a black room with one square: "...Again?" (This loops back to Level 0.)
-- **Event lines:** first kill ("that one had a family." / "Didn't we all."), 100th kill, lingering in a room ("don't stay too long. she notices."), first ghost ("Oh. Hello again."), death ("not yet." / "again."), trophy room ("you kept them. of course you did." / "It's a collection."), home room ("you shouldn't be in here." / "It's my house." / "it was hers too."), matrix room, shop, pacifist hint ("...oh?"), pacifist ending ("you could have done this the whole time." / "Where's the fun in that?"), buying the ghost trap ("you'd cage her too." / "Worked last time."), stuck without a key or a bomb ("locked in? a gift. for you.", and one appears beside you).
+- **Event lines:** first kill ("that one had a family." / "Didn't we all."), 100th kill, lingering in a room ("don't stay too long. she notices."), first ghost ("Oh. Hello again."), death ("not yet." / "again."), trophy room ("you kept them. of course you did." / "It's a collection."), home room ("you shouldn't be in here." / "It's my house." / "it was hers too."), matrix room, shop, pacifist hint ("...oh?"), pacifist ending ("you could have done this the whole time." / "Where's the fun in that?"), buying the ghost trap ("you'd cage her too." / "Worked last time."), stuck without a key or a bomb ("locked in? a gift. for you.", and one appears beside you). Deja vu (a wrong turn in the Level 6 maze, about one time in three, once a level): You: "Deja vu. I get to kill them all again. This isn't purgatory. This is fun." The Keeper, one of: "purgatory. KWATZ! whose clock do you think this is?" · "KWATZ! the wheel only turns because you keep pushing it." · "fun. the ox also thinks the field is his. KWATZ!" · "purgatory has no clock. you brought yours. KWATZ!"
 - **Data:** a `narration` block in each level JSON (`intro`, `outro`, `player`), event lines in `json/narration/events.json` (same shape as `enemies/lore/speech.json`). The narrator itself can be an unlock, so the voice "turns on" in Level 0.
 - **The ghost:** Linger too long in a room and a ghost appears. It cannot really be killed, it follows you between rooms, and its lines ("WHY DID YOU DO THIS TO ME?", "JUDAS!!!") are personal. **[built]** spawn, follow, speech.
 - **The twist (secret ending):** The ghost is your wife. You killed her. The final realm is filled with everyone you killed.
@@ -182,7 +182,7 @@ Planned: respawns fully healed if you get far away; won't enter rooms with an in
 | Drop bomb | B |
 | Pause | P |
 | Music / SFX toggle | 7 / 8 |
-| New run / restart | 9 / 0 (kept off the letter keys so they can't be hit mid-fight) |
+| New run / replay level | 9 / 0 (kept off the letter keys so they can't be hit mid-fight) |
 | Main menu (game over) | M |
 | New game (factory reset) | N, then D |
 | **Planned:** inventory / full map / stats | I / M / S |

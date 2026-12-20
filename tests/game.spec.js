@@ -338,7 +338,7 @@ test('9 during play starts a new run, N no longer does, and the hints say 9 and 
     }, seedBefore)).toBe(true);
     const src = await (await page.request.get('/assets/js/modules/UI.js')).text();
     expect(src).toContain('{ label: "NEW RUN", key: "9" }');
-    expect(src).toContain('{ label: "RESTART", key: "0" }');
+    expect(src).toContain('{ label: "REPLAY LEVEL", key: "0" }');
 });
 
 test('the HUD only shows what you have, and the first time a piece shows it is marked new', async ({ page }) => {

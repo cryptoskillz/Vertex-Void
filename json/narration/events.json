@@ -318,6 +318,23 @@
             "keeper": "they never laid a finger on you. here."
         }
     ],
+    "dejaVu": {
+        "you": "Deja vu. I get to kill them all again. This isn't purgatory. This is fun.",
+        "keeper": [
+            "purgatory. KWATZ! whose clock do you think this is?",
+            "KWATZ! the wheel only turns because you keep pushing it.",
+            "fun. the ox also thinks the field is his. KWATZ!",
+            "purgatory has no clock. you brought yours. KWATZ!"
+        ]
+    },
+    "bonus:pacifist": [
+        {
+            "keeper": "not one of them dead. you're no use to me like this. take it anyway."
+        },
+        {
+            "keeper": "all those rooms and clean hands. you never managed that before."
+        }
+    ],
     "bonus:shooter": [
         {
             "keeper": "every shot found its mark. as yours always did."

@@ -1,10 +1,12 @@
 // Escape.js - The lock switch is the way out of a room you can't (or won't) beat (Chris, 20 Dec).
 // While the doors are shut the lock switch stands up. Step on it and a chain of 3 to 5 switches starts:
-// one at a time, somewhere on the floor you can get to. Step on the last and the room gives up: the doors
+// one at a time, somewhere on the floor you can get to (no counter: you never know which is the last). Step on the last and the room gives up: the doors
 // open, the enemies run off, a puzzle counts as skipped. Nothing is earned: no clear drops, no bonuses, no
 // streaks, no speedy time, no boss prize. It's how a pacifist gets through, and how nobody gets soft locked.
 //   - Boss rooms: only for a pacifist (no gun and no bombs). With either you can fight, so no switch.
 //   - The ghost's lock: the switch goes down like the doors and can't be pressed. Special bombs only.
+//   - Puzzle rooms: down while the puzzle can still be done. It rises once it can't (Puzzles.js unsolvable:
+//     a part walled off with no bomb, blocks jammed with no reset plate), and the Keeper says the room is beyond you.
 //   - The boss rush finale has its own use for the switch (RushFinale.js), so no escape there.
 //   - Shut in by crates with no bomb (Puzzles.js updateBoxedIn), or a fight you can't reach (Gift.js): the
 //     Keeper won't help, but the switch comes to you. The chain then stays in your pocket of floor, and the
@@ -12,7 +14,6 @@
 import { Globals } from './Globals.js';
 import { SFX } from './Audio.js';
 import { emit, on, EVENTS } from './Events.js';
-import { spawnFloatingText } from './Utils.js';
 import { reachMap, canReach, getObstacles } from './Obstacles.js';
 import { rushWaves } from './RushWaves.js';
 import { puzzlePending, escapePuzzle, breakOut } from './Puzzles.js';
@@ -33,11 +34,18 @@ const stateOf = (room = Globals.roomData) => room?._escape;
 export const escaping = (room = Globals.roomData) => stateOf(room)?.stage === 'chain';
 export const escaped = (room = Globals.roomData) => stateOf(room)?.stage === 'done';
 
+const liveEnemies = () => (Globals.enemies || []).some(e => !e.isDead && !e.indestructible && e.type !== 'ghost' && e.type !== 'ghost_trophy');
+
+// A puzzle that can still be done keeps the switch down (Chris, 20 Dec: only when it can't be solved). With
+// enemies still about it's up, but their escape leaves the puzzle for you to do.
+export const puzzleInert = (room = Globals.roomData) =>
+    !!room?.puzzle && puzzlePending(room) && !room._pz?.unsolvable && !liveEnemies();
+
 // Does the lock switch work in this room right now? (pocket: it came to you because you're shut in)
 export function canEscape(room = Globals.roomData, pocket = false) {
     if (!room || room.finale || stateOf(room) || ghostLocked()) return false;
     if (pocket) return true;
-    if (!Globals.isRoomLocked?.()) return false;
+    if (!Globals.isRoomLocked?.() || puzzleInert(room)) return false;
     return !room.isBoss || !armed();
 }
 
@@ -122,7 +130,7 @@ function finish(room, e) {
     SFX.roomUnlock?.();
     if (e.unlock) {
         room._escaped = true;
-        if (puzzlePending(room)) escapePuzzle(room);
+        if (puzzlePending(room) && room._pz?.unsolvable) escapePuzzle(room); // (one that can still be done waits for you)
         if (room._rush) room._rush.wave = rushWaves(room).length; // no more waves
         // Everything still standing runs off: out of the fight, off the nearest side
         const W = Globals.canvas?.width || 800, H = Globals.canvas?.height || 600;
@@ -147,7 +155,6 @@ export function updateEscape(room = Globals.roomData) {
     if (!e) return;
     if (e.stage === 'chain' && e.sw && !ghostLocked() && Date.now() - e.sw.born >= READY_MS && onIt(e.sw)) {
         e.i++;
-        spawnFloatingText(e.sw.x, e.sw.y - 24, `${e.i}/${e.total}`, '#f1c40f');
         SFX.doorUnlocked?.();
         if (e.i >= e.total) finish(room, e); else next(room, e);
     }
@@ -162,7 +169,7 @@ export function updateEscape(room = Globals.roomData) {
     });
 }
 
-// A switch in the chain: up, amber, with how far along you are
+// A switch in the chain: up and amber (no counter: you don't know how many are left)
 export function drawEscape(ctx, room = Globals.roomData) {
     const e = stateOf(room);
     if (!e) return;
@@ -181,10 +188,6 @@ export function drawEscape(ctx, room = Globals.roomData) {
         ctx.lineWidth = 3;
         ctx.strokeStyle = 'rgba(0,0,0,0.35)';
         ctx.strokeRect(x - s / 2, y - s / 2 - 4, s, s);
-        ctx.font = "10px 'Press Start 2P'";
-        ctx.fillStyle = '#fff';
-        ctx.textAlign = 'center';
-        ctx.fillText(`${e.i + 1}/${e.total}`, x, y - s / 2 - 10);
         ctx.restore();
     }
     (e.runners || []).forEach(r => {

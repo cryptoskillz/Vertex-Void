@@ -16,7 +16,7 @@ A web-based roguelike dungeon crawler built with JavaScript. Explore procedurall
 | **Toggle Music** | `7` |
 | **Toggle SFX** | `8` |
 | **New Run** | `9` (play, pause, game over) |
-| **Restart (Soft)** | `0` (play, pause, game over) |
+| **Replay Level** | `0` (play, pause, game over) |
 | **Main Menu** | `M` (Game Over / Win screen) |
 | **New Game (Hard Reset)** | `N` (Main Menu) |
 

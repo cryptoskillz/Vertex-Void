@@ -6,7 +6,7 @@ test('a special reward comes with one of the Keeper\'s lines, and not again stra
     await openGame(page);
     await playLevel(page, 4);
     const lines = await page.evaluate(async () => (await (await fetch('/json/narration/events.json')).json()));
-    for (const kind of ['speedy', 'perfect', 'noDamage', 'shooter', 'key', 'ghost']) expect(lines[`bonus:${kind}`]?.length, kind).toBeGreaterThan(0);
+    for (const kind of ['speedy', 'perfect', 'noDamage', 'shooter', 'pacifist', 'key', 'ghost']) expect(lines[`bonus:${kind}`]?.length, kind).toBeGreaterThan(0);
     await page.evaluate(async () => (await import('/assets/js/modules/Narrator.js')).hush());
     await expect(page.locator('#narrator')).toBeHidden({ timeout: 10000 }).catch(() => {});
     await page.evaluate(async () => { const { emit, EVENTS } = await import('/assets/js/modules/Events.js'); emit(EVENTS.BONUS, { kind: 'speedy' }); });

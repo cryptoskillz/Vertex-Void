@@ -329,6 +329,7 @@ export function changeRoom(dx, dy) {
     Globals.ghostSpawned = false; // Reset Ghost flag (will respawn via timer hack if following)
     Globals.bulletsInRoom = 0;
     Globals.hitsInRoom = 0;
+    Globals.killsInRoom = 0;
     // Transition to the pre-generated room
     const nextEntry = Globals.levelMap[nextCoord];
     if (nextEntry) {
@@ -771,8 +772,10 @@ export function updateRoomLock() {
         const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`; // Fixed space typo
         if (Globals.visitedRooms[currentCoord]) Globals.visitedRooms[currentCoord].cleared = true;
 
+        pacifistStreak(); // (the one thing an escape feeds)
+
         // Got out by the lock switch (Escape.js): the doors open, and that's all. No drops, no bonuses, and the
-        // streaks neither grow nor break.
+        // other streaks neither grow nor break.
         if (Globals.roomData._escaped) return;
 
         // Trigger Room Rewards
@@ -895,6 +898,30 @@ export function updateRoomLock() {
             Globals.shooterStreak = 0;
         }
     }
+}
+
+// --- PACIFIST STREAK (Chris, 20 Dec) ---
+// A locked room (enemies, a rush, a boss) left without killing anything: you got out by the lock switch, or the
+// shooting gallery let you go without a gun. Each one counts 1, and a kill anywhere resets it. Rooms with nothing
+// to fight don't count either way. Paid like the others: by the average hardness of the rooms in it.
+function pacifistStreak() {
+    const room = Globals.roomData;
+    const fight = enemyEntries(room).some(e => (e.count ?? 1) > 0) || !!room.isBoss || !!room._rush;
+    const gallery = !!room._pz?.pacifistAt && room._pz.solved;
+    if (!(fight || gallery)) return;
+    if ((Globals.killsInRoom || 0) > 0) { Globals.pacifistStreak = 0; return; }
+    const streakRooms = Globals.streakHardness || (Globals.streakHardness = { perfect: [], noDamage: [], shooter: [] });
+    const list = streakRooms.pacifist || (streakRooms.pacifist = []);
+    Globals.pacifistStreak = (Globals.pacifistStreak || 0) + 1;
+    list.push(roomHardness(room));
+    if (list.length > 100) list.shift();
+    if (Globals.pacifistStreak < (Globals.gameData.pacifistGoal || 3) || !Globals.gameData.rewards) return;
+    const dropped = spawnRoomRewards(bonusDrops('pacifist', { hardness: streakHardness(list, Globals.pacifistStreak) }));
+    if (!dropped) return;
+    maybeRedShards('bonus');
+    spawnFloatingText(Globals.player.x, Globals.player.y - 100, "PACIFIST BONUS!", "#7fd1b9");
+    emit(EVENTS.BONUS, { kind: 'pacifist' });
+    Globals.pacifistStreak = 0;
 }
 
 // Helper to show/hide the big text

@@ -29,6 +29,7 @@ export function isWrongTurn(from, to) {
 export function wrongTurn(to) {
     if (Globals.levelMap[to]) Globals.levelMap[to].wrongWay = true;
     showBanner('DEJA VU');
+    emit(EVENTS.DEJA_VU, { to });
     SFX.doorLocked();
     if (++Globals.wrongTurns === MAP_AFTER) emit(EVENTS.MAP_GIVEN);
 }

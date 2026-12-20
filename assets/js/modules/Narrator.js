@@ -7,7 +7,8 @@
 // A Keeper line with THWACK! or KWATZ! in it (his slap and his shout, before advice) lands hard: the screen jumps and it cracks.
 // Lines for moments in any level are in json/narration/events.json: lists of { "keeper": line } and
 // { "you": line }. "death" is a plain list that takes turns. "bonus:<kind>" lists are choices: the Keeper
-// says one of them as he hands over a special reward (speedy, perfect, no damage, shooter, key, ghost).
+// says one of them as he hands over a special reward (speedy, perfect, no damage, shooter, pacifist, key, ghost).
+// "dejaVu": { "you": line, "keeper": [answers] }: your line, then one of his, picked at random.
 // The Keeper types in the middle of the screen, above everything. You talk under your own shape.
 import { Globals } from './Globals.js';
 import { on, EVENTS } from './Events.js';
@@ -25,6 +26,8 @@ let deaths = 0;
 let askedGhostTime = false; // "how long has it been?", once a run, while you can't see the ghost timer
 let lastBonusLine = 0;
 let puzzleRooms = 0;      // puzzle rooms walked into this run (his complaints take turns)
+let dejaVuSaid = false;   // the deja vu exchange, once a level
+const DEJA_VU_CHANCE = 0.3;
 const BONUS_LINE_GAP = 20000; // ms between his bonus lines, so a good run isn't all talk
 const said = new Set();   // things said since the page loaded (or the game was last finished)
 
@@ -85,6 +88,9 @@ export function say(list) {
 }
 
 // Drop whatever is being said
+// What's being said now, and what's waiting (for tests)
+export const nowSaying = () => ({ current, queue: [...queue] });
+
 export function hush() {
     queue = [];
     next();
@@ -230,6 +236,15 @@ export async function setupNarrator() {
         if (kind !== 'start') hush();
         say([pick[Math.floor(Math.random() * pick.length)]]);
     });
+    // Deja vu (a wrong turn in the maze): now and then you're pleased about it, and the Keeper answers (Chris, 20 Dec).
+    // About one time in three, once a level at most.
+    on(EVENTS.DEJA_VU, () => {
+        const x = lines.dejaVu;
+        if (!x?.you || !x.keeper?.length || dejaVuSaid || current || Math.random() >= DEJA_VU_CHANCE) return;
+        dejaVuSaid = true;
+        say([{ you: x.you }, { keeper: x.keeper[Math.floor(Math.random() * x.keeper.length)] }]);
+    });
+    on(EVENTS.RUN_STARTED, () => { dejaVuSaid = false; }); // (every level starts with one)
     on(EVENTS.ROOM_CLEARED, ({ room }) => {
         if (room?.modifier === 'funhouse') sayOnce('funhouseBeaten'); // each one: the controls are yours again
     });

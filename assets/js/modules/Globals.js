@@ -66,6 +66,8 @@ export const Globals = {
     perfectStreak: 0,
     noDamageStreak: 0,
     shooterStreak: 0,
+    pacifistStreak: 0, // locked rooms left without killing anything (Rooms.js)
+    killsInRoom: 0,
 
     // Entities
     player: {

@@ -5,7 +5,7 @@ import { log, spawnFloatingText, keyText } from './Utils.js';
 import { SFX } from './Audio.js';
 import { permanenceOn, ownsGunUpgrade, addGunUpgrades } from './Permanence.js';
 import { perkLevel } from './Perks.js';
-import { startEscape, canEscape, escaping, ghostLocked, switchHidden, updateEscape, drawEscape, puzzleBoxes } from './Escape.js';
+import { startEscape, canEscape, escaping, ghostLocked, switchHidden, updateEscape, drawEscape, puzzleBoxes, puzzleInert } from './Escape.js';
 
 const UPGRADE_PAYMENT = 5; // shards per Space press, and per tick while Space is held
 
@@ -163,7 +163,10 @@ function updateLockSwitch(s) {
     s.ghost = ghost;
     s.hidden = switchHidden(Globals.roomData, s);
     // Up while the room is locked (or when it came to you, shut in): step on it to start the escape chain
-    s.down = !(locked || s.pocket) || ghost || escaping() || !!Globals.roomData?._escape;
+    const inert = !s.pocket && puzzleInert(Globals.roomData); // a puzzle that can still be done
+    if (s.inert !== undefined && inert !== s.inert && locked && !ghost) { if (inert) SFX.roomLock?.(); else SFX.roomUnlock?.(); }
+    s.inert = inert;
+    s.down = !(locked || s.pocket) || ghost || inert || escaping() || !!Globals.roomData?._escape;
     const p = Globals.player;
     s.isPressed = !!p && Math.hypot(p.x - s.x, p.y - s.y) < s.size;
     const settled = !s.brought || Date.now() - s.brought > 600; // (brought to you: under your feet, so a moment first)

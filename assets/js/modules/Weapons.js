@@ -477,6 +477,32 @@ export function updateBulletsAndShards(aliveEnemies) {
     });
 }
 
+// The action key with nothing to use (Entities.js updateUse): one shot the way you're facing (your last move,
+// or up if you haven't moved). Same gun, fire rate and ammo as the arrows; they still aim as before.
+export function fireFacing() {
+    if (!Globals.gun?.Bullet || Globals.gun.Bullet.NoBullets) return false;
+    // Never when there's something there to use: a chest (it listens for Space itself), a switch you're on, or
+    // something on the floor at your feet (a shop item you couldn't pay for keeps the press)
+    const p = Globals.player;
+    if ((Globals.chests || []).some(c => c.state === 'closed' && Math.hypot(p.x - (c.x + c.width / 2), p.y - (c.y + c.height / 2)) < 120)) return false;
+    if ((Globals.switches || []).some(sw => Math.hypot(p.x - sw.x, p.y - sw.y) < (sw.size || 30))) return false;
+    if ((Globals.groundItems || []).some(i => Math.hypot(p.x - i.x, p.y - i.y) < (p.size || 20) + (i.size || 15) + 10)) return false;
+    const fireDelay = (Globals.gun.Bullet.fireRate ?? 0.3) * 1000;
+    if (Date.now() - (Globals.player.lastShot || 0) <= fireDelay) return false;
+    let x = Globals.player.lastMoveX || 0, y = Globals.player.lastMoveY || 0;
+    if (!x && !y) y = -1;
+    const len = Math.hypot(x, y);
+    x /= len; y /= len;
+    const hasAmmo = !Globals.gun.Bullet.ammo?.active || (!Globals.player.reloading && Globals.player.ammo > 0);
+    if (hasAmmo) SFX.shoot(0.05);
+    const speed = Globals.gun.Bullet.speed || 7;
+    Globals.player.lastShootX = x;
+    Globals.player.lastShootY = y;
+    fireBullet(0, speed, x * speed, y * speed, Globals.gun.frontLocked ? Math.atan2(y, x) : 0);
+    Globals.player.lastShot = Date.now();
+    return true;
+}
+
 export function updateShooting() {
     // --- 5. SHOOTING ---
     const shootingKeys = !Globals.gun.Bullet?.NoBullets && (Globals.keys['ArrowUp'] || Globals.keys['ArrowDown'] || Globals.keys['ArrowLeft'] || Globals.keys['ArrowRight']);

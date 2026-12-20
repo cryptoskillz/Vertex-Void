@@ -1,4 +1,5 @@
 import { boxSides, drawSides, drawTopEdge } from './Glasses.js';
+import { fireFacing } from './Weapons.js';
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText, triggerSpeech } from './Utils.js';
@@ -95,9 +96,9 @@ export function updateUse() {
     const roomLocked = Globals.isRoomLocked();
     const doors = Globals.roomData.doors || {};
 
-    // Feedback for Room Lock: only when you are at a door (Space / A anywhere else just does nothing)
+    // Feedback for Room Lock: only when you are at a door (Space / A anywhere else fires the way you face)
     if (roomLocked) {
-        if (!nearADoor(doors)) return;
+        if (!nearADoor(doors)) return fireFacing();
         log("Cannot use doors - Room is Locked (Enemies active)");
         spawnFloatingText(Globals.player.x, Globals.player.y - 40, "Room Locked!", "red");
         return;
@@ -165,9 +166,8 @@ export function updateUse() {
         target = candidates.find(c => c.inRange(c.door)) || null;
     }
 
-    if (!target) {
-        console.log("  No target found in range.");
-        return;
+    if (!target) { // nothing to use here: Space / A fires the way you're facing (Chris, 20 Dec)
+        return fireFacing();
     }
 
     console.log(`  Target Acquired: ${target.dir} (Locked: ${target.door.locked})`);

@@ -156,6 +156,9 @@
             <div id="shooter-count" class="hud-chip hud-piece" data-piece="shooter" style="--accent:#f39c12" title="Shooter streak">
                 <span class="hud-label">SHOOTER</span><span class="hud-val" id="sc-val">0</span>
             </div>
+            <div id="pacifist-count" class="hud-chip hud-piece" data-piece="pacifist" style="--accent:#7fd1b9" title="Pacifist streak: locked rooms left without a kill">
+                <span class="hud-label">PACIFIST</span><span class="hud-val" id="pa-val">0</span>
+            </div>
         </div>
 
         <div id="hud-side">
@@ -225,7 +228,7 @@
         <p id="stats">Rooms Cleared: 0</p>
         <p id="modalSeed" style="color:#888; margin-top:10px; font-family:monospace"></p>
         <div class="btn-container">
-            <button id="restartBtn" onclick="restartGame()">Restart (0)</button>
+            <button id="restartBtn" onclick="restartGame()">Replay Level (0)</button>
             <button id="newRunBtn" onclick="newRun()">New Run (9)</button>
             <button id="menuBtn" onclick="goToWelcome()">Main Menu (M)</button>
             <button id="continueBtn" onclick="goContinue()" style="display:none;">Continue (Enter)</button>

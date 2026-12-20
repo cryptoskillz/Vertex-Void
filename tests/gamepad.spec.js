@@ -70,12 +70,12 @@ test('pad: START pauses, the menu highlights Continue, and A presses it', async 
     // the run's stats, not the page's placeholder
     await expect(page.locator('#stats')).toContainText('Total kills');
     // the buttons don't name keyboard keys while you're on the pad
-    await expect(page.locator('#restartBtn')).toHaveText('Restart');
+    await expect(page.locator('#restartBtn')).toHaveText('Replay Level');
     await expect(page.locator('#continueBtn')).toHaveText('Continue');
     // a screenshot shortcut on the keyboard doesn't bring the keys back
     await page.keyboard.down('Meta'); await page.keyboard.down('Shift'); await page.keyboard.press('Digit4'); await page.keyboard.up('Shift'); await page.keyboard.up('Meta');
     await page.waitForTimeout(100);
-    await expect(page.locator('#restartBtn')).toHaveText('Restart');
+    await expect(page.locator('#restartBtn')).toHaveText('Replay Level');
     // move off Continue and back again
     await press(page, 15); await expect(page.locator('#restartBtn')).toHaveClass(/pad-focus/); await press(page, 15, false);
     await press(page, 14); await expect(page.locator('#continueBtn')).toHaveClass(/pad-focus/); await press(page, 14, false);

@@ -1,0 +1,11 @@
+{
+    "name": "Pacifist Count",
+    "description": "Unlocks the pacifist streak counter",
+    "unlock": "pacifistcount",
+    "json": "game.json",
+    "attr": "showPacifistCount",
+    "value": true,
+    "spawnable": true,
+    "hasItem": false,
+    "instantTrigger": true
+}

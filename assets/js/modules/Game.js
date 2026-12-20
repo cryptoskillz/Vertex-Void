@@ -193,6 +193,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         Globals.player.inventory.keys = 0;
         Globals.player.inventory.bombs = 0; // Ensure bombs reset too if not kept
         Globals.perfectStreak = 0; // Reset streak ONLY on fresh start
+        Globals.pacifistStreak = 0;
     }
     // Always reset pos
     Globals.player.x = 300;
@@ -212,6 +213,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
 
     Globals.lastUpdate = Date.now(); // For delta time
     Globals.hitsInRoom = 0;
+    Globals.killsInRoom = 0;
 
     // SHARD CURRENCY INIT
     // Red Shards (Permanent)

@@ -16,6 +16,7 @@
         "game/logic/perfectcount",
         "game/logic/nodamagecount",
         "game/logic/shootercount",
+        "game/logic/pacifistcount",
         "game/logic/seed",
         "game/logic/ghosthp",
         "game/logic/enemyhp",

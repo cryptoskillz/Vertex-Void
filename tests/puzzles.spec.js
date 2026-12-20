@@ -357,7 +357,7 @@ test('the ghost waits while a puzzle is being done', async ({ page }) => {
     expect(r).toEqual({ ghost: false });
 });
 
-test('every puzzle room gets a lock switch, clear of the puzzle; its escape leaves the puzzle skipped, with nothing for it', async ({ page }) => {
+test('every puzzle room gets a lock switch, clear of the puzzle; down while it can be done, up once it can\'t, and its escape leaves it skipped, with nothing for it', async ({ page }) => {
     test.setTimeout(60000);
     await openGame(page);
     await playLevel(page, 5);
@@ -380,23 +380,39 @@ test('every puzzle room gets a lock switch, clear of the puzzle; its escape leav
     }, ROOMS);
     expect(clash).toEqual([]);
 
-    await enter(page, 'crystal_rush', { room: { enemies: [] } });
+    // While the puzzle can still be done the switch stays down and does nothing (Chris, 20 Dec). Wall a pad off
+    // with crates and no bomb: it can't be done now, the switch rises, the Keeper says so, and its escape skips it.
+    await enter(page, 'dead_weight', { room: { enemies: [] } });
     const r = await page.evaluate(async () => {
         const { Globals } = await import('/assets/js/modules/Globals.js');
         const S = await import('/assets/js/modules/Switches.js');
         const Pz = await import('/assets/js/modules/Puzzles.js');
+        const { on, EVENTS } = await import('/assets/js/modules/Events.js');
+        const kinds = []; on(EVENTS.ESCAPE, ({ kind }) => kinds.push(kind));
         S.spawnSwitches(Globals.roomData);
+        Globals.player.inventory.bombs = 0;
+        Globals.groundItems = [];
         await window.__frame(); await window.__frame();
         const lock = Globals.switches.find(s => s.action === 'lock');
+        const downWhileSolvable = lock.down;
+        await window.__at(lock.x, lock.y, 3);
+        const noEscape = !Globals.roomData._escape;
+        await window.__at(640, 600, 2);
+        Globals.roomData.obstacles.push(
+            { type: 'crate', x: 230, y: 110, w: 180, h: 30 }, { type: 'crate', x: 230, y: 260, w: 180, h: 30 },
+            { type: 'crate', x: 230, y: 140, w: 30, h: 120 }, { type: 'crate', x: 380, y: 140, w: 30, h: 120 });
+        for (let i = 0; i < 30 && !Globals.roomData._pz.unsolvable; i++) { await new Promise(r => setTimeout(r, 60)); await window.__frame(); }
+        await window.__frame();
+        const why = Globals.roomData._pz.unsolvable;
         const up = !lock.down;
         await window.__at(lock.x, lock.y, 3);
         const e = Globals.roomData._escape;
         for (let n = 0; e && e.stage === 'chain' && n < 12; n++) await window.__at(e.sw.x, e.sw.y, 7);
         await window.__frame(); await window.__frame();
         const s = Globals.roomData._pz;
-        return { up, stage: e?.stage, solved: s.solved, skipped: s.skipped, escaped: !!s.escaped, drops: Globals.groundItems.length, harder: Pz.timesSolvedThisRun(Globals.roomData), down: lock.down };
+        return { downWhileSolvable, noEscape, why, up, beyond: kinds.includes('beyond'), stage: e?.stage, solved: s.solved, skipped: s.skipped, escaped: !!s.escaped, drops: Globals.groundItems.length, harder: Pz.timesSolvedThisRun(Globals.roomData), down: lock.down };
     });
-    expect(r).toEqual({ up: true, stage: 'done', solved: true, skipped: true, escaped: true, drops: 0, harder: 0, down: true });
+    expect(r).toEqual({ downWhileSolvable: true, noEscape: true, why: 'reach', up: true, beyond: true, stage: 'done', solved: true, skipped: true, escaped: true, drops: 0, harder: 0, down: true });
     expect((await state(page)).locked).toBe(false);
 });
 
@@ -765,4 +781,25 @@ test('a puzzle solved earlier in the run is harder when it comes up again', asyn
     expect(r.solvedOnce).toBe(1);
     expect(r.again).toEqual(r.first.map(n => n + 1));
     expect(r.hint).toContain('HARDER');
+});
+
+test('a block jammed in a corner with no reset plate leaves a heavy pad that can never be filled: the puzzle can\'t be done', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await enter(page, 'dead_weight', { room: { enemies: [] } });
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const Pz = await import('/assets/js/modules/Puzzles.js');
+        const room = Globals.roomData;
+        await window.__at(640, 600, 2);
+        const P = { pads: [{ x: 640, y: 360, heavy: true }], blocks: [] };
+        const blk = room.obstacles.find(o => o.type === 'block');
+        room.obstacles = room.obstacles.filter(o => o.type !== 'block' || o === blk);
+        const free = Pz.unsolvable(room, P, room._pz);
+        Object.assign(blk, { x: 20, y: 20 }); // in the top left corner: it can't be pushed out
+        const jammed = Pz.unsolvable(room, P, room._pz);
+        const withReset = Pz.unsolvable(room, { ...P, reset: { x: 100, y: 600 } }, room._pz);
+        return { free, jammed, withReset };
+    });
+    expect(r).toEqual({ free: null, jammed: 'blocks', withReset: null });
 });

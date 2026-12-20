@@ -764,6 +764,54 @@ export function updatePuzzles() {
     if (parts.length && parts.every(k => s.done[k])) return solve(room, false);
 
     if (!s.stuckSaid && t - (s.enteredAt || t) > STUCK_MS) { s.stuckSaid = true; emit(EVENTS.PUZZLE, { kind: 'stuck', room }); }
+
+    // Can it still be done? If not, the lock switch rises (Escape.js), and only then (Chris, 20 Dec)
+    if (!s.unsolvable && t - (s.lastSolvableLook || 0) > 500 && t > (Globals.roomFreezeUntil || 0)) {
+        s.lastSolvableLook = t;
+        const why = unsolvable(room, P, s);
+        if (why) {
+            s.unsolvable = why;
+            log(`Puzzle can't be done now (${why}): the lock switch rises`);
+            emit(EVENTS.ESCAPE, { kind: 'beyond', room });
+        }
+    }
+}
+
+// Is there a bomb you could use? (one on you, one ticking, or one lying where you can get it)
+function bombToHand(reach) {
+    if ((Globals.player?.inventory?.bombs || 0) > 0) return true;
+    if ((Globals.bombs || []).some(b => !b.exploding)) return true;
+    return (Globals.groundItems || []).some(i => /bomb/i.test(i.data?.type || '') && canReach(i.x, i.y, 12, reach));
+}
+
+// Why this puzzle can't be done any more, or null if it still can:
+//   'reach'  - a part of it you have to stand on is walled off (crates) and there's no bomb to open it up
+//   'blocks' - more heavy pads than blocks that can still be pushed (jammed in a corner, or gone into a pit),
+//              and no reset plate to put them back
+// (Shut in yourself is updateBoxedIn's; a shooting puzzle with no gun lets you go anyway.)
+export function unsolvable(room = Globals.roomData, P = puzzleOf(room), s = room?._pz) {
+    if (!P || !s || s.solved) return null;
+    const p = Globals.player;
+    if (!p || !canReach(p.x, p.y, p.size || 20, reachMap(false))) return null; // shut in: updateBoxedIn
+    const reach = reachMap(true);
+    const spots = [];
+    if (!s.done?.pads) spots.push(...(P.pads || []).filter(pad => !pad.heavy && !pad.mirror));
+    if (P.sequence && !P.sequence.shootable && !s.done?.sequence) spots.push(...(P.sequence.switches || []));
+    if (P.simon && !s.done?.simon) spots.push(P.simon);
+    if (P.tiles && !s.done?.tiles) {
+        for (let i = 0; i < (P.tiles.cols || 3) * (P.tiles.rows || 3); i++) { const b = tileBox(P.tiles, i); spots.push({ x: b.x + b.size / 2, y: b.y + b.size / 2 }); }
+    }
+    if (P.crane?.control && !s.done?.crane) spots.push(P.crane.control);
+    if (spots.some(o => !canReach(o.x, o.y, 12, reach)) && !bombToHand(reach)) return 'reach';
+    const heavy = (P.pads || []).filter(pad => pad.heavy).length;
+    if (heavy && !P.reset) {
+        const step = 6;
+        const dead = (b, dx, dy) => !blockFits(b, b.x + dx * step, b.y + dy * step) || !blockFits(b, b.x - dx * step, b.y - dy * step);
+        const onPad = b => (P.pads || []).some(pad => inBox(b.x + b.w / 2, b.y + b.h / 2, pad.x, pad.y, (pad.size || PAD) / 2));
+        const usable = blocks(room).filter(b => onPad(b) || !(dead(b, 1, 0) && dead(b, 0, 1))).length;
+        if (usable < heavy) return 'blocks';
+    }
+    return null;
 }
 
 function solve(room, skipped, how = null) {
