@@ -433,6 +433,11 @@ function updateTiles(P, s) {
         else flipTile(cfg, st.on, stand);
         tone(st.on[stand] ? 620 : 380, 0.1);
     }
+    // Already standing on it when it becomes the last dark one: a moment later it lights too
+    if (stand >= 0 && stand === st.stand && !st.on[stand] && st.on.filter(on => !on).length === 1) {
+        st.lastAt = st.lastAt || now();
+        if (now() - st.lastAt > 300) { st.on[stand] = true; tone(620, 0.1); }
+    } else st.lastAt = 0;
     st.stand = stand;
     if (st.on.every(Boolean)) s.done.tiles = true;
 }

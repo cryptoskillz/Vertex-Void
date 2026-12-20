@@ -623,3 +623,22 @@ test('lights out: down to the last dark tile, standing on it lights just that on
     expect(r).toEqual({ allLit: true });
     expect((await state(page)).solved).toBe(true);
 });
+
+test('lights out: already standing on the tile when it becomes the last dark one, it lights and solves', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await enter(page, 'lights_out', { room: { enemies: [] } });
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        await window.__frame();
+        const cfg = Globals.roomData.puzzle.tiles, st = Globals.roomData._pz.tiles;
+        const x = cfg.x + 1 * (cfg.size + cfg.gap) + cfg.size / 2, y = cfg.y + cfg.size / 2;
+        await window.__at(x, y);
+        st.on = st.on.map(() => true);
+        st.on[1] = false; // it just became the last dark one, under you
+        for (let i = 0; i < 6; i++) { await new Promise(r => setTimeout(r, 100)); await window.__frame(); }
+        return { allLit: st.on.every(Boolean) };
+    });
+    expect(r).toEqual({ allLit: true });
+    expect((await state(page)).solved).toBe(true);
+});
