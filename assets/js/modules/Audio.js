@@ -150,6 +150,7 @@ export const SFX = {
     explode: (vol = 0.1) => playTone(100, 'sawtooth', 0.3, vol),
     playerHit: (vol = 0.2) => playTone(150, 'sawtooth', 0.2, vol),
     click: (vol = 0.1) => playTone(800, 'sine', 0.05, vol),
+    pop: (vol = 0.08) => playTone(1400, 'sine', 0.04, vol), // a bubble popping
     bump: (vol = 0.15) => { playTone(120, 'square', 0.06, vol); playTone(70, 'sine', 0.12, vol); }, // you bounce off an enemy
     doorLocked: (vol = 0.1) => playTone(150, 'sawtooth', 0.2, vol),
     doorUnlocked: (vol = 0.1) => playTone(800, 'triangle', 0.1, vol),

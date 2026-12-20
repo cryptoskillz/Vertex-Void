@@ -26,7 +26,7 @@ const RUN_MS = 1400;             // how long the runners take to get out
 const FIZZLE_MS = 900;           // how long a turret (or something stuck) takes to power down and go
 const READY_MS = 400;            // a switch has to have popped up before it counts (a tiny pocket puts it under you)
 
-const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets;
+const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets && !Globals.gun.Bullet.bubbles; // (the pacifier's bubbles hurt no one)
 // Armed: a gun, or a bomb to throw. A boss can only be escaped by someone with neither. (Bomb ammo with no bomb
 // to throw it with doesn't count: Pip's and Bran's rooms come before you have one.)
 export const canBomb = () => !!bombId() && (Globals.player?.inventory?.bombs || 0) > 0;

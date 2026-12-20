@@ -32,7 +32,7 @@ export function spawnBullet(x, y, vx, vy, weaponSource, ownerType = "player", ow
         vy: vy,
         // Rooms grew to 1280x720 (Viewport.js), so every shot reaches a little further (game.json "bulletRangeScale")
         life: Math.round((bulletConfig.range || 60) * (Globals.gameData?.bulletRangeScale ?? 1)),
-        damage: bulletConfig.damage || 1,
+        damage: bulletConfig.bubbles ? 0 : (bulletConfig.damage || 1), // (the pacifier's bubbles: nothing)
         size: (bulletConfig.size || 5) * (ownerType === 'player' ? growth() : 1), // a large room: your shots grow with you
         curve: bulletConfig.curve || 0,
         homing: bulletConfig.homing,
@@ -50,8 +50,10 @@ export function spawnBullet(x, y, vx, vy, weaponSource, ownerType = "player", ow
         ownerType: ownerType, // 'player' or 'enemy'
         wallBounce: ownerType === 'enemy' && !!bulletConfig.wallBounce, // an enemy gun's own (yours is read from your gun)
         speed: Math.hypot(vx, vy), // Store initial speed for homing reliability
-        createdAt: Date.now()
+        createdAt: Date.now(),
+        bubbles: ownerType === 'player' && !!bulletConfig.bubbles // the pacifier: they pop on whatever they touch
     };
+    if (b.bubbles) emit(EVENTS.PACIFIER_FIRED, {}); // (the Keeper laughs, once)
 
     // Calculate Color based on Rarity (if not overridden)
     let bColor = bulletConfig.colour;
@@ -89,7 +91,6 @@ export function fireBullet(direction, speed, vx, vy, angle) {
         if (now - (Globals.player.lastClick || 0) > 200) {
             SFX.click();
             Globals.player.lastClick = now;
-            if (Globals.gun.name === 'pacifier') emit(EVENTS.PACIFIER_FIRED, {}); // (the Keeper laughs, once)
         }
         return;
     }
@@ -442,7 +443,7 @@ export function updateBulletsAndShards(aliveEnemies) {
             const collisionRadius = (bomb.baseR || 15) + b.size;
 
             if (distToBomb < collisionRadius && !bomb.exploding) {
-                if (bomb.canShoot) {
+                if (bomb.canShoot && !b.bubbles) { // (a bubble sets nothing off)
                     // Detonate
                     bomb.exploding = true;
                     if (b.ownerType !== 'enemy') bomb.setOff = true;
@@ -656,6 +657,17 @@ export function drawBulletsAndShards() {
         Globals.ctx.lineWidth = 2;
 
         const s = b.size || 5;
+        if (b.bubbles) { // a soap bubble: see-through, a rim, a shine, and a wobble
+            const w = 1 + Math.sin((Date.now() - b.createdAt) / 90) * 0.12;
+            Globals.ctx.scale(w, 2 - w);
+            Globals.ctx.beginPath(); Globals.ctx.arc(0, 0, s, 0, Math.PI * 2);
+            Globals.ctx.fillStyle = 'rgba(190, 235, 255, 0.25)'; Globals.ctx.fill();
+            Globals.ctx.strokeStyle = 'rgba(220, 245, 255, 0.85)'; Globals.ctx.lineWidth = 1.5; Globals.ctx.stroke();
+            Globals.ctx.beginPath(); Globals.ctx.arc(-s * 0.35, -s * 0.35, s * 0.25, 0, Math.PI * 2);
+            Globals.ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'; Globals.ctx.fill();
+            Globals.ctx.restore();
+            return;
+        }
         drawSides(Globals.ctx, () => bulletPath(b, s), b.colour || 'yellow', Math.min(12, s * 1.5), { hollow: !b.filled });
         Globals.ctx.beginPath();
         bulletPath(b, s);

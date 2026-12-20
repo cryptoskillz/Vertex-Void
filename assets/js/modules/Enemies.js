@@ -32,6 +32,15 @@ const FREEZE_REST_MS = 1500;
 // Functions will be appended below
 
 // Debug Spawn Helper
+// A bubble popping: a few droplets and a soft pop. Nobody is hurt or pushed
+export function popBubble(b) {
+    SFX.pop?.();
+    for (let i = 0; i < 6; i++) {
+        const a = Math.random() * Math.PI * 2;
+        Globals.particles.push({ x: b.x, y: b.y, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, life: 0.4, maxLife: 0.4, size: 2, color: 'rgba(220,245,255,0.9)' });
+    }
+}
+
 export function spawnEnemyAt(type, x, y, overrides = {}) {
     if (!Globals.gameData.enemyConfig) return;
 
@@ -1094,6 +1103,13 @@ export function updateEnemies() {
             // (Standard enemies are valid targets, but if invulnerable we usually skip unless solid)
             // Default "solid" to false if undefined? No, standard behavior for invuln is pass-through.
             // If user sets "solid": true, we process collision even if invuln.
+            // The pacifier's bubble pops on anyone, frozen or not, and that's all
+            if (b.bubbles && Math.hypot(b.x - en.x, b.y - en.y) < en.size + (b.size || 5)) {
+                popBubble(b, en);
+                const at = Globals.bullets.indexOf(b);
+                if (at !== -1) Globals.bullets.splice(at, 1);
+                return;
+            }
             if (en.invulnerable && !en.solid) return;
 
             if (b.ownerType === 'enemy') return;

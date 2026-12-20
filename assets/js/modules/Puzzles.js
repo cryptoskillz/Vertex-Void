@@ -58,7 +58,7 @@ const PAD = 50, SWITCH = 44, TILE = 60;
 const STUCK_MS = 75000; // the Keeper sighs if a puzzle takes this long
 const PACIFIST_MS = 3500; // no gun in a shooting puzzle: the doors open after this long
 const BLAST = 110, BLAST_DAMAGE = 5, CHAIN_MS = 140; // exploding targets
-const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets;
+const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets && !Globals.gun.Bullet.bubbles; // (the pacifier's bubbles hurt no one)
 
 let current = null; // the room the puzzle state below belongs to
 

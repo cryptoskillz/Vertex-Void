@@ -84,7 +84,7 @@ export function startItemFor(kind, level, seed, templates) {
 }
 export const startGunFor = (level, seed, templates) => startItemFor('gun', level, seed, templates);
 
-const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets;
+const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets && !Globals.gun.Bullet.bubbles; // (the pacifier's bubbles hurt no one)
 const hasBomb = () => !!Globals.bomb && Object.keys(Globals.bomb).length > 0;
 
 // Drop them in the first room of a new run: once per run (a new run, restart or page load sets

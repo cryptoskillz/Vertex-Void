@@ -32,7 +32,7 @@ const ESCAPE_TALK_CHANCE = 0.25;  // an ordinary escape gets a line now and then
 const ARMING_MOCK_CHANCE = 0.33;  // picking up something for a gun you don't carry: he says so now and then
 const escapeTalk = { heard: false, now: false, last: null, prev: null };
 let armingMocked = false;         // once a level
-const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets;
+const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets && !Globals.gun.Bullet.bubbles; // (the pacifier's bubbles hurt no one)
 const BONUS_LINE_GAP = 20000; // ms between his bonus lines, so a good run isn't all talk
 const said = new Set();   // things said since the page loaded (or the game was last finished)
 
