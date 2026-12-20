@@ -7,7 +7,7 @@ async function clearIn(page, ago) {
         const { Globals } = await import('/assets/js/modules/Globals.js');
         const En = await import('/assets/js/modules/Enemies.js');
         Globals.gameData.showSpeedyTimer = true;
-        Object.assign(Globals.roomData, { cleared: false, speedGoal: 5000, _clearMs: undefined, _speedy: undefined });
+        Object.assign(Globals.roomData, { cleared: false, speedGoal: 5000, _clearMs: undefined, _speedy: undefined }); Globals.gameData.showSpeedyTimer = window.__noSpeedy ? false : true;
         Globals.enemies = [];
         En.spawnEnemyAt('grunt', 100, 100);
         Globals.roomFreezeUntil = Date.now() - ago;
@@ -52,4 +52,13 @@ test('speedy bonus: the timer stops, glows, and the time is kept as the record',
     await expect(timer).toHaveClass(/hud-spent/);
     await expect(timer).not.toHaveClass(/hud-won/);
     await expect(page.locator('#st-val')).toHaveText('00.00');
+});
+
+test('no Speedy Timer unlock, no speedy bonus', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 1);
+    await page.waitForTimeout(500);
+    await page.evaluate(() => { window.__noSpeedy = true; });
+    const r = await clearIn(page, 1000);
+    expect(r.speedy).toBe(false);
 });

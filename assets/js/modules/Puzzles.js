@@ -37,7 +37,7 @@
 import { Globals } from './Globals.js';
 import { SFX } from './Audio.js';
 import { log, spawnFloatingText, showBanner, keyText } from './Utils.js';
-import { emit, EVENTS } from './Events.js';
+import { emit, on, EVENTS } from './Events.js';
 import { obstacleAt, reachMap, canReach, blastObstacles, freeSpot, isBlocked } from './Obstacles.js';
 import { BOUNDARY } from './Constants.js';
 import { isMirroring, mirrorOf } from './ModifierEffects.js';
@@ -83,8 +83,36 @@ const wrong = () => { SFX.puzzleWrong ? SFX.puzzleWrong() : SFX.cantDoIt?.(); };
 // How long a speedy solve of this puzzle takes ("speedGoal" on the puzzle, or from the room's hardness)
 const puzzleGoal = room => room.puzzle?.speedGoal || (Globals.gameData?.puzzleSpeedGoal?.base ?? 10000) + (Globals.gameData?.puzzleSpeedGoal?.perHardness ?? 6000) * (room.hardness || 3);
 
+// --- Harder the next time (Chris, 20 Dec): solve a puzzle and, if the same one comes up again this run, it's harder ---
+const solvedThisRun = {}; // puzzle room id -> times solved this run
+// Kept across levels (RUN_STARTED fires on every level, so it can't be that): cleared on a new run or a fresh restart
+export const resetPuzzleRun = () => Object.keys(solvedThisRun).forEach(k => delete solvedThisRun[k]);
+on(EVENTS.NEW_RUN, resetPuzzleRun);
+const puzzleId = room => room.templateId || room.name || '';
+export const timesSolvedThisRun = room => solvedThisRun[puzzleId(room)] || 0;
+
+// Tier 1, 2, ...: longer tunes, more flips, faster targets that stay lit for less, a tighter clock, more balls
+function harder(P, tier) {
+    const k = Math.pow(0.85, tier);
+    if (P.timeLimit) P.timeLimit = Math.max(Math.round(P.timeLimit * 0.6), Math.round(P.timeLimit * k));
+    if (P.keepLit) P.keepLit = Math.max(5000, Math.round(P.keepLit * k));
+    (P.targets || []).forEach(tg => { if (tg.move) tg.move = { ...tg.move, speed: (tg.move.speed || 1) * (1 + 0.25 * tier) }; });
+    if (P.simon) P.simon = { ...P.simon, rounds: (P.simon.rounds || [3, 4, 5]).map(n => n + tier) };
+    if (P.tiles) P.tiles = { ...P.tiles, presses: (P.tiles.presses || 3) + 2 * tier };
+    if (P.sequence) P.sequence = { ...P.sequence, hidden: true, shootable: P.sequence.shootable };
+    if (P.crane) P.crane = { ...P.crane, prizes: (P.crane.prizes || 6) + 2 * tier };
+    if (P.hint) P.hint = `${P.hint} (AGAIN. HARDER.)`;
+}
+
 // The first time the room is seen: its blocks join its obstacles, and each part gets its state
 function setup(room) {
+    const tier = timesSolvedThisRun(room);
+    if (tier > 0) { // its own copy, so the room template stays as it was
+        room.puzzle = JSON.parse(JSON.stringify(room.puzzle));
+        harder(room.puzzle, tier);
+        room._pzTier = tier;
+        emit(EVENTS.PUZZLE, { kind: 'again', room });
+    }
     const P = room.puzzle, s = room._pz = { solved: false, mistakes: 0 };
     room.obstacles = room.obstacles || [];
     (P.blocks || []).forEach((b, i) => {
@@ -740,6 +768,7 @@ function solve(room, skipped, how = null) {
     [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.15, 'triangle', 0.12), i * 90));
     showBanner(how === 'pacifist' ? 'PACIFIST' : skipped ? 'PUZZLE SKIPPED!' : challenge !== null ? 'CHALLENGE BEATEN!' : 'SOLVED!');
     Globals.puzzlesSolved = (Globals.puzzlesSolved || 0) + 1;
+    if (!skipped && how !== 'pacifist') solvedThisRun[puzzleId(room)] = timesSolvedThisRun(room) + 1;
     log(skipped ? 'Puzzle skipped (beat the timer)' : 'Puzzle solved');
     if (how !== 'pacifist') emit(EVENTS.PUZZLE, { kind: skipped ? 'skipped' : challenge !== null ? 'challenge' : 'solved', room }); // (he already had his say)
 }

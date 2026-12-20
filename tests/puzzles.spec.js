@@ -690,3 +690,24 @@ test('timed puzzles are challenges: beat the clock and an item drops; run out an
     expect(r.beaten).toEqual({ solved: true, failed: false, drops: 1 });
     expect(r.out).toEqual({ solved: true, failed: true, drops: 0, clock: true });
 });
+
+test('a puzzle solved earlier in the run is harder when it comes up again', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await enter(page, 'simon_says', { room: { enemies: [] } });
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const Pz = await import('/assets/js/modules/Puzzles.js');
+        await window.__frame();
+        const first = [...Globals.roomData.puzzle.simon.rounds];
+        Pz.solvePuzzle();
+        const solvedOnce = Pz.timesSolvedThisRun(Globals.roomData);
+        // The same puzzle again (a later room, as if a fresh copy of the template)
+        delete Globals.roomData._pz;
+        await window.__frame();
+        return { first, again: Globals.roomData.puzzle.simon.rounds, solvedOnce, hint: Globals.roomData.puzzle.hint };
+    });
+    expect(r.solvedOnce).toBe(1);
+    expect(r.again).toEqual(r.first.map(n => n + 1));
+    expect(r.hint).toContain('HARDER');
+});

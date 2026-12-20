@@ -521,5 +521,13 @@
         {
             "keeper": "you beat the clock. the clock will recover. you won't."
         }
+    ],
+    "puzzle:again": [
+        {
+            "keeper": "this one again. you solved it, so i made it worse."
+        },
+        {
+            "keeper": "familiar? good. it remembers you too. it's harder now."
+        }
     ]
 }

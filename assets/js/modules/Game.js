@@ -18,7 +18,7 @@ import { draw } from './Render.js';
 import * as Curtain from './Curtain.js';
 import { isChase } from './Chase.js';
 import { updateRoomTransitions, isRoomLocked, updateRoomLock } from './Rooms.js';
-import { updatePuzzles, puzzleWantsSpace, updateBoxedIn } from './Puzzles.js';
+import { updatePuzzles, puzzleWantsSpace, updateBoxedIn, resetPuzzleRun } from './Puzzles.js';
 import { handleUnlocks, saveUnlockOverride } from './Unlocks.js';
 import { updateObstacles } from './Obstacles.js';
 import { spawnStartItems, trySecondChance } from './Perks.js';
@@ -1697,6 +1697,7 @@ export async function restartGame(keepItems = false, targetLevel = null) {
 
     // If restarting game and not explicitly asked to keep items, reset weapons manually.
     if (!keepItems) {
+        resetPuzzleRun(); // a fresh go: puzzles you solved last time aren't harder
         forgetRun();
     }
 
