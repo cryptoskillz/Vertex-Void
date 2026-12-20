@@ -13,7 +13,7 @@
         "bombs/red",
         "bombs/remote",
         "bombs/ghost",
-        "bombs/confetti",
+        "bombs/pacifier",
         "modifiers/player/addhp",
         "modifiers/player/addmaxhp",
         "modifiers/player/shield",

@@ -12,7 +12,8 @@ import { blastPuzzle } from './Puzzles.js';
 import { blastObstacles } from './Obstacles.js';
 import { aimVector, moveVector } from './RoomModifiers.js';
 
-// Confetti everywhere, and the Keeper has something to say about it (once a run: Narrator.js)
+// Confetti everywhere, a heart over everyone in the room, and the Keeper has something to say about it
+// (once a run: Narrator.js)
 const CONFETTI = ['#e74c3c', '#f1c40f', '#2ecc71', '#3498db', '#9b59b6', '#ff79c6', '#ffffff'];
 export function confettiPop(b) {
     for (let i = 0; i < 70; i++) {
@@ -23,6 +24,8 @@ export function confettiPop(b) {
             color: CONFETTI[i % CONFETTI.length]
         });
     }
+    const until = Date.now() + 3000;
+    Globals.enemies.forEach(en => { if (!en.isDead) en.heartUntil = until; }); // (just a heart: they don't change)
     emit(EVENTS.CONFETTI, {});
 }
 
@@ -194,7 +197,7 @@ export async function dropBomb() {
         explosionColour: Globals.bomb.explosion?.explosionColour || Globals.bomb.colour || 'white',
         explosionRadius: Globals.bomb.explosion?.radius || Globals.bomb.radius || 100, // Explicit radius prop
         canDamagePlayer: !!(Globals.bomb.explosion?.canDamagePlayer),
-        // The confetti bomb (a pacifist run's prize): a party, not a blast. Crates, bomb switches and hidden doors
+        // The pacifier bomb (a pacifist run's prize): a confetti party, not a blast. Crates, bomb switches and hidden doors
         // still go; nobody is hurt or pushed, so nothing is killed
         confetti: !!Globals.bomb.explosion?.confetti,
 

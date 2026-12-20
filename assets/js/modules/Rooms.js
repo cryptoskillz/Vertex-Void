@@ -920,11 +920,11 @@ export function updateRoomLock() {
 // A whole run without killing anything, out of the last boss's room by the lock switch: the Keeper puts down
 // the pacifier, a gun that does nothing, and it is unlocked for good (on the unlock screen at the portal)
 export const PACIFIER = 'rewards/items/guns/player/pacifier.json';
-export const CONFETTI_BOMB = 'rewards/items/bombs/confetti.json';
+export const PACIFIER_BOMB = 'rewards/items/bombs/pacifier.json';
 export async function pacifistGun(room = Globals.roomData) {
     if (!room?.completedItMate || Save.str(KEYS.RUN_KILLED) === 'true' || room._pacifierGiven) return null;
     room._pacifierGiven = true;
-    // The pacifier, and the confetti bomb beside it
+    // The pacifier, and the pacifier bomb beside it
     const w = room.width || Globals.canvas.width, h = room.height || Globals.canvas.height;
     const put = async (location, dx) => {
         const data = await (await fetch('json/' + location)).json();
@@ -940,8 +940,8 @@ export async function pacifistGun(room = Globals.roomData) {
     };
     try {
         const item = await put(PACIFIER, -60);
-        await put(CONFETTI_BOMB, 60);
-        Globals.foundUnlocks = [...new Set([...(Globals.foundUnlocks || []), 'guns/player/pacifier', 'bombs/confetti'])];
+        await put(PACIFIER_BOMB, 60);
+        Globals.foundUnlocks = [...new Set([...(Globals.foundUnlocks || []), 'guns/player/pacifier', 'bombs/pacifier'])];
         emit(EVENTS.PACIFIER_GIVEN, {});
         return item;
     } catch (e) { console.warn('No pacifier', e); return null; }

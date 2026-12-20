@@ -135,7 +135,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [x] Boss rooms (Pip and Bran too): with no gun and no bomb the switch shows; its chain sends the boss off and opens the portal (the boss isn't beaten).
 - [x] Pacifist streak, with a HUD unlock and a bonus. An enemy that runs into you and dies doesn't end it.
 - [x] Beating (or escaping) Pip drops the peashooter and a bomb to take or leave; the Keeper notices what you leave, and mocks gun modifiers picked up with no gun. A portal carries exactly what you had.
-- [x] Finish the game without killing anyone (no gun or bomb kill since the run began) and escape the last boss: the pacifier (a gun that does nothing) and the confetti bomb (hurts no one, still breaks crates) are on the floor, unlocked for good. The Keeper: "wow. a nice gun.", then a THWACK the first time you fire it or set the confetti off.
+- [x] Finish the game without killing anyone (no gun or bomb kill since the run began) and escape the last boss: the pacifier (a gun that does nothing) and the pacifier bomb (a surprise: confetti and hearts, hurts no one, still breaks crates) are on the floor, unlocked for good. The Keeper: "wow. a nice gun.", then a THWACK the first time you fire it or set the confetti off.
 - [x] Enemies that run off keep what they carry. In the maze, a room you escaped stays escaped: come back after it fills up and they run off again.
 
 ## Rooms & level generation

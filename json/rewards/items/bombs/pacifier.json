@@ -1,11 +1,11 @@
 {
-    "name": "confetti bomb",
+    "name": "pacifier bomb",
     "purchasable": {
         "active": false,
         "purchaseType": "greenshards",
         "cost": 100
     },
-    "description": "a party. nobody is hurt",
+    "description": "It goes off. Someone will be disappointed.",
     "drawType": "arc",
     "playerDraw": "arc",
     "size": 30,
@@ -51,7 +51,7 @@
         "distance": 100,
         "explodeOnImpact": false
     },
-    "location": "rewards/items/bombs/confetti.json",
+    "location": "rewards/items/bombs/pacifier.json",
     "type": "bomb",
     "starter": false,
     "consumed": true,

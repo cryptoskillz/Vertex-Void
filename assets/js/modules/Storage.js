@@ -93,6 +93,16 @@ export const Save = {
 };
 
 // --- Unlocks ---
+// The pacifier bomb was the confetti bomb for an afternoon: saves from then get the new name
+(function renameOldUnlocks() {
+    try {
+        const old = 'bombs/confetti', now = 'bombs/pacifier';
+        const ids = Save.json(KEYS.UNLOCKED_IDS, []);
+        if (Array.isArray(ids) && ids.some(i => String(i).includes(old))) Save.set(KEYS.UNLOCKED_IDS, ids.map(i => String(i).replace(old, now)));
+        const raw = Save.str(KEYS.UNLOCKS);
+        if (raw && raw.includes(old)) Save.set(KEYS.UNLOCKS, JSON.parse(raw.split(old).join(now)));
+    } catch { /* nothing to rename */ }
+})();
 export const getUnlockedIds = () => Save.json(KEYS.UNLOCKED_IDS, []);
 export const saveUnlockedIds = (ids) => Save.set(KEYS.UNLOCKED_IDS, ids);
 export const isUnlockedId = (id) => getUnlockedIds().includes(id);

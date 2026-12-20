@@ -1,0 +1,9 @@
+{
+    "name": "Pacifier Bomb",
+    "description": "A whole run and nothing killed. A bomb to go with the gun.",
+    "unlock": "pacifierbomb",
+    "json": "rewards/items/bombs/pacifier.json",
+    "attr": "",
+    "value": true,
+    "spawnable": false
+}

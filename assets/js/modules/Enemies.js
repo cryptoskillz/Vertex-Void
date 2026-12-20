@@ -33,7 +33,8 @@ const FREEZE_REST_MS = 1500;
 
 // Debug Spawn Helper
 // A bubble popping: a few droplets and a soft pop. Nobody is hurt or pushed
-export function popBubble(b) {
+export function popBubble(b, en = null) {
+    if (en) en.heartUntil = Math.max(en.heartUntil || 0, Date.now() + 1000); // a little heart, briefly
     SFX.pop?.();
     for (let i = 0; i < 6; i++) {
         const a = Math.random() * Math.PI * 2;
@@ -1688,6 +1689,23 @@ function drawWear(ctx, en, x, y, size) {
     ctx.restore();
 }
 
+// A pink heart over an enemy's head for a while (the pacifier bomb, the pacifier's bubbles): it bobs, then fades
+export function drawHeart(en) {
+    const left = (en.heartUntil || 0) - Date.now();
+    if (left <= 0 || en.isDead) return;
+    const ctx = Globals.ctx, t = Date.now() / 200;
+    const x = en.x, y = en.y - (en.size || 15) - 14 + Math.sin(t) * 3, r = 5;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, left / 600);
+    ctx.fillStyle = '#ff6fa8';
+    ctx.beginPath();
+    ctx.moveTo(x, y + r * 1.4);
+    ctx.bezierCurveTo(x - r * 2.2, y - r * 0.2, x - r * 0.9, y - r * 1.9, x, y - r * 0.6);
+    ctx.bezierCurveTo(x + r * 0.9, y - r * 1.9, x + r * 2.2, y - r * 0.2, x, y + r * 1.4);
+    ctx.fill();
+    ctx.restore();
+}
+
 export function drawEnemies() {
 
     // Helper for 3D/Shape Drawing
@@ -2216,6 +2234,7 @@ export function drawEnemies() {
         drawWear(Globals.ctx, en, en.x, en.y + bounceY, en.size);
 
         Globals.ctx.restore();
+        drawHeart(en);
     });
 
     // TROPHY ROOM UI Overlay

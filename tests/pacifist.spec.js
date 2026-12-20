@@ -56,7 +56,7 @@ test('escaping the last boss on a pacifist run puts the pacifier on the floor, u
             unlocks: Globals.foundUnlocks,
         };
     });
-    expect(r).toEqual({ notLast: null, killer: null, again: null, gun: 'pacifier', floor: ['pacifier', 'confetti bomb'], unlocks: ['guns/player/pacifier', 'bombs/confetti'] });
+    expect(r).toEqual({ notLast: null, killer: null, again: null, gun: 'pacifier', floor: ['pacifier', 'pacifier bomb'], unlocks: ['guns/player/pacifier', 'bombs/pacifier'] });
     await expect.poll(() => keeper(page)).toContain('wow. a nice gun.');
 
     // Pick it up and pull the trigger: bubbles, and he says so
@@ -117,7 +117,7 @@ test('in the maze, a room you escaped stays escaped: come back after it has fill
     expect(r).toEqual({ left: 0, kills: 0, killsInRoom: 0, shards: 0, runKilled: null });
 });
 
-test('the confetti bomb hurts and pushes no one, but breaks crates; the Keeper has a word, once', async ({ page }) => {
+test('the pacifier bomb: confetti and a heart over everyone, but it hurts and pushes no one; it still breaks crates, and the Keeper has a word, once', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 5);
     await page.waitForTimeout(500);
@@ -126,7 +126,7 @@ test('the confetti bomb hurts and pushes no one, but breaks crates; the Keeper h
         const B = await import('/assets/js/modules/Bombs.js');
         const N = await import('/assets/js/modules/Narrator.js');
         N.hush();
-        Globals.bomb = await (await fetch('/json/rewards/items/bombs/confetti.json')).json();
+        Globals.bomb = await (await fetch('/json/rewards/items/bombs/pacifier.json')).json();
         Globals.player.inventory.bombs = 5;
         Globals.roomData.obstacles = [{ type: 'crate', x: 300, y: 300, w: 40, h: 40 }];
         Globals.enemies = [{ type: 'grunt', hp: 5, maxHp: 5, x: 340, y: 330, size: 20, isDead: false, frozen: true }];
@@ -142,13 +142,13 @@ test('the confetti bomb hurts and pushes no one, but breaks crates; the Keeper h
         await new Promise(r => setTimeout(r, 600));
         const crate = (Globals.roomData.obstacles || []).find(o => o.type === 'crate');
         return {
-            confetti: b.confetti, enemyHp: Globals.enemies[0]?.hp, hp: Globals.player.hp,
+            confetti: b.confetti, heart: Globals.enemies[0]?.heartUntil > Date.now(), enemyHp: Globals.enemies[0]?.hp, hp: Globals.player.hp,
             moved: Math.hypot(Globals.player.x - at.x, Globals.player.y - at.y) > 2,
             crateGone: !crate || !!crate.broken || !!crate.destroyed || crate.hp <= 0,
             colours,
         };
     });
-    expect(r).toMatchObject({ confetti: true, enemyHp: 5, hp: 5, moved: false, crateGone: true });
+    expect(r).toMatchObject({ confetti: true, heart: true, enemyHp: 5, hp: 5, moved: false, crateGone: true });
     expect(r.colours).toBeGreaterThan(4);
     await expect.poll(() => keeper(page)).toMatch(/THWACK! (a party|confetti)/);
 });
@@ -198,7 +198,21 @@ test('the pacifier blows bubbles: they pop on an enemy and hurt it not at all', 
         const b = Globals.bullets[0];
         Object.assign(b, { x: 385, y: 300 });
         await new Promise(r => setTimeout(r, 200));
-        return { bubble: b.bubbles, damage: b.damage, hp: Globals.enemies[0].hp, gone: !Globals.bullets.includes(b), dead: Globals.enemies[0].isDead };
+        return { bubble: b.bubbles, damage: b.damage, hp: Globals.enemies[0].hp, heart: Globals.enemies[0].heartUntil > Date.now(), gone: !Globals.bullets.includes(b), dead: Globals.enemies[0].isDead };
     });
-    expect(r).toMatchObject({ bubble: true, damage: 0, hp: 5, gone: true, dead: false });
+    expect(r).toMatchObject({ bubble: true, damage: 0, hp: 5, gone: true, dead: false, heart: true });
+});
+
+test('a save from when the pacifier bomb was the confetti bomb gets the new name', async ({ page }) => {
+    await page.addInitScript(() => {
+        if (sessionStorage.getItem('vv_seeded')) return;
+        sessionStorage.setItem('vv_seeded', '1');
+        localStorage.setItem('game_unlocked_ids', JSON.stringify(['bombs/confetti', 'music']));
+        localStorage.setItem('game_unlocks', JSON.stringify({ 'rewards/items/bombs/confetti.json': { unlocked: true } }));
+    });
+    await openGame(page);
+    const r = await page.evaluate(() => ({ ids: JSON.parse(localStorage.getItem('game_unlocked_ids')), unlocks: Object.keys(JSON.parse(localStorage.getItem('game_unlocks'))) }));
+    expect(r.ids).toContain('bombs/pacifier');
+    expect(r.ids).not.toContain('bombs/confetti');
+    expect(r.unlocks).toContain('rewards/items/bombs/pacifier.json');
 });

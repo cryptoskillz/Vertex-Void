@@ -1,9 +1,0 @@
-{
-    "name": "Confetti Bomb",
-    "description": "A whole run and nothing killed. A bomb that hurts nobody, to go with it.",
-    "unlock": "confettibomb",
-    "json": "rewards/items/bombs/confetti.json",
-    "attr": "",
-    "value": true,
-    "spawnable": false
-}
