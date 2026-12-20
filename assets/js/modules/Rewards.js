@@ -30,7 +30,8 @@ export function roomClearDrops(room = Globals.roomData) {
     if (!room) return null;
     // A room's own table wins, unless it's all zeros (the editor's default): then use the tiers
     const own = room.item && ['common', 'uncommon', 'rare', 'legendary'].some(r => (room.item[r]?.dropChance || 0) > 0 && (room.item[r]?.count ?? 1) > 0);
-    if (own || room.item?.special?.item) return room.item;
+    const special = room.item?.special; // (one item, or a list of items that always drop: Pip's gun and bomb)
+    if (own || special?.item || (Array.isArray(special) && special.length)) return room.item;
     const tiers = rewardsConfig().roomClear?.tiers;
     if (!Array.isArray(tiers) || !tiers.length) return null;
     const h = roomHardness(room);

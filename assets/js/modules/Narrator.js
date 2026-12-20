@@ -145,6 +145,18 @@ export function drawPlayerLine() {
 }
 
 const ROOM_LINES = ['trophy', 'home', 'matrix', 'shop', 'upgrade'];
+const pickOne = list => list[Math.floor(Math.random() * list.length)];
+
+// Leaving a room with its handouts still on the floor (Pip's peashooter and bomb): 'gun', 'bomb', 'both' or null
+function leftTools(room = Globals.roomData) {
+    const special = Array.isArray(room?.item?.special) ? room.item.special : [];
+    if (!special.length) return null;
+    const p = Globals.player;
+    const from = loc => !!loc && special.some(s => s.endsWith(loc) || loc.endsWith(s)); // ("json/rewards/..." or "rewards/...")
+    const here = (Globals.groundItems || []).filter(i => from(i.data?.location) && (i.roomX ?? p.roomX) === p.roomX && (i.roomY ?? p.roomY) === p.roomY);
+    const gun = here.some(i => /\/guns\//.test(i.data.location)), bomb = here.some(i => /\/bombs\//.test(i.data.location));
+    return gun && bomb ? 'both' : gun ? 'gun' : bomb ? 'bomb' : null;
+}
 
 export async function setupNarrator() {
     on(EVENTS.RUN_STARTED, () => {
@@ -157,8 +169,10 @@ export async function setupNarrator() {
         // The maze's map was only on loan: the Keeper takes it back on the way out
         const hadMap = mazeMap() === true;
         if (hadMap) Globals.wrongTurns = 0;
-        if (said.has(levelId('outro')) && !hadMap) return;
+        const left = leftTools();
+        if (said.has(levelId('outro')) && !hadMap && !left) return;
         hush(); // the way out cuts off anything still being said
+        if (left && lines[`leftTools:${left}`]?.length) say([pickOne(lines[`leftTools:${left}`])]);
         if (hadMap) say(lines.mazeMapBack);
         sayOnce(levelId('outro'), keeper(levelLines().outro));
     });

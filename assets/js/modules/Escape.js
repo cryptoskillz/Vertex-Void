@@ -12,6 +12,7 @@
 //     Keeper won't help, but the switch comes to you. The chain then stays in your pocket of floor, and the
 //     last one breaks you out.
 import { Globals } from './Globals.js';
+import { bombId } from './Persistence.js';
 import { SFX } from './Audio.js';
 import { emit, on, EVENTS } from './Events.js';
 import { reachMap, canReach, getObstacles } from './Obstacles.js';
@@ -25,8 +26,10 @@ const RUN_MS = 1400;             // how long the runners take to get out
 const READY_MS = 400;            // a switch has to have popped up before it counts (a tiny pocket puts it under you)
 
 const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets;
-// Armed: a gun, or a bomb to throw. A boss can only be escaped by someone with neither.
-export const armed = () => hasGun() || (Globals.player?.inventory?.bombs || 0) > 0;
+// Armed: a gun, or a bomb to throw. A boss can only be escaped by someone with neither. (Bomb ammo with no bomb
+// to throw it with doesn't count: Pip's and Bran's rooms come before you have one.)
+export const canBomb = () => !!bombId() && (Globals.player?.inventory?.bombs || 0) > 0;
+export const armed = () => hasGun() || canBomb();
 // The ghost has you locked in: only her special bombs get you out
 export const ghostLocked = () => (Globals.enemies || []).some(e => e.type === 'ghost' && e.locksRoom && !e.isDead);
 

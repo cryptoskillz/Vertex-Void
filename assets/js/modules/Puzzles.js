@@ -46,6 +46,7 @@ import { enemyEntries, rushPending } from './RushWaves.js';
 import { dropPool, pickDrop, spawnCurrencyShard } from './Pickups.js';
 import { moveVector } from './RoomModifiers.js';
 import { Save, getUnlockedIds } from './Storage.js';
+import { bombId } from './Persistence.js';
 
 const SIMON = [
     { colour: '#e74c3c', lit: '#ff9b8f', note: 330 },
@@ -615,7 +616,7 @@ export function updateBoxedIn() {
     if (!boxed && t - lastBoxLook < 400) return false; // (the reach map is not free: look now and then)
     lastBoxLook = t;
     if (!shut()) { boxed = null; return false; }
-    if ((p.inventory?.bombs || 0) > 0 || (Globals.bombs || []).some(b => !b.exploding)) { boxed = null; return false; }
+    if ((bombId() && (p.inventory?.bombs || 0) > 0) || (Globals.bombs || []).some(b => !b.exploding)) { boxed = null; return false; }
     if (t < (Globals.roomFreezeUntil || 0) + 600 && !boxed) { // you started in there: just move you out
         moveOut(p);
         return true;
@@ -779,7 +780,7 @@ export function updatePuzzles() {
 
 // Is there a bomb you could use? (one on you, one ticking, or one lying where you can get it)
 function bombToHand(reach) {
-    if ((Globals.player?.inventory?.bombs || 0) > 0) return true;
+    if (bombId() && (Globals.player?.inventory?.bombs || 0) > 0) return true;
     if ((Globals.bombs || []).some(b => !b.exploding)) return true;
     return (Globals.groundItems || []).some(i => /bomb/i.test(i.data?.type || '') && canReach(i.x, i.y, 12, reach));
 }

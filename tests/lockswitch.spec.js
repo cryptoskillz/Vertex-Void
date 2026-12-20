@@ -237,3 +237,85 @@ test('pacifist streak: escaping a locked room counts, a kill resets it, the goal
     const line = await page.evaluate(async () => (await (await fetch('/json/narration/events.json')).json())['bonus:pacifist']?.length);
     expect(line).toBeGreaterThan(0);
 });
+
+// Pip and Bran (levels 2 and 3) come before you'd have to fight: a pacifist gets the switch there too. Bomb ammo
+// with no bomb to throw doesn't count as armed. The chain lets the boss run off and opens the portal, and Pip's
+// room still puts down the peashooter and a bomb, to take or leave.
+async function bossRoom(page, level) {
+    await openGame(page);
+    await playLevel(page, level);
+    await page.waitForTimeout(800);
+    await page.evaluate(async () => {
+        const { Globals: G } = await import('/assets/js/modules/Globals.js');
+        const R = await import('/assets/js/modules/Rooms.js');
+        window.G = G;
+        G.player.invuln = true;
+        G.goldenPath.slice(1).forEach(to => { const [x, y] = to.split(',').map(Number); R.changeRoom(x - G.player.roomX, y - G.player.roomY); });
+    });
+    await page.waitForFunction(() => G.enemies.some(e => e.type === 'boss') && Date.now() > (G.bossIntroEndTime || 0) + 300, null, { timeout: 10000 });
+}
+const escapeNow = () => async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const lock = G.switches.find(s => s.action === 'lock');
+    const shown = { down: lock.down, hidden: lock.hidden };
+    Object.assign(G.player, { x: lock.x, y: lock.y });
+    await wait(300);
+    const e = G.roomData._escape;
+    for (let n = 0; e && e.stage === 'chain' && n < 12; n++) {
+        Object.assign(G.player, { x: e.sw.x, y: e.sw.y });
+        const at = e.i;
+        for (let k = 0; k < 40 && e.i === at && e.stage === 'chain'; k++) await wait(60);
+    }
+    await wait(1500);
+    return { shown, stage: e?.stage, portal: !!G.portal.active, beaten: !!G.bossKilled, boss: G.enemies.filter(x => x.type === 'boss' && !x.isDead).length };
+};
+
+test('Pip (level 2): no gun yet, bomb ammo but no bomb: the switch is there, its chain sends him off and opens the portal, and the tools still drop', async ({ page }) => {
+    await bossRoom(page, 2);
+    const r = await page.evaluate(async src => {
+        const run = eval(src);
+        const armedBefore = { gun: !!G.gun?.Bullet && !G.gun.Bullet.NoBullets, ammo: G.player.inventory.bombs };
+        const out = await run();
+        out.armedBefore = armedBefore;
+        out.items = G.groundItems.map(i => (i.data?.location || '').split('/').pop()).sort();
+        return out;
+    }, `(${escapeNow.toString()})()`);
+    expect(r.armedBefore.gun).toBe(false);
+    expect(r).toMatchObject({ shown: { down: false, hidden: false }, stage: 'done', portal: true, beaten: false, boss: 0, items: ['normal.json', 'peashooter.json'] });
+});
+
+test('Bran (level 3) with no gun and no bomb: the switch is there and its chain opens the portal; with the gun it hides', async ({ page }) => {
+    await bossRoom(page, 3);
+    const hiddenArmed = await page.evaluate(async () => { await new Promise(r => setTimeout(r, 100)); return G.switches.find(s => s.action === 'lock').hidden; });
+    expect(hiddenArmed).toBe(true); // (a run that starts at level 3 is handed the peashooter)
+    const r = await page.evaluate(async src => {
+        G.gun = { Bullet: { NoBullets: true } }; G.bomb = {}; // put them both down
+        await new Promise(r => setTimeout(r, 150));
+        return eval(src)();
+    }, `(${escapeNow.toString()})()`);
+    expect(r).toMatchObject({ shown: { down: false, hidden: false }, stage: 'done', portal: true, beaten: false, boss: 0 });
+});
+
+test('beating Pip drops the peashooter and a bomb; leave them and the Keeper notices on the way out', async ({ page }) => {
+    await bossRoom(page, 2);
+    const r = await page.evaluate(async () => {
+        const N = await import('/assets/js/modules/Narrator.js');
+        const { emit, EVENTS } = await import('/assets/js/modules/Events.js');
+        G.enemies.filter(e => e.type === 'boss').forEach(e => { e.hp = 0; });
+        for (let i = 0; i < 60 && G.groundItems.length < 2; i++) await new Promise(r => setTimeout(r, 100));
+        const items = G.groundItems.map(i => (i.data?.location || '').split('/').pop()).sort();
+        const lines = await (await fetch('/json/narration/events.json')).json();
+        N.hush();
+        emit(EVENTS.LEVEL_COMPLETE, { level: 'Tooling Up' });
+        const s = N.nowSaying();
+        const first = s.current?.keeper;
+        // Take the gun, leave the bomb
+        G.groundItems = G.groundItems.filter(i => !/peashooter/.test(i.data.location));
+        N.hush();
+        emit(EVENTS.LEVEL_COMPLETE, { level: 'Tooling Up' });
+        const second = N.nowSaying().current?.keeper;
+        N.hush();
+        return { items, both: lines['leftTools:both'].map(l => l.keeper).includes(first), bomb: lines['leftTools:bomb'].map(l => l.keeper).includes(second), gunLines: lines['leftTools:gun'].length };
+    });
+    expect(r).toEqual({ items: ['', 'normal.json', 'peashooter.json'], both: true, bomb: true, gunLines: 2 });
+});
