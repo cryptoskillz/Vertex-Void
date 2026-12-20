@@ -6,6 +6,7 @@ import { windDrift, wrapBullet, growth, roomBounds } from './ModifierEffects.js'
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 import { SFX } from './Audio.js';
+import { emit, EVENTS } from './Events.js';
 import { takeDamage } from './Entities.js';
 import { bulletHitsObstacle } from './Obstacles.js';
 
@@ -88,6 +89,7 @@ export function fireBullet(direction, speed, vx, vy, angle) {
         if (now - (Globals.player.lastClick || 0) > 200) {
             SFX.click();
             Globals.player.lastClick = now;
+            if (Globals.gun.name === 'pacifier') emit(EVENTS.PACIFIER_FIRED, {}); // (the Keeper laughs, once)
         }
         return;
     }

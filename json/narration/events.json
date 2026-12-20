@@ -623,5 +623,21 @@
         {
             "keeper": "out. don't thank me. it wasn't me."
         }
+    ],
+    "pacifierGiven": [
+        {
+            "keeper": "wow. a nice gun."
+        }
+    ],
+    "pacifierFired": [
+        {
+            "keeper": "THWACK! it does nothing. neither did you."
+        },
+        {
+            "keeper": "THWACK! what did you expect it to do?"
+        },
+        {
+            "keeper": "THWACK! a gun as useful as your mercy."
+        }
     ]
 }

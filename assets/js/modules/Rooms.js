@@ -3,7 +3,7 @@
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { BOUNDARY } from './Constants.js';
-import { claimUpgrades } from './Storage.js';
+import { claimUpgrades, Save, KEYS } from './Storage.js';
 import { addGunUpgrades } from './Permanence.js';
 import { log, generateLore, showBanner, spawnFloatingText } from './Utils.js';
 import { introMusic, SFX } from './Audio.js';
@@ -787,6 +787,7 @@ export function updateRoomLock() {
         if (Globals.roomData._escaped) {
             const drops = roomClearDrops(Globals.roomData);
             if (drops) spawnRoomRewards(drops);
+            pacifistGun();
             return;
         }
 
@@ -916,6 +917,29 @@ export function updateRoomLock() {
 // A locked room (enemies, a rush, a boss) left without killing anything: you got out by the lock switch, or the
 // shooting gallery let you go without a gun. Each one counts 1, and a kill anywhere resets it. Rooms with nothing
 // to fight don't count either way. Paid like the others: by the average hardness of the rooms in it.
+// A whole run without killing anything, out of the last boss's room by the lock switch: the Keeper puts down
+// the pacifier, a gun that does nothing, and it is unlocked for good (on the unlock screen at the portal)
+export const PACIFIER = 'rewards/items/guns/player/pacifier.json';
+export async function pacifistGun(room = Globals.roomData) {
+    if (!room?.completedItMate || Save.str(KEYS.RUN_KILLED) === 'true' || room._pacifierGiven) return null;
+    room._pacifierGiven = true;
+    try {
+        const data = await (await fetch('json/' + PACIFIER)).json();
+        data.location = PACIFIER;
+        const w = room.width || Globals.canvas.width, h = room.height || Globals.canvas.height;
+        const item = {
+            x: w / 2, y: h / 2 + 130, data, // (below the middle: clear of the portal)
+            roomX: Globals.player.roomX, roomY: Globals.player.roomY,
+            vx: 0, vy: 0, solid: true, moveable: true, friction: 0.9, size: 15,
+            floatOffset: Math.random() * 100
+        };
+        Globals.groundItems.push(item);
+        Globals.foundUnlocks = [...new Set([...(Globals.foundUnlocks || []), 'guns/player/pacifier'])];
+        emit(EVENTS.PACIFIER_GIVEN, {});
+        return item;
+    } catch (e) { console.warn('No pacifier', e); return null; }
+}
+
 function pacifistStreak() {
     const room = Globals.roomData;
     const fight = enemyEntries(room).some(e => (e.count ?? 1) > 0) || !!room.isBoss || !!room._rush;
