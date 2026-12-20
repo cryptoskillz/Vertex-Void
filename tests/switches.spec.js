@@ -136,3 +136,54 @@ test('the home door says No House Key, even while a ghost is talking', async ({ 
     });
     expect(texts).toEqual({ walk: ['No House Key!'], space: ['No House Key!'] });
 });
+
+test('a bought upgrade spawns for you to pick up and works once you do; left on the floor it is yours anyway; a maxed switch says what you maxed', async ({ page }) => {
+    await enterUpgradeRoom(page);
+    const buy = (attr) => page.evaluate(async (attr) => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const s = Globals.switches.find(s => s.modify?.attr === attr);
+        s.amountSpent = s.defaultCost - 1;
+        Object.assign(Globals.player, { x: s.x, y: s.y });
+        return { x: s.x, y: s.y };
+    }, attr);
+    const look = (attr) => page.evaluate(async (attr) => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { perkLevel } = await import('/assets/js/modules/Perks.js');
+        const S = await import('/assets/js/modules/Switches.js');
+        const s = Globals.switches.find(s => s.modify?.attr === attr);
+        const token = Globals.groundItems.find(i => i.data?.type === 'upgrade');
+        return { level: perkLevel(attr), token: token ? { name: token.data.name, x: token.x, y: token.y } : null, label: s && S.switchLabel(s).label, red: Globals.player.inventory.redShards };
+    }, attr);
+
+    await buy('torch');
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Space', { delay: 60 });
+    await page.waitForTimeout(300);
+    await expect.poll(async () => (await look('torch')).token?.name).toBe('Torch');
+    let r = await look('torch');
+    expect(r.level).toBe(0);                  // not until you pick it up
+    expect(r.label).toBe('Torch MAXED');      // but it can't be bought twice
+    const paid = r.red;
+    // Walk over it
+    await page.evaluate(async ([x, y]) => Object.assign((await import('/assets/js/modules/Globals.js')).Globals.player, { x, y }), [r.token.x, r.token.y]);
+    await expect.poll(async () => (await look('torch')).level).toBe(1);
+    r = await look('torch');
+    expect(r.token).toBeNull();
+    expect(r.red).toBe(paid);                 // paid once
+
+    // Buy another and leave it there: it is yours as soon as you go
+    await buy('unconfused');
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Space', { delay: 60 });
+    await expect.poll(async () => (await look('unconfused')).token?.name).toBe("Can't Be Confused");
+    await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const R = await import('/assets/js/modules/Rooms.js');
+        Object.assign(Globals.player, { x: 640, y: 360 });
+        const [x, y] = Globals.goldenPath[1].split(',').map(Number);
+        R.changeRoom(x - Globals.player.roomX, y - Globals.player.roomY);
+    });
+    r = await look('unconfused');
+    expect(r.level).toBe(1);
+    expect(r.token).toBeNull();
+});

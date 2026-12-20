@@ -8,7 +8,7 @@ import { updateUI, updateWelcomeScreen, showLevelTitle, updateFloatingTexts, get
 import { renderDebugForm, updateDebugEditor } from './Debug.js';
 import { applyDebugVisibility } from './HUD.js';
 import { generateLevel } from './Level.js';
-import { resolveLoadout, applyLoadout, saveLoadout, forgetRun, startingIds, gunId, bombId, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, getUpgrades, hardReset } from './Persistence.js';
+import { resolveLoadout, applyLoadout, saveLoadout, forgetRun, startingIds, gunId, bombId, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, getUpgrades, claimUpgrades, hardReset } from './Persistence.js';
 import { spawnEnemies, updateEnemies, updateBulletsAndShards, spawnRoomRewards, updateBombDropping, updateMovementAndDoors, updateItems, updateRemoteDetonation, updateBombInteraction, updateUse, checkRemoteExplosions, updateBombsPhysics, updateShooting, updateShield, updatePortal, updateGhost } from './Entities.js';
 import { spawnChests, updateChests } from './Chests.js';
 import { updateRoomFeatures } from './RoomFeatures.js';
@@ -1191,6 +1191,7 @@ export async function startGame(keepState = false) {
         }
 
         // --- Apply Permanent Upgrades ---
+        claimUpgrades(); // (any bought but left on the upgrade room floor are yours)
         let upgrades = [];
         try {
             upgrades = getUpgrades();

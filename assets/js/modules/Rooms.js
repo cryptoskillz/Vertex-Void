@@ -3,6 +3,8 @@
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { BOUNDARY } from './Constants.js';
+import { claimUpgrades } from './Storage.js';
+import { addGunUpgrades } from './Permanence.js';
 import { log, generateLore, showBanner, spawnFloatingText } from './Utils.js';
 import { introMusic, SFX } from './Audio.js';
 import { updateUI } from './UI.js';
@@ -87,6 +89,12 @@ export function changeRoom(dx, dy) {
         wrongTurn(to);
         dx = -roomX;
         dy = -roomY;
+    }
+
+    // An upgrade you paid for and left on the floor is yours anyway (Storage.js claimUpgrades)
+    if (Globals.groundItems.some(i => i.data?.type === 'upgrade')) {
+        Globals.groundItems = Globals.groundItems.filter(i => i.data?.type !== 'upgrade');
+        if (claimUpgrades().some(u => u.type === 'gun')) addGunUpgrades(Globals.gun);
     }
 
     // Speech bubbles and "can't pick up" labels belong to the room you're leaving

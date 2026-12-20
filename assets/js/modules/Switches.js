@@ -1,6 +1,7 @@
 import { boxSides } from './Glasses.js';
 import { Globals } from './Globals.js';
 import { Save, KEYS, getUpgrades, saveUpgrades } from './Persistence.js';
+import { upgradeToken } from './Pickups.js';
 import { log, spawnFloatingText, keyText } from './Utils.js';
 import { SFX } from './Audio.js';
 import { permanenceOn, ownsGunUpgrade, addGunUpgrades } from './Permanence.js';
@@ -378,8 +379,10 @@ function rerollShop(s) {
 
 // What the player has of the thing an upgrade switch sells
 function currentValue(s) {
-    if (s.modify.type === 'gun') return ownsGunUpgrade(s.modify.attr);
-    if (s.modify.type === 'perk') return perkLevel(s.modify.attr);
+    // (counting one bought but still on the floor)
+    const bought = getUpgrades(true).filter(u => u.type === s.modify.type && u.attr === s.modify.attr);
+    if (s.modify.type === 'gun') return bought.length > 0;
+    if (s.modify.type === 'perk') return bought.length;
     let value = Globals.player;
     for (const p of s.modify.attr.split('.')) {
         if (value[p] === undefined) return 0;
@@ -471,15 +474,18 @@ function handleUpgradeSwitch(s) {
             // Otherwise default back to the old amount parser behavior.
             let upgradeValue = s.modify.value !== undefined ? s.modify.value : (parseFloat(s.modify.amount) || 1);
 
-            upgrades.push({
+            const bought = {
                 type: s.modify.type || 'player',
                 attr: s.modify.attr,
                 value: upgradeValue
-            });
+            };
+            // No item of its own (perks, gun modifiers): it spawns for you to pick up, and works from then
+            if (!s.item) Object.assign(bought, { pending: true, id: `${bought.attr}-${Date.now()}` });
+            upgrades.push(bought);
 
             saveUpgrades(upgrades);
-            if (s.modify.type === 'gun') addGunUpgrades(Globals.gun);
-            log("Added permanent upgrade to array:", upgrades[upgrades.length - 1]);
+            if (bought.pending) Globals.groundItems.push(upgradeToken(s, bought.id));
+            log("Added permanent upgrade to array:", bought);
         }
 
         spawnFloatingText(s.x, s.y - 30, "UPGRADE COMPLETE!", "#f1c40f");
@@ -510,6 +516,22 @@ function handleUpgradeSwitch(s) {
         s.cooldown = 120;
     }
     return true;
+}
+
+// The words under a switch, and whether an upgrade switch has nothing left to sell
+export function switchLabel(s) {
+    let label = s.action === 'shop' ? "REROLL" : "SWITCH";
+    let isMaxed = false;
+    if (s.action === 'upgrade' && s.modify && s.modify.attr) {
+        label = s.name;
+        const currentVal = currentValue(s);
+        if (s.modify.type === 'perk' && s.maxAllowed > 1) label += ` ${currentVal}/${s.maxAllowed}`;
+        isMaxed = typeof currentVal === 'boolean' ? currentVal === true : currentVal >= s.maxAllowed;
+        if (isMaxed) label = `${s.name} MAXED`; // what you maxed, not just that you did
+    } else if (s.rerollCost > 0 && s.action !== 'upgrade') {
+        label += ` (${s.rerollCost} Shards)`;
+    }
+    return { label, isMaxed };
 }
 
 export function drawSwitches() {
@@ -551,28 +573,8 @@ export function drawSwitches() {
         ctx.fillStyle = "white";
         ctx.textAlign = "center";
 
-        let label = s.action === 'shop' ? "REROLL" : "SWITCH";
-        let isUpgrade = s.action === 'upgrade';
-        let isMaxed = false;
-
-        if (isUpgrade && s.modify && s.modify.attr) {
-            label = s.name;
-            const currentVal = currentValue(s);
-            if (s.modify.type === 'perk' && s.maxAllowed > 1) label += ` ${currentVal}/${s.maxAllowed}`;
-
-            if (typeof currentVal === 'boolean') {
-                isMaxed = currentVal === true;
-            } else {
-                isMaxed = currentVal >= s.maxAllowed;
-            }
-
-            if (isMaxed) {
-                isMaxed = true;
-                label = "MAXED";
-            }
-        } else if (s.rerollCost > 0 && !isUpgrade) {
-            label += ` (${s.rerollCost} Shards)`;
-        }
+        const isUpgrade = s.action === 'upgrade';
+        const { label, isMaxed } = switchLabel(s);
 
         // Slide a label sideways if it would run off the edge of the room
         const drawLabel = (text, ly) => {

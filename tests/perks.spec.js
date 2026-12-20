@@ -99,6 +99,7 @@ test('buying a perk in the upgrade room levels it up, up to its max', async ({ p
             for (let i = 0; i < 1000 && Globals.player.inventory.redShards > 0; i++) {
                 s.cooldown = 0; Globals.spaceHeld = false; S.updateSwitches(); Globals.spaceHeld = true; S.updateSwitches();
             }
+            (await import('/assets/js/modules/Storage.js')).claimUpgrades(); // (picked up off the floor)
             levels.push(K.perkLevel('startGun'));
         }
         Globals.spaceHeld = false;
