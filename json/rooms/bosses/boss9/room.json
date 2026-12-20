@@ -124,7 +124,20 @@
             ],
             [
                 {
-                    "type": "boss11",
+                    "type": "halosnr",
+                    "count": 1,
+                    "moveType": {
+                        "x": 640,
+                        "y": 156
+                    },
+                    "modifiers": {
+                        "hp": 30
+                    }
+                }
+            ],
+            [
+                {
+                    "type": "twister",
                     "count": 1,
                     "moveType": {
                         "x": 640,
@@ -138,6 +151,19 @@
             [
                 {
                     "type": "boss8",
+                    "count": 1,
+                    "moveType": {
+                        "x": 640,
+                        "y": 156
+                    },
+                    "modifiers": {
+                        "hp": 30
+                    }
+                }
+            ],
+            [
+                {
+                    "type": "boss11",
                     "count": 1,
                     "moveType": {
                         "x": 640,

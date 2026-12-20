@@ -222,7 +222,7 @@ test('levels hand modifiers out to a share of their normal rooms, at least one, 
                 const kinds = {};
                 Object.values(Globals.levelMap).forEach(({ roomData: r }) => {
                     if (!r._type || r._type === 'normal') { normal++; if (r.modifier) { modified++; here++; names.add(r.modifier); kinds[r.modifier] = (kinds[r.modifier] || 0) + 1; } }
-                    else if (r.modifier) wrong++;
+                    else if (r.modifier && r._type !== 'puzzle') wrong++; // (a puzzle room can bring its own: the mirror)
                 });
                 fewest = Math.min(fewest, here);
                 // Dealt from a deck: no type twice before every type once
@@ -404,7 +404,7 @@ test('a large room: the bigger you grow, the heavier you are (you slide on), the
         let t = Date.now();
         Date.now = () => t;
         for (let i = 0; i < 300; i++) { t += 100; M.updateModifier(); }
-        Object.assign(p, { x: 400, y: 360 });
+        Object.assign(p, { x: 150, y: 300 }); // (room to slide before your edge meets the wall)
         // Walk right for a while, then let go: you carry on
         const frame = () => { t += 16; E.updateMovementAndDoors({}, true); M.updateModifier(); };
         Globals.keys = { KeyD: true };

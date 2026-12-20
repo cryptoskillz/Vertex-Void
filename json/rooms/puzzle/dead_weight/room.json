@@ -1,0 +1,85 @@
+{
+    "name": "Dead Weight",
+    "description": "three pads. one of you. find some friends.",
+    "hardness": 3,
+    "keyBonus": 1.0,
+    "grid": 40,
+    "noLayout": true,
+    "fixedSize": true,
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [
+        {
+            "type": "wall",
+            "x": 600,
+            "y": 240,
+            "w": 80,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 600,
+            "y": 440,
+            "w": 80,
+            "h": 40
+        }
+    ],
+    "enemies": [],
+    "puzzle": {
+        "hint": "EVERY PAD DOWN AT ONCE",
+        "pads": [
+            {
+                "x": 320,
+                "y": 200
+            },
+            {
+                "x": 960,
+                "y": 200
+            },
+            {
+                "x": 960,
+                "y": 520
+            }
+        ],
+        "blocks": [
+            {
+                "x": 460,
+                "y": 380
+            },
+            {
+                "x": 820,
+                "y": 340
+            }
+        ],
+        "reset": {
+            "x": 140,
+            "y": 620
+        },
+        "bombSwitches": {
+            "switches": [
+                {
+                    "x": 1180,
+                    "y": 120
+                }
+            ]
+        }
+    }
+}

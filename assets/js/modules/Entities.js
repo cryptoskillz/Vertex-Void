@@ -1,4 +1,5 @@
 import { boxSides, drawSides, drawTopEdge } from './Glasses.js';
+import { fireFacing } from './Weapons.js';
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText, triggerSpeech } from './Utils.js';
@@ -9,7 +10,8 @@ import { saveLoadout, forgetRun, Save, KEYS } from './Persistence.js';
 import { updateUI, showCredits, saveGameStats } from './UI.js';
 import { pickupItem, calculateShardDrop } from './Pickups.js';
 import { boostShards } from './Perks.js';
-import { isBlocked as obstacleBlocks } from './Obstacles.js';
+import { isBlocked as obstacleBlocks, obstacleAt } from './Obstacles.js';
+import { pushBlock, onControls } from './Puzzles.js';
 import { inTrophyRoom } from './Trophies.js';
 import { aimVector, moveVector } from './RoomModifiers.js';
 
@@ -94,9 +96,9 @@ export function updateUse() {
     const roomLocked = Globals.isRoomLocked();
     const doors = Globals.roomData.doors || {};
 
-    // Feedback for Room Lock: only when you are at a door (Space / A anywhere else just does nothing)
+    // Feedback for Room Lock: only when you are at a door (Space / A anywhere else fires the way you face)
     if (roomLocked) {
-        if (!nearADoor(doors)) return;
+        if (!nearADoor(doors)) return fireFacing();
         log("Cannot use doors - Room is Locked (Enemies active)");
         spawnFloatingText(Globals.player.x, Globals.player.y - 40, "Room Locked!", "red");
         return;
@@ -164,9 +166,8 @@ export function updateUse() {
         target = candidates.find(c => c.inRange(c.door)) || null;
     }
 
-    if (!target) {
-        console.log("  No target found in range.");
-        return;
+    if (!target) { // nothing to use here: Space / A fires the way you're facing (Chris, 20 Dec)
+        return fireFacing();
     }
 
     console.log(`  Target Acquired: ${target.dir} (Locked: ${target.door.locked})`);
@@ -445,6 +446,7 @@ function proceedLevelComplete() {
         log("Level Complete. Returning to Welcome Screen. Pending Next Level:", nextLevel);
         // The loadout carries on past the welcome screen
         saveLoadout();
+        Save.set(KEYS.LOADOUT_CARRIED, 'true');
         Save.set(KEYS.TRANSITION, 'true');
         Save.set(KEYS.CURRENT_LEVEL, nextLevel);
         Save.set(KEYS.PLAYER_STATE, Globals.player);
@@ -486,6 +488,7 @@ function proceedLevelComplete() {
         log("Proceeding to Next Level:", nextLevel);
         // Carry the loadout (with modifiers) into the next level
         saveLoadout();
+        Save.set(KEYS.LOADOUT_CARRIED, 'true');
         Save.set(KEYS.TRANSITION, 'true');
         Save.set(KEYS.CURRENT_LEVEL, nextLevel);
         Save.set(KEYS.PLAYER_STATE, Globals.player);
@@ -647,6 +650,13 @@ export function playerHit(en, checkInvuln = true, applyKnockback = false, shakes
             // Push player away
             Globals.player.x += nx * needed;
             Globals.player.y += ny * needed;
+            // A bounce that doesn't hurt (you can't be hurt just now) still thuds. Hurt, takeDamage makes the sound.
+            // (a few times a second at most: you can stay pressed against it)
+            const now = Date.now();
+            if (!applyDamage && now >= (Globals.player.nextBump || 0)) {
+                Globals.player.nextBump = now + 250;
+                SFX.bump();
+            }
         }
 
         // Clamp to bounds
@@ -672,6 +682,9 @@ export function updateMovementAndDoors(doors, roomLocked) {
         return;
     }
 
+    // At the claw machine's controls you stand still: your moves steer the claw (Puzzles.js)
+    if (onControls()) return;
+
     // --- PHYSICS MOMENTUM (Knockback/Slide) ---
     if (Math.abs(Globals.player.vx || 0) > 0.1 || Math.abs(Globals.player.vy || 0) > 0.1) {
         Globals.player.x += (Globals.player.vx || 0);
@@ -685,11 +698,11 @@ export function updateMovementAndDoors(doors, roomLocked) {
         if (Math.abs(Globals.player.vx) < 0.1) Globals.player.vx = 0;
         if (Math.abs(Globals.player.vy) < 0.1) Globals.player.vy = 0;
 
-        // Basic Boundary Clamp for Momentum (Use simple boundary to allow door proximity)
+        // Boundary clamp for momentum: your edge stops at the wall, as when you walk (Chris, 20 Dec)
         const s = Globals.roomShrinkSize || 0;
-        const p = Globals.player;
-        p.x = Math.max(BOUNDARY + s, Math.min(Globals.canvas.width - BOUNDARY - s, p.x));
-        p.y = Math.max(BOUNDARY + s, Math.min(Globals.canvas.height - BOUNDARY - s, p.y));
+        const p = Globals.player, b = p.size || 0;
+        p.x = Math.max(BOUNDARY + s + b, Math.min(Globals.canvas.width - BOUNDARY - s - b, p.x));
+        p.y = Math.max(BOUNDARY + s + b, Math.min(Globals.canvas.height - BOUNDARY - s - b, p.y));
     }
 
     // --- 4. MOVEMENT & DOOR COLLISION ---
@@ -723,10 +736,13 @@ export function updateMovementAndDoors(doors, roomLocked) {
                 const shrink = Globals.roomShrinkSize || 0;
                 let limit = 0;
 
+                // (the wall stops your edge, not your middle: half in the wall you could slip past a crate set a
+                // little off it, but only from some angles. A door you can go through still lets you on through)
+                const body = Globals.player.size || 0;
                 if (dx < 0) { // Moving Left
-                    limit = BOUNDARY + shrink;
+                    limit = BOUNDARY + shrink + body;
                 } else { // Moving Right
-                    limit = Globals.canvas.width - BOUNDARY - shrink;
+                    limit = Globals.canvas.width - BOUNDARY - shrink - body;
                 }
 
                 // Restore Bomb Collision (Horizontal)
@@ -749,6 +765,9 @@ export function updateMovementAndDoors(doors, roomLocked) {
                 }
 
                 // Room obstacles (walls, crates)
+                // (walking into a push block shoves it along first)
+                const blockX = obstacleAt(nextX, Globals.player.y, Globals.player.size, 'player');
+                if (blockX?.type === 'block') pushBlock(blockX, dx * Globals.player.speed, 0);
                 if (obstacleBlocks(nextX, Globals.player.y, Globals.player.size, 'player')) collided = true;
 
                 Globals.bombs.forEach(b => {
@@ -784,6 +803,8 @@ export function updateMovementAndDoors(doors, roomLocked) {
                         if (dx < 0) Globals.player.x = limit; // Left Wall
                         if (dx > 0) Globals.player.x = limit; // Right Wall
                     }
+                } else if (crossingLimit && !collided && !inDoorRange) {
+                    Globals.player.x = limit; // right up against the wall, wherever you came from
                 }
             } else {
                 const limit = dy < 0 ? BOUNDARY : Globals.canvas.height - BOUNDARY;
@@ -807,6 +828,8 @@ export function updateMovementAndDoors(doors, roomLocked) {
                 }
 
                 // Room obstacles (walls, crates)
+                const blockY = obstacleAt(Globals.player.x, nextY, Globals.player.size, 'player');
+                if (blockY?.type === 'block') pushBlock(blockY, 0, dy * Globals.player.speed);
                 if (obstacleBlocks(Globals.player.x, nextY, Globals.player.size, 'player')) collided = true;
 
                 // Bomb Collision (Vertical)
@@ -829,16 +852,19 @@ export function updateMovementAndDoors(doors, roomLocked) {
                 // Y-Axis Constraints with Shrink
                 const shrink = Globals.roomShrinkSize || 0;
                 let limitY = 0;
+                const bodyY = Globals.player.size || 0; // (your edge, as above)
                 if (dy < 0) { // Up
-                    limitY = BOUNDARY + shrink;
+                    limitY = BOUNDARY + shrink + bodyY;
                 } else { // Down
-                    limitY = Globals.canvas.height - BOUNDARY - shrink;
+                    limitY = Globals.canvas.height - BOUNDARY - shrink - bodyY;
                 }
 
                 const crossingLimit = (dy < 0 && nextY < limitY) || (dy > 0 && nextY > limitY);
 
                 if (!collided && (!crossingLimit || (inDoorRange && canPass))) {
                     Globals.player.y = nextY;
+                } else if (crossingLimit && !collided && !inDoorRange) {
+                    Globals.player.y = limitY; // right up against the wall
                 } else if (collided && !hitMoveable) {
                     Globals.player.y = Math.max(BOUNDARY + Globals.player.size + shrink, Math.min(Globals.canvas.height - BOUNDARY - Globals.player.size - shrink, Globals.player.y));
                 }

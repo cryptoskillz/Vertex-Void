@@ -28,7 +28,7 @@ Along the way it slowly becomes clear that the "enemies" you are gunning down ar
 
 - **Premise:** You wake in a black room with one square. Walk into it and the game begins to unlock.
 - **The slow reveal:** Enemies have generated names and speech ("why shoot us, we are friends!", "I'm scared!"). The more you kill, the clearer it gets that they are not monsters. **[built]** names and speech; **[planned]** escalating lines per level.
-- **The narrator ("the Keeper"):** **[built]** A cold voice in lowercase text that runs this place. It starts out sounding like a tutorial, then a warden, then a judge. It only says the word "purgatory" in Level 10. The player should never be sure whether it is God, the game or her. In the true ending it speaks in unison with the ghost and admits it was her all along. (Cut that line if the narrator should stay God.)
+- **The narrator ("the Keeper"):** **[built]** A cold voice in lowercase text that runs this place. It starts out sounding like a tutorial, then a warden, then a judge. It only says the word "purgatory" in the last level (Permanence, file 10). The player should never be sure whether it is God, the game or her. In the true ending it speaks in unison with the ghost and admits it was her all along. (Cut that line if the narrator should stay God.)
 - **You, the killer:** short, flat lines in a different colour, shown under the player. You're cold and unbothered, you enjoy being here, and you never apologise. The horror comes from you not caring.
 - **Script (draft):**
 
@@ -41,13 +41,16 @@ Along the way it slowly becomes clear that the "enemies" you are gunning down ar
   | 4 | "these ones can talk now." · "listen to them, if you like." | *(first kill)* "They talk a lot." | "how many was that?" |
   | 5 | "you don't count them, do you." | "Should I?" | "someone is." |
   | 6 | "you've been here before." · "you'll be here again." | "Deja vu. Cute." | "round and round. that's the point." |
-  | 7 | "she's awake." | "Who?" | "run. or don't. she's patient." |
-  | 8 | "the walls are tired of you." | "The walls can join the queue." | "nothing here is built to hold you. only to wear you down." |
-  | 9 | "everything you broke, again, in order." | "Greatest hits." | "they keep coming back. that's what this place is for." |
-  | 10 | "this is purgatory." · "it was always purgatory." · "you came in with blood on your hands and asked for a gun." | "And you gave me one." | "you can stay as long as you like. you will." |
+  | 7 (file 11) | "you got out of the maze. it let you." | "It didn't have a door I liked." / "KWATZ! every door is the same door. you just keep opening it." | "two rings. she was guarding you from yourself. it didn't take." |
+  | 8 (file 7) | "she's awake." | "Who?" | "run. or don't. she's patient." |
+  | 9 (file 12) | "she let you go. she always does." | "She'll be back." / "THWACK! the one who waits is never late. ask her." | "the floor turned, and you kept your feet. the next rooms won't ask." |
+  | 10 (file 8) | "the walls are tired of you." | "The walls can join the queue." | "nothing here is built to hold you. only to wear you down." |
+  | 11 (file 13) | "the walls are quiet again. that should worry you." | "Quiet suits me." / "KWATZ! the echo is only you, a little late. listen." | "he walked where you walked, and fell where you didn't. next, everything you broke." |
+  | 12 (file 9) | "everything you broke, again, in order." | "Greatest hits." | "they keep coming back. that's what this place is for." |
+  | 13 (file 10) | "this is purgatory." · "it was always purgatory." · "you came in with blood on your hands and asked for a gun." | "And you gave me one." | "you can stay as long as you like. you will." |
 
 - **Ghost Realm lines:** Narrator and ghost together: "you brought her here." / "YOU BROUGHT ME HERE." · "every one of them had a name. you never read them." · Ghost: "WHY DID YOU DO THIS TO ME?" You: "You were in the way." · Narrator, in the ghost's colour: "I was always the one talking. I wanted you to see it." · Last line, you, in a black room with one square: "...Again?" (This loops back to Level 0.)
-- **Event lines:** first kill ("that one had a family." / "Didn't we all."), 100th kill, lingering in a room ("don't stay too long. she notices."), first ghost ("Oh. Hello again."), death ("not yet." / "again."), trophy room ("you kept them. of course you did." / "It's a collection."), home room ("you shouldn't be in here." / "It's my house." / "it was hers too."), matrix room, shop, pacifist hint ("...oh?"), pacifist ending ("you could have done this the whole time." / "Where's the fun in that?"), buying the ghost trap ("you'd cage her too." / "Worked last time."), stuck without a key or a bomb ("locked in? a gift. for you.", and one appears beside you).
+- **Event lines:** first kill ("that one had a family." / "Didn't we all."), 100th kill, lingering in a room ("don't stay too long. she notices."), first ghost ("Oh. Hello again."), death ("not yet." / "again."), trophy room ("you kept them. of course you did." / "It's a collection."), home room ("you shouldn't be in here." / "It's my house." / "it was hers too."), matrix room, shop, pacifist hint ("...oh?"), pacifist ending ("you could have done this the whole time." / "Where's the fun in that?"), buying the ghost trap ("you'd cage her too." / "Worked last time."), stuck without a key or a bomb ("locked in? a gift. for you.", and one appears beside you). Deja vu (a wrong turn in the Level 6 maze, about one time in three, once a level): You: "Deja vu. I get to kill them all again. Is this supposed to be purgatory? This is fun." The Keeper, one of (he never says the word himself before Level 10): "fun. the ox also thinks the field is his. KWATZ!" · "KWATZ! the wheel only turns because you keep pushing it." · "whose clock do you think this is? KWATZ!" · "there is no clock here. you brought yours. KWATZ!"
 - **Data:** a `narration` block in each level JSON (`intro`, `outro`, `player`), event lines in `json/narration/events.json` (same shape as `enemies/lore/speech.json`). The narrator itself can be an unlock, so the voice "turns on" in Level 0.
 - **The ghost:** Linger too long in a room and a ghost appears. It cannot really be killed, it follows you between rooms, and its lines ("WHY DID YOU DO THIS TO ME?", "JUDAS!!!") are personal. **[built]** spawn, follow, speech.
 - **The twist (secret ending):** The ghost is your wife. You killed her. The final realm is filled with everyone you killed.
@@ -84,12 +87,15 @@ The game is **Level 0 (prologue) plus 10 levels**. Clearing Level 10 finishes th
 | 2 | Tooling Up | First gun and bomb, first real boss. | Boss 2 | **[built]** |
 | 3 | It Begins (For Real) | Second boss, more unlocks. | Boss 3 | **[built]** |
 | 4 | Sokath, His Eyes Uncovered | First real enemies, shops, secret rooms, ghost. The real game starts. | Boss 4 | **[built]** |
-| 5 | Oh My God, Level 5 | Full room pool, 10 rooms. | Boss 5 (The Guardian) | **[built]** |
+| 5 | Oh My God, Level 5 | Full room pool, 10 rooms. | Halo, the Warden (a ring of guards and her 360 shot; she does not copy your gun) | **[built]** |
 | 6 | 7-4 (Deja Vu) | Golden-path maze: a wrong door takes you back to the start room, shows the room behind it in red on the minimap and fills the beaten rooms with enemies again (doors open). The minimap is hidden until the fifth wrong door, when the Keeper hands it over, and gold rooms only open onto the one before and the one after; room names end in "deja vu". | Boss 6 | **[built]** |
-| 7 | Ghost Chase | The ghost follows you through every door, faster as you go. Doors never lock and there is no short route. | none, just the way out | **[built]** |
-| 8 | Crazy Rooms | Every room has a twist (reverse, shrink, grow, rotate, turn and shrink at once, or turn with the controls turning too). Scroll is still planned. | The Keystone | **[built]** |
-| 9 | Boss Rush | Every boss back to back. | All | **[built]** |
-| 10 | Permanence | A few hard rooms and the final boss. Clearing it ends the game and unlocks Permanence Mode. The secret ending portal is planned. | The Transformer | **[built]** |
+| 7 | The Elder Warden *(file 11)* | An ordinary level between the maze and the chase: no special levels back to back. | Halo, the Elder Warden (Halo with two rings turning against each other, harder charges, and she fires your gun back at you: only she copies it) | **[built]** |
+| 8 | Ghost Chase *(file 7)* | The ghost follows you through every door, faster as you go. Doors never lock and there is no short route. The way out is the Ghost Break. | none, just the way out | **[built]** |
+| 9 | Twist of Fate *(file 12)* | An ordinary level, a taste of what's next. | Vertigo, the Room Twister (its attack is the room: a new twist every few seconds, with a warning) | **[built]** |
+| 10 | Crazy Rooms *(file 8)* | Every room has a twist (reverse, shrink, grow, rotate, turn and shrink at once, or turn with the controls turning too). Scroll is still planned. | The Keystone | **[built]** |
+| 11 | Echoes *(file 13)* | An ordinary level before the Boss Rush. | Echo Snr | **[built]** |
+| 12 | Boss Rush *(file 9)* | Every boss back to back, in the order you met them. | All | **[built]** |
+| 13 | Permanence *(file 10)* | A few hard rooms and the final boss. Clearing it ends the game and unlocks Permanence Mode. The secret ending portal is planned. | The Transformer | **[built]** |
 
 **Floor generation [built]:** start room, `NoRooms` normal rooms from the level's pool, a boss room at the end of the golden path, plus optional shop, upgrade, trophy, home and matrix rooms. Seeded, so runs can be shared.
 Rooms are weighted by `hardness` along the level (optional `minHardness` / `maxHardness` per level). **[built]**
@@ -182,7 +188,7 @@ Planned: respawns fully healed if you get far away; won't enter rooms with an in
 | Drop bomb | B |
 | Pause | P |
 | Music / SFX toggle | 7 / 8 |
-| New run / restart | 9 / 0 (kept off the letter keys so they can't be hit mid-fight) |
+| New run / replay level | 9 / 0 (kept off the letter keys so they can't be hit mid-fight) |
 | Main menu (game over) | M |
 | New game (factory reset) | N, then D |
 | **Planned:** inventory / full map / stats | I / M / S |

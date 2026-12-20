@@ -21,6 +21,13 @@ import { assemble, updateTransformers } from './Transformer.js';
 import { toughen } from './Permanence.js';
 import { updateBosses, isHolding, isStunned, familyLeft } from './Bosses.js';
 import { holdsPortal } from './RushFinale.js';
+import { puzzlePending } from './Puzzles.js';
+
+// Your shots' freeze: the most the chance can be, the longest a freeze lasts, and how long a thawed enemy
+// can't be frozen again
+export const FREEZE_CAP = 0.25;
+const FREEZE_MAX_MS = 1500;
+const FREEZE_REST_MS = 1500;
 
 // Functions will be appended below
 
@@ -702,7 +709,7 @@ function spawnerEntry(cfg) {
     return normal.length ? { type: normal[0][0] } : null;
 }
 
-// --- ECHO SNR: an enemy with "copiesYourGun" fires your gun's bullets (how many, the spread, speed, size, curve,
+// --- HALO, THE ELDER WARDEN (not plain Halo: her ring and 360 shot are enough): an enemy with "copiesYourGun" fires your gun's bullets (how many, the spread, speed, size, curve,
 // homing, wall bounce), as they are right now. His own "gun" file fills in the rest; they always hurt you,
 // at his damage, and never faster than once every half second.
 const COPIED = ['speed', 'size', 'curve', 'number', 'spreadRate', 'homing', 'wallBounce', 'range', 'geometry'];
@@ -779,6 +786,9 @@ export function updateEnemies() {
                 en.frozen = false;
                 en.invulnerable = false;
                 en.iced = false;
+            } else if (en.iced) {
+                en.invulnerable = false; // frozen by your shot: it can always be hurt (it used to keep the room freeze's
+                                         // invulnerability while shots kept re-freezing it, and never died)
             }
         }
 
@@ -1011,7 +1021,7 @@ export function updateEnemies() {
                         .catch(e => { en.gunConfig = { error: true }; });
                 }
             }
-            if (en.copiesYourGun && (en._ownGun || (en.gunConfig && !en.gunConfig.error))) en.gunConfig = copyOfYourGun(en); // Echo Snr: your bullets, as they are right now (once his own gun has loaded)
+            if (en.copiesYourGun && (en._ownGun || (en.gunConfig && !en.gunConfig.error))) en.gunConfig = copyOfYourGun(en); // the Elder Warden: your bullets, as they are right now (once his own gun has loaded)
             if (en.gunConfig && !en.gunConfig.error && Globals.player.hp > 0) {
                 const dist = Math.hypot(Globals.player.x - en.x, Globals.player.y - en.y);
                 if (dist < 500) {
@@ -1056,10 +1066,18 @@ export function updateEnemies() {
                     if (now >= (en.nextShove || 0) && !en.frozen && !en.invulnerable && !en.indestructible) {
                         en.nextShove = now + 250;
                         en.hp -= thornsDmg * (isStunned(en) ? 2 : 1);
+                        en.lastHitBy = 'contact';
                         en.hitTimer = 5;
+                        // A shove that doesn't hurt you back (a harmless boss like Pip, or a dazed one) still lands:
+                        // a squeal and a bump, so you hear it and the pad feels it (the shake rumbles, Gamepad.js)
+                        if (en.harmless || isStunned(en)) {
+                            SFX.yelp(0.15);
+                            if (Globals.screenShake) { Globals.screenShake.power = Math.max(Globals.screenShake.endAt > now ? Globals.screenShake.power : 0, 5); Globals.screenShake.endAt = Math.max(Globals.screenShake.endAt || 0, now + 140); }
+                        }
                     }
                 } else if (thornsDmg > 0 && !en.frozen && !en.invulnerable && !en.indestructible) {
                     en.hp -= thornsDmg;
+                    en.lastHitBy = 'contact'; // (it ran into you: that kill doesn't end a pacifist streak)
                     en.hitTimer = 5;
                     if (en.hp <= 0 && !en.isDead) { // Kill check handled by shared block below? No, separate logs usually.
                         // But shared block is safer. Let's rely on falling through.
@@ -1126,6 +1144,7 @@ export function updateEnemies() {
 
                 if (!en.indestructible && !en.invulnerable && Date.now() >= Globals.bossIntroEndTime) { // Only damage if not invuln/indestructible AND intro finished
                     en.hp -= finalDamage;
+                    en.lastHitBy = b.ownerType === 'enemy' ? 'enemy' : 'weapon'; // (another enemy's shot isn't your kill)
                     if (en.type === 'ghost') Globals.ghostHP = en.hp; // Sync Persistence
                     en.hitTimer = 10;
 
@@ -1203,10 +1222,14 @@ export function updateEnemies() {
                 // If it didn't take damage (indestructible/invuln) BUT is solid, it's a hit.
                 SFX.explode(0.08);
 
-                if (en.type !== 'ghost' && Math.random() < (Globals.gun.Bullet?.freezeChance || 0)) {
+                // Freeze: never one that can't be hurt, nor one that is still frozen or just thawed (so a fast gun
+                // can't keep it locked). The chance is capped (game.json "freezeCap"), however many you pick up.
+                const freezeChance = Math.min(Globals.gameData?.freezeCap ?? FREEZE_CAP, Globals.gun.Bullet?.freezeChance || 0);
+                if (en.type !== 'ghost' && !en.invulnerable && !en.frozen && now >= (en.freezeImmuneUntil || 0) && Math.random() < freezeChance) {
                     en.frozen = true;
                     en.iced = true; // frozen by your shot: it can still be hurt, so it looks icy, not white (see drawEnemies)
-                    en.freezeEnd = now + (Globals.gun.Bullet?.freezeDuration || 1000);
+                    en.freezeEnd = now + Math.min(Globals.gameData?.freezeMaxMs ?? FREEZE_MAX_MS, Globals.gun.Bullet?.freezeDuration || 1000);
+                    en.freezeImmuneUntil = en.freezeEnd + FREEZE_REST_MS;
                 }
 
                 if (Globals.gun.Bullet?.Explode?.active && !b.isShard) spawnBulletShards(b);
@@ -1421,7 +1444,8 @@ export function updateGhost() {
     const combatMock = aliveEnemies.filter(en => en.type !== 'ghost');
 
     // (Nor in a chase, where the ghost comes whether or not there are enemies.)
-    if (!Globals.ghostEntry && combatMock.length > 0 && !isChase()) {
+    // (Nor while a puzzle is being done: nothing dies in a puzzle room.)
+    if (!Globals.ghostEntry && (combatMock.length > 0 || puzzlePending()) && !isChase()) {
         Globals.roomStartTime = now;
         return;
     }

@@ -12,6 +12,7 @@ export const KEYS = {
     LEVEL_SPLITS: 'rogue_level_splits',
     LOADOUT: 'vv_loadout',
     LOADOUT_CHECKPOINT: 'vv_loadout_checkpoint',
+    LOADOUT_CARRIED: 'vv_loadout_carried', // set at a portal: the next level gets exactly the loadout saved, even an empty one
 
     // Progress kept between runs
     STATS: 'rogue_stats',
@@ -55,7 +56,7 @@ export const SESSION_KEYS = [KEYS.PLAYER_STATE, KEYS.TRANSITION, KEYS.CURRENT_LE
 
 // Wiped by "New Game". The current_*/base_* keys are the pre-Persistence loadout keys.
 export const HARD_RESET_KEYS = [
-    KEYS.LOADOUT, KEYS.LOADOUT_CHECKPOINT,
+    KEYS.LOADOUT, KEYS.LOADOUT_CHECKPOINT, KEYS.LOADOUT_CARRIED,
     KEYS.PLAYER_STATE, KEYS.TRANSITION, KEYS.CURRENT_LEVEL,
     KEYS.PERMANENCE, KEYS.NARRATOR_SAID,
     KEYS.STATS, KEYS.SPEEDY_RECORDS, KEYS.UNLOCKED_IDS, KEYS.UNLOCKS, KEYS.CURRENCY_RED, KEYS.HUD_SEEN,
@@ -106,8 +107,18 @@ export const getUnlocks = () => Save.json(KEYS.UNLOCKS, {});
 export const saveUnlocks = (unlocks) => Save.set(KEYS.UNLOCKS, unlocks);
 
 // --- Permanent upgrades ---
-export const getUpgrades = () => Save.json(KEYS.UPGRADES, []);
+// An upgrade bought in the upgrade room is saved at once ("pending") but only works once you pick it up off
+// the floor. Leave the room or start again without picking it up and it is yours anyway (claimUpgrades), so
+// shards spent are never lost. getUpgrades(true) includes the pending ones (for "is it maxed?").
+export const getUpgrades = (withPending = false) => Save.json(KEYS.UPGRADES, []).filter(u => withPending || !u.pending);
 export const saveUpgrades = (upgrades) => Save.set(KEYS.UPGRADES, upgrades);
+export function claimUpgrades(id = null) {
+    const all = Save.json(KEYS.UPGRADES, []);
+    const claimed = all.filter(u => u.pending && (id === null || u.id === id));
+    claimed.forEach(u => delete u.pending);
+    if (claimed.length) saveUpgrades(all);
+    return claimed;
+}
 
 // --- Wipes ---
 export function wipeSession() {

@@ -7,12 +7,13 @@ import { Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks } 
 
 // Music and sound effects play from the moment they are unlocked. Both are muted for as long as they are locked.
 // track: switch to this one, if something else is loaded
-export function turnOnMusic(track = null) {
+// forGood: false is the maze's loan (Maze.js giveMusic): on for this level only, nothing saved
+export function turnOnMusic(track = null, { forGood = true } = {}) {
     const ids = getUnlockedIds();
-    if (!ids.includes('music')) saveUnlockedIds([...ids, 'music']);
+    if (forGood && !ids.includes('music')) saveUnlockedIds([...ids, 'music']);
     Globals.gameData.music = true;
     Globals.musicMuted = false;
-    Save.set(KEYS.MUSIC_MUTED, 'false');
+    if (forGood) Save.set(KEYS.MUSIC_MUTED, 'false');
     const file = src => (src || '').split('/').pop().split('?')[0];
     if (track && file(introMusic.src) !== file(track)) introMusic.src = track;
     fadeIn(introMusic, 2000);

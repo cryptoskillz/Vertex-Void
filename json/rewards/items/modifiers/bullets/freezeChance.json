@@ -1,6 +1,6 @@
 {
     "name": "Freeze Chance",
-    "description": "bullets that freeze enemies for longer",
+    "description": "more of your shots freeze enemies (up to 1 in 4)",
     "purchasable": {
         "active": true,
         "purchaseType": "greenshards",
@@ -10,7 +10,7 @@
     "type": "modifier",
     "modify": "gun",
     "modifiers": {
-        "freezeChance": "+0.1"
+        "freezeChance": "+0.05"
     },
     "starter": false,
     "special": false,

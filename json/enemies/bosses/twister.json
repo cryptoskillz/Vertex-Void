@@ -1,0 +1,92 @@
+{
+    "type": "boss",
+    "name": "Vertigo, the Room Twister",
+    "description": "It doesn't fight you. It turns the room against you, and lets the room do it.",
+    "hp": 36,
+    "alwaysAngry": false,
+    "angryAfterHit": 0.1,
+    "angryTime": 5000,
+    "damage": 2,
+    "knockback": 100,
+    "shake": 2,
+    "speed": 0.7,
+    "size": 42,
+    "color": "rgba(155, 89, 182, 0.9)",
+    "hitColor": "#ffffff",
+    "deathType": "fadeaway",
+    "deathDuration": 30,
+    "shape": "circle",
+    "solid": true,
+    "moveType": {
+        "type": "track",
+        "x": 0,
+        "y": 0
+    },
+    "special": true,
+    "rest": 2200,
+    "moves": [
+        {
+            "type": "ring",
+            "count": 10,
+            "windup": 900
+        },
+        {
+            "type": "charge",
+            "windup": 1000,
+            "speed": 8,
+            "stun": 1500
+        }
+    ],
+    "twister": {
+        "first": 3000,
+        "every": 9000,
+        "warn": 1500,
+        "twists": [
+            "rotate",
+            "wobble",
+            "wave",
+            "backwards",
+            "dizzy",
+            "squeeze",
+            "ice",
+            "wind"
+        ]
+    },
+    "phases": [
+        {
+            "below": 0.5,
+            "banner": "THE ROOM WON'T HOLD STILL",
+            "color": "#7d3c98",
+            "twister": {
+                "every": 6000,
+                "warn": 1200,
+                "twists": [
+                    "rotate",
+                    "wobble",
+                    "wave",
+                    "backwards",
+                    "dizzy",
+                    "squeeze",
+                    "ice",
+                    "wind",
+                    "seasick",
+                    "blizzard"
+                ]
+            },
+            "rest": 1600,
+            "moves": [
+                {
+                    "type": "ring",
+                    "count": 14,
+                    "windup": 800
+                },
+                {
+                    "type": "charge",
+                    "windup": 850,
+                    "speed": 9,
+                    "stun": 1300
+                }
+            ]
+        }
+    ]
+}

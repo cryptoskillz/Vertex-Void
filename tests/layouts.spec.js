@@ -265,3 +265,91 @@ test('a seed gives the same level on a big screen and a small one', async ({ pag
     const small = await levelFor(1280, 720);
     expect(big).toEqual(small);
 });
+
+test('the walls stop your edge, not your middle: in the tank pipe the gap above a crate is always too narrow, however you come at it', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(800);
+    const r = await page.evaluate(async () => {
+        const { Globals: G } = await import('/assets/js/modules/Globals.js');
+        const R = await import('/assets/js/modules/Rooms.js');
+        const room = await (await fetch('/json/rooms/layouts/12_tank_pipe/room.json')).json();
+        room.enemies = [];
+        const [x, y] = G.goldenPath[1].split(',').map(Number);
+        G.levelMap[`${x},${y}`].roomData = Object.assign(room, { doors: G.levelMap[`${x},${y}`].roomData.doors });
+        G.player.invuln = true;
+        R.changeRoom(x - G.player.roomX, y - G.player.roomY);
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        await wait(300);
+        const hold = async (keys, ms) => { keys.forEach(k => G.keys[k] = true); await wait(ms); keys.forEach(k => G.keys[k] = false); };
+        // Push up into the top wall: you stop with your edge against it
+        Object.assign(G.player, { x: 380, y: 120 });
+        await hold(['KeyW'], 800);
+        const topY = G.player.y, size = G.player.size;
+        // Along the top past the crate at x 480 (top 40): blocked, now and later
+        const past = [];
+        for (let i = 0; i < 2; i++) {
+            Object.assign(G.player, { x: 380, y: 120 });
+            await hold(['KeyW'], 600);
+            await hold(['KeyW', 'KeyD'], 1200);
+            past.push(G.player.x > 540);
+            await wait(1500);
+        }
+        return { topY, size, past };
+    });
+    expect(r.topY).toBeGreaterThanOrEqual(20 + r.size - 0.5);
+    expect(r.past).toEqual([false, false]);
+});
+
+test('every door leads somewhere that has a door back, on every level, and walking through and back brings you home', async ({ page }) => {
+    await openGame(page);
+    const problems = [];
+    for (let lvl = 0; lvl <= 13; lvl++) {
+        await loadLevel(page, lvl);
+        problems.push(...await page.evaluate(async () => {
+            const { Globals: G } = await import('/assets/js/modules/Globals.js');
+            const { generateLevel } = await import('/assets/js/modules/Level.js');
+            const dirs = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] };
+            const opp = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
+            const out = [];
+            for (const seed of [663746, 7, 12345]) {
+                G.setSeed(seed);
+                generateLevel(G.gameData.NoRooms);
+                for (const [c, cell] of Object.entries(G.levelMap)) {
+                    const [x, y] = c.split(',').map(Number);
+                    for (const [n, [dx, dy]] of Object.entries(dirs)) {
+                        if (!cell.roomData?.doors?.[n]?.active) continue;
+                        const nb = G.levelMap[`${x + dx},${y + dy}`];
+                        if (!nb) out.push(`level ${G.gameData.name} seed ${seed}: ${c} ${n} door leads nowhere`);
+                        else if (!nb.roomData?.doors?.[opp[n]]?.active) out.push(`level ${G.gameData.name} seed ${seed}: ${c} ${n} has no door back`);
+                    }
+                }
+            }
+            return out;
+        }));
+    }
+    expect(problems).toEqual([]);
+    // Walking: through a door and back again is where you started (not a maze, where a wrong door sends you to the start)
+    await playLevel(page, 5);
+    await page.waitForTimeout(500);
+    const walked = await page.evaluate(async () => {
+        const { Globals: G } = await import('/assets/js/modules/Globals.js');
+        const R = await import('/assets/js/modules/Rooms.js');
+        const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]], names = ['top', 'bottom', 'left', 'right'];
+        const out = [];
+        for (const c of Object.keys(G.levelMap)) {
+            const [x, y] = c.split(',').map(Number);
+            dirs.forEach(([dx, dy], i) => {
+                if (!G.levelMap[c].roomData?.doors?.[names[i]]?.active || !G.levelMap[`${x + dx},${y + dy}`]) return;
+                R.changeRoom(x - G.player.roomX, y - G.player.roomY);
+                R.changeRoom(dx, dy);
+                const mid = `${G.player.roomX},${G.player.roomY}`;
+                R.changeRoom(-dx, -dy);
+                const back = `${G.player.roomX},${G.player.roomY}`;
+                if (mid !== `${x + dx},${y + dy}` || back !== c) out.push(`${c} ${names[i]}: to ${mid}, back to ${back}`);
+            });
+        }
+        return out;
+    });
+    expect(walked).toEqual([]);
+});

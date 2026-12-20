@@ -338,7 +338,7 @@ test('9 during play starts a new run, N no longer does, and the hints say 9 and 
     }, seedBefore)).toBe(true);
     const src = await (await page.request.get('/assets/js/modules/UI.js')).text();
     expect(src).toContain('{ label: "NEW RUN", key: "9" }');
-    expect(src).toContain('{ label: "RESTART", key: "0" }');
+    expect(src).toContain('{ label: "REPLAY LEVEL", key: "0" }');
 });
 
 test('the HUD only shows what you have, and the first time a piece shows it is marked new', async ({ page }) => {
@@ -557,4 +557,53 @@ test('the modifiers panel is an unlock: under the minimap it lists your gun modi
     await expect(page.locator('#mods-stats')).toContainText(/SPEED.*SIZE.*HEALTH.*DAMAGE.*FIRE RATE.*RANGE.*SHOT SPEED.*SHOT SIZE/s);
     await expect(page.locator('#mods-stats')).toContainText(/DAMAGE\s*\S+\s*\+\d+%/);
     expect(errors).toEqual([]);
+});
+
+test('New Run starts from the start level (level 4 once the intros are beaten), not the level you are on; Replay Level stays put', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 6);
+    const levelNow = () => page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { Save, KEYS } = await import('/assets/js/modules/Storage.js');
+        return Globals.isInitializing || Globals.gameState !== 1 ? null : Save.str(KEYS.CURRENT_LEVEL) || Globals.gameData.startLevel;
+    });
+    // Intros beaten: the start level unlock says level 4
+    await page.evaluate(async () => {
+        const { Save, KEYS } = await import('/assets/js/modules/Storage.js');
+        const u = Save.json(KEYS.UNLOCKS, {});
+        u['game.json'] = { ...(u['game.json'] || {}), startLevel: 'json/levels/4.json' };
+        Save.set(KEYS.UNLOCKS, u);
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        await Globals.restartGame(false); // Replay Level
+    });
+    await expect.poll(levelNow, { timeout: 15000 }).toContain('levels/6.json');
+    await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); await Globals.newRun(); });
+    await expect.poll(levelNow, { timeout: 15000 }).toContain('levels/4.json');
+});
+
+test('bouncing off an enemy while you cannot be hurt still thuds (a few times a second at most); hurt, it is the hurt sound', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 4);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { SFX } = await import('/assets/js/modules/Audio.js');
+        const E = await import('/assets/js/modules/Entities.js');
+        const heard = [];
+        const bump = SFX.bump, hurt = SFX.playerHit;
+        SFX.bump = () => heard.push('bump'); SFX.playerHit = () => heard.push('hurt');
+        const en = { x: 400, y: 300, size: 20, damage: 1 };
+        const p = Globals.player;
+        Object.assign(p, { x: 405, y: 300, invulnUntil: Date.now() + 5000, invuln: false, hp: 5 });
+        E.playerHit(en, true, true);
+        Object.assign(p, { x: 405, y: 300 });
+        E.playerHit(en, true, true);          // pressed against it: no second thud yet
+        const whileSafe = [...heard];
+        heard.length = 0;
+        Object.assign(p, { x: 405, y: 300, invulnUntil: 0, nextBump: 0 });
+        E.playerHit(en, true, true);
+        SFX.bump = bump; SFX.playerHit = hurt;
+        return { whileSafe, hurt: heard };
+    });
+    expect(r.whileSafe).toEqual(['bump']);
+    expect(r.hurt).toEqual(['hurt']);
 });

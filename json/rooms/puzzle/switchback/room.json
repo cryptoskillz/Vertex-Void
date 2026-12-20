@@ -1,0 +1,103 @@
+{
+    "name": "Switchback",
+    "description": "five switches. one right order. you'd rather shoot something.",
+    "hardness": 3,
+    "keyBonus": 1.0,
+    "grid": 40,
+    "noLayout": true,
+    "fixedSize": true,
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [
+        {
+            "type": "wall",
+            "x": 440,
+            "y": 240,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 760,
+            "y": 240,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 440,
+            "y": 400,
+            "w": 80,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 760,
+            "y": 400,
+            "w": 80,
+            "h": 80
+        }
+    ],
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "normal",
+            "shape": "square",
+            "mode": "normal",
+            "count": 2
+        }
+    ],
+    "puzzle": {
+        "hint": "HIT THE SWITCHES IN ORDER",
+        "sequence": {
+            "switches": [
+                {
+                    "x": 280,
+                    "y": 160
+                },
+                {
+                    "x": 1000,
+                    "y": 560
+                },
+                {
+                    "x": 1000,
+                    "y": 160
+                },
+                {
+                    "x": 280,
+                    "y": 560
+                },
+                {
+                    "x": 640,
+                    "y": 360
+                }
+            ]
+        },
+        "bombSwitches": {
+            "switches": [
+                {
+                    "x": 1180,
+                    "y": 120
+                }
+            ]
+        }
+    }
+}

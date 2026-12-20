@@ -41,7 +41,7 @@
             "legendary": true
         }
     },
-    "nextLevel": "json/levels/7.json",
+    "nextLevel": "json/levels/11.json",
     "welcomeScreen": false,
     "completedItMate": false
 }

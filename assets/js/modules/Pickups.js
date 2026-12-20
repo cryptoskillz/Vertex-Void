@@ -9,7 +9,7 @@ import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText, keyText } from './Utils.js';
 import { SFX } from './Audio.js';
 import { JSON_PATHS, INVENTORY_DEFAULTS } from './Constants.js';
-import { gunId, bombId, itemId, saveLoadout, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks } from './Persistence.js';
+import { gunId, bombId, itemId, saveLoadout, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, saveUnlocks, claimUpgrades } from './Persistence.js';
 
 // Tell the player an item can't be taken: sound, a short shake of the item and a label,
 // so it still reads when sound is off.
@@ -46,6 +46,16 @@ export async function pickupItem(item, index) {
 
     // DEBUG TRACE
     log("PickupItem:", { type, data });
+
+    // An upgrade bought in the upgrade room: it works from now on
+    if (type === 'upgrade') {
+        const [u] = claimUpgrades(data.upgradeId);
+        if (u?.type === 'gun') addGunUpgrades(Globals.gun);
+        spawnFloatingText(Globals.player.x, Globals.player.y - 40, `${data.name}!`, '#f1c40f');
+        if (SFX.pickup) SFX.pickup();
+        removeItem();
+        return true;
+    }
 
     // --- SIMPLE ITEMS (Sync) ---
     // Shards are handled in updateItems, but safety check here
@@ -470,6 +480,20 @@ async function giveUnlockedItem(item, details) {
 
 // The bullet modifiers you have picked up this run come with you to the next gun. Each gun lists the ones it
 // has (gun.mods, oldest first), so a gun you dropped and pick up again only gets those it missed.
+// What an upgrade switch drops when you have paid for something with no item of its own (see Switches.js)
+export function upgradeToken(s, upgradeId) {
+    // Out of reach of where you stand to pay (you pick things up from 80 px), towards the middle of the room
+    const cx = Globals.canvas.width / 2, cy = Globals.canvas.height / 2;
+    const d = Math.hypot(cx - s.x, cy - s.y) || 1;
+    return {
+        x: s.x + (cx - s.x) / d * 120, y: s.y + (cy - s.y) / d * 120,
+        data: { type: 'upgrade', name: s.name, upgradeId, colour: s.colour || s.color || '#f1c40f' },
+        roomX: Globals.player.roomX, roomY: Globals.player.roomY,
+        vx: 0, vy: 0, friction: 0.9, size: 15,
+        floatOffset: Math.random() * 100
+    };
+}
+
 export function carryGunMods(from, to) {
     const gun = JSON.parse(JSON.stringify(to)); // not the shared item template
     const had = (gun.mods ||= []).length;
@@ -1189,7 +1213,7 @@ export function updateItems() {
                 continue;
             }
             // EXCEPTION: Health/Ammo are auto-pickup (simple items)
-            if (item.data && (item.data.type === 'health' || item.data.type === 'heart' || item.data.type === 'ammo')) {
+            if (item.data && (item.data.type === 'health' || item.data.type === 'heart' || item.data.type === 'ammo' || item.data.type === 'upgrade')) {
                 if (item.pickupCooldown && item.pickupCooldown > 0) continue;
                 pickupItem(item, i);
                 continue;
@@ -1456,6 +1480,7 @@ function getItemTypeColor(type, data) {
     }
     if (type === 'health' || type === 'heart') return '#e74c3c';
     if (type === 'ammo') return '#2ecc71';
+    if (type === 'upgrade') return data?.colour || '#f1c40f';
 
     if (type === 'unlock' || (data && (data.unlock || data.unlockId))) return '#f1c40f'; // Gold for Unlocks (Legendary)
 

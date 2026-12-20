@@ -1,0 +1,45 @@
+{
+    "name": "Claw Machine",
+    "description": "win a prize. or don't. it's rigged either way.",
+    "hardness": 3,
+    "keyBonus": 1.0,
+    "grid": 40,
+    "noLayout": true,
+    "fixedSize": true,
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [],
+    "enemies": [],
+    "puzzle": {
+        "hint": "DROP THE GOLD BALL IN THE CHUTE",
+        "crane": {
+            "x": 440,
+            "y": 160,
+            "w": 400,
+            "h": 260,
+            "control": {
+                "x": 640,
+                "y": 480
+            },
+            "prizes": 7
+        }
+    }
+}

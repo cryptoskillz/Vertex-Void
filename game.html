@@ -35,6 +35,7 @@
     <link rel="modulepreload" href="assets/js/modules/Permanence.js">
     <link rel="modulepreload" href="assets/js/modules/Persistence.js">
     <link rel="modulepreload" href="assets/js/modules/Pickups.js">
+    <link rel="modulepreload" href="assets/js/modules/Puzzles.js">
     <link rel="modulepreload" href="assets/js/modules/Render.js">
     <link rel="modulepreload" href="assets/js/modules/Rewards.js">
     <link rel="modulepreload" href="assets/js/modules/RoomLayouts.js">
@@ -48,6 +49,7 @@
     <link rel="modulepreload" href="assets/js/modules/RushWaves.js">
     <link rel="modulepreload" href="assets/js/modules/Storage.js">
     <link rel="modulepreload" href="assets/js/modules/Switches.js">
+    <link rel="modulepreload" href="assets/js/modules/Escape.js">
     <link rel="modulepreload" href="assets/js/modules/Transformer.js">
     <link rel="modulepreload" href="assets/js/modules/Trophies.js">
     <link rel="modulepreload" href="assets/js/modules/UI.js">
@@ -135,6 +137,9 @@
             <div id="speedy-timer" class="hud-chip hud-piece" data-piece="speedy" style="--accent:#3498db" title="Clear the room before this runs out">
                 <span class="hud-label">SPEEDY</span><span class="hud-val" id="st-val">00.00</span><span class="hud-sub" id="st-best"></span>
             </div>
+            <div id="puzzle-timer" class="hud-chip hud-piece" data-piece="puzzle" style="--accent:#1abc9c" title="Time left in a timed puzzle">
+                <span class="hud-label" id="pt-label">PUZZLE</span><span class="hud-val" id="pt-val">00.00</span>
+            </div>
             <div id="ghost-timer" class="hud-chip hud-piece" data-piece="ghost" style="--accent:#e74c3c" title="Time spent with the ghost">
                 <span class="hud-label">GHOST</span><span class="hud-val" id="gt-val">00.00</span>
             </div>
@@ -150,6 +155,9 @@
             </div>
             <div id="shooter-count" class="hud-chip hud-piece" data-piece="shooter" style="--accent:#f39c12" title="Shooter streak">
                 <span class="hud-label">SHOOTER</span><span class="hud-val" id="sc-val">0</span>
+            </div>
+            <div id="pacifist-count" class="hud-chip hud-piece" data-piece="pacifist" style="--accent:#7fd1b9" title="Pacifist streak: locked rooms left without a kill">
+                <span class="hud-label">PACIFIST</span><span class="hud-val" id="pa-val">0</span>
             </div>
         </div>
 
@@ -220,7 +228,7 @@
         <p id="stats">Rooms Cleared: 0</p>
         <p id="modalSeed" style="color:#888; margin-top:10px; font-family:monospace"></p>
         <div class="btn-container">
-            <button id="restartBtn" onclick="restartGame()">Restart (0)</button>
+            <button id="restartBtn" onclick="restartGame()">Replay Level (0)</button>
             <button id="newRunBtn" onclick="newRun()">New Run (9)</button>
             <button id="menuBtn" onclick="goToWelcome()">Main Menu (M)</button>
             <button id="continueBtn" onclick="goContinue()" style="display:none;">Continue (Enter)</button>

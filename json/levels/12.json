@@ -1,0 +1,169 @@
+{
+    "name": "Twist of Fate",
+    "description": "The room has opinions",
+    "NoRooms": 11,
+    "music": "assets/music/level_06.mp3",
+    "startRoom": "json/rooms/special/start/room.json",
+    "bossRoom": "json/rooms/bosses/boss12/room.json",
+    "trophyRoom": {
+        "active": true,
+        "room": "json/rooms/secret/trophy/room.json"
+    },
+    "homeRoom": {
+        "active": true,
+        "room": "json/rooms/secret/home/room.json"
+    },
+    "matrixRoom": {
+        "active": true,
+        "room": "json/rooms/secret/matrix/room.json"
+    },
+    "shop": {
+        "active": true,
+        "room": "json/rooms/shops/shop_1/room.json"
+    },
+    "upgradeRoom": {
+        "room": "json/rooms/special/upgrade/room.json"
+    },
+    "miniBoss": {
+        "room": "json/rooms/special/miniboss/room.json",
+        "bosses": [
+            "double",
+            "prickles",
+            "mrbrood"
+        ]
+    },
+    "itemRoom": {
+        "active": true,
+        "chance": 1,
+        "room": "json/rooms/special/item/room.json"
+    },
+    "challengeRoom": {
+        "active": true,
+        "chance": 0.6,
+        "room": "json/rooms/special/challenge/room.json"
+    },
+    "sacrificeRoom": {
+        "active": true,
+        "chance": 0.5,
+        "room": "json/rooms/special/sacrifice/room.json"
+    },
+    "puzzleRooms": {
+        "chance": 0.8,
+        "max": 3,
+        "rooms": [
+            "json/rooms/puzzle/switchback/room.json",
+            "json/rooms/puzzle/crystal_order/room.json",
+            "json/rooms/puzzle/simon_says/room.json",
+            "json/rooms/puzzle/dead_weight/room.json",
+            "json/rooms/puzzle/heavy_lifting/room.json",
+            "json/rooms/puzzle/conveyor_works/room.json",
+            "json/rooms/puzzle/shooting_gallery/room.json",
+            "json/rooms/puzzle/quick_draw/room.json",
+            "json/rooms/puzzle/blast_range/room.json",
+            "json/rooms/puzzle/crystal_rush/room.json",
+            "json/rooms/puzzle/claw_machine/room.json",
+            "json/rooms/puzzle/mirror_mirror/room.json",
+            "json/rooms/puzzle/lights_out/room.json",
+            "json/rooms/puzzle/demolition/room.json",
+            "json/rooms/puzzle/powder_keg/room.json"
+        ]
+    },
+    "availablerooms": [
+        "json/rooms/normal/01_angry_tanks/room.json",
+        "json/rooms/normal/02_tank_and_turret/room.json",
+        "json/rooms/normal/09_every_size/room.json",
+        "json/rooms/normal/10_mega_grunt/room.json",
+        "json/rooms/normal/11_mega_and_gunners/room.json",
+        "json/rooms/normal/12_gauntlet/room.json",
+        "json/rooms/normal/13_rush/room.json",
+        "json/rooms/layouts/15_great_hall/room.json",
+        "json/rooms/layouts/18_gauntlet_box/room.json",
+        "json/rooms/layouts/21_turret_fortress/room.json",
+        "json/rooms/layouts/22_tank_hall/room.json",
+        "json/rooms/layouts/23_massive_pillars/room.json",
+        "json/rooms/layouts/24_horde/room.json",
+        "json/rooms/layouts/25_l_fortress/room.json",
+        "json/rooms/layouts/26_spike_arena/room.json",
+        "json/rooms/layouts/27_gauntlet_pipe/room.json",
+        "json/rooms/layouts/28_tower_guns/room.json",
+        "json/rooms/layouts/29_tank_shaft/room.json",
+        "json/rooms/layouts/30_crossfire/room.json"
+    ],
+    "specialrooms": [
+        ""
+    ],
+    "secretrooms": [
+        "json/rooms/secret/stash/room.json"
+    ],
+    "roomSizes": [
+        [
+            960,
+            560
+        ],
+        [
+            960,
+            720
+        ],
+        [
+            1120,
+            600
+        ],
+        [
+            1440,
+            720
+        ],
+        [
+            1440,
+            840
+        ]
+    ],
+    "layouts": [
+        "pillars",
+        "crates",
+        "lshape",
+        "cross",
+        "ring",
+        "pits",
+        "spikes",
+        "bunker"
+    ],
+    "layoutChance": 0.7,
+    "modifiers": [
+        "backwards",
+        "shrink",
+        "squeeze",
+        "large",
+        "rotate",
+        "spiral",
+        "dizzy",
+        "wobble",
+        "wave",
+        "dark",
+        "ice",
+        "wind",
+        "mirror",
+        "blizzard",
+        "seasick",
+        "lost",
+        "funhouse"
+    ],
+    "modifierChance": 0.35,
+    "narration": {
+        "intro": [
+            "she let you go. she always does."
+        ],
+        "outro": [
+            "the floor turned, and you kept your feet. the next rooms won't ask."
+        ],
+        "player": {
+            "intro": [
+                {
+                    "you": "She'll be back."
+                },
+                {
+                    "keeper": "THWACK! the one who waits is never late. ask her."
+                }
+            ]
+        }
+    }
+}

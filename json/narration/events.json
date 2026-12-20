@@ -318,6 +318,63 @@
             "keeper": "they never laid a finger on you. here."
         }
     ],
+    "toolsOffered": [
+        {
+            "keeper": "still scared to use the things you love?"
+        }
+    ],
+    "armingPacifist": [
+        {
+            "keeper": "a better trigger for a finger that won't pull it. KWATZ!"
+        },
+        {
+            "keeper": "you collect teeth you will never bite with."
+        },
+        {
+            "keeper": "for later, then. there is always a later."
+        },
+        {
+            "keeper": "a sharper edge on no blade. THWACK!"
+        }
+    ],
+    "leftTools:gun": [
+        {
+            "keeper": "no gun. you think your hands are clean. KWATZ!"
+        },
+        {
+            "keeper": "you left it on the floor. the floor won't use it either."
+        }
+    ],
+    "leftTools:bomb": [
+        {
+            "keeper": "the bomb stays behind. it will wait for you. things do."
+        }
+    ],
+    "leftTools:both": [
+        {
+            "keeper": "you left the tools on the floor. we'll see how long that lasts."
+        },
+        {
+            "keeper": "empty hands. THWACK! empty hands still close round a throat."
+        }
+    ],
+    "dejaVu": {
+        "you": "Deja vu. I get to kill them all again. Is this supposed to be purgatory? This is fun.",
+        "keeper": [
+            "fun. the ox also thinks the field is his. KWATZ!",
+            "KWATZ! the wheel only turns because you keep pushing it.",
+            "whose clock do you think this is? KWATZ!",
+            "there is no clock here. you brought yours. KWATZ!"
+        ]
+    },
+    "bonus:pacifist": [
+        {
+            "keeper": "not one of them dead. you're no use to me like this. take it anyway."
+        },
+        {
+            "keeper": "all those rooms and clean hands. you never managed that before."
+        }
+    ],
     "bonus:shooter": [
         {
             "keeper": "every shot found its mark. as yours always did."
@@ -351,5 +408,220 @@
                 "keeper": "THWACK! one more. last chance. then i leave you to your fate."
             }
         ]
+    ],
+    "puzzle": [
+        [
+            {
+                "keeper": "a puzzle. nothing dies in here."
+            },
+            {
+                "you": "Not even me?"
+            },
+            {
+                "keeper": "especially not you. that's the worst of it."
+            }
+        ],
+        [
+            {
+                "keeper": "switches. pads. a room that wants you to think."
+            },
+            {
+                "you": "I can think."
+            },
+            {
+                "keeper": "we'll see."
+            }
+        ],
+        [
+            {
+                "keeper": "no blood. no screaming. who builds these?"
+            }
+        ],
+        [
+            {
+                "keeper": "step on the pretty squares, killer. i'll wait."
+            }
+        ],
+        [
+            {
+                "keeper": "nobody ever died of a puzzle. more's the pity."
+            }
+        ],
+        [
+            {
+                "you": "Another one?"
+            },
+            {
+                "keeper": "i didn't make them. i'd have put teeth in them."
+            }
+        ]
+    ],
+    "puzzle:speed": [
+        {
+            "keeper": "they're in here too. killing them won't do your thinking for you."
+        },
+        {
+            "you": "Worth a try."
+        }
+    ],
+    "puzzle:crane": [
+        {
+            "you": "A claw machine. Seriously?"
+        },
+        {
+            "keeper": "they're all rigged. you'd know about rigging."
+        }
+    ],
+    "puzzle:mirror": [
+        {
+            "keeper": "your reflection goes where you won't."
+        },
+        {
+            "you": "Story of my life."
+        },
+        {
+            "keeper": "KWATZ! then let it."
+        }
+    ],
+    "puzzle:skipped": [
+        {
+            "keeper": "of course. the knife over the brain."
+        },
+        {
+            "keeper": "THWACK! you skipped it. i would have too."
+        },
+        {
+            "keeper": "fast. the puzzle never stood a chance."
+        },
+        {
+            "keeper": "there. the only way you know how to solve anything."
+        }
+    ],
+    "puzzle:solved": [
+        {
+            "keeper": "solved. i felt nothing."
+        },
+        {
+            "keeper": "well done. nobody died. how dull."
+        },
+        {
+            "keeper": "the doors open. try not to look pleased."
+        },
+        {
+            "keeper": "all that, and not one body."
+        }
+    ],
+    "puzzle:tooSlow": [
+        {
+            "keeper": "too slow. now you have to think."
+        },
+        {
+            "keeper": "the clock's gone. the puzzle hasn't."
+        },
+        {
+            "keeper": "you'll have to use your head. the other end of the knife."
+        }
+    ],
+    "puzzle:wrong": [
+        {
+            "keeper": "wrong. it hurt nobody, sadly."
+        },
+        {
+            "keeper": "again. slower. you're embarrassing the switches."
+        },
+        {
+            "keeper": "if only you could shoot the answer."
+        }
+    ],
+    "puzzle:stuck": [
+        {
+            "keeper": "it's still a puzzle. it will still be a puzzle tomorrow."
+        },
+        {
+            "keeper": "i'd help, but i'm enjoying this. no. i'm not."
+        }
+    ],
+    "puzzle:pacifist": [
+        {
+            "keeper": "KWATZ! a pacifist run."
+        },
+        {
+            "you": "I didn't bring a gun."
+        },
+        {
+            "keeper": "then the target was never there. go."
+        }
+    ],
+    "puzzle:boxedIn": [
+        {
+            "keeper": "boxed yourself in. no bomb. pathetic."
+        },
+        {
+            "keeper": "KWATZ! a crate prison, and you built it."
+        },
+        {
+            "keeper": "a crate prison. i've seen worse. i've built worse."
+        }
+    ],
+    "puzzle:timeout": [
+        {
+            "keeper": "time's up. the door's open. nothing for you. as usual."
+        },
+        {
+            "keeper": "too slow. go on. leave. empty handed."
+        }
+    ],
+    "puzzle:challenge": [
+        {
+            "keeper": "in time. fine. take it and stop smiling."
+        },
+        {
+            "keeper": "you beat the clock. the clock will recover. you won't."
+        }
+    ],
+    "puzzle:again": [
+        {
+            "keeper": "this one again. you solved it, so i made it worse."
+        },
+        {
+            "keeper": "familiar? good. it remembers you too. it's harder now."
+        }
+    ],
+    "escape:beyond": [
+        {
+            "keeper": "the room is beyond you. the cat can be skinned another way."
+        },
+        {
+            "keeper": "no help from me. the floor has ideas of its own."
+        }
+    ],
+    "escape:start": [
+        {
+            "keeper": "a way out. how like you."
+        },
+        {
+            "keeper": "running already? go on. step on them."
+        }
+    ],
+    "escape:done": [
+        {
+            "keeper": "they ran. you didn't fight. noted."
+        },
+        {
+            "keeper": "the door opens for cowards too."
+        }
+    ],
+    "escape:boss": [
+        {
+            "keeper": "he left. you didn't win. there's a difference."
+        },
+        {
+            "keeper": "KWATZ! no blood, no prize. the way on is open anyway."
+        }
+    ],
+    "escape:out": [
+        {
+            "keeper": "out. don't thank me. it wasn't me."
+        }
     ]
 }

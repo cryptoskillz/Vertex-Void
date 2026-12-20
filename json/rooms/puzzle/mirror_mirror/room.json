@@ -1,0 +1,85 @@
+{
+    "name": "Mirror, Mirror",
+    "description": "your reflection goes where you can't.",
+    "hardness": 4,
+    "keyBonus": 1.0,
+    "grid": 40,
+    "noLayout": true,
+    "fixedSize": true,
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "modifier": "mirror",
+    "obstacles": [
+        {
+            "type": "wall",
+            "x": 960,
+            "y": 120,
+            "w": 160,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 960,
+            "y": 280,
+            "w": 160,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 960,
+            "y": 160,
+            "w": 40,
+            "h": 120
+        },
+        {
+            "type": "wall",
+            "x": 1080,
+            "y": 160,
+            "w": 40,
+            "h": 120
+        }
+    ],
+    "enemies": [],
+    "puzzle": {
+        "hint": "YOUR REFLECTION IS LIGHTER THAN YOU",
+        "pads": [
+            {
+                "x": 1040,
+                "y": 220,
+                "mirror": true
+            },
+            {
+                "x": 880,
+                "y": 540
+            }
+        ],
+        "blocks": [
+            {
+                "x": 880,
+                "y": 400
+            }
+        ],
+        "reset": {
+            "x": 140,
+            "y": 620
+        }
+    }
+}

@@ -96,7 +96,7 @@
     "endGameMusic": "assets/music/endgame.mp3",
     "ghostMusic": "assets/music/ghost.mp3",
     "trophyMusic": "assets/music/trophyroom.mp3",
-    "levelCount": 10,
+    "levelCount": 13,
     "permanenceMode": {
         "hp": 1.5,
         "damage": 1.5,
@@ -104,13 +104,16 @@
     },
     "showTimer": false,
     "showSpeedyTimer": false,
+    "showPuzzleTimer": false,
     "showGhostimer": false,
     "showPerfectCount": false,
     "showNoDamageCount": false,
     "showShooterCount": false,
+    "showPacifistCount": false,
     "perfectGoal": 5,
     "noDamageGoal": 20,
     "shooterGoal": 15,
+    "pacifistGoal": 10,
     "maxKillCount": {
         "normal": 1000,
         "boss": 100,
@@ -488,6 +491,10 @@
                 "maxDrop": 1
             },
             "shooter": {
+                "mult": 1.0,
+                "maxDrop": 1
+            },
+            "pacifist": {
                 "mult": 1.0,
                 "maxDrop": 1
             },

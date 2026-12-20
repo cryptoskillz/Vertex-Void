@@ -70,12 +70,12 @@ test('pad: START pauses, the menu highlights Continue, and A presses it', async 
     // the run's stats, not the page's placeholder
     await expect(page.locator('#stats')).toContainText('Total kills');
     // the buttons don't name keyboard keys while you're on the pad
-    await expect(page.locator('#restartBtn')).toHaveText('Restart');
+    await expect(page.locator('#restartBtn')).toHaveText('Replay Level');
     await expect(page.locator('#continueBtn')).toHaveText('Continue');
     // a screenshot shortcut on the keyboard doesn't bring the keys back
     await page.keyboard.down('Meta'); await page.keyboard.down('Shift'); await page.keyboard.press('Digit4'); await page.keyboard.up('Shift'); await page.keyboard.up('Meta');
     await page.waitForTimeout(100);
-    await expect(page.locator('#restartBtn')).toHaveText('Restart');
+    await expect(page.locator('#restartBtn')).toHaveText('Replay Level');
     // move off Continue and back again
     await press(page, 15); await expect(page.locator('#restartBtn')).toHaveClass(/pad-focus/); await press(page, 15, false);
     await press(page, 14); await expect(page.locator('#continueBtn')).toHaveClass(/pad-focus/); await press(page, 14, false);
@@ -272,4 +272,47 @@ test('your Wall Bounce is yours: enemy shots still stop at the walls; a refilled
         return { enemyShotGone, fresh, refilled: M.controlsReversed() };
     });
     expect(r).toEqual({ enemyShotGone: true, fresh: true, refilled: false });
+});
+
+test('on a pad no screen names a keyboard key: the unlock screen, the portal warning, the delete-save box; typing brings them back', async ({ page }) => {
+    await fakePad(page);
+    await openGame(page);
+    await playLevel(page, 1);
+    await ready(page);
+    // Some screens with key hints, open at once (the unlock screen's own markup, and two modals)
+    await page.evaluate(() => {
+        const u = document.createElement('div');
+        u.innerHTML = '<div id="unlock-ok-btn">CONTINUE (Enter)</div>';
+        document.body.appendChild(u);
+    });
+    const texts = () => page.evaluate(() => ({
+        unlock: document.getElementById('unlock-ok-btn').textContent.trim(),
+        proceed: [...document.querySelectorAll('#portalWarningModal button')][0].textContent.trim(),
+        del: [...document.querySelectorAll('#newGameModal button')][0].textContent.trim().replace(/\s+/g, ' '),
+    }));
+    // Use the pad (a stick nudge)
+    await page.evaluate(() => { window.__pad.axes = [0.9, 0, 0, 0]; });
+    await expect.poll(texts).toEqual({ unlock: 'CONTINUE', proceed: 'PROCEED', del: 'DELETE' });
+    await page.evaluate(() => { window.__pad.axes = [0, 0, 0, 0]; });
+    // Type: the keys come back
+    await page.keyboard.press('KeyQ');
+    await expect.poll(texts).toEqual({ unlock: 'CONTINUE (Enter)', proceed: 'PROCEED (ENTER)', del: '(D) DELETE' });
+});
+
+test('pad: A on the end credits goes back to the menu, as a key does', async ({ page }) => {
+    await fakePad(page);
+    await openGame(page);
+    await playLevel(page, 4);
+    await ready(page);
+    await page.evaluate(async () => {
+        const UI = await import('/assets/js/modules/UI.js');
+        UI.showCredits();
+    });
+    await page.waitForTimeout(1600); // (the credits ignore a press for a moment)
+    await pressUntil(page, 0, () => page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { STATES } = await import('/assets/js/modules/Constants.js');
+        return Globals.gameState !== STATES.CREDITS;
+    }));
+    await press(page, 0, false);
 });

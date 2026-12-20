@@ -1,0 +1,19 @@
+{
+    "rooms": [
+        "switchback",
+        "crystal_order",
+        "crystal_rush",
+        "simon_says",
+        "dead_weight",
+        "heavy_lifting",
+        "conveyor_works",
+        "shooting_gallery",
+        "quick_draw",
+        "blast_range",
+        "claw_machine",
+        "mirror_mirror",
+        "lights_out",
+        "demolition",
+        "powder_keg"
+    ]
+}

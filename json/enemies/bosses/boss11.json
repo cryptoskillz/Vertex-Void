@@ -1,7 +1,7 @@
 {
     "type": "boss",
     "name": "Echo Snr",
-    "description": "Where you walked, he walks. What you shoot, he shoots.",
+    "description": "Where you walked, he walks. He brought a gun of his own.",
     "hp": 30,
     "alwaysAngry": false,
     "angryAfterHit": 0.1,
@@ -51,6 +51,5 @@
                 }
             ]
         }
-    ],
-    "copiesYourGun": true
+    ]
 }

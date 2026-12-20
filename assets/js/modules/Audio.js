@@ -140,9 +140,17 @@ export const SFX = {
     // ...and springs back out: a boingy warble up
     squeezeOut: (vol = 0.1) => playWarp(110, 480, 0.8, vol, 9, 70, 'triangle'),
     shoot: (vol = 0.2) => playTone(400, 'square', 0.1, vol),
+    // A note (puzzle rooms play tunes and chimes with it)
+    tone: (freq, type = 'triangle', duration = 0.12, vol = 0.12) => playTone(freq, type, duration, vol),
+    // A puzzle done wrong: a low double buzz
+    puzzleWrong: (vol = 0.12) => {
+        playTone(140, 'sawtooth', 0.15, vol);
+        setTimeout(() => playTone(110, 'sawtooth', 0.25, vol), 160);
+    },
     explode: (vol = 0.1) => playTone(100, 'sawtooth', 0.3, vol),
     playerHit: (vol = 0.2) => playTone(150, 'sawtooth', 0.2, vol),
     click: (vol = 0.1) => playTone(800, 'sine', 0.05, vol),
+    bump: (vol = 0.15) => { playTone(120, 'square', 0.06, vol); playTone(70, 'sine', 0.12, vol); }, // you bounce off an enemy
     doorLocked: (vol = 0.1) => playTone(150, 'sawtooth', 0.2, vol),
     doorUnlocked: (vol = 0.1) => playTone(800, 'triangle', 0.1, vol),
     // The room's doors slam shut: a heavy two-part clunk
@@ -213,6 +221,7 @@ export const SFX = {
         osc.stop(Globals.audioCtx.currentTime + 0.5);
     },
     yelp: (vol = 0.2) => playTone(600, 'triangle', 0.1, vol),
+    powerDown: (vol = 0.1) => { playTone(220, 'sawtooth', 0.3, vol); playTone(110, 'square', 0.35, vol * 0.6); }, // a turret switching off
     pickup: (vol = 0.2) => playTone(1200, 'sine', 0.1, vol),
     coin: (vol = 0.2) => playTone(1500, 'square', 0.1, vol),
     coin: (vol = 0.2) => playTone(1500, 'square', 0.1, vol),

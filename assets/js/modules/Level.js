@@ -5,6 +5,7 @@ import { applyLayout } from './Obstacles.js';
 import { spreadModifiers } from './RoomModifiers.js';
 import { isMaze } from './Maze.js';
 import { mirrorRoom } from './RoomGrid.js';
+import { forcePuzzles } from './Puzzles.js';
 
 // Optional side rooms, and the room type each one's template is tagged with
 const EXTRA_ROOMS = [
@@ -601,6 +602,23 @@ export function generateLevel(length, attempt = 0) {
     const miniCoord = miniPool.length ? miniPool[Math.floor(Globals.random() * miniPool.length)] : null;
     const miniBoss = miniCoord && mini.bosses[Math.floor(Globals.random() * mini.bosses.length)];
 
+    // Puzzle rooms (level JSON "puzzleRooms": { "rooms": [paths], "chance": 0.5, "max": 2 }): a few ordinary
+    // rooms on the way become puzzles, each a different one, never right by the start. Each one has its chance.
+    const puzzleCoords = {};
+    const pz = Globals.gameData.puzzleRooms;
+    const puzzleTmpls = Object.values(Globals.roomTemplates).filter((t, i, all) => t._type === 'puzzle' && all.indexOf(t) === i);
+    if (pz && puzzleTmpls.length) {
+        const spots = fullMapCoords.filter(c => c !== '0,0' && c !== upgradeCoord && c !== Globals.bossCoord && c !== shopCoord && c !== miniCoord &&
+            !extraCoords[c] && !Globals.secretRooms[c] && distances[c] > 1);
+        const deck = [...puzzleTmpls];
+        for (let i = 0; i < (pz.max ?? 1) && spots.length && deck.length; i++) {
+            if (Globals.random() >= (forcePuzzles() ? 1 : pz.chance ?? 0.5)) continue; // (Debug: Puzzles can make it always)
+            const spot = spots.splice(Math.floor(Globals.random() * spots.length), 1)[0];
+            puzzleCoords[spot] = deck.splice(Math.floor(Globals.random() * deck.length), 1)[0];
+            log('Puzzle room placed at:', spot, puzzleCoords[spot].name);
+        }
+    }
+
     const uses = new Map(); // template -> times used, so the same room doesn't keep repeating
 
     fullMapCoords.forEach(coord => {
@@ -614,6 +632,8 @@ export function generateLevel(length, attempt = 0) {
             template = bossTmpl;
         } else if (coord === miniCoord) {
             template = miniTmpl;
+        } else if (puzzleCoords[coord]) {
+            template = puzzleCoords[coord];
         } else if (coord === shopCoord) {
             template = shopTmpl;
             log("Generating Shop at:", coord);

@@ -10,7 +10,7 @@
 //   speedGoal        - when a room sets no speedGoal (or 0): base + perHp * the room's total enemy hp (ms).
 //                      A gauntlet counts its full set of minions; a rush room adds up all its waves and delays
 import { Globals } from './Globals.js';
-import { Save, KEYS } from './Storage.js';
+import { Save, KEYS, getUnlockedIds } from './Storage.js';
 import { rushWaves } from './RushWaves.js';
 import { roomModifier } from './RoomModifiers.js';
 
@@ -30,7 +30,8 @@ export function roomClearDrops(room = Globals.roomData) {
     if (!room) return null;
     // A room's own table wins, unless it's all zeros (the editor's default): then use the tiers
     const own = room.item && ['common', 'uncommon', 'rare', 'legendary'].some(r => (room.item[r]?.dropChance || 0) > 0 && (room.item[r]?.count ?? 1) > 0);
-    if (own || room.item?.special?.item) return room.item;
+    const special = room.item?.special; // (one item, or a list of items that always drop: Pip's gun and bomb)
+    if (own || special?.item || (Array.isArray(special) && special.length)) return room.item;
     const tiers = rewardsConfig().roomClear?.tiers;
     if (!Array.isArray(tiers) || !tiers.length) return null;
     const h = roomHardness(room);
@@ -96,6 +97,10 @@ export function keyBonusDrops(table, room = Globals.roomData) {
     });
     return out;
 }
+
+// The speedy timer is a HUD piece you unlock: until you have it (or game.json's showSpeedyTimer), there's no
+// speedy bonus at all, in any room (Chris, 20 Dec)
+export const speedyOn = () => Globals.gameData?.showSpeedyTimer == true || getUnlockedIds().includes('speedytimer');
 
 // Speedy-bonus time limit (ms) for a room
 export function speedGoalFor(room = Globals.roomData) {

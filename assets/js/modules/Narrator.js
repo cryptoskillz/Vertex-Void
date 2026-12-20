@@ -7,7 +7,8 @@
 // A Keeper line with THWACK! or KWATZ! in it (his slap and his shout, before advice) lands hard: the screen jumps and it cracks.
 // Lines for moments in any level are in json/narration/events.json: lists of { "keeper": line } and
 // { "you": line }. "death" is a plain list that takes turns. "bonus:<kind>" lists are choices: the Keeper
-// says one of them as he hands over a special reward (speedy, perfect, no damage, shooter, key, ghost).
+// says one of them as he hands over a special reward (speedy, perfect, no damage, shooter, pacifist, key, ghost).
+// "dejaVu": { "you": line, "keeper": [answers] }: your line, then one of his, picked at random.
 // The Keeper types in the middle of the screen, above everything. You talk under your own shape.
 import { Globals } from './Globals.js';
 import { on, EVENTS } from './Events.js';
@@ -24,6 +25,14 @@ let quietRooms = 0;       // new rooms in a row without a kill
 let deaths = 0;
 let askedGhostTime = false; // "how long has it been?", once a run, while you can't see the ghost timer
 let lastBonusLine = 0;
+let puzzleRooms = 0;      // puzzle rooms walked into this run (his complaints take turns)
+let dejaVuSaid = false;   // the deja vu exchange, once a level
+const DEJA_VU_CHANCE = 0.3;
+const ESCAPE_TALK_CHANCE = 0.25;  // an ordinary escape gets a line now and then (always the first in a level)
+const ARMING_MOCK_CHANCE = 0.33;  // picking up something for a gun you don't carry: he says so now and then
+const escapeTalk = { heard: false, now: false, last: null, prev: null };
+let armingMocked = false;         // once a level
+const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets;
 const BONUS_LINE_GAP = 20000; // ms between his bonus lines, so a good run isn't all talk
 const said = new Set();   // things said since the page loaded (or the game was last finished)
 
@@ -84,6 +93,9 @@ export function say(list) {
 }
 
 // Drop whatever is being said
+// What's being said now, and what's waiting (for tests)
+export const nowSaying = () => ({ current, queue: [...queue] });
+
 export function hush() {
     queue = [];
     next();
@@ -138,6 +150,19 @@ export function drawPlayerLine() {
 }
 
 const ROOM_LINES = ['trophy', 'home', 'matrix', 'shop', 'upgrade'];
+const pickOne = list => list[Math.floor(Math.random() * list.length)];
+
+// Leaving a room with its handouts still on the floor (Pip's peashooter and bomb): 'gun', 'bomb', 'both' or null
+function leftTools(room = Globals.roomData) {
+    const special = Array.isArray(room?.item?.special) ? room.item.special : [];
+    const offered = Globals.toolsLeft || []; // what he put down at the start of the run and you haven't taken
+    if (!special.length && !offered.length) return null;
+    const p = Globals.player;
+    const from = loc => !!loc && special.some(s => s.endsWith(loc) || loc.endsWith(s)); // ("json/rewards/..." or "rewards/...")
+    const here = (Globals.groundItems || []).filter(i => from(i.data?.location) && (i.roomX ?? p.roomX) === p.roomX && (i.roomY ?? p.roomY) === p.roomY);
+    const gun = offered.includes('gun') || here.some(i => /\/guns\//.test(i.data.location)), bomb = offered.includes('bomb') || here.some(i => /\/bombs\//.test(i.data.location));
+    return gun && bomb ? 'both' : gun ? 'gun' : bomb ? 'bomb' : null;
+}
 
 export async function setupNarrator() {
     on(EVENTS.RUN_STARTED, () => {
@@ -150,8 +175,11 @@ export async function setupNarrator() {
         // The maze's map was only on loan: the Keeper takes it back on the way out
         const hadMap = mazeMap() === true;
         if (hadMap) Globals.wrongTurns = 0;
-        if (said.has(levelId('outro')) && !hadMap) return;
+        const left = leftTools();
+        if (said.has(levelId('outro')) && !hadMap && !left) return;
         hush(); // the way out cuts off anything still being said
+        if (left && lines[`leftTools:${left}`]?.length) say([pickOne(lines[`leftTools:${left}`])]);
+        Globals.toolsLeft = null; // (said once, at the end of the level they were put down in)
         if (hadMap) say(lines.mazeMapBack);
         sayOnce(levelId('outro'), keeper(levelLines().outro));
     });
@@ -164,9 +192,16 @@ export async function setupNarrator() {
     on(EVENTS.BOSS_KILLED, () => { quietRooms = 0; levelTalk('bossKilled'); });
     on(EVENTS.ITEM_PICKED_UP, ({ item }) => {
         playerLine(`onPickup:${item?.type}`);
+        if (item?.offered && Globals.toolsLeft) Globals.toolsLeft = Globals.toolsLeft.filter(k => k !== item.offered);
+        // Something for a gun, picked up with no gun to put it on (a pacifist run): now and then he mocks you
+        if (item?.type === 'modifier' && item.modify === 'gun' && !hasGun() && !armingMocked && !current && lines.armingPacifist?.length && Math.random() < ARMING_MOCK_CHANCE) {
+            armingMocked = true;
+            say([pickOne(lines.armingPacifist)]);
+        }
         if (/ghostt*rap/i.test(item?.location || '')) sayOnce('ghostTrap');
     });
     on(EVENTS.MAP_GIVEN, () => say(lines.mazeMap));
+    on(EVENTS.TOOLS_OFFERED, () => { if (lines.toolsOffered?.length) say([pickOne(lines.toolsOffered)]); });
     // Special rewards are his to give: one line, picked at random, now and then (not over another line)
     on(EVENTS.BONUS, ({ kind }) => {
         const pick = lines[`bonus:${kind}`], now = Date.now();
@@ -203,9 +238,51 @@ export async function setupNarrator() {
         if (type) sayOnce(type);
         if (room?._type === 'boss') levelTalk('boss');
         if (firstVisit && ++quietRooms >= 10) sayOnce('pacifistHint');
+        // A puzzle room: he hates them (nothing dies). The claw machine and the mirror get their own line.
+        if (room?.puzzle && firstVisit && !room._pz?.solved) {
+            const P = room.puzzle;
+            if (P.crane && !said.has('puzzle:crane')) sayOnce('puzzle:crane');
+            else if (room.modifier === 'mirror' && !said.has('puzzle:mirror')) sayOnce('puzzle:mirror');
+            else if (!current) say(nth(lines.puzzle, puzzleRooms));
+            puzzleRooms++;
+            if ((room.enemies || []).length) sayOnce('puzzle:speed');
+        }
         // A funhouse: the Keeper says what's going on (the first one each run), and that it's over when it is
         if (room?.modifier === 'funhouse' && !room.cleared) { said.delete('funhouseBeaten'); sayOnce('funhouse'); }
     });
+    // How the puzzle went: one line, picked at random (too slow always gets said; the rest wait for quiet)
+    on(EVENTS.PUZZLE, ({ kind }) => {
+        const pick = lines[`puzzle:${kind}`];
+        if (kind === 'pacifist' && pick) { hush(); say(pick); return; } // a whole exchange, at once
+        if (!pick?.length || (current && kind !== 'tooSlow')) return;
+        say([pick[Math.floor(Math.random() * pick.length)]]);
+    });
+    // The lock switch's way out (Escape.js): one line, picked at random. How it ends always gets said.
+    // Not every room, though: the start and the end of an ordinary escape are said the first time in a level,
+    // then about one time in four, never two rooms running. A boss getting away is rare: that's always said.
+    on(EVENTS.ESCAPE, ({ kind }) => {
+        const pick = lines[`escape:${kind}`];
+        if (!pick?.length || (current && (kind === 'start' || kind === 'offer'))) return;
+        if (kind === 'start' || kind === 'done') {
+            const room = `${Globals.player?.roomX},${Globals.player?.roomY}`;
+            if (kind === 'start') escapeTalk.now = !escapeTalk.heard || (escapeTalk.last !== escapeTalk.prev && Math.random() < ESCAPE_TALK_CHANCE);
+            if (kind === 'start') { escapeTalk.prev = escapeTalk.last; if (escapeTalk.now) escapeTalk.last = room; }
+            if (!escapeTalk.now) return;
+            escapeTalk.heard = true;
+            if (kind === 'done') escapeTalk.now = false;
+        }
+        if (kind !== 'start') hush();
+        say([pick[Math.floor(Math.random() * pick.length)]]);
+    });
+    // Deja vu (a wrong turn in the maze): now and then you're pleased about it, and the Keeper answers (Chris, 20 Dec).
+    // About one time in three, once a level at most.
+    on(EVENTS.DEJA_VU, () => {
+        const x = lines.dejaVu;
+        if (!x?.you || !x.keeper?.length || dejaVuSaid || current || Math.random() >= DEJA_VU_CHANCE) return;
+        dejaVuSaid = true;
+        say([{ you: x.you }, { keeper: x.keeper[Math.floor(Math.random() * x.keeper.length)] }]);
+    });
+    on(EVENTS.RUN_STARTED, () => { dejaVuSaid = false; armingMocked = false; Object.assign(escapeTalk, { heard: false, now: false, last: null, prev: null }); }); // (every level starts with one)
     on(EVENTS.ROOM_CLEARED, ({ room }) => {
         if (room?.modifier === 'funhouse') sayOnce('funhouseBeaten'); // each one: the controls are yours again
     });

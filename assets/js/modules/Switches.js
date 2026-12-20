@@ -1,10 +1,12 @@
 import { boxSides } from './Glasses.js';
 import { Globals } from './Globals.js';
 import { Save, KEYS, getUpgrades, saveUpgrades } from './Persistence.js';
+import { upgradeToken } from './Pickups.js';
 import { log, spawnFloatingText, keyText } from './Utils.js';
 import { SFX } from './Audio.js';
 import { permanenceOn, ownsGunUpgrade, addGunUpgrades } from './Permanence.js';
 import { perkLevel } from './Perks.js';
+import { startEscape, canEscape, escaping, ghostLocked, switchHidden, updateEscape, drawEscape, puzzleBoxes, puzzleInert } from './Escape.js';
 
 const UPGRADE_PAYMENT = 5; // shards per Space press, and per tick while Space is held
 
@@ -84,9 +86,10 @@ function spawnConfigSwitches(config) {
 }
 
 // --- Lock switch ---
-// Every room that shuts its doors on you gets one. It goes down with a clunk as the doors lock, and
-// pops back up with a chime when the room is beaten and they open. For now it only follows the doors;
-// pacifist and puzzle rooms will later let it drive them.
+// Every room that shuts its doors on you gets one (puzzle rooms too). While the doors are shut it stands up,
+// ready: step on it and the escape chain starts (Escape.js). It goes down once the room is beaten (or
+// escaped). The ghost's lock pushes it down like the doors, and then it can't be pressed. In a boss room it
+// only shows for a pacifist (no gun, no bombs).
 // Room JSON: "lockSwitch": false leaves it out, { "x", "y" } places it, and a switch in "switches"
 // with "action": "lock" replaces it.
 const LOCK_SWITCH_SIZE = 30;
@@ -95,7 +98,7 @@ const LOCK_SWITCH_SIZE = 30;
 export function roomLocksDoors(room) {
     if (!room || room.type === 'trophy' || room._type === 'trophy' || room.isSecret) return false;
     const enemies = Array.isArray(room.enemies) ? room.enemies.length : Object.keys(room.enemies || {}).length;
-    return enemies > 0 || !!room.rush?.waves?.length || !!room.isBoss;
+    return enemies > 0 || !!room.rush?.waves?.length || !!room.isBoss || !!room.puzzle;
 }
 
 function addLockSwitch(room) {
@@ -114,6 +117,7 @@ function addLockSwitch(room) {
 function lockSwitchSpot(room) {
     const w = room.width || 800, h = room.height || 600, r = LOCK_SWITCH_SIZE / 2 + 12, edge = 45;
     const things = [...listOf(room.chests), ...Globals.switches].filter(t => t && t.x !== undefined);
+    const parts = room.puzzle ? puzzleBoxes(room) : []; // clear of the puzzle (pads, tiles, targets, the cabinet...)
     const doorAt = d => room.doors?.[d] || {};
     const doors = [
         [doorAt('top').x ?? w / 2, 0], [doorAt('bottom').x ?? w / 2, h],
@@ -121,7 +125,8 @@ function lockSwitchSpot(room) {
     ];
     const free = (x, y) =>
         !(room.obstacles || []).some(o => o && !o.destroyed && x + r > o.x && x - r < o.x + o.w && y + r > o.y && y - r < o.y + o.h) &&
-        !things.some(t => Math.hypot(t.x - x, t.y - y) < r + (t.size || 40));
+        !things.some(t => Math.hypot(t.x - x, t.y - y) < r + (t.size || 40)) &&
+        !parts.some(b => x + r > b.x && x - r < b.x + b.w && y + r > b.y && y - r < b.y + b.h);
     const fits = (x, y) => free(x, y) &&
         !(Math.abs(x - w / 2) < 110 + r && Math.abs(y - h / 2) < 130 + r) &&
         !doors.some(([dx, dy]) => Math.hypot(dx - x, dy - y) < 110);
@@ -147,19 +152,43 @@ function listOf(config) {
 function updateLockSwitch(s) {
     if (s.hold) return; // something else has it (the boss rush finale)
     const locked = !!(Globals.isRoomLocked && Globals.isRoomLocked());
-    if (locked === s.locked) return;
-    s.locked = locked;
-    s.state = locked ? 'active' : 'idle';
-    if (locked) SFX.roomLock?.(); else SFX.roomUnlock?.();
-    log(locked ? "Lock switch: doors locked" : "Lock switch: doors open");
+    const ghost = ghostLocked();
+    if (locked !== s.locked) {
+        s.locked = locked;
+        s.state = locked ? 'active' : 'idle';
+        if (locked) SFX.roomLock?.(); else SFX.roomUnlock?.();
+        log(locked ? "Lock switch: doors locked" : "Lock switch: doors open");
+    } else if (ghost !== !!s.ghost && locked) {
+        if (ghost) SFX.roomLock?.(); else SFX.roomUnlock?.(); // down like the doors, and back up when she lets go
+    }
+    s.ghost = ghost;
+    // In a boss room while you can fight it's there but pressed down, like the doors; it rises once you're unarmed
+    const hidden = switchHidden(Globals.roomData, s);
+    if (s.hidden !== undefined && hidden !== s.hidden && locked && !ghost) { if (hidden) SFX.roomLock?.(); else SFX.roomUnlock?.(); }
+    s.hidden = hidden;
+    // Up while the room is locked (or when it came to you, shut in): step on it to start the escape chain
+    const inert = !s.pocket && puzzleInert(Globals.roomData); // a puzzle that can still be done
+    if (s.inert !== undefined && inert !== s.inert && locked && !ghost) { if (inert) SFX.roomLock?.(); else SFX.roomUnlock?.(); }
+    s.inert = inert;
+    s.down = !(locked || s.pocket) || ghost || inert || s.hidden || escaping() || !!Globals.roomData?._escape;
+    const p = Globals.player;
+    s.isPressed = !!p && Math.hypot(p.x - s.x, p.y - s.y) < s.size;
+    const settled = !s.brought || Date.now() - s.brought > 600; // (brought to you: under your feet, so a moment first)
+    if (s.isPressed && settled && !s.down && !s.hidden && s.cooldown <= 0 && canEscape(Globals.roomData, !!s.pocket)) {
+        s.cooldown = 30;
+        startEscape(Globals.roomData, { pocket: !!s.pocket });
+        s.down = true;
+    }
 }
 
 // A plain floor plate in muted colours: no icon or label, so it sits quietly in the room
 function drawLockSwitch(ctx, s) {
-    const { x, y, size, locked } = s;
-    const offset = locked ? 0 : -3; // down while the doors are shut
-    // (up and bright red when it is there to be hit: the boss rush finale)
-    const colour = s.hold === 'armed' ? `rgb(${200 + 40 * Math.sin(Date.now() / 200)}, 50, 40)` : locked ? '#6e2a24' : '#2a5e3d';
+    const { x, y, size } = s; // (a boss room while you can fight: drawn pressed down, s.down)
+    // The finale drives it itself (down, or up and bright red to be hit); otherwise it's up while it can be used
+    const locked = s.hold ? s.hold !== 'armed' : s.down !== false;
+    const offset = locked ? 0 : -3;
+    const ready = !s.hold && !locked; // up: step on it to get out
+    const colour = s.hold === 'armed' ? `rgb(${200 + 40 * Math.sin(Date.now() / 200)}, 50, 40)` : ready ? '#b0472f' : s.ghost ? '#3a1d1a' : '#2a5e3d';
     if (!locked) {
         ctx.fillStyle = 'rgba(0,0,0,0.25)';
         ctx.fillRect(x - size / 2 + 3, y - size / 2 + 3, size, size);
@@ -179,6 +208,7 @@ export function onUpgradeSwitch() {
 }
 
 export function updateSwitches() {
+    updateEscape();
     Globals.switches.forEach(s => {
         if (s.cooldown > 0) s.cooldown--;
         if (s.action === 'lock') return updateLockSwitch(s);
@@ -349,8 +379,10 @@ function rerollShop(s) {
 
 // What the player has of the thing an upgrade switch sells
 function currentValue(s) {
-    if (s.modify.type === 'gun') return ownsGunUpgrade(s.modify.attr);
-    if (s.modify.type === 'perk') return perkLevel(s.modify.attr);
+    // (counting one bought but still on the floor)
+    const bought = getUpgrades(true).filter(u => u.type === s.modify.type && u.attr === s.modify.attr);
+    if (s.modify.type === 'gun') return bought.length > 0;
+    if (s.modify.type === 'perk') return bought.length;
     let value = Globals.player;
     for (const p of s.modify.attr.split('.')) {
         if (value[p] === undefined) return 0;
@@ -442,15 +474,18 @@ function handleUpgradeSwitch(s) {
             // Otherwise default back to the old amount parser behavior.
             let upgradeValue = s.modify.value !== undefined ? s.modify.value : (parseFloat(s.modify.amount) || 1);
 
-            upgrades.push({
+            const bought = {
                 type: s.modify.type || 'player',
                 attr: s.modify.attr,
                 value: upgradeValue
-            });
+            };
+            // No item of its own (perks, gun modifiers): it spawns for you to pick up, and works from then
+            if (!s.item) Object.assign(bought, { pending: true, id: `${bought.attr}-${Date.now()}` });
+            upgrades.push(bought);
 
             saveUpgrades(upgrades);
-            if (s.modify.type === 'gun') addGunUpgrades(Globals.gun);
-            log("Added permanent upgrade to array:", upgrades[upgrades.length - 1]);
+            if (bought.pending) Globals.groundItems.push(upgradeToken(s, bought.id));
+            log("Added permanent upgrade to array:", bought);
         }
 
         spawnFloatingText(s.x, s.y - 30, "UPGRADE COMPLETE!", "#f1c40f");
@@ -483,9 +518,26 @@ function handleUpgradeSwitch(s) {
     return true;
 }
 
+// The words under a switch, and whether an upgrade switch has nothing left to sell
+export function switchLabel(s) {
+    let label = s.action === 'shop' ? "REROLL" : "SWITCH";
+    let isMaxed = false;
+    if (s.action === 'upgrade' && s.modify && s.modify.attr) {
+        label = s.name;
+        const currentVal = currentValue(s);
+        if (s.modify.type === 'perk' && s.maxAllowed > 1) label += ` ${currentVal}/${s.maxAllowed}`;
+        isMaxed = typeof currentVal === 'boolean' ? currentVal === true : currentVal >= s.maxAllowed;
+        if (isMaxed) label = `${s.name} MAXED`; // what you maxed, not just that you did
+    } else if (s.rerollCost > 0 && s.action !== 'upgrade') {
+        label += ` (${s.rerollCost} Shards)`;
+    }
+    return { label, isMaxed };
+}
+
 export function drawSwitches() {
     const ctx = Globals.ctx;
     ctx.save();
+    drawEscape(ctx);
     Globals.switches.forEach(s => {
         if (s.action === 'lock') return drawLockSwitch(ctx, s);
         const x = s.x;
@@ -521,28 +573,8 @@ export function drawSwitches() {
         ctx.fillStyle = "white";
         ctx.textAlign = "center";
 
-        let label = s.action === 'shop' ? "REROLL" : "SWITCH";
-        let isUpgrade = s.action === 'upgrade';
-        let isMaxed = false;
-
-        if (isUpgrade && s.modify && s.modify.attr) {
-            label = s.name;
-            const currentVal = currentValue(s);
-            if (s.modify.type === 'perk' && s.maxAllowed > 1) label += ` ${currentVal}/${s.maxAllowed}`;
-
-            if (typeof currentVal === 'boolean') {
-                isMaxed = currentVal === true;
-            } else {
-                isMaxed = currentVal >= s.maxAllowed;
-            }
-
-            if (isMaxed) {
-                isMaxed = true;
-                label = "MAXED";
-            }
-        } else if (s.rerollCost > 0 && !isUpgrade) {
-            label += ` (${s.rerollCost} Shards)`;
-        }
+        const isUpgrade = s.action === 'upgrade';
+        const { label, isMaxed } = switchLabel(s);
 
         // Slide a label sideways if it would run off the edge of the room
         const drawLabel = (text, ly) => {

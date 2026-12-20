@@ -1,0 +1,110 @@
+{
+    "name": "Blast Range",
+    "description": "targets that go bang. stand back. or don't. i'd like that.",
+    "hardness": 5,
+    "keyBonus": 1.0,
+    "grid": 40,
+    "noLayout": true,
+    "fixedSize": true,
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [
+        {
+            "type": "wall",
+            "x": 600,
+            "y": 320,
+            "w": 80,
+            "h": 80
+        }
+    ],
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "speedy",
+            "shape": "square",
+            "mode": "normal",
+            "count": 3
+        }
+    ],
+    "puzzle": {
+        "hint": "EXPLODING TARGETS: CHAIN THEM, KEEP YOUR DISTANCE",
+        "explodeTargets": true,
+        "blast": 130,
+        "targets": [
+            {
+                "x": 200,
+                "y": 140
+            },
+            {
+                "x": 290,
+                "y": 200
+            },
+            {
+                "x": 380,
+                "y": 140
+            },
+            {
+                "x": 900,
+                "y": 140
+            },
+            {
+                "x": 990,
+                "y": 200
+            },
+            {
+                "x": 1080,
+                "y": 140
+            },
+            {
+                "x": 200,
+                "y": 580
+            },
+            {
+                "x": 300,
+                "y": 580,
+                "move": {
+                    "dx": 60,
+                    "speed": 1.1
+                }
+            },
+            {
+                "x": 1080,
+                "y": 580
+            },
+            {
+                "x": 980,
+                "y": 580,
+                "move": {
+                    "dx": -60,
+                    "speed": 1.1
+                }
+            },
+            {
+                "x": 640,
+                "y": 180,
+                "move": {
+                    "dx": 200,
+                    "speed": 0.9
+                }
+            }
+        ]
+    }
+}

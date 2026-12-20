@@ -1,0 +1,71 @@
+{
+    "name": "Simon Says",
+    "description": "it plays a tune. you dance to it. the turrets don't care.",
+    "hardness": 3,
+    "keyBonus": 1.0,
+    "grid": 40,
+    "noLayout": true,
+    "fixedSize": true,
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [],
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "turret",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "x": 180,
+            "y": 140
+        },
+        {
+            "type": "grunt",
+            "variant": "turret",
+            "shape": "square",
+            "mode": "normal",
+            "count": 1,
+            "x": 1100,
+            "y": 580
+        }
+    ],
+    "puzzle": {
+        "hint": "REPEAT THE TUNE: STEP ON THE COLOURS",
+        "simon": {
+            "x": 640,
+            "y": 360,
+            "rounds": [
+                3,
+                4,
+                5,
+                6
+            ]
+        },
+        "bombSwitches": {
+            "switches": [
+                {
+                    "x": 1180,
+                    "y": 120
+                }
+            ]
+        }
+    }
+}

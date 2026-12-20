@@ -1,0 +1,48 @@
+{
+    "name": "Boss Room 12",
+    "description": "The room has opinions",
+    "keyBonus": 1.0,
+    "speedGoal": 16000,
+    "item": {
+        "common": {
+            "count": 1,
+            "dropChance": 0
+        },
+        "uncommon": {
+            "count": 1,
+            "dropChance": 0
+        },
+        "rare": {
+            "count": 1,
+            "dropChance": 0
+        },
+        "legendary": {
+            "count": 1,
+            "dropChance": 0.5
+        },
+        "special": []
+    },
+    "isBoss": true,
+    "boss": "json/enemies/bosses/twister.json",
+    "enemies": [],
+    "doors": {},
+    "width": 1280,
+    "height": 720,
+    "unlocks": [],
+    "unlockItem": {
+        "active": true,
+        "count": 1,
+        "unlockChance": 1,
+        "rarity": {
+            "common": true,
+            "uncommon": true,
+            "rare": true,
+            "epic": false,
+            "legendary": true
+        }
+    },
+    "nextLevel": "json/levels/8.json",
+    "welcomeScreen": false,
+    "completedItMate": false,
+    "hardness": 8
+}

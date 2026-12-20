@@ -6,6 +6,7 @@ import { showBanner } from './Utils.js';
 import { SFX } from './Audio.js';
 import { emit, EVENTS } from './Events.js';
 import { turnOnMusic } from './Unlocks.js';
+import { spawnRoomRewards } from './Pickups.js';
 
 const MAP_AFTER = 5; // wrong doors before the Keeper gives you the minimap
 
@@ -28,6 +29,7 @@ export function isWrongTurn(from, to) {
 export function wrongTurn(to) {
     if (Globals.levelMap[to]) Globals.levelMap[to].wrongWay = true;
     showBanner('DEJA VU');
+    emit(EVENTS.DEJA_VU, { to });
     SFX.doorLocked();
     if (++Globals.wrongTurns === MAP_AFTER) emit(EVENTS.MAP_GIVEN);
 }
@@ -42,7 +44,9 @@ export function giveMusic() {
     const locked = !Globals.gameData.music;
     if (!isMaze() || !(locked || (Globals.musicMuted && !musicGiven))) return false;
     musicGiven = true;
-    turnOnMusic(Globals.levelMusic);
+    // A loan for the maze only: the next level (or a new run, or the menu) has the music your unlocks allow (Game.js)
+    if (!Globals.musicLoan) Globals.musicLoan = { muted: Globals.musicMuted };
+    turnOnMusic(Globals.levelMusic, { forGood: false });
     return true;
 }
 
@@ -57,5 +61,21 @@ export function refillRooms() {
         room.cleared = false;
         entry.cleared = false;
         entry.savedEnemies = null;
+        entry.savedItems = null; // what you left lying there last time round is gone (beating it again drops fresh)
     });
+}
+
+// A maze is walked again and again, so you get strong but never get healed. Beating a room in a maze has a
+// chance of dropping a heart (Hp +1), better the more often you have been sent back.
+// Level JSON "mazeHealth": { "chance": 0.25, "perWrongTurn": 0.1, "max": 0.7 }
+export function mazeHealthChance() {
+    const cfg = { chance: 0.25, perWrongTurn: 0.1, max: 0.7, ...(Globals.gameData?.mazeHealth || {}) };
+    return Math.min(cfg.max, cfg.chance + cfg.perWrongTurn * (Globals.wrongTurns || 0));
+}
+
+export function mazeHealthDrop(roll = Math.random(), room = Globals.roomData) {
+    const fight = (Array.isArray(room?.enemies) ? room.enemies : Object.values(room?.enemies || {})).some(e => (e?.count ?? 1) > 0) || !!room?.rush;
+    if (!isMaze() || !fight || roll >= mazeHealthChance()) return false; // (only for a room you fought through)
+    const heart = (window.allItemTemplates || []).find(i => /modifiers\/player\/addhp/.test(i?.location || ''));
+    return !!heart && spawnRoomRewards(heart);
 }

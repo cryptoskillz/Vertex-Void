@@ -15,6 +15,7 @@ import { drawChests } from './Chests.js';
 import { drawSwitches } from './Switches.js';
 import { update } from './Game.js';
 import { isRoomLocked } from './Rooms.js';
+import { drawPuzzles } from './Puzzles.js';
 import { drawObstacles } from './Obstacles.js';
 import { drawBossWarnings, drawBossEffects } from './Bosses.js';
 import { drawWave } from './Wave.js';
@@ -230,6 +231,7 @@ export async function draw() {
     drawDoorMarks(Globals.roomData.doors, DOOR_SIZE, DOOR_THICKNESS) // doors into item, challenge and sacrifice rooms
     drawObstacles() // Walls, crates and pits sit on the floor under everything else
     drawRoomFeatures() // item stands, the altar
+    drawPuzzles() // a puzzle room's pads, switches, blocks, belts, targets, claw machine
     drawBossWarnings()
     drawBossSwitch() // Draw switch underneath entities
     drawStartRoomObjects(); // New: Draw start room specific floor items

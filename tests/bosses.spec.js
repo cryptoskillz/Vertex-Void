@@ -39,16 +39,24 @@ test('Boss 2 is too scared to fight: it runs from you, never hurts you, and a sh
         // Stand on it: it gets hurt, you don't
         p.invuln = false; p.invulnUntil = 0;
         const hp = p.hp, was = b.hp;
+        // Each shove lands: a squeal and a bump of the screen (which the pad rumbles with)
+        const { SFX } = await import('/assets/js/modules/Audio.js');
+        let squeals = 0, shook = 0;
+        const yelp = SFX.yelp; SFX.yelp = (...a) => { squeals++; return yelp(...a); };
+        const watch = setInterval(() => { if (B.G.screenShake.endAt > Date.now() && B.G.screenShake.power > 0) shook++; }, 30);
         Object.assign(p, { x: b.x + 10, y: b.y });
         await new Promise(r => setTimeout(r, 700));
+        clearInterval(watch); SFX.yelp = yelp;
         p.invuln = true;
-        return { ran, lost: hp - p.hp, dealt: was - b.hp, moves: b.moves.length, attacked: !!b.act?.move };
+        return { ran, lost: hp - p.hp, dealt: was - b.hp, moves: b.moves.length, attacked: !!b.act?.move, squeals, shook: shook > 0 };
     });
     expect(r.ran).toBeGreaterThan(0);
     expect(r.lost).toBe(0);
     expect(r.dealt).toBeGreaterThan(1);
     expect(r.moves).toBe(0);
     expect(r.attacked).toBe(false);
+    expect(r.squeals).toBeGreaterThan(1);
+    expect(r.shook).toBe(true);
     expect(errors).toEqual([]);
 });
 
@@ -199,7 +207,7 @@ test('the Keystone: the BIG GUN locks on, hurts and blows a hole in the floor; s
     expect(errors).toEqual([]);
 });
 
-test('Echo Snr fires your bullets: as many, with your wall bounce, and they hurt you', async ({ page }) => {
+test('the Elder Warden fires your bullets: as many, with your wall bounce, and they hurt you (plain Halo, Echo and Echo Snr do not copy)', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 1);
     const r = await page.evaluate(async () => {
@@ -210,12 +218,73 @@ test('Echo Snr fires your bullets: as many, with your wall bounce, and they hurt
         Globals.bossIntroEndTime = 0;
         Globals.roomFreezeUntil = 0;
         Globals.bullets = [];
-        Globals.enemies = En.spawnGroup({ type: 'boss11', count: 1, moveType: { x: 640, y: 200 } }, 0);
+        Globals.enemies = En.spawnGroup({ type: 'halosnr', count: 1, moveType: { x: 640, y: 200 } }, 0);
         Object.assign(Globals.player, { x: 640, y: 450 });
         const t = Date.now();
         while (Date.now() - t < 5000 && Globals.bullets.filter(b => b.ownerType === 'enemy').length < 3) await new Promise(r => setTimeout(r, 50));
         const shots = Globals.bullets.filter(b => b.ownerType === 'enemy');
-        return { name: Globals.enemies[0].name, shots: shots.length >= 3, bounce: shots.every(b => b.wallBounce), hurt: shots.every(b => b.canDamagePlayer) };
+        return { name: Globals.enemies[0].name, shots: shots.length >= 3, bounce: shots.every(b => b.wallBounce), hurt: shots.every(b => b.canDamagePlayer), echoCopies: !!Globals.enemyTemplates?.boss6?.copiesYourGun, snrCopies: !!Globals.enemyTemplates?.boss11?.copiesYourGun, haloCopies: !!Globals.enemyTemplates?.boss5?.copiesYourGun, haloGun: Globals.enemyTemplates?.boss5?.gun || '' };
     });
-    expect(r).toEqual({ name: 'Echo Snr', shots: true, bounce: true, hurt: true });
+    expect(r).toEqual({ name: 'Halo, the Elder Warden', shots: true, bounce: true, hurt: true, echoCopies: false, snrCopies: false, haloCopies: false, haloGun: '' });
+});
+
+test('Halo, the Elder Warden (level file 11): two rings turning opposite ways, and she copies your gun', async ({ page }) => {
+    await fight(page, 11, 'halosnr');
+    await page.waitForTimeout(400);
+    const r = await page.evaluate(async () => {
+        const b = B.boss(), shields = B.parts('shield');
+        const inner = shields.filter(p => !p.ring), outer = shields.filter(p => p.ring === 1);
+        const angle = p => Math.atan2(p.y - b.y, p.x - b.x);
+        const a0 = [angle(inner[0]), angle(outer[0])];
+        await new Promise(r => setTimeout(r, 400));
+        const a1 = [angle(inner[0]), angle(outer[0])];
+        const turned = a1.map((a, i) => Math.sign(Math.atan2(Math.sin(a - a0[i]), Math.cos(a - a0[i]))));
+        const dist = p => Math.round(Math.hypot(p.x - b.x, p.y - b.y));
+        return { name: b.name, inner: inner.length, outer: outer.length, radii: [dist(inner[0]), dist(outer[0])], opposite: turned[0] === -turned[1] && turned[0] !== 0, copies: !!b.copiesYourGun };
+    });
+    expect(r).toEqual({ name: 'Halo, the Elder Warden', inner: 8, outer: 10, radii: [88, 130], opposite: true, copies: true });
+});
+
+test('Vertigo, the Room Twister (level file 12): warns, then twists the room, a new twist each time; the room lets go when it dies', async ({ page }) => {
+    const errors = await fight(page, 12, 'twister');
+    const r = await page.evaluate(async () => {
+        const Rm = await import('/assets/js/modules/RoomModifiers.js');
+        const b = B.boss();
+        b.twistIn = 1600; b.twistWarned = false;
+        const twists = [];
+        for (let i = 0; i < 3; i++) {
+            const t = Date.now();
+            while (Date.now() - t < 4000 && Rm.roomModifier() === (twists[twists.length - 1] ?? null)) await new Promise(r => setTimeout(r, 50));
+            twists.push(Rm.roomModifier());
+            b.twistIn = 200; b.twistWarned = false;
+        }
+        const allowed = twists.every(t => B.Bosses.twistsOf(b).includes(t) || ['seasick', 'blizzard'].includes(t));
+        const changed = twists[0] !== twists[1] && twists[1] !== twists[2];
+        b.hp = 0;
+        await new Promise(r => setTimeout(r, 300));
+        return { twists: twists.length, allowed, changed, safe: twists.every(t => !['shrink', 'spiral', 'scroll'].includes(t)), after: Rm.roomModifier(), name: b.name };
+    });
+    expect(r).toEqual({ twists: 3, allowed: true, changed: true, safe: true, after: null, name: 'Vertigo, the Room Twister' });
+    expect(errors).toEqual([]);
+});
+
+test('the new levels sit between the special ones: no two special levels back to back', async ({ page }) => {
+    await openGame(page);
+    const chain = await page.evaluate(async () => {
+        const get = u => fetch('/' + u.replace(/^\//, '')).then(r => r.json());
+        const out = [];
+        for (let path = 'json/levels/0.json', n = 0; n < 20; n++) {
+            const lv = await get(path), boss = await get(lv.bossRoom || lv.startRoom); // (level 0 is its own boss room)
+            out.push({ file: path.match(/(\d+)\.json/)[1], name: lv.name, special: !!lv.type || lv.modifierChance === 1 || !!boss.rush, boss: boss.boss?.split('/').pop().replace('.json', '') || (boss.rush ? 'rush' : null), room: boss.name });
+            if (!boss.nextLevel || out.some(o => boss.nextLevel.endsWith(`/${o.file}.json`))) break;
+            path = boss.nextLevel;
+        }
+        return out;
+    });
+    expect(chain.map(l => l.file)).toEqual(['0', '1', '2', '3', '4', '5', '6', '11', '7', '12', '8', '13', '9', '10']);
+    expect(chain.filter((l, i) => l.special && chain[i + 1]?.special)).toEqual([]);
+    expect(chain.find(l => l.file === '11').boss).toBe('halosnr');
+    expect(chain.find(l => l.file === '12').boss).toBe('twister');
+    expect(chain.find(l => l.file === '13').boss).toBe('boss11');
+    expect(chain.find(l => l.file === '7').room).toBe('Ghost Break');
 });

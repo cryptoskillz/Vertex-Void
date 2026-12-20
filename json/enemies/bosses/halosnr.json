@@ -1,0 +1,102 @@
+{
+    "type": "boss",
+    "name": "Halo, the Elder Warden",
+    "description": "The Warden's elder. Two rings, turning against each other. What you shoot, she shoots, harder.",
+    "hp": 40,
+    "alwaysAngry": false,
+    "angryAfterHit": 0.1,
+    "angryTime": 5000,
+    "damage": 2,
+    "knockback": 100,
+    "shake": 2,
+    "speed": 0.6,
+    "size": 44,
+    "color": "rgba(142, 68, 173, 0.9)",
+    "hitColor": "#ffffff",
+    "deathType": "fadeaway",
+    "deathDuration": 30,
+    "shape": "circle",
+    "gun": "json/rewards/items/guns/enemy/peashooter.json",
+    "solid": true,
+    "moveType": {
+        "type": "track",
+        "x": 0,
+        "y": 0
+    },
+    "special": true,
+    "ring": {
+        "count": 8,
+        "radius": 88,
+        "spin": 0.016,
+        "size": 28,
+        "hp": 4,
+        "color": "#f39c12"
+    },
+    "rest": 1800,
+    "moves": [
+        {
+            "type": "ring",
+            "count": 14,
+            "windup": 850
+        },
+        {
+            "type": "charge",
+            "windup": 900,
+            "speed": 9,
+            "stun": 1200
+        }
+    ],
+    "phases": [
+        {
+            "below": 0.5,
+            "banner": "BOTH RINGS UP",
+            "regrow": true,
+            "color": "#6c3483",
+            "ring": {
+                "count": 9,
+                "radius": 88,
+                "spin": -0.026,
+                "size": 28,
+                "hp": 4,
+                "color": "#e74c3c"
+            },
+            "ring2": {
+                "count": 12,
+                "radius": 130,
+                "spin": 0.018,
+                "size": 24,
+                "hp": 3,
+                "color": "#c0392b"
+            },
+            "rest": 1200,
+            "moves": [
+                {
+                    "type": "ring",
+                    "count": 18,
+                    "windup": 750
+                },
+                {
+                    "type": "charge",
+                    "windup": 750,
+                    "speed": 11,
+                    "stun": 1000
+                },
+                {
+                    "type": "charge",
+                    "windup": 600,
+                    "speed": 11,
+                    "stun": 1200
+                }
+            ]
+        }
+    ],
+    "copiesYourGun": true,
+    "ring2": {
+        "count": 10,
+        "radius": 130,
+        "spin": -0.011,
+        "size": 24,
+        "hp": 3,
+        "color": "#e67e22"
+    }
+}

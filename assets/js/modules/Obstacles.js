@@ -25,7 +25,9 @@ export function getObstacles(room = Globals.roomData) {
 
 // Floor hazards: the player can step on them, enemies keep off, shots pass over
 const isFloor = o => o.type === 'pit' || o.type === 'spike';
-const blocksMovers = o => o.type === 'wall' || o.type === 'crate' || isFloor(o) || !o.type;
+// (push blocks and the claw machine's cabinet are solid too: Puzzles.js draws them)
+const PUZZLE_SOLIDS = ['block', 'cabinet'];
+const blocksMovers = o => o.type === 'wall' || o.type === 'crate' || PUZZLE_SOLIDS.includes(o.type) || isFloor(o) || !o.type;
 const blocksShots = o => !isFloor(o);
 
 // Closest point on a rectangle to (x, y)
@@ -150,10 +152,12 @@ export function relocateOutOfObstacles(list, kind = 'enemy') {
 // The floor you can get to from the doors (and from where you stand) without breaking anything, as a grid.
 // Walls and crates block it; pits and spikes don't (your shots fly over them).
 const CELL = 20, BODY = 12; // cell size, and how wide a gap you (or a shot) need
-export function reachMap() {
+// (withPlayer false: only from the doors, to tell if you are shut in. onFoot: pits and spikes block too, for
+// something that has to walk out, like an enemy running off)
+export function reachMap(withPlayer = true, onFoot = false) {
     const w = Globals.canvas?.width || 800, h = Globals.canvas?.height || 600;
     const cols = Math.ceil(w / CELL), rows = Math.ceil(h / CELL), reach = new Uint8Array(cols * rows);
-    const solid = getObstacles().filter(o => !isFloor(o));
+    const solid = getObstacles().filter(o => onFoot || !isFloor(o));
     const open = (c, r) => {
         const x = c * CELL + CELL / 2, y = r * CELL + CELL / 2;
         return x > BOUNDARY && y > BOUNDARY && x < w - BOUNDARY && y < h - BOUNDARY && !solid.some(o => circleHits(o, x, y, BODY));
@@ -168,7 +172,7 @@ export function reachMap() {
     };
     const m = BOUNDARY + CELL * 1.5;
     [[w / 2, m], [w / 2, h - m], [m, h / 2], [w - m, h / 2]].forEach(([x, y]) => seed(x, y)); // the doors
-    if (Globals.player) seed(Globals.player.x, Globals.player.y);
+    if (withPlayer && Globals.player) seed(Globals.player.x, Globals.player.y);
     while (queue.length) {
         const i = queue.pop(), c = i % cols, r = (i - c) / cols;
         for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -289,7 +293,7 @@ export function bulletHitsObstacle(b, bounce = false) {
 
 export function drawObstacles() {
     const ctx = Globals.ctx;
-    const obstacles = getObstacles();
+    const obstacles = getObstacles().filter(o => !PUZZLE_SOLIDS.includes(o.type));
     if (!ctx || !obstacles.length) return;
     const t = Date.now() / 1000;
     ctx.save();

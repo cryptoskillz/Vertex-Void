@@ -43,7 +43,7 @@ test('leaving Level 0 unlocks sound effects, and they are still on after a reloa
     expect(errors).toEqual([]);
 });
 
-test('the Keeper turns locked music on in the maze, and it stays unlocked', async ({ page }) => {
+test('the Keeper turns locked music on in the maze, for the maze only: the next level is quiet again', async ({ page }) => {
     const errors = await openGame(page);
     await page.locator('#gameCanvas').click();
     await playLevel(page, 5);
@@ -52,8 +52,12 @@ test('the Keeper turns locked music on in the maze, and it stays unlocked', asyn
     await page.evaluate(async () => (await import('/assets/js/modules/Narrator.js')).hush()); // skip the earlier levels' talk
     await listen(page);
     await playLevel(page, 6);
-    await expect.poll(() => audio(page)).toMatchObject({ music: true, playing: true, track: '74.mp3', unlocked: true });
+    await expect.poll(() => audio(page)).toMatchObject({ music: true, playing: true, track: '74.mp3', unlocked: false });
     await expect.poll(() => heard(page), { timeout: 15000 }).toContain(LINE);
+    // Out of the maze: no music, it was never unlocked
+    await playLevel(page, 7);
+    await expect.poll(() => audio(page)).toMatchObject({ music: false, unlocked: false });
+    await expect.poll(async () => (await audio(page)).playing).toBe(false);
     expect(errors).toEqual([]);
 });
 
@@ -69,4 +73,16 @@ test('muted music comes on once in the maze, and can be muted again', async ({ p
     await playLevel(page, 6);
     await page.waitForTimeout(1500);
     expect((await audio(page)).music).toBe(false);
+});
+
+test('music you had muted comes on in the maze and is muted again once you are out of it', async ({ page }) => {
+    await openGame(page);
+    await page.locator('#gameCanvas').click();
+    await page.evaluate(() => { localStorage.setItem('game_unlocked_ids', JSON.stringify(['music'])); localStorage.setItem('music_muted', 'true'); });
+    await page.evaluate(async () => { (await import('/assets/js/modules/Globals.js')).Globals.musicMuted = true; });
+    await playLevel(page, 6);
+    await expect.poll(async () => (await audio(page)).music).toBe(true);
+    await playLevel(page, 7);
+    await expect.poll(async () => (await audio(page)).music).toBe(false);
+    expect((await audio(page)).unlocked).toBe(true);
 });

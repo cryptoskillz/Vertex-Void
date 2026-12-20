@@ -133,7 +133,7 @@ test('ghost chase: she follows through every door, the doors stay open, and the 
     await expect.poll(() => page.evaluate(() => T.Globals.gameState)).toBe(1);
     await page.evaluate(() => { const p = T.Globals.goldenPath; for (let i = 5; i < p.length; i++) T.go(p[i]); });
     await expect.poll(() => page.evaluate(() => T.Globals.portal.active)).toBe(true);
-    expect(await page.evaluate(() => ({ boss: T.Globals.enemies.length, next: T.Globals.roomData.nextLevel }))).toEqual({ boss: 0, next: 'json/levels/8.json' });
+    expect(await page.evaluate(() => ({ boss: T.Globals.enemies.length, next: T.Globals.roomData.nextLevel }))).toEqual({ boss: 0, next: 'json/levels/12.json' }); // (Twist of Fate, then Crazy Rooms)
     expect(errors).toEqual([]);
 });
 
@@ -176,7 +176,7 @@ test('boss rush: every boss in turn, and only the last one sets off the curse', 
     await tools(page);
     await page.evaluate(() => { T.safe(); T.Globals.player.invuln = true; const p = T.Globals.goldenPath; p.slice(1).forEach(T.go); });
     const seen = [];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 9; i++) {
         const live = () => page.evaluate(() => T.Globals.enemies.filter(e => e.type === 'boss' && !e.isDead).map(e => e.templateId));
         await expect.poll(async () => (await live()).length, { timeout: 8000 }).toBe(1);
         seen.push((await live())[0]);
@@ -184,7 +184,7 @@ test('boss rush: every boss in turn, and only the last one sets off the curse', 
         await page.evaluate(() => T.Globals.enemies.forEach(e => { e.frozen = false; e.hp = 0; }));
         await expect.poll(async () => (await live()).includes(seen[i])).toBe(false);
     }
-    expect(seen).toEqual(['boss2', 'boss3', 'boss4', 'boss5', 'boss6', 'boss11', 'boss8']);
+    expect(seen).toEqual(['boss2', 'boss3', 'boss4', 'boss5', 'boss6', 'halosnr', 'twister', 'boss8', 'boss11']);
     // The ghost comes to mock you, and the portal waits for the switch (RushFinale.js)
     await expect.poll(() => page.evaluate(() => [T.Globals.bossKilled, T.Globals.portal.active, T.Globals.roomData._finale?.stage, T.Globals.roomData.nextLevel]), { timeout: 8000 }).toEqual([true, false, 'taunt', 'json/levels/10.json']);
     await page.evaluate(() => { const g = T.Globals.enemies.find(e => e.type === 'ghost' && e.finale); g.damage = 0; g.spawnTime -= g.cycle + 1; }); // (her second cycle, hurried along)
@@ -241,18 +241,19 @@ test('the Transformer: shielded until its limbs are off, then it changes and cha
     expect(errors).toEqual([]);
 });
 
-test('the levels lead from 4 to 10, and only the last boss ends the game', () => {
+test('the levels lead from 4 to the last, with an ordinary level between the special ones, and only the last boss ends the game', () => {
     const read = p => JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8'));
     let file = 'json/levels/4.json';
     const seen = [];
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 20; i++) {
         seen.push(file.match(/\d+/)[0]);
         const boss = read(read(file).bossRoom);
         if (boss.completedItMate) break;
         file = boss.nextLevel;
     }
-    expect(seen).toEqual(['4', '5', '6', '7', '8', '9', '10']);
-    expect(read('json/game.json').levelCount).toBe(10);
+    // (the files keep their numbers, so saves still work: 11 to 13 are the new levels between the special ones)
+    expect(seen).toEqual(['4', '5', '6', '11', '7', '12', '8', '13', '9', '10']);
+    expect(read('json/game.json').levelCount).toBe(13);
 });
 
 test('Permanence Mode: locked at first, makes enemies tougher, sells gun modifiers, and comes off again', async ({ page }) => {
@@ -332,9 +333,13 @@ test('the upgrade room only sells gun modifiers in Permanence Mode', async ({ pa
         Object.assign(Globals.player, { x: s.x, y: s.y });
         Globals.spaceHeld = false; S.updateSwitches();
         Globals.spaceHeld = true; S.updateSwitches(); Globals.spaceHeld = false;
-        return { extra: on.filter(n => !off.includes(n)), homing: Globals.gun.Bullet.homing, left: Globals.player.inventory.redShards };
+        const before = !!Globals.gun.Bullet.homing;
+        // It spawns for you to pick up, and works once you do
+        const token = Globals.groundItems.find(i => i.data?.type === 'upgrade');
+        await (await import('/assets/js/modules/Pickups.js')).pickupItem(token, 0);
+        return { extra: on.filter(n => !off.includes(n)), before, homing: Globals.gun.Bullet.homing, left: Globals.player.inventory.redShards };
     });
-    expect(r).toEqual({ extra: ['Homing Bullets', 'Pierce Bullets', 'Bounce Bullets', 'Explode Bullets'], homing: true, left: 49 });
+    expect(r).toEqual({ extra: ['Homing Bullets', 'Pierce Bullets', 'Bounce Bullets', 'Explode Bullets'], before: false, homing: true, left: 49 });
 });
 
 test('the narrator speaks at the start and end of a level, and you answer', async ({ page }) => {
@@ -426,14 +431,17 @@ test('the Keeper answers you back, THWACKs or KWATZes before advice, and talks a
 test('every level has narration, and every event line has text', () => {
     const fs = require('fs'), path = require('path');
     const read = p => JSON.parse(fs.readFileSync(path.join(__dirname, '..', p), 'utf8'));
-    for (let i = 0; i <= 10; i++) {
+    for (let i = 0; i <= 13; i++) {
         const n = read(`json/levels/${i}.json`).narration;
         expect(n.intro.length && n.outro.length, `level ${i}`).toBeTruthy();
     }
     const { death, ...events } = read('json/narration/events.json');
     expect(death.every(l => typeof l === 'string')).toBe(true);
     // A list of lines, or (stuck / gift) a list of exchanges said in turn
-    Object.entries(events).forEach(([k, list]) => expect(list.flat().every(l => l.keeper || l.you), k).toBe(true));
+    const { dejaVu, ...rest } = events;
+    Object.entries(rest).forEach(([k, list]) => expect(list.flat().every(l => l.keeper || l.you), k).toBe(true));
+    // deja vu: your line, then one of his answers
+    expect(typeof dejaVu.you === 'string' && dejaVu.keeper.length > 0 && dejaVu.keeper.every(l => typeof l === 'string' && l)).toBe(true);
 });
 
 test('maze: no mix of wrong and right doors reaches the boss without the perfect path', async ({ page }) => {
@@ -547,9 +555,12 @@ for (const how of ['restartGame', 'newRun']) {
             const { Globals } = T, p = Globals.player, { gunId } = await import('/assets/js/modules/Persistence.js');
             return { gun: gunId(), glasses: !!p['3dglasses'], shield: p.shield.active, maxHp: p.maxHp, homing: !!Globals.gun.Bullet?.homing, map: Globals.gameData.showMinimap };
         });
-        // Start with one upgrade bought for good
+        // Start with one upgrade bought for good (and the intros beaten: a new run starts at level 4)
         await page.evaluate(async () => {
             localStorage.setItem('game_upgrades', JSON.stringify([{ type: 'player', attr: 'maxHp', value: 2 }]));
+            const u = JSON.parse(localStorage.getItem('game_unlocks') || '{}');
+            u['game.json'] = { ...(u['game.json'] || {}), startLevel: 'json/levels/4.json' };
+            localStorage.setItem('game_unlocks', JSON.stringify(u));
             await T.Globals.restartGame(false);
         });
         await settle();
@@ -565,7 +576,9 @@ for (const how of ['restartGame', 'newRun']) {
         expect(await sides(page)).toBe(true);
         await page.evaluate(how => T.Globals[how](), how);
         await settle();
-        expect(await state()).toEqual({ ...before, map: true });
+        // (a new run at level 4 isn't handed the gun: the Keeper puts it on the floor, to take or leave)
+        expect(await state()).toEqual({ ...before, map: true, ...(how === 'newRun' ? { gun: null } : {}) });
+        if (how === 'newRun') await expect.poll(() => page.evaluate(() => T.Globals.groundItems.filter(i => i.offered).length)).toBe(2);
         expect(before).toMatchObject({ gun: 'peashooter', glasses: false, shield: false, homing: false });
         expect(before.maxHp).toBe(12); // 10, and the upgrade
         expect(await sides(page)).toBe(false);
@@ -991,7 +1004,7 @@ test('the upgrade room has its own lines, not the shop\'s', async ({ page }) => 
     expect(errors).toEqual([]);
 });
 
-test('an enemy boxed in by crates stays there; with no bomb to get at it, the Keeper leaves one', async ({ page }) => {
+test('an enemy boxed in by crates stays there; with no bomb to get at it, the Keeper only laughs and the lock switch comes to you', async ({ page }) => {
     await openGame(page);
     await playLevel(page, 5);
     await tools(page);
@@ -1029,5 +1042,8 @@ test('an enemy boxed in by crates stays there; with no bomb to get at it, the Ke
         return [withBomb, G.walledIn()];
     });
     expect(lying).toEqual([null, 'bomb']);
-    await expect.poll(() => page.evaluate(() => T.Globals.groundItems.filter(i => /bomb/.test(i.data.location || '')).length), { timeout: 15000 }).toBe(1);
+    // He laughs, but no bomb: the lock switch comes to you instead (Escape.js)
+    await expect.poll(() => page.evaluate(() => !!T.Globals.roomData._switchBrought), { timeout: 15000 }).toBe(true);
+    const after = await page.evaluate(() => ({ bombs: T.Globals.groundItems.filter(i => /bomb/.test(i.data.location || '')).length, lock: !!T.Globals.switches.find(s => s.action === 'lock') }));
+    expect(after).toEqual({ bombs: 0, lock: true });
 });

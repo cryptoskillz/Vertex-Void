@@ -3,6 +3,8 @@
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { BOUNDARY } from './Constants.js';
+import { claimUpgrades } from './Storage.js';
+import { addGunUpgrades } from './Permanence.js';
 import { log, generateLore, showBanner, spawnFloatingText } from './Utils.js';
 import { introMusic, SFX } from './Audio.js';
 import { updateUI } from './UI.js';
@@ -17,9 +19,10 @@ import { updateRush } from './Enemies.js';
 import { enemyEntries, rushPending } from './RushWaves.js';
 import { aimVector, moveVector } from './RoomModifiers.js';
 import { endModifier } from './ModifierEffects.js';
-import { isMaze, isWrongTurn, wrongTurn, refillRooms } from './Maze.js';
+import { isMaze, isWrongTurn, wrongTurn, refillRooms, mazeHealthDrop } from './Maze.js';
 import { isChase } from './Chase.js';
-import { roomClearDrops, bonusDrops, keyBonusDrops, roomHardness, streakHardness, speedGoalFor, setAutoSpeedGoal, logSpeedyRecord } from './Rewards.js';
+import { puzzlePending } from './Puzzles.js';
+import { roomClearDrops, bonusDrops, keyBonusDrops, roomHardness, streakHardness, speedGoalFor, setAutoSpeedGoal, logSpeedyRecord, speedyOn } from './Rewards.js';
 
 // Position player on opposite side of door (exactly on the boundary and centered on the DOOR)
 export function spawnPlayer(dx, dy, data) {
@@ -86,6 +89,12 @@ export function changeRoom(dx, dy) {
         wrongTurn(to);
         dx = -roomX;
         dy = -roomY;
+    }
+
+    // An upgrade you paid for and left on the floor is yours anyway (Storage.js claimUpgrades)
+    if (Globals.groundItems.some(i => i.data?.type === 'upgrade')) {
+        Globals.groundItems = Globals.groundItems.filter(i => i.data?.type !== 'upgrade');
+        if (claimUpgrades().some(u => u.type === 'gun')) addGunUpgrades(Globals.gun);
     }
 
     // Speech bubbles and "can't pick up" labels belong to the room you're leaving
@@ -328,6 +337,7 @@ export function changeRoom(dx, dy) {
     Globals.ghostSpawned = false; // Reset Ghost flag (will respawn via timer hack if following)
     Globals.bulletsInRoom = 0;
     Globals.hitsInRoom = 0;
+    Globals.killsInRoom = 0;
     // Transition to the pre-generated room
     const nextEntry = Globals.levelMap[nextCoord];
     if (nextEntry) {
@@ -657,6 +667,7 @@ function isUnbeaten() {
     }
 
     if (rushPending(Globals.roomData)) return true; // more waves to come
+    if (puzzlePending(Globals.roomData)) return true; // a puzzle still to do (Puzzles.js)
 
     const aliveEnemies = Globals.enemies.filter(en => !en.isDead && !en.indestructible);
 
@@ -752,7 +763,7 @@ export function updateRoomLock() {
         }
     }
 
-    if (expectsEnemies && !hasEnemiesList && !Globals.roomData.cleared) {
+    if (expectsEnemies && !hasEnemiesList && !Globals.roomData.cleared && !Globals.roomData._escaped) {
         // Room expects enemies, but none found in list. 
         // Do not clear. Wait for spawnEnemies() to populate list.
         return;
@@ -769,12 +780,23 @@ export function updateRoomLock() {
         const currentCoord = `${Globals.player.roomX},${Globals.player.roomY}`; // Fixed space typo
         if (Globals.visitedRooms[currentCoord]) Globals.visitedRooms[currentCoord].cleared = true;
 
+        pacifistStreak(); // (the one thing an escape feeds)
+        // Got out by the lock switch (Escape.js): once the doors open the room's drops come down as if you'd
+        // cleared it (a pacifist still has to find tools somewhere; Pip's room puts down the peashooter and a
+        // bomb). That's all: no bonuses, no red shards, and the other streaks neither grow nor break.
+        if (Globals.roomData._escaped) {
+            const drops = roomClearDrops(Globals.roomData);
+            if (drops) spawnRoomRewards(drops);
+            return;
+        }
+
         // Trigger Room Rewards
         // Room's own "item" table, or the game's table for its hardness
         const clearDrops = roomClearDrops(Globals.roomData);
         if (clearDrops) {
             spawnRoomRewards(clearDrops);
         }
+        mazeHealthDrop(); // a maze leans towards hearts (Maze.js)
 
         // A chance at red shards for beating a twist room, or a challenge or mini boss room
         const ownTwist = Globals.roomData.modifier && Globals.roomData.modifier !== Globals.roomData.ghostModifier;
@@ -796,7 +818,8 @@ export function updateRoomLock() {
         Globals.roomData._clearMs = timeTakenMs;
 
         // Fix: check timeTakenMs > 100 to avoid glitch "instant clears"
-        if (speedyLimitMs > 0 && timeTakenMs > 100 && timeTakenMs <= speedyLimitMs) {
+        // Only once you've unlocked the speedy timer (a HUD piece): no timer, no speedy bonus
+        if (speedyOn() && speedyLimitMs > 0 && timeTakenMs > 100 && timeTakenMs <= speedyLimitMs) {
             log("SPEEDY BONUS AWARDED!");
             Globals.speedyBonusCount++;
             Globals.speedyBonusSessionCount++;
@@ -887,6 +910,30 @@ export function updateRoomLock() {
             Globals.shooterStreak = 0;
         }
     }
+}
+
+// --- PACIFIST STREAK (Chris, 20 Dec) ---
+// A locked room (enemies, a rush, a boss) left without killing anything: you got out by the lock switch, or the
+// shooting gallery let you go without a gun. Each one counts 1, and a kill anywhere resets it. Rooms with nothing
+// to fight don't count either way. Paid like the others: by the average hardness of the rooms in it.
+function pacifistStreak() {
+    const room = Globals.roomData;
+    const fight = enemyEntries(room).some(e => (e.count ?? 1) > 0) || !!room.isBoss || !!room._rush;
+    const gallery = !!room._pz?.pacifistAt && room._pz.solved;
+    if (!(fight || gallery)) return;
+    if ((Globals.killsInRoom || 0) > 0) { Globals.pacifistStreak = 0; return; }
+    const streakRooms = Globals.streakHardness || (Globals.streakHardness = { perfect: [], noDamage: [], shooter: [] });
+    const list = streakRooms.pacifist || (streakRooms.pacifist = []);
+    Globals.pacifistStreak = (Globals.pacifistStreak || 0) + 1;
+    list.push(roomHardness(room));
+    if (list.length > 100) list.shift();
+    if (Globals.pacifistStreak < (Globals.gameData.pacifistGoal || 3) || !Globals.gameData.rewards) return;
+    const dropped = spawnRoomRewards(bonusDrops('pacifist', { hardness: streakHardness(list, Globals.pacifistStreak) }));
+    if (!dropped) return;
+    maybeRedShards('bonus');
+    spawnFloatingText(Globals.player.x, Globals.player.y - 100, "PACIFIST BONUS!", "#7fd1b9");
+    emit(EVENTS.BONUS, { kind: 'pacifist' });
+    Globals.pacifistStreak = 0;
 }
 
 // Helper to show/hide the big text

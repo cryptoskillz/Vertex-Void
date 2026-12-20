@@ -9,7 +9,8 @@ import { log, padButton } from './Utils.js';
 import { isStartRoom } from './Level.js';
 import { mazeMap } from './Maze.js';
 import { gunId, bombId, forgetRun, Save, KEYS, getUnlockedIds, wipeSession } from './Persistence.js';
-import { speedGoalFor, speedyRecord } from './Rewards.js';
+import { speedGoalFor, speedyRecord, speedyOn as speedyUnlocked } from './Rewards.js';
+import { puzzleClock } from './Puzzles.js';
 import { renderStats, renderMinimapCard, renderModsCard, setPiece, layoutHud, flashPiece, setGhostMode } from './HUD.js';
 
 export function updateFloatingTexts() {
@@ -242,7 +243,7 @@ export async function updateUI() {
 
     // --- SPEEDY TIMER: only in a room that has a speed goal ---
     const speedyTimer = document.getElementById('speedy-timer');
-    const speedyOn = Globals.gameData.showSpeedyTimer == true || unlockedIds.includes('speedytimer');
+    const speedyOn = speedyUnlocked();
     const speedGoal = speedyOn ? speedGoalFor(Globals.roomData) : undefined;
     setPiece(speedyTimer, !!(speedGoal > 0));
     if (speedGoal > 0) {
@@ -263,6 +264,23 @@ export async function updateUI() {
         const bestText = best !== undefined ? `BEST ${secs(best)}` : '';
         const bestEl = document.getElementById('st-best');
         if (bestEl && bestEl.textContent !== bestText) bestEl.textContent = bestText;
+    }
+
+    // --- PUZZLE TIMER (an unlock): in a timed puzzle, a countdown like the speedy timer (back to full if it runs
+    // out). In a puzzle room with no timer it sits there ghosted, like the other pieces you have but can't use here.
+    const puzzleEl = document.getElementById('puzzle-timer');
+    const puzzleOn = Globals.gameData.showPuzzleTimer == true || unlockedIds.includes('puzzletimer');
+    const inPuzzle = puzzleOn && !!Globals.roomData?.puzzle;
+    const clock = inPuzzle ? puzzleClock(Globals.roomData) : null;
+    setPiece(puzzleEl, inPuzzle);
+    if (inPuzzle) {
+        puzzleEl.classList.toggle('hud-dim', !clock);
+        const label = document.getElementById('pt-label');
+        const text = !clock ? 'PUZZLE' : clock.failed ? 'TIME UP' : clock.done ? (clock.skipped ? 'SKIPPED' : 'BEATEN') : 'HURRY';
+        if (label && label.textContent !== text) label.textContent = text;
+        fixedDigits(document.getElementById('pt-val'), clock ? `${two(Math.floor(clock.ms / 1000))}.${two(Math.floor((clock.ms % 1000) / 10))}` : '--.--');
+        puzzleEl.classList.toggle('hud-won', !!clock?.done && !clock.failed);
+        puzzleEl.classList.toggle('hud-spent', !!clock && (clock.failed || (!clock.done && clock.ms <= 0)));
     }
 
     // --- GHOST TIMER: only once the ghost has been after you this run ---
@@ -294,6 +312,8 @@ export async function updateUI() {
         Globals.noDamageStreak, Globals.gameData.noDamageGoal || 3);
     streak('shooter-count', 'sc-val', Globals.gameData.showShooterCount || unlockedIds.includes('shootercount'),
         Globals.shooterStreak, Globals.gameData.shooterGoal || 3);
+    streak('pacifist-count', 'pa-val', Globals.gameData.showPacifistCount || unlockedIds.includes('pacifistcount'),
+        Globals.pacifistStreak, Globals.gameData.pacifistGoal || 3);
 }
 
 // ... DEBUG EDITOR ...
@@ -375,7 +395,7 @@ export function drawTutorial() {
 
         actions.push({ label: "NEW RUN", key: "9" });
 
-        actions.push({ label: "RESTART", key: "0" });
+        actions.push({ label: "REPLAY LEVEL", key: "0" });
 
 
         actions.forEach(action => {
@@ -732,13 +752,13 @@ export function showCredits() {
     Globals.creditsStartTime = Date.now();
 
     // Cleanup old listener just in case
-    if (Globals.creditsListener) document.removeEventListener('keyup', Globals.creditsListener);
+    if (Globals.creditsListener) window.removeEventListener('keyup', Globals.creditsListener);
 
     const closeCredits = (e) => {
         // Debounce slightly to prevent immediate skip if key held
         if (Date.now() - (Globals.creditsStartTime || 0) < 1500) return;
 
-        document.removeEventListener('keyup', closeCredits);
+        window.removeEventListener('keyup', closeCredits);
         Globals.creditsListener = null;
         creditsEl.style.display = 'none';
 
@@ -759,7 +779,7 @@ export function showCredits() {
     };
 
     Globals.creditsListener = closeCredits;
-    document.addEventListener('keyup', closeCredits);
+    window.addEventListener('keyup', closeCredits); // (on window: the pad's presses are sent there, and never reach document)
 }
 
 export function updateGameStats(statType, data) {
@@ -767,12 +787,16 @@ export function updateGameStats(statType, data) {
         Globals.killEnemyCount++;
         Globals.killEnemySessionCount++;
         trackEnemyKill(data);
+        // A kill ends a pacifist streak (Rooms.js), but only by your gun or your bombs: an enemy that ran into
+        // you and died of it doesn't count
+        if (data?.lastHitBy !== 'contact' && data?.lastHitBy !== 'enemy') Globals.killsInRoom = (Globals.killsInRoom || 0) + 1;
         emit(EVENTS.ENEMY_KILLED, { enemy: data });
     }
     if (statType === 'bossKill') {
         Globals.killBossCount++;
         Globals.killBossSessionCount++;
         trackEnemyKill(data);
+        Globals.killsInRoom = (Globals.killsInRoom || 0) + 1;
         emit(EVENTS.BOSS_KILLED, { enemy: data });
     }
     if (statType === 'death') {
@@ -898,6 +922,7 @@ export function resetSessionStats() {
     Globals.perfectStreak = 0;
     Globals.noDamageStreak = 0;
     Globals.shooterStreak = 0;
+    Globals.pacifistStreak = 0;
 }
 
 // --- PORTAL WARNING MODAL ---

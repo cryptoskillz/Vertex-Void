@@ -37,7 +37,7 @@ const canHaveOwn = r => !r.isBoss && !r.isSecret && (r._type || r.type || 'norma
 function ownModifier(room) {
     if (!room || !MODIFIERS[room.modifier] || room.isBoss || room.isSecret) return null;
     const type = room._type || room.type || 'normal';
-    return type === 'normal' || room.debugTwist ? room.modifier : null; // (the debug menu can twist any room)
+    return type === 'normal' || type === 'puzzle' || room.debugTwist ? room.modifier : null; // (the debug menu can twist any room; a puzzle room can bring its own, the mirror)
 }
 
 // Is the ghost in this room right now?
@@ -46,6 +46,7 @@ const ghostIn = room => room === Globals.roomData && !!Globals.enemies?.some(e =
 // The room's modifier, or null. A room the ghost brought a twist to (room.ghostModifier) has it
 // while she is in there, and only then.
 export function roomModifier(room = Globals.roomData) {
+    if (room && MODIFIERS[room.bossTwist]) return room.bossTwist; // the Room Twister's (Bosses.js)
     if (room && MODIFIERS[room.ghostModifier] && !room.isBoss && !room.isSecret && ghostIn(room)) return room.ghostModifier;
     return ownModifier(room);
 }

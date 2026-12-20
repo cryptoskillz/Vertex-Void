@@ -8,7 +8,7 @@ import { updateUI, updateWelcomeScreen, showLevelTitle, updateFloatingTexts, get
 import { renderDebugForm, updateDebugEditor } from './Debug.js';
 import { applyDebugVisibility } from './HUD.js';
 import { generateLevel } from './Level.js';
-import { resolveLoadout, applyLoadout, saveLoadout, forgetRun, startingIds, gunId, bombId, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, getUpgrades, hardReset } from './Persistence.js';
+import { resolveLoadout, applyLoadout, saveLoadout, forgetRun, startingIds, gunId, bombId, Save, KEYS, getUnlockedIds, saveUnlockedIds, getUnlocks, getUpgrades, claimUpgrades, hardReset } from './Persistence.js';
 import { spawnEnemies, updateEnemies, updateBulletsAndShards, spawnRoomRewards, updateBombDropping, updateMovementAndDoors, updateItems, updateRemoteDetonation, updateBombInteraction, updateUse, checkRemoteExplosions, updateBombsPhysics, updateShooting, updateShield, updatePortal, updateGhost } from './Entities.js';
 import { spawnChests, updateChests } from './Chests.js';
 import { updateRoomFeatures } from './RoomFeatures.js';
@@ -18,9 +18,10 @@ import { draw } from './Render.js';
 import * as Curtain from './Curtain.js';
 import { isChase } from './Chase.js';
 import { updateRoomTransitions, isRoomLocked, updateRoomLock } from './Rooms.js';
+import { updatePuzzles, puzzleWantsSpace, updateBoxedIn, resetPuzzleRun } from './Puzzles.js';
 import { handleUnlocks, saveUnlockOverride } from './Unlocks.js';
 import { updateObstacles } from './Obstacles.js';
-import { spawnStartItems, trySecondChance } from './Perks.js';
+import { spawnStartItems, trySecondChance, offerTools } from './Perks.js';
 import { updateModifier, endModifier } from './ModifierEffects.js';
 
 // Placeholders for functions to be appended
@@ -192,6 +193,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
         Globals.player.inventory.keys = 0;
         Globals.player.inventory.bombs = 0; // Ensure bombs reset too if not kept
         Globals.perfectStreak = 0; // Reset streak ONLY on fresh start
+        Globals.pacifistStreak = 0;
     }
     // Always reset pos
     Globals.player.x = 300;
@@ -211,6 +213,7 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
 
     Globals.lastUpdate = Date.now(); // For delta time
     Globals.hitsInRoom = 0;
+    Globals.killsInRoom = 0;
 
     // SHARD CURRENCY INIT
     // Red Shards (Permanent)
@@ -419,6 +422,12 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             if (Globals.levelMusic) {
                 musicSrc = Globals.levelMusic;
             }
+        }
+
+        // The maze lent you its music (Maze.js giveMusic): give it back once you are out of the maze
+        if (Globals.musicLoan && !(Globals.gameData.type === 'maze' && nextLevel)) {
+            Globals.musicMuted = Globals.musicLoan.muted;
+            Globals.musicLoan = null;
         }
 
         // Apply Enabled State to Global Config (replacing any string override with boolean)
@@ -907,6 +916,9 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             roomProtos.push(loadRoomFile(Globals.gameData.shop.room, 'shop'));
         }
 
+        // Puzzle rooms (Level.js swaps a few ordinary rooms for them; Puzzles.js runs them)
+        (Globals.gameData.puzzleRooms?.rooms || []).forEach(path => roomProtos.push(loadRoomFile(path, 'puzzle')));
+
         // Mini boss room
         if (Globals.gameData.miniBoss?.room) roomProtos.push(loadRoomFile(Globals.gameData.miniBoss.room, 'miniboss'));
 
@@ -1185,6 +1197,7 @@ export async function startGame(keepState = false) {
         }
 
         // --- Apply Permanent Upgrades ---
+        claimUpgrades(); // (any bought but left on the upgrade room floor are yours)
         let upgrades = [];
         try {
             upgrades = getUpgrades();
@@ -1234,7 +1247,9 @@ export async function startGame(keepState = false) {
             // If keepState is true, 'gun' and 'bomb' globals retain their runtime modifications (upgrades).
             if (!keepState || !Globals.gun || Object.keys(Globals.gun).length === 0) {
                 const start = Globals.startWeapons || {};
-                applyLoadout(await resolveLoadout({ startGun: start.gun, startBomb: start.bomb }));
+                // Walking in from the last level carries over exactly what you had: empty hands stay empty
+                // (you left Pip's gun and bomb on the floor). Only a run that starts here is handed the pair.
+                applyLoadout(await resolveLoadout({ startGun: start.gun, startBomb: start.bomb, allowStartingItems: !keepState }));
                 saveLoadout();
             } else {
                 log("Keeping existing Weapon State (Gun/Bomb globals preserved in RAM)");
@@ -1301,6 +1316,7 @@ export async function startGame(keepState = false) {
 
             // "Starting Gun" / "Starting Bomb" upgrades: free ones wait in the first room of the run
             spawnStartItems().forEach(it => spawnFloatingText(it.x, it.y - 30, it.startItem === 'gun' ? "STARTING GUN!" : "STARTING BOMB!", "#f1c40f"));
+            offerTools(); // a new run at level 4 with empty hands: the Keeper puts a gun and a bomb down
 
             renderDebugForm();
             updateUI();
@@ -1384,7 +1400,7 @@ export function update() {
     updateSFXToggle();
     updateRemoteDetonation(); // Remote Bombs - Check BEFORE Use consumes space
     updateBombInteraction(); // Kick/Interact with Bombs
-    if (Globals.keys["Space"] && !onUpgradeSwitch()) updateUse(); // on an upgrade switch, Space buys instead
+    if (Globals.keys["Space"] && !onUpgradeSwitch() && !puzzleWantsSpace()) updateUse(); // on an upgrade switch, Space buys instead (and at the claw machine it drops the claw)
     // Trapped by the ghost: no pause, restart or new run, she just laughs at you
     // (not in a chase, where she is there the whole level)
     if (Globals.ghostSpawned && !isChase()) {
@@ -1407,6 +1423,8 @@ export function update() {
         Globals.player.invulnUntil = Math.max(Globals.player.invulnUntil || 0, Globals.roomFreezeUntil);
     }
 
+    updateBoxedIn(); // shut in by crates with no bomb: the lock switch comes to you (Escape.js)
+    updatePuzzles(); // A puzzle room's pads, switches, blocks and the rest (before the doors are checked)
     updateRoomLock();
     updateBombDropping();
     checkRemoteExplosions(); // Check for off-screen booms
@@ -1691,6 +1709,7 @@ export async function restartGame(keepItems = false, targetLevel = null) {
 
     // If restarting game and not explicitly asked to keep items, reset weapons manually.
     if (!keepItems) {
+        resetPuzzleRun(); // a fresh go: puzzles you solved last time aren't harder
         forgetRun();
     }
 
@@ -1733,6 +1752,12 @@ export async function newRun(targetLevel = null, keepWeapons = false) {
     const seedInput = document.getElementById('seedInput');
     if (seedInput) seedInput.value = "";
 
+    // A new run starts from your start level (level 4 once the intro levels are beaten, the intro you're up to
+    // before that), not the level you are on: that's Replay Level. Forget the level you're on so initGame
+    // falls back to the start level (game.json's, with the start level unlocks applied).
+    if (!targetLevel) Save.remove(KEYS.CURRENT_LEVEL);
+    Globals.freshRun = true;
+
     // 2. Call initGame as if it's a restart (to skip welcome) but with the NEW seed already set?
     await initGame(true, targetLevel, keepWeapons);
 }
@@ -1768,6 +1793,7 @@ export function beginPlay() {
 
     // Check if we are in START state, then call startGame
     if (Globals.gameState === STATES.START) {
+        Globals.freshRun = !Save.str(KEYS.LOADOUT_CARRIED); // (not the welcome screen between levels)
         startGame(false); // Fresh start from welcome screen
     }
 }

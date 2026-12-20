@@ -1,0 +1,128 @@
+{
+    "name": "Powder Keg",
+    "description": "weight on the pad. the cracked plates are for people with bombs and greed.",
+    "hardness": 4,
+    "keyBonus": 1.0,
+    "grid": 40,
+    "noLayout": true,
+    "fixedSize": true,
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [
+        {
+            "type": "crate",
+            "x": 240,
+            "y": 120,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 240,
+            "y": 160,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 240,
+            "y": 200,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 280,
+            "y": 120,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 280,
+            "y": 200,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 320,
+            "y": 120,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 320,
+            "y": 160,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 320,
+            "y": 200,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 760,
+            "y": 440,
+            "w": 200,
+            "h": 40
+        }
+    ],
+    "enemies": [],
+    "puzzle": {
+        "hint": "A BLOCK ON THE PAD (CRACKED ONES: BOMB THEM FOR A BONUS)",
+        "pads": [
+            {
+                "x": 880,
+                "y": 560
+            }
+        ],
+        "blocks": [
+            {
+                "x": 640,
+                "y": 560
+            }
+        ],
+        "bombSwitches": {
+            "switches": [
+                {
+                    "x": 300,
+                    "y": 180,
+                    "prize": true
+                },
+                {
+                    "x": 1080,
+                    "y": 200
+                }
+            ],
+            "itemChance": 0.6
+        },
+        "reset": {
+            "x": 140,
+            "y": 620
+        }
+    }
+}

@@ -1,0 +1,207 @@
+{
+    "name": "Demolition",
+    "description": "switches in order. the cracked ones are a bonus, if you brought bombs. i hope you didn't.",
+    "hardness": 3,
+    "keyBonus": 1.0,
+    "grid": 40,
+    "noLayout": true,
+    "fixedSize": true,
+    "doors": {
+        "top": {
+            "locked": 0,
+            "active": 1
+        },
+        "bottom": {
+            "locked": 0,
+            "active": 1
+        },
+        "left": {
+            "locked": 0,
+            "active": 1
+        },
+        "right": {
+            "locked": 0,
+            "active": 1
+        }
+    },
+    "width": 1280,
+    "height": 720,
+    "obstacles": [
+        {
+            "type": "crate",
+            "x": 920,
+            "y": 120,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 920,
+            "y": 160,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 920,
+            "y": 200,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 960,
+            "y": 120,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 960,
+            "y": 200,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 1000,
+            "y": 120,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 1000,
+            "y": 160,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "crate",
+            "x": 1000,
+            "y": 200,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 980,
+            "y": 480,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 980,
+            "y": 520,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 980,
+            "y": 560,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 1020,
+            "y": 480,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 1020,
+            "y": 560,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 1060,
+            "y": 480,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 1060,
+            "y": 520,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 1060,
+            "y": 560,
+            "w": 40,
+            "h": 40
+        },
+        {
+            "type": "wall",
+            "x": 440,
+            "y": 320,
+            "w": 40,
+            "h": 80
+        },
+        {
+            "type": "wall",
+            "x": 800,
+            "y": 320,
+            "w": 40,
+            "h": 80
+        }
+    ],
+    "enemies": [
+        {
+            "type": "grunt",
+            "variant": "normal",
+            "shape": "square",
+            "mode": "normal",
+            "count": 2
+        }
+    ],
+    "puzzle": {
+        "hint": "HIT THE SWITCHES IN ORDER (CRACKED ONES: BOMB THEM FOR A BONUS)",
+        "sequence": {
+            "switches": [
+                {
+                    "x": 240,
+                    "y": 560
+                },
+                {
+                    "x": 640,
+                    "y": 220
+                },
+                {
+                    "x": 880,
+                    "y": 600
+                },
+                {
+                    "x": 1160,
+                    "y": 300
+                }
+            ]
+        },
+        "bombSwitches": {
+            "switches": [
+                {
+                    "x": 300,
+                    "y": 200
+                },
+                {
+                    "x": 980,
+                    "y": 180,
+                    "prize": true
+                },
+                {
+                    "x": 1040,
+                    "y": 540,
+                    "prize": true
+                }
+            ]
+        }
+    }
+}
