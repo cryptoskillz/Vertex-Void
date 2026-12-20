@@ -103,7 +103,7 @@ test('an ice room: slow to get going, and you keep sliding when you let go, unti
     expect(glide[19] - glide[0]).toBeGreaterThan(speed * 8); // let go and you keep sliding
     // Into the wall: it stops you dead, and you don't bounce back
     const wall = await run(['KeyD'], 200);
-    const right = await page.evaluate(async () => (await import('/assets/js/modules/Globals.js')).Globals.canvas.width - 20);
+    const right = await page.evaluate(async () => { const { Globals } = await import('/assets/js/modules/Globals.js'); return Globals.canvas.width - 20 - Globals.player.size; }); // (your edge at the wall)
     expect(Math.max(...wall)).toBeLessThanOrEqual(right);
     expect(wall[199]).toBeGreaterThan(right - 5);
     const after = await run([], 10);

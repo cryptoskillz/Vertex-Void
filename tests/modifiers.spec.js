@@ -404,7 +404,7 @@ test('a large room: the bigger you grow, the heavier you are (you slide on), the
         let t = Date.now();
         Date.now = () => t;
         for (let i = 0; i < 300; i++) { t += 100; M.updateModifier(); }
-        Object.assign(p, { x: 400, y: 360 });
+        Object.assign(p, { x: 150, y: 300 }); // (room to slide before your edge meets the wall)
         // Walk right for a while, then let go: you carry on
         const frame = () => { t += 16; E.updateMovementAndDoors({}, true); M.updateModifier(); };
         Globals.keys = { KeyD: true };

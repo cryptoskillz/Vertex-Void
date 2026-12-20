@@ -265,3 +265,38 @@ test('a seed gives the same level on a big screen and a small one', async ({ pag
     const small = await levelFor(1280, 720);
     expect(big).toEqual(small);
 });
+
+test('the walls stop your edge, not your middle: in the tank pipe the gap above a crate is always too narrow, however you come at it', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await page.waitForTimeout(800);
+    const r = await page.evaluate(async () => {
+        const { Globals: G } = await import('/assets/js/modules/Globals.js');
+        const R = await import('/assets/js/modules/Rooms.js');
+        const room = await (await fetch('/json/rooms/layouts/12_tank_pipe/room.json')).json();
+        room.enemies = [];
+        const [x, y] = G.goldenPath[1].split(',').map(Number);
+        G.levelMap[`${x},${y}`].roomData = Object.assign(room, { doors: G.levelMap[`${x},${y}`].roomData.doors });
+        G.player.invuln = true;
+        R.changeRoom(x - G.player.roomX, y - G.player.roomY);
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        await wait(300);
+        const hold = async (keys, ms) => { keys.forEach(k => G.keys[k] = true); await wait(ms); keys.forEach(k => G.keys[k] = false); };
+        // Push up into the top wall: you stop with your edge against it
+        Object.assign(G.player, { x: 380, y: 120 });
+        await hold(['KeyW'], 800);
+        const topY = G.player.y, size = G.player.size;
+        // Along the top past the crate at x 480 (top 40): blocked, now and later
+        const past = [];
+        for (let i = 0; i < 2; i++) {
+            Object.assign(G.player, { x: 380, y: 120 });
+            await hold(['KeyW'], 600);
+            await hold(['KeyW', 'KeyD'], 1200);
+            past.push(G.player.x > 540);
+            await wait(1500);
+        }
+        return { topY, size, past };
+    });
+    expect(r.topY).toBeGreaterThanOrEqual(20 + r.size - 0.5);
+    expect(r.past).toEqual([false, false]);
+});

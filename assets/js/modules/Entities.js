@@ -691,11 +691,11 @@ export function updateMovementAndDoors(doors, roomLocked) {
         if (Math.abs(Globals.player.vx) < 0.1) Globals.player.vx = 0;
         if (Math.abs(Globals.player.vy) < 0.1) Globals.player.vy = 0;
 
-        // Basic Boundary Clamp for Momentum (Use simple boundary to allow door proximity)
+        // Boundary clamp for momentum: your edge stops at the wall, as when you walk (Chris, 20 Dec)
         const s = Globals.roomShrinkSize || 0;
-        const p = Globals.player;
-        p.x = Math.max(BOUNDARY + s, Math.min(Globals.canvas.width - BOUNDARY - s, p.x));
-        p.y = Math.max(BOUNDARY + s, Math.min(Globals.canvas.height - BOUNDARY - s, p.y));
+        const p = Globals.player, b = p.size || 0;
+        p.x = Math.max(BOUNDARY + s + b, Math.min(Globals.canvas.width - BOUNDARY - s - b, p.x));
+        p.y = Math.max(BOUNDARY + s + b, Math.min(Globals.canvas.height - BOUNDARY - s - b, p.y));
     }
 
     // --- 4. MOVEMENT & DOOR COLLISION ---
@@ -729,10 +729,13 @@ export function updateMovementAndDoors(doors, roomLocked) {
                 const shrink = Globals.roomShrinkSize || 0;
                 let limit = 0;
 
+                // (the wall stops your edge, not your middle: half in the wall you could slip past a crate set a
+                // little off it, but only from some angles. A door you can go through still lets you on through)
+                const body = Globals.player.size || 0;
                 if (dx < 0) { // Moving Left
-                    limit = BOUNDARY + shrink;
+                    limit = BOUNDARY + shrink + body;
                 } else { // Moving Right
-                    limit = Globals.canvas.width - BOUNDARY - shrink;
+                    limit = Globals.canvas.width - BOUNDARY - shrink - body;
                 }
 
                 // Restore Bomb Collision (Horizontal)
@@ -793,6 +796,8 @@ export function updateMovementAndDoors(doors, roomLocked) {
                         if (dx < 0) Globals.player.x = limit; // Left Wall
                         if (dx > 0) Globals.player.x = limit; // Right Wall
                     }
+                } else if (crossingLimit && !collided && !inDoorRange) {
+                    Globals.player.x = limit; // right up against the wall, wherever you came from
                 }
             } else {
                 const limit = dy < 0 ? BOUNDARY : Globals.canvas.height - BOUNDARY;
@@ -840,16 +845,19 @@ export function updateMovementAndDoors(doors, roomLocked) {
                 // Y-Axis Constraints with Shrink
                 const shrink = Globals.roomShrinkSize || 0;
                 let limitY = 0;
+                const bodyY = Globals.player.size || 0; // (your edge, as above)
                 if (dy < 0) { // Up
-                    limitY = BOUNDARY + shrink;
+                    limitY = BOUNDARY + shrink + bodyY;
                 } else { // Down
-                    limitY = Globals.canvas.height - BOUNDARY - shrink;
+                    limitY = Globals.canvas.height - BOUNDARY - shrink - bodyY;
                 }
 
                 const crossingLimit = (dy < 0 && nextY < limitY) || (dy > 0 && nextY > limitY);
 
                 if (!collided && (!crossingLimit || (inDoorRange && canPass))) {
                     Globals.player.y = nextY;
+                } else if (crossingLimit && !collided && !inDoorRange) {
+                    Globals.player.y = limitY; // right up against the wall
                 } else if (collided && !hitMoveable) {
                     Globals.player.y = Math.max(BOUNDARY + Globals.player.size + shrink, Math.min(Globals.canvas.height - BOUNDARY - Globals.player.size - shrink, Globals.player.y));
                 }
