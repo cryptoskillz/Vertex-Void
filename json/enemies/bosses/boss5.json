@@ -1,7 +1,7 @@
 {
     "type": "boss",
     "name": "Halo, the Warden",
-    "description": "She guards something. Not from you. For you.",
+    "description": "She guards something. Not from you. For you. What you shoot, she shoots.",
     "hp": 20,
     "alwaysAngry": false,
     "angryAfterHit": 0.1,
@@ -16,7 +16,7 @@
     "deathType": "fadeaway",
     "deathDuration": 30,
     "shape": "circle",
-    "gun": "",
+    "gun": "json/rewards/items/guns/enemy/peashooter.json",
     "solid": true,
     "moveType": {
         "type": "track",
@@ -69,5 +69,6 @@
                 }
             ]
         }
-    ]
+    ],
+    "copiesYourGun": true
 }

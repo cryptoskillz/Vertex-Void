@@ -1,7 +1,7 @@
 {
     "type": "boss",
     "name": "Echo",
-    "description": "Where you walked, he walks. What you shoot, he shoots.",
+    "description": "Where you walked, he walks.",
     "hp": 20,
     "alwaysAngry": false,
     "angryAfterHit": 0.1,
@@ -16,7 +16,7 @@
     "deathType": "fadeaway",
     "deathDuration": 30,
     "shape": "circle",
-    "gun": "json/rewards/items/guns/enemy/peashooter.json",
+    "gun": "",
     "solid": true,
     "moveType": {
         "type": "track",
@@ -51,6 +51,5 @@
                 }
             ]
         }
-    ],
-    "copiesYourGun": true
+    ]
 }
