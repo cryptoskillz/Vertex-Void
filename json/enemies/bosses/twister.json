@@ -1,7 +1,7 @@
 {
     "type": "boss",
     "name": "Vertigo, the Room Twister",
-    "description": "It doesn't fight you. It turns the room against you, and lets the room do it. Hurt it and it hides in a little room of its own; break that and the floor turns on you.",
+    "description": "It doesn't fight you. It turns the room against you, and lets the room do it.",
     "hp": 36,
     "alwaysAngry": false,
     "angryAfterHit": 0.1,
