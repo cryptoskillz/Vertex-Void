@@ -239,6 +239,7 @@ function weightOn(pad) {
     if (blocks().some(b => inBox(b.x + b.w / 2, b.y + b.h / 2, pad.x, pad.y, half + 4))) return 'block';
     if (pad.heavy) return null;
     if (p && inBox(p.x, p.y, pad.x, pad.y, half)) return 'you';
+    if (p && isMirroring()) { const m = mirrorOf(p); if (inBox(m.x, m.y, pad.x, pad.y, half)) return 'mirror'; } // your mirror copy weighs as much as you
     const heavyEnough = e => !e.isDead && !e.flying && !e.isStatDisplay && e.type !== 'ghost' && e.type !== 'ghost_trophy';
     if ((Globals.enemies || []).some(e => heavyEnough(e) && inBox(e.x, e.y, pad.x, pad.y, half))) return 'enemy';
     return null;
@@ -292,7 +293,8 @@ function updateSequence(P, s) {
     }
     list.forEach((sw, i) => {
         const size = sw.size || SWITCH;
-        const stood = p && Math.hypot(p.x - sw.x, p.y - sw.y) < size * 0.6;
+        const m = p && isMirroring() ? mirrorOf(p) : null; // (your mirror copy steps on them too)
+        const stood = p && (Math.hypot(p.x - sw.x, p.y - sw.y) < size * 0.6 || (m && Math.hypot(m.x - sw.x, m.y - sw.y) < size * 0.6));
         let shot = null;
         if (seq.shootable) {
             shot = (Globals.bullets || []).find(b => b.ownerType === 'player' && !b.markedForDeletion && Math.hypot(b.x - sw.x, b.y - sw.y) < size / 2 + (b.size || 5));

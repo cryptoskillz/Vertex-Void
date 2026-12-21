@@ -7,6 +7,7 @@ import { SFX } from './Audio.js';
 import { permanenceOn, ownsGunUpgrade, addGunUpgrades } from './Permanence.js';
 import { perkLevel } from './Perks.js';
 import { startEscape, canEscape, escaping, ghostLocked, switchHidden, updateEscape, drawEscape, puzzleBoxes, puzzleInert } from './Escape.js';
+import { isMirroring, mirrorOf } from './ModifierEffects.js';
 
 const UPGRADE_PAYMENT = 5; // shards per Space press, and per tick while Space is held
 
@@ -171,8 +172,7 @@ function updateLockSwitch(s) {
     if (s.inert !== undefined && inert !== s.inert && locked && !ghost) { if (inert) SFX.roomLock?.(); else SFX.roomUnlock?.(); }
     s.inert = inert;
     s.down = !(locked || s.pocket) || ghost || inert || s.hidden || escaping() || !!Globals.roomData?._escape;
-    const p = Globals.player;
-    s.isPressed = !!p && Math.hypot(p.x - s.x, p.y - s.y) < s.size;
+    s.isPressed = standingOn(s);
     const settled = !s.brought || Date.now() - s.brought > 600; // (brought to you: under your feet, so a moment first)
     if (s.isPressed && settled && !s.down && !s.hidden && s.cooldown <= 0 && canEscape(Globals.roomData, !!s.pocket)) {
         s.cooldown = 30;
@@ -207,6 +207,16 @@ export function onUpgradeSwitch() {
     return !!p && Globals.switches.some(s => s.action === 'upgrade' && Math.hypot(p.x - s.x, p.y - s.y) < s.size);
 }
 
+// You, or your mirror copy in a mirror room, standing on a switch (Chris: the mirror presses switches too)
+function standingOn(s) {
+    const p = Globals.player;
+    if (!p) return false;
+    if (Math.hypot(p.x - s.x, p.y - s.y) < s.size) return true;
+    if (!isMirroring()) return false;
+    const m = mirrorOf(p);
+    return Math.hypot(m.x - s.x, m.y - s.y) < s.size;
+}
+
 export function updateSwitches() {
     updateEscape();
     Globals.switches.forEach(s => {
@@ -221,6 +231,8 @@ export function updateSwitches() {
 
         // Visual Press State (Down if player is on it)
         s.isPressed = (dist < s.size);
+        // Your mirror copy presses switches too (not the ones you buy from: that takes Space)
+        if (s.action !== 'upgrade' && !s.isPressed && standingOn(s)) s.isPressed = true;
 
         // Upgrades: standing on one only selects it. Space pays, and holding Space keeps paying.
         // Space must go down while on the switch, so walking over with it held spends nothing.
@@ -240,7 +252,7 @@ export function updateSwitches() {
         }
 
         // Reset if stepped off
-        if (dist > s.size + 10 && s.state === 'active') {
+        if (!standingOn(s) && dist > s.size + 10 && s.state === 'active') {
             s.state = 'idle';
         }
     });

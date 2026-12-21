@@ -27,13 +27,17 @@ export * from './Pickups.js';
 
 // Standing at one of the room's doors?
 function nearADoor(doors) {
-    const p = Globals.player, w = Globals.canvas.width, h = Globals.canvas.height, reach = BOUNDARY + (Globals.roomShrinkSize || 0) + 25;
+    const p = Globals.player, w = Globals.canvas.width, h = Globals.canvas.height, reach = BOUNDARY + (Globals.roomShrinkSize || 0) + doorReach();
     const along = (pos, mid) => Math.abs(pos - mid) < DOOR_SIZE;
     return (doors.top?.active && p.y <= reach && along(p.x, doors.top.x ?? w / 2))
         || (doors.bottom?.active && p.y >= h - reach && along(p.x, doors.bottom.x ?? w / 2))
         || (doors.left?.active && p.x <= reach && along(p.y, doors.left.y ?? h / 2))
         || (doors.right?.active && p.x >= w - reach && along(p.y, doors.right.y ?? h / 2));
 }
+
+// How close your middle has to be to the wall to use a door: your own size and a bit (25 at the normal size 20).
+// A fixed 25 left a bigger you (a large room) stopped by the wall before it was close enough to unlock it.
+const doorReach = () => Math.max(20, Globals.player.size || 20) + 5;
 
 export function updateUse() {
     if (!Globals.keys["Space"]) return;
@@ -107,7 +111,7 @@ export function updateUse() {
     // Helper: are we close enough to a door?
     // FIX: Increased tolerance from +5 to +25 because collision logic stops player movement
     // slightly outside the boundary (based on speed/step size).
-    const TOLERANCE = 25;
+    const TOLERANCE = doorReach();
     // Walls move in when the room shrinks (ghost), so the use range must move with them
     const SHRINK = Globals.roomShrinkSize || 0;
 
@@ -798,11 +802,9 @@ export function updateMovementAndDoors(doors, roomLocked) {
                 } else if (collided && !hitMoveable) {
                     Globals.player.x = Math.max(BOUNDARY + Globals.player.size, Math.min(Globals.canvas.width - BOUNDARY - Globals.player.size, Globals.player.x));
                 } else if (crossingLimit && !canPass && inDoorRange) {
-                    if (door.hidden) {
-                        // Ensure we snap back to limit to prevent slight seepage
-                        if (dx < 0) Globals.player.x = limit; // Left Wall
-                        if (dx > 0) Globals.player.x = limit; // Right Wall
-                    }
+                    // A shut door stops you right up against it. (It used to stop you a step short, up to your
+                    // speed away, which could be too far to use it: a locked door wouldn't take your key.)
+                    if (!collided) Globals.player.x = limit;
                 } else if (crossingLimit && !collided && !inDoorRange) {
                     Globals.player.x = limit; // right up against the wall, wherever you came from
                 }
@@ -863,8 +865,8 @@ export function updateMovementAndDoors(doors, roomLocked) {
 
                 if (!collided && (!crossingLimit || (inDoorRange && canPass))) {
                     Globals.player.y = nextY;
-                } else if (crossingLimit && !collided && !inDoorRange) {
-                    Globals.player.y = limitY; // right up against the wall
+                } else if (crossingLimit && !collided) {
+                    Globals.player.y = limitY; // right up against the wall, or a shut door (see the same above)
                 } else if (collided && !hitMoveable) {
                     Globals.player.y = Math.max(BOUNDARY + Globals.player.size + shrink, Math.min(Globals.canvas.height - BOUNDARY - Globals.player.size - shrink, Globals.player.y));
                 }
