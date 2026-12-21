@@ -24,7 +24,44 @@
     },
     "isBoss": true,
     "boss": "json/enemies/bosses/boss6.json",
-    "enemies": [],
+    "enemies": [
+        {
+            "type": "gauntlet",
+            "variant": "medium",
+            "shape": "hexagon",
+            "mode": "normal",
+            "count": 1,
+            "x": 140,
+            "y": 120
+        },
+        {
+            "type": "gauntlet",
+            "variant": "medium",
+            "shape": "hexagon",
+            "mode": "normal",
+            "count": 1,
+            "x": 1140,
+            "y": 120
+        },
+        {
+            "type": "gauntlet",
+            "variant": "medium",
+            "shape": "hexagon",
+            "mode": "normal",
+            "count": 1,
+            "x": 140,
+            "y": 600
+        },
+        {
+            "type": "gauntlet",
+            "variant": "medium",
+            "shape": "hexagon",
+            "mode": "normal",
+            "count": 1,
+            "x": 1140,
+            "y": 600
+        }
+    ],
     "doors": {},
     "width": 1280,
     "height": 720,

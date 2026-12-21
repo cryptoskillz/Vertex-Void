@@ -22,6 +22,7 @@ import { toughen } from './Permanence.js';
 import { updateBosses, isHolding, isStunned, familyLeft } from './Bosses.js';
 import { holdsPortal } from './RushFinale.js';
 import { puzzlePending } from './Puzzles.js';
+import { bringRunaways } from './Escape.js';
 
 // Your shots' freeze: the most the chance can be, the longest a freeze lasts, and how long a thawed enemy
 // can't be frozen again
@@ -585,6 +586,8 @@ export function spawnEnemies() {
         } else {
             console.error("Boss Template Not Found for key:", bossKey);
         }
+        // Deferred, not forgotten: the enemies you let run off this level are here (Escape.js)
+        Globals.enemies.push(...bringRunaways(Globals.roomData, freezeUntil));
     }
 
     // Use roomData.enemies if defined (array of {type, count}), otherwise fallback
@@ -1343,6 +1346,10 @@ export function updateEnemies() {
                 if (moreBosses) return;
 
                 Globals.bossKilled = true;
+                // Its gauntlets (Echo's) and what they made go with it: they were its, and no kill of yours
+                Globals.enemies.forEach(o => {
+                    if (o !== en && !o.isDead && (o.spawner || (o.isMinion && !o.partOf))) { o.isDead = true; o.deathTimer = 30; o.lastHitBy = 'boss'; }
+                });
 
                 // UNLOCK ITEM DROP (New Logic for Enemies & Bosses)
                 const unlockCfg = en.gunConfig?.unlockItem || en.unlockItem || Globals.roomData.unlockItem;

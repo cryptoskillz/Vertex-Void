@@ -432,3 +432,10 @@ test('between Vertigo\'s twists the old one eases off while the room changes siz
     expect(r).toEqual({ turned: true, between: true, next: 'wobble', upright: true });
     expect(errors).toEqual([]);
 });
+
+test('Echo starts his fight with four gauntlets, one in each corner', async ({ page }) => {
+    const errors = await fight(page, 6, 'boss6');
+    const r = await page.evaluate(() => B.G.enemies.filter(e => e.type === 'gauntlet' && !e.isDead).map(e => [e.x < 640, e.y < 360]).sort().map(String));
+    expect(r).toEqual(['false,false', 'false,true', 'true,false', 'true,true']);
+    expect(errors).toEqual([]);
+});

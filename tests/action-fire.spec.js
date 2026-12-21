@@ -120,3 +120,28 @@ test('in a mirror room your mirror copy presses a switch it stands on', async ({
     });
     expect(r).toEqual({ mirroring: true, pressed: true });
 });
+
+test('a copycat room: your mirror copy fires your gun when you do, the other way round', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 1);
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const W = await import('/assets/js/modules/Weapons.js');
+        const wait = (ms) => new Promise(res => setTimeout(res, ms));
+        const w = Globals.canvas.width, h = Globals.canvas.height;
+        Object.assign(Globals.roomData, { modifier: 'copycat', debugTwist: true });
+        Object.defineProperty(Globals.roomData, 'cleared', { get: () => false, set() {}, configurable: true });
+        Globals.roomFreezeUntil = 0;
+        Globals.gun = await (await fetch('/json/rewards/items/guns/player/peashooter.json')).json();
+        await wait(200);
+        Object.assign(Globals.player, { x: 300, y: 250 });
+        Globals.bullets = [];
+        W.fireBullet(0, 6, 6, 0, 0);
+        const mine = Globals.bullets.filter(b => b.ownerType === 'player');
+        const own = mine.find(b => !b.copied), copy = mine.find(b => b.copied);
+        delete Globals.roomData.cleared;
+        return { n: mine.length, flipped: !!copy && Math.abs(copy.x - (w - own.x)) < 1 && Math.abs(copy.y - (h - own.y)) < 1 && copy.vx === -own.vx };
+    });
+    expect(r).toEqual({ n: 2, flipped: true });
+});

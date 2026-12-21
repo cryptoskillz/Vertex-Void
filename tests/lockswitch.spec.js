@@ -513,3 +513,61 @@ test('kill the enemies while the escape chain is running: the chain goes, the lo
     });
     expect(r).toEqual({ pressed: 1, stage: 'cancelled', amber: false, down: true, escaped: false, cleared: true, locked: false, canEscape: false });
 });
+
+// Deferred, not forgotten (Chris, 21 Dec): the ones you let run turn up in the boss room
+async function escapeThenBoss(page, gun) {
+    await openGame(page);
+    await playLevel(page, 4);
+    await lockedRoom(page);
+    return page.evaluate(async (gun) => {
+        const En = await import('/assets/js/modules/Enemies.js');
+        const N = await import('/assets/js/modules/Narrator.js');
+        G.runaways = [];
+        G.enemies = [En.spawnGroup({ type: 'grunt', count: 1, x: 200, y: 200, variant: 'speedy', shape: 'square' }, 0)[0]];
+        Object.assign(G.player, { x: __lock().x, y: __lock().y });
+        await __wait(200);
+        await __runChain();
+        for (let k = 0; k < 50 && G.roomData._escape?.stage !== 'done'; k++) await __wait(60); // (slow under load)
+        await __wait(300);
+        const ran = G.runaways.map(r => [r.variant, r.shape]);
+        // Into the boss room
+        G.gun = await (await fetch(`/json/rewards/items/guns/player/${gun}.json`)).json();
+        G.player.inventory.bombs = 0;
+        const boss = Object.values(G.levelMap).find(e => e.roomData.isBoss).roomData;
+        G.roomData = boss;
+        boss.cleared = false;
+        N.hush();
+        En.spawnEnemies();
+        await __wait(300);
+        const said = [N.nowSaying().current, ...N.nowSaying().queue].map(l => l?.keeper || '').join(' ');
+        return { ran, said, back: G.enemies.filter(e => e.cameBack).map(e => [e.variant, e.shape, e.mode]), watchers: (boss._watchers || []).length, left: G.runaways.length };
+    }, gun);
+}
+
+test('deferred, not forgotten: armed, the enemies you let run are back in the boss room, angry', async ({ page }) => {
+    const r = await escapeThenBoss(page, 'peashooter');
+    expect(r.ran).toEqual([['speedy', 'square']]);
+    expect(r.back).toEqual([['speedy', 'square', 'angry']]);
+    expect(r.watchers).toBe(0);
+    expect(r.left).toBe(0);
+    expect(r.said).toContain('deferred');
+});
+
+test('deferred, not forgotten: a pacifist gets them as an audience at the edge, cheering the boss, gone when it is', async ({ page }) => {
+    const r = await escapeThenBoss(page, 'pacifier');
+    expect(r.back).toEqual([]);
+    expect(r.watchers).toBe(1);
+    expect(r.said).toContain('deferred');
+    const after = await page.evaluate(async () => {
+        const room = G.roomData, w = room._watchers[0], W = G.canvas.width, H = G.canvas.height;
+        const atEdge = w.x < 30 || w.y < 30 || w.x > W - 30 || w.y > H - 30;
+        G.floatingTexts = [];
+        room._cheerAt = 0;
+        await __wait(200);
+        const cheered = G.floatingTexts.some(t => t.type === 'speech');
+        G.enemies.filter(e => e.type === 'boss').forEach(b => { b.isDead = true; });
+        await __wait(1800);
+        return { atEdge, cheered, gone: (room._watchers || []).length === 0 };
+    });
+    expect(after).toEqual({ atEdge: true, cheered: true, gone: true });
+});

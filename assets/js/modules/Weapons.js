@@ -2,7 +2,8 @@
 // Moved out of Entities.js unchanged (Dec 2026).
 import { drawSides } from './Glasses.js';
 import { shotVector } from './RoomModifiers.js';
-import { windDrift, wrapBullet, growth, roomBounds } from './ModifierEffects.js';
+import { windDrift, wrapBullet, growth, roomBounds, isMirroring } from './ModifierEffects.js';
+import { modifierDoes } from './RoomModifiers.js';
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 import { SFX } from './Audio.js';
@@ -84,7 +85,19 @@ export function spawnBullet(x, y, vx, vy, weaponSource, ownerType = "player", ow
     return b;
 }
 
+// A copycat room: your mirror copy fires whatever you just fired, turned round through the middle of the room
+// (a half turn, so a curving shot still curves the same way for it)
 export function fireBullet(direction, speed, vx, vy, angle) {
+    const before = Globals.bullets.length;
+    fireOwn(direction, speed, vx, vy, angle);
+    if (!isMirroring() || !modifierDoes('copycat')) return;
+    const W = Globals.canvas.width, H = Globals.canvas.height;
+    Globals.bullets.slice(before).filter(b => b.ownerType === 'player' && !b.copied).forEach(b => {
+        Globals.bullets.push({ ...b, hitEnemies: [], copied: true, x: W - b.x, y: H - b.y, vx: -b.vx, vy: -b.vy, spinAngle: (b.spinAngle || 0) + Math.PI });
+    });
+}
+
+function fireOwn(direction, speed, vx, vy, angle) {
     // 1. Safety check / No Bullets Mode
     if (Globals.gun.Bullet?.NoBullets) {
         const now = Date.now();

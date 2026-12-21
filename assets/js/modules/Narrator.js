@@ -285,6 +285,7 @@ export async function setupNarrator() {
             escapeTalk.heard = true;
             if (kind === 'done') escapeTalk.now = false;
         }
+        if (kind === 'returned' || kind === 'watching') { say([pick[Math.floor(Math.random() * pick.length)]]); return; } // (after his boss room lines)
         if (kind !== 'start') hush();
         say([pick[Math.floor(Math.random() * pick.length)]]);
     });

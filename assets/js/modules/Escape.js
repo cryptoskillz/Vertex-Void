@@ -136,6 +136,7 @@ function finish(room, e) {
         if (room._rush) room._rush.wave = rushWaves(room).length; // no more waves
         const going = stillStanding();
         const boss = going.some(en => en.type === 'boss');
+        if (!room.isBoss) remember(going);
         sendOff(e, going);
         emit(EVENTS.ESCAPE, { kind: boss ? 'boss' : 'done', room, ran: going.length });
     }
@@ -172,8 +173,104 @@ function sendOff(e, going) {
     Globals.bullets = (Globals.bullets || []).filter(b => b.ownerType !== 'enemy');
 }
 
+// --- Deferred, not forgotten (Chris, 21 Dec): the ones that ran turn up in the boss room ---
+// Armed (a gun or a bomb), they join the fight, angry. A pacifist gets an audience instead: they stand at the edge
+// of the room, half in the wall, and cheer the boss on (Bosses are the good guys). They go when the boss does.
+const RUNAWAY_MAX = 12;
+const CHEERS = ['GO ON!', 'GET HIM!', 'THAT\'S OUR BOSS!', 'FOR US!', 'WITNESS HIM!', 'HE LET US GO... GET HIM ANYWAY!', 'BOO!'];
+
+function remember(going) {
+    const ran = going.filter(en => !isTurret(en) && en.type !== 'boss' && en.type !== 'miniboss' && !en.partOf && !en.spawner);
+    Globals.runaways = [...(Globals.runaways || []), ...ran.map(en => {
+        const c = JSON.parse(JSON.stringify(en));
+        ['isDead', 'frozen', 'freezeEnd', 'invulnerable', 'hitTimer', 'act', 'lastShot', 'isMinion', 'minionOf'].forEach(k => delete c[k]);
+        c.hp = c.maxHp || c.hp;
+        return c;
+    })].slice(-RUNAWAY_MAX);
+}
+
+// Walking into the boss room (Enemies.js spawnEnemies): the runaways are back. Returns the ones that fight.
+export function bringRunaways(room = Globals.roomData, freezeUntil = 0) {
+    const list = Globals.runaways || [];
+    if (!room?.isBoss || room.cleared || room.finale || !list.length) return [];
+    Globals.runaways = [];
+    const W = Globals.canvas?.width || 800, H = Globals.canvas?.height || 600;
+    const edge = (i, n, r) => {
+        // Round the walls, spread out, clear of the doors in the middle of each side
+        const side = i % 4, k = (Math.floor(i / 4) + 1) / (Math.ceil(n / 4) + 1), off = k < 0.5 ? k * 0.8 : 0.2 + k * 0.8;
+        if (side === 0) return { x: W * off, y: r * 0.4 };
+        if (side === 1) return { x: W * (1 - off), y: H - r * 0.4 };
+        if (side === 2) return { x: r * 0.4, y: H * (1 - off) };
+        return { x: W - r * 0.4, y: H * off };
+    };
+    if (armed()) {
+        emit(EVENTS.ESCAPE, { kind: 'returned', room, n: list.length });
+        return list.map((c, i) => {
+            const r = c.size || 20, at = edge(i, list.length, r);
+            const x = Math.max(BOUNDARY_IN + r, Math.min(W - BOUNDARY_IN - r, at.x)), y = Math.max(BOUNDARY_IN + r, Math.min(H - BOUNDARY_IN - r, at.y));
+            return { ...c, x, y, frozen: true, freezeEnd: freezeUntil, invulnerable: true, cameBack: true, alwaysAngry: true, mode: 'angry', angryUntil: Infinity };
+        });
+    }
+    emit(EVENTS.ESCAPE, { kind: 'watching', room, n: list.length });
+    room._watchers = list.map((c, i) => ({ ...edge(i, list.length, c.size || 20), size: c.size || 20, color: c.color || '#c0392b', shape: c.shape || 'circle', phase: Math.random() * 6, alpha: 1 }));
+    room._cheerAt = Date.now() + 1500;
+    return [];
+}
+const BOUNDARY_IN = 22;
+
+// The audience: bobbing, cheering now and then, and off when the boss is gone
+function updateWatchers(room) {
+    const w = room?._watchers;
+    if (!w?.length) return;
+    const t = Date.now();
+    const bossUp = (Globals.enemies || []).some(en => en.type === 'boss' && !en.isDead);
+    if (!bossUp) {
+        if (!room._watchersSad) {
+            room._watchersSad = t;
+            const one = w[Math.floor(Math.random() * w.length)];
+            cheer(one, 'NOOO...');
+        }
+        w.forEach(o => { o.alpha = Math.max(0, 1 - (t - room._watchersSad) / 1500); });
+        if (w.every(o => o.alpha <= 0)) room._watchers = [];
+        return;
+    }
+    if (t >= (room._cheerAt || 0)) {
+        room._cheerAt = t + 2200 + Math.random() * 2500;
+        cheer(w[Math.floor(Math.random() * w.length)], CHEERS[Math.floor(Math.random() * CHEERS.length)]);
+    }
+}
+
+function cheer(o, text) {
+    const W = Globals.canvas?.width || 800, H = Globals.canvas?.height || 600;
+    // (the bubble a little way into the room, so it can be read)
+    const x = Math.max(60, Math.min(W - 60, o.x)), y = Math.max(40, Math.min(H - 20, o.y + (o.y < H / 2 ? 40 : -20)));
+    Globals.floatingTexts.push({ x, y, text, color: 'black', type: 'speech', life: 1, decay: 1 / 150, vy: -0.2, target: null });
+}
+
+export function drawWatchers(ctx, room = Globals.roomData) {
+    const w = room?._watchers;
+    if (!w?.length) return;
+    const t = Date.now() / 1000;
+    w.forEach(o => {
+        const hop = Math.abs(Math.sin(t * 4 + o.phase)) * 5;
+        const H = Globals.canvas.height, W = Globals.canvas.width;
+        const dx = o.x < 30 ? hop : o.x > W - 30 ? -hop : 0, dy = o.y < 30 ? hop : o.y > H - 30 ? -hop : 0;
+        ctx.save();
+        ctx.globalAlpha = 0.85 * o.alpha;
+        ctx.fillStyle = o.color;
+        ctx.beginPath();
+        const x = o.x + dx, y = o.y + dy, r = o.size;
+        if (o.shape === 'square') ctx.rect(x - r, y - r, r * 2, r * 2);
+        else if (o.shape === 'triangle') { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r); ctx.lineTo(x - r, y + r); ctx.closePath(); }
+        else ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+}
+
 // Each frame (from updateSwitches)
 export function updateEscape(room = Globals.roomData) {
+    updateWatchers(room);
     const e = stateOf(room);
     if (!e) return;
     // Beaten the normal way while the chain was running (the enemies killed, the puzzle solved): the chain goes,
@@ -200,6 +297,7 @@ export function updateEscape(room = Globals.roomData) {
 
 // A switch in the chain: up and amber (no counter: you don't know how many are left)
 export function drawEscape(ctx, room = Globals.roomData) {
+    drawWatchers(ctx, room);
     const e = stateOf(room);
     if (!e) return;
     if (e.stage === 'chain' && e.sw && !ghostLocked()) {
