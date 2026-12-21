@@ -281,6 +281,9 @@ function updateConveyors(P) {
 
 // --- Switches in order ---
 
+// You, and your mirror copy in a mirror room: both of you step on Simon pads and tiles
+const feet = p => [p, p && isMirroring() ? mirrorOf(p) : null];
+
 function updateSequence(P, s) {
     const seq = P.sequence, list = seq.switches || [], p = Globals.player, t = now();
     if (s.next >= list.length) { s.done.sequence = true; return; }
@@ -333,10 +336,17 @@ function updateSimon(P, s) {
     const STEP = cfg.stepMs || 520;
     if (sm.round >= rounds.length) { s.done.simon = true; return; }
     if (t < (Globals.roomFreezeUntil || 0)) { sm.at = t; return; }
-    // Which pad you are on (only a step onto one counts)
-    const onPad = p ? pads.findIndex(pd => inBox(p.x, p.y, pd.x, pd.y, pd.size / 2)) : -1;
-    const stepped = onPad >= 0 && onPad !== sm.on ? onPad : -1;
-    sm.on = onPad;
+    // Which pad you (and your mirror copy) are on (only a step onto one counts)
+    let steps = feet(p).map((f, k) => {
+        const key = k ? 'onMirror' : 'on';
+        const onPad = f ? pads.findIndex(pd => inBox(f.x, f.y, pd.x, pd.y, pd.size / 2)) : -1;
+        const stepped = onPad >= 0 && onPad !== sm[key] ? onPad : -1;
+        sm[key] = onPad;
+        return stepped;
+    });
+    // A board in the middle of the room puts your copy on the opposite pad as you step: then only your step counts
+    if (steps[0] >= 0) steps.length = 1;
+    steps = steps.filter(i => i >= 0);
 
     if (sm.phase === 'wait' && t - sm.at > 900) {
         while (sm.tune.length < rounds[sm.round]) sm.tune.push(Math.floor(Math.random() * 4));
@@ -352,25 +362,32 @@ function updateSimon(P, s) {
     }
     if (sm.phase === 'input') {
         if (sm.lit >= 0 && t - sm.litAt > 250) sm.lit = -1;
-        if (stepped < 0) return;
-        sm.lit = stepped; sm.litAt = t;
-        if (stepped === sm.tune[sm.idx]) {
-            tone(SIMON[stepped].note, 0.25);
-            if (++sm.idx >= sm.tune.length) {
-                sm.round++;
-                burst(cfg.x, cfg.y, '#fff', 20);
-                if (sm.round >= rounds.length) { s.done.simon = true; return; }
-                spawnFloatingText(cfg.x, cfg.y - pads[0].size * 1.4, `${sm.round}/${rounds.length}`, '#fff');
-                Object.assign(sm, { phase: 'wait', at: t });
-            }
-        } else {
-            wrong();
-            s.mistakes++;
-            s.flashWrong = t;
-            spawnFloatingText(cfg.x, cfg.y - pads[0].size * 1.4, 'wrong. listen.', '#e74c3c');
-            if (s.mistakes % 3 === 0) emit(EVENTS.PUZZLE, { kind: 'wrong', room: Globals.roomData });
-            Object.assign(sm, { phase: 'wait', at: t + 500 }); // the same tune again
+        for (const stepped of steps) if (simonStep(cfg, sm, s, stepped, rounds, pads, t) === 'stop') return;
+    }
+}
+
+// One step onto a Simon pad while you are playing the tune back
+function simonStep(cfg, sm, s, stepped, rounds, pads, t) {
+    if (sm.phase !== 'input') return 'stop';
+    sm.lit = stepped; sm.litAt = t;
+    if (stepped === sm.tune[sm.idx]) {
+        tone(SIMON[stepped].note, 0.25);
+        if (++sm.idx >= sm.tune.length) {
+            sm.round++;
+            burst(cfg.x, cfg.y, '#fff', 20);
+            if (sm.round >= rounds.length) { s.done.simon = true; return 'stop'; }
+            spawnFloatingText(cfg.x, cfg.y - pads[0].size * 1.4, `${sm.round}/${rounds.length}`, '#fff');
+            Object.assign(sm, { phase: 'wait', at: t });
+            return 'stop';
         }
+    } else {
+        wrong();
+        s.mistakes++;
+        s.flashWrong = t;
+        spawnFloatingText(cfg.x, cfg.y - pads[0].size * 1.4, 'wrong. listen.', '#e74c3c');
+        if (s.mistakes % 3 === 0) emit(EVENTS.PUZZLE, { kind: 'wrong', room: Globals.roomData });
+        Object.assign(sm, { phase: 'wait', at: t + 500 }); // the same tune again
+        return 'stop';
     }
 }
 
@@ -466,21 +483,33 @@ function flipTile(cfg, on, i) {
 }
 
 function updateTiles(P, s) {
-    const cfg = P.tiles, st = s.tiles, p = Globals.player;
+    const cfg = P.tiles, st = s.tiles;
+    // (a board in the middle puts your copy on the opposite tile as you step: then only your step counts)
+    const youStepped = tileStep(cfg, st, Globals.player, '');
+    const m = feet(Globals.player)[1];
+    tileStep(cfg, st, m, 'mirror', youStepped);
+    if (st.on.every(Boolean)) s.done.tiles = true;
+}
+
+// You (or your mirror copy, with its own "standing on" memory) on the tiles
+function tileStep(cfg, st, p, who, ignore = false) {
+    const standKey = 'stand' + who, lastKey = 'lastAt' + who;
     const stand = p ? st.on.findIndex((_, i) => { const b = tileBox(cfg, i); return p.x > b.x && p.x < b.x + b.size && p.y > b.y && p.y < b.y + b.size; }) : -1;
-    if (stand >= 0 && stand !== st.stand) {
+    const stepped = stand >= 0 && stand !== st[standKey];
+    if (stepped) st['ignored' + who] = ignore ? stand : -1;
+    if (stepped && !ignore) {
         // Down to the last dark tile: stepping on it lights just that one (all of them at once was too hard)
         if (!st.on[stand] && st.on.filter(on => !on).length === 1) st.on[stand] = true;
         else flipTile(cfg, st.on, stand);
         tone(st.on[stand] ? 620 : 380, 0.1);
     }
     // Already standing on it when it becomes the last dark one: a moment later it lights too
-    if (stand >= 0 && stand === st.stand && !st.on[stand] && st.on.filter(on => !on).length === 1) {
-        st.lastAt = st.lastAt || now();
-        if (now() - st.lastAt > 300) { st.on[stand] = true; tone(620, 0.1); }
-    } else st.lastAt = 0;
-    st.stand = stand;
-    if (st.on.every(Boolean)) s.done.tiles = true;
+    if (stand >= 0 && stand === st[standKey] && stand !== st['ignored' + who] && !st.on[stand] && st.on.filter(on => !on).length === 1) {
+        st[lastKey] = st[lastKey] || now();
+        if (now() - st[lastKey] > 300) { st.on[stand] = true; tone(620, 0.1); }
+    } else st[lastKey] = 0;
+    st[standKey] = stand;
+    return stepped;
 }
 
 // --- The claw machine ---
