@@ -1,7 +1,7 @@
 {
     "type": "boss",
     "name": "Vertigo, the Room Twister",
-    "description": "It doesn't fight you. It turns the room against you, and lets the room do it.",
+    "description": "The room is his weapon.",
     "hp": 36,
     "alwaysAngry": false,
     "angryAfterHit": 0.1,
