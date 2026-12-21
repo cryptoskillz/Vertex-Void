@@ -13,6 +13,13 @@
 //   "ring2":  the same again: a second ring (give it the other "spin" and it turns the other way)
 //   "twister": { "every", "warn", "twists": [modifier names] }  its attack is the room: every "every" ms (after
 //             "warn" ms of warning) the room takes a new twist (RoomModifiers.js). It goes when the boss does.
+//   "box":    { "radius", "wallHp", "thickness", "turn" }  a little room round it: four walls you have to shoot off
+//             one by one, and it can't be hurt until they're all gone. It keeps turning to put a wall between you.
+//   "hazards": { "every", "warn", "max", "size", "kinds": ["pit", "spike"] }  holes and spikes come up in the floor
+//             at random (each marked for "warn" ms first, never right under you), up to "max" of them.
+//   A phase can wait for the box to come down instead of for its health: { "boxDown": true, ... }
+//   "twister" can also have "sizes": [[w, h], ...]: with each new twist the room grows or shrinks to one of
+//             them (everything in it moves with it), and goes back to its own size when the twister goes.
 //   "split":  { "at": 0.5, "into": 2, "times": 2, "scale": 0.7 }  breaks into smaller ones
 //   "poop":   { "every", "timer", "radius", "damage", "max" }  drops bombs. Shoot one to set it off: only then does it hurt them
 // "harmless": true  touching it never hurts you (the first boss is too scared to fight back).
@@ -28,7 +35,7 @@ import { spawnBullet } from './Weapons.js';
 import { getObstacles, isBlocked, isBoxy } from './Obstacles.js';
 import { assemble } from './Transformer.js';
 import { MODIFIERS } from './RoomModifiers.js';
-import { endModifier } from './ModifierEffects.js';
+import { letGo } from './ModifierEffects.js';
 
 const FRAME = 1000 / 60;
 const TRAIL_MS = 2500; // how much of your path an echo remembers
@@ -81,7 +88,10 @@ function blast(x, y, radius, damage, color) {
 }
 
 // --- Holes in the floor. Never by a door, where the portal opens, or so close together you can't get past ---
-export function makePit(x, y, size = 80, max = 5) {
+export function makePit(x, y, size = 80, max = 5) { return makeFloor('pit', x, y, size, max); }
+
+// A pit or spikes (type) in the floor, on the same rules
+export function makeFloor(type, x, y, size = 80, max = 5) {
     if (inTrophyRoom()) return false;
     const room = Globals.roomData, W = Globals.canvas.width, H = Globals.canvas.height, half = size / 2, gap = 50;
     if (getObstacles(room).filter(o => o.boss).length >= max) return false;
@@ -91,7 +101,7 @@ export function makePit(x, y, size = 80, max = 5) {
     if (x - half < BOUNDARY + gap || x + half > W - BOUNDARY - gap || y - half < BOUNDARY + gap || y + half > H - BOUNDARY - gap) return false;
     const clash = getObstacles(room).some(o => x - half < o.x + o.w + gap && x + half > o.x - gap && y - half < o.y + o.h + gap && y + half > o.y - gap);
     if (clash) return false;
-    room.obstacles = [...(room.obstacles || []), { type: 'pit', x: x - half, y: y - half, w: size, h: size, boss: true }];
+    room.obstacles = [...(room.obstacles || []), { type, x: x - half, y: y - half, w: size, h: size, boss: true }];
     return true;
 }
 
@@ -297,9 +307,10 @@ function placeParts(en, ms) {
 
 function updatePhase(en) {
     const i = en.phase || 0, ph = en.phases[i];
-    if (!ph || en.hp / en.maxHp >= ph.below) return;
+    if (!ph) return;
+    if (ph.boxDown ? !en.boxDown : en.hp / en.maxHp >= ph.below) return;
     en.phase = i + 1;
-    const { below, banner, regrow, ...changes } = copy(ph);
+    const { below, banner, regrow, boxDown, ...changes } = copy(ph);
     Object.assign(en, changes);
     if (en.baseStats) Object.keys(en.baseStats).forEach(k => { if (changes[k] !== undefined) en.baseStats[k] = changes[k]; });
     if (changes.moves) { en.nextMove = -1; step(en, 'rest'); }
@@ -308,10 +319,94 @@ function updatePhase(en) {
         en.partsId = en.limbs = null;
         assemble([en]);
     }
+    if (changes.box) buildBox(en);
     if (banner) showBanner(banner);
     SFX.scream();
     shake(15, 400);
     log(`${en.name}: phase ${en.phase + 1}`);
+}
+
+// --- The little room (box) and the blades: parts that are long bars (shape "wall", drawn and hit along en.aim) ---
+function addBars(en, part, list) {
+    en.partsId ??= uid();
+    const bars = list.map((b, slot) => ({
+        type: 'limb', part, shape: 'wall', slot, size: b.h / 2, speed: 0, moveType: 'static', lore: {},
+        solid: false, isMinion: true, partOf: en.partsId, x: en.x, y: en.y, aim: 0, color: en.color, hitColor: '#ffffff',
+        deathType: 'fadeaway', deathDuration: 20, ...b,
+    }));
+    bars.forEach(b => { b.maxHp = b.hp; b.baseStats = { speed: 0, hp: b.hp, damage: b.damage, color: b.color, size: b.size }; });
+    Globals.enemies.push(...bars);
+    return bars;
+}
+
+function buildBox(en) {
+    const c = en.box, r = c.radius || en.size + 30, t = c.thickness || 14;
+    en.boxAngle = toPlayer(en); // wall 0 starts in your way
+    en.walledIn = true;
+    en.boxDown = false;
+    addBars(en, 'wall', [0, 1, 2, 3].map(() => ({
+        w: r * 2 + t, h: t, hp: c.wallHp || 6, damage: 0, harmless: true, color: c.color || '#d2b4de',
+    })));
+    debris(en.x, en.y, 16, c.color || '#d2b4de');
+}
+
+// Holes and spikes coming up at random: a spot is marked first, then the floor goes there
+function updateHazards(en, ms) {
+    const c = en.hazards, size = c.size || 70, kinds = c.kinds || ['pit', 'spike'];
+    const marked = en.hazardMark;
+    if (marked) {
+        marked.left -= ms;
+        if (marked.left > 0) return;
+        en.hazardMark = null;
+        if (makeFloor(marked.type, marked.x, marked.y, size, c.max || 6)) { debris(marked.x, marked.y, 12, marked.type === 'pit' ? '#111' : '#95a5a6'); SFX.yelp(0.1); }
+        return;
+    }
+    en.hazardIn = (en.hazardIn ?? 600) - ms;
+    if (en.hazardIn > 0) return;
+    en.hazardIn = c.every || 2500;
+    if (getObstacles().filter(o => o.boss).length >= (c.max || 6)) return;
+    const W = Globals.canvas.width, H = Globals.canvas.height, p = Globals.player, m = BOUNDARY + 50 + size / 2;
+    for (let i = 0; i < 20; i++) {
+        const x = m + Math.random() * (W - 2 * m), y = m + Math.random() * (H - 2 * m);
+        if (Math.hypot(x - p.x, y - p.y) < size + 90) continue; // never right under you
+        if (Math.hypot(x - en.x, y - en.y) < size + en.size) continue;
+        en.hazardMark = { x, y, type: kinds[Math.floor(Math.random() * kinds.length)], left: c.warn || 900, warn: c.warn || 900, size };
+        return;
+    }
+}
+
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+function placeBars(en, ms) {
+    const parts = partsOf(en);
+    const walls = parts.filter(p => p.part === 'wall');
+    if (en.box && en.walledIn) {
+        if (!walls.length) {
+            // The last wall is down: out it comes
+            en.walledIn = false;
+            en.boxDown = true;
+            showBanner('THE WALLS ARE DOWN');
+            SFX.scream();
+            shake(12, 400);
+        } else if (ms > 0) {
+            // Turn so the nearest wall still standing is between it and you, at most "turn" radians a frame
+            const want = toPlayer(en);
+            let best = null;
+            walls.forEach(w => {
+                const d = wrap(want - (en.boxAngle + w.slot * Math.PI / 2));
+                if (!best || Math.abs(d) < Math.abs(best)) best = d;
+            });
+            const most = (en.box.turn ?? 0.05) * ms / FRAME;
+            en.boxAngle += Math.max(-most, Math.min(most, best));
+        }
+        const r = en.box.radius || en.size + 30;
+        walls.forEach(w => {
+            const a = en.boxAngle + w.slot * Math.PI / 2;
+            w.x = en.x + Math.cos(a) * r;
+            w.y = en.y + Math.sin(a) * r;
+            w.aim = a + Math.PI / 2; // along the side of the box
+        });
+    }
 }
 
 function updateSplit(en, now) {
@@ -368,11 +463,65 @@ function setTwist(name) {
     const room = Globals.roomData;
     if (!room || (room.bossTwist || null) === (name || null)) return;
     if (name) room.bossTwist = name; else delete room.bossTwist;
-    endModifier(); // the old twist lets go; the new one starts with its banner (ModifierEffects.js)
+    if (!name) letGo(); // the old twist eases off (ModifierEffects.js); a new one starts with its banner
 }
 
+// --- The room changes size: everything in it moves out (or in) with the walls, over RESIZE_MS ---
+const RESIZE_MS = 700;
+function applySize(w, h) {
+    const c = Globals.canvas, room = Globals.roomData;
+    if (!c || !room) return;
+    w = Math.round(w); h = Math.round(h);
+    const sx = w / c.width, sy = h / c.height;
+    if (sx === 1 && sy === 1) return;
+    const move = o => { if (o && typeof o.x === 'number') { o.x *= sx; o.y *= sy; } };
+    [Globals.player, ...Globals.enemies, ...Globals.bullets, ...Globals.bombs, ...Globals.groundItems, ...(Globals.chests || []),
+        ...(Globals.switches || []), ...Globals.particles, ...(room.obstacles || [])].forEach(move);
+    if (Globals.portal?.active) move(Globals.portal);
+    c.width = room.width = w;
+    c.height = room.height = h;
+    // Keep the player inside the new walls
+    const p = Globals.player, r = p.size || 15;
+    p.x = Math.max(BOUNDARY + r, Math.min(w - BOUNDARY - r, p.x));
+    p.y = Math.max(BOUNDARY + r, Math.min(h - BOUNDARY - r, p.y));
+}
+
+function resizeRoom(w, h) {
+    const room = Globals.roomData, c = Globals.canvas;
+    if (!room || !c) return;
+    room._ownSize ??= { w: c.width, h: c.height };
+    room._resize = { fromW: c.width, fromH: c.height, toW: w, toH: h, start: Date.now() };
+}
+
+function updateResize(now) {
+    const r = Globals.roomData?._resize;
+    if (!r) return;
+    const k = Math.min(1, (now - r.start) / RESIZE_MS), e = k * k * (3 - 2 * k);
+    applySize(r.fromW + (r.toW - r.fromW) * e, r.fromH + (r.toH - r.fromH) * e);
+    if (k >= 1) delete Globals.roomData._resize;
+}
+
+// The room's own size again (the twister has gone)
+function restoreSize() {
+    const own = Globals.roomData?._ownSize;
+    if (!own) return;
+    delete Globals.roomData._ownSize;
+    resizeRoom(own.w, own.h);
+    delete Globals.roomData._ownSize; // (resizeRoom noted the twisted size as its own)
+}
+
+// Between twists: the old one eases off while the room changes size, then the new one starts
+const SETTLE_MS = 1000;
 function updateTwister(en, ms) {
     const c = en.twister, every = c.every || 9000, warn = c.warn || 1500;
+    if (en.nextTwist) {
+        en.nextTwistIn -= ms;
+        if (en.nextTwistIn > 0) return;
+        setTwist(en.nextTwist);
+        en.nextTwist = null;
+        log(`${en.name}: the room twists (${Globals.roomData?.bossTwist})`);
+        return;
+    }
     en.twistIn = (en.twistIn ?? (c.first ?? 3000)) - ms;
     if (en.twistIn <= warn && !en.twistWarned) {
         en.twistWarned = true;
@@ -381,11 +530,21 @@ function updateTwister(en, ms) {
         shake(6, warn);
     }
     if (en.twistIn > 0) return;
-    const now = Globals.roomData?.bossTwist, pool = twistsOf(en).filter(t => t !== now);
-    if (pool.length) setTwist(pool[Math.floor(Math.random() * pool.length)]);
     en.twistIn = every;
     en.twistWarned = false;
-    log(`${en.name}: the room twists (${Globals.roomData?.bossTwist})`);
+    const now = Globals.roomData?.bossTwist, pool = twistsOf(en).filter(t => t !== now);
+    if (!pool.length) return;
+    const next = pool[Math.floor(Math.random() * pool.length)];
+    // A new size with it (never the one it is now)
+    const sizes = (c.sizes || []).filter(([w, h]) => w !== Globals.canvas.width || h !== Globals.canvas.height);
+    if (sizes.length) {
+        const [w, h] = sizes[Math.floor(Math.random() * sizes.length)];
+        resizeRoom(w, h);
+    }
+    if (!now && !sizes.length) { setTwist(next); return; }
+    setTwist(null);
+    en.nextTwist = next;
+    en.nextTwistIn = SETTLE_MS;
 }
 
 let last = 0;
@@ -395,8 +554,11 @@ export function updateBosses(now = Date.now()) {
     const ms = Math.min(100, Math.max(0, now - last)); // (nothing is missed or rushed after a pause)
     last = now;
     // A twist stays only while a twister is there to hold it (dead, run off or left behind: the room lets go)
-    if (Globals.roomData?.bossTwist && !Globals.enemies.some(e => e.twister && !e.isDead)) setTwist(null);
-    Globals.enemies.filter(en => en.moves || en.phases || en.ring || en.split || en.poop || en.twister).forEach(en => {
+    const twisterHere = Globals.enemies.some(e => e.twister && !e.isDead);
+    if (Globals.roomData?.bossTwist && !twisterHere) setTwist(null);
+    if (Globals.roomData?._ownSize && !twisterHere) restoreSize();
+    updateResize(now);
+    Globals.enemies.filter(en => en.moves || en.phases || en.ring || en.split || en.poop || en.twister || en.box || en.hazards).forEach(en => {
         if (en.isDead) {
             partsOf(en).forEach(p => { p.isDead = true; p.deathTimer = 30; }); // shields, fakes and guns go with it
             if (en.poop && !familyLeft(en)) Globals.bombs = Globals.bombs.filter(b => b.fromBoss !== en.family || b.exploding);
@@ -415,6 +577,8 @@ export function updateBosses(now = Date.now()) {
         }
         if (en.act?.move?.type !== 'echo') fakesOf(en).forEach(d => { if (d.act?.step === 'trace') d.act = null; }); // cut short: they walk again
         placeParts(en, waiting ? 0 : ms);
+        if (en.box) placeBars(en, waiting ? 0 : ms);
+        if (en.hazards && !waiting && !en.frozen) updateHazards(en, ms);
         en.hideHealth = partsOf(en).some(p => p.decoy); // its health bar would give it away
     });
 }
@@ -422,6 +586,18 @@ export function updateBosses(now = Date.now()) {
 // --- Warnings, on the floor under everybody ---
 export function drawBossWarnings() {
     const ctx = Globals.ctx;
+    // Where the floor is about to go
+    Globals.enemies.filter(en => en.hazardMark && !en.isDead).forEach(en => {
+        const m = en.hazardMark, k = 1 - m.left / m.warn, h = m.size / 2;
+        ctx.save();
+        ctx.strokeStyle = `rgba(155, 89, 182, ${0.4 + 0.6 * k})`;
+        ctx.fillStyle = `rgba(155, 89, 182, ${0.15 + 0.25 * k})`;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 6]);
+        ctx.strokeRect(m.x - h, m.y - h, m.size, m.size);
+        ctx.fillRect(m.x - h * k, m.y - h * k, m.size * k, m.size * k);
+        ctx.restore();
+    });
     Globals.enemies.filter(en => isHolding(en) && !en.isDead && en.act.move).forEach(en => {
         const a = en.act, k = a.step === 'go' ? 1 : a.k || 0, type = a.move.type;
         ctx.save();

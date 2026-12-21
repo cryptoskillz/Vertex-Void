@@ -52,6 +52,7 @@ function spawnGhost(room) {
 
 function start(room, now) {
     room._finale = { stage: 'taunt', at: now, i: 0, line: null, lineUntil: now + 900, armed: false };
+    Globals.floatingTexts = Globals.floatingTexts.filter(ft => ft.type !== 'speech'); // (the last boss's last words): hers is the only voice now
     spawnGhost(room);
 }
 

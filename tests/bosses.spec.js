@@ -254,7 +254,8 @@ test('Vertigo, the Room Twister (level file 12): warns, then twists the room, a 
         const twists = [];
         for (let i = 0; i < 3; i++) {
             const t = Date.now();
-            while (Date.now() - t < 4000 && Rm.roomModifier() === (twists[twists.length - 1] ?? null)) await new Promise(r => setTimeout(r, 50));
+            // (between twists the last one eases off and the room is plain for a moment)
+            while (Date.now() - t < 5000 && [null, twists[twists.length - 1] ?? null].includes(Rm.roomModifier())) await new Promise(r => setTimeout(r, 50));
             twists.push(Rm.roomModifier());
             b.twistIn = 200; b.twistWarned = false;
         }
@@ -287,4 +288,147 @@ test('the new levels sit between the special ones: no two special levels back to
     expect(chain.find(l => l.file === '12').boss).toBe('twister');
     expect(chain.find(l => l.file === '13').boss).toBe('boss11');
     expect(chain.find(l => l.file === '7').room).toBe('Ghost Break');
+});
+
+test('Vertigo hides in a little room of four walls (always turning one to face you), then pits and spikes come up in the floor', async ({ page }) => {
+    test.setTimeout(60000);
+    const errors = await fight(page, 12, 'twister');
+    const r = await page.evaluate(async () => {
+        const W = await import('/assets/js/modules/Weapons.js');
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        const b = B.boss(), p = B.G.player;
+        b.twistIn = 1e9; b.speed = 0; b.moves = null; // keep still, no twists, for the test
+        Object.assign(b, { x: 640, y: 360 });
+        Object.assign(p, { x: 300, y: 360 });
+        b.hp = b.maxHp * 0.6;
+        await wait(300);
+        const walls = () => B.parts('wall');
+        const out = { walls: walls().length, walledIn: !!b.walledIn };
+        // A shot straight at it (inside the box) does nothing
+        const hp = b.hp;
+        W.spawnBullet(b.x, b.y, 0, 0, B.G.gun, 'player');
+        await wait(150);
+        out.hurtInBox = hp - b.hp;
+        // The wall between you is the one facing you; break it and it turns another one round
+        const facing = () => walls().reduce((best, w) => Math.hypot(w.x - p.x, w.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? w : best);
+        const first = facing();
+        out.firstInWay = Math.abs(first.y - p.y) < 10 && first.x < b.x;
+        first.hp = 0;
+        await wait(1500);
+        const next = facing();
+        out.turned = next !== first && Math.abs(next.y - p.y) < 10 && next.x < b.x;
+        walls().forEach(w => { w.hp = 0; });
+        await wait(400);
+        out.boxDown = !!b.boxDown && !b.walledIn;
+        out.hazards = !!b.hazards;
+        const hp2 = b.hp;
+        W.spawnBullet(b.x, b.y, 0, 0, B.G.gun, 'player');
+        await wait(150);
+        out.hurtAfter = hp2 - b.hp > 0;
+        // The floor goes: a spot is marked first (never where you stand), then a pit or spikes come up there
+        b.hazardIn = 0;
+        const { getObstacles } = await import('/assets/js/modules/Obstacles.js');
+        const floor = () => getObstacles().filter(o => o.boss);
+        let mark = null;
+        for (let i = 0; i < 40 && !mark; i++) { await wait(50); mark = b.hazardMark && { ...b.hazardMark }; }
+        out.marked = !!mark && Math.hypot(mark.x - p.x, mark.y - p.y) > 100;
+        out.noneYet = floor().length === 0;
+        for (let i = 0; i < 40 && !floor().length; i++) await wait(50);
+        out.came = floor().length === 1 && ['pit', 'spike'].includes(floor()[0].type);
+        return out;
+    });
+    expect(r).toEqual({ walls: 4, walledIn: true, hurtInBox: 0, firstInWay: true, turned: true, boxDown: true, hazards: true, hurtAfter: true, marked: true, noneYet: true, came: true });
+    expect(errors).toEqual([]);
+});
+
+test('Vertigo resizes the room with each twist, and the room goes back to its own size when it dies', async ({ page }) => {
+    const errors = await fight(page, 12, 'twister');
+    const r = await page.evaluate(async () => {
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        const b = B.boss(), c = B.G.canvas;
+        const own = [c.width, c.height];
+        const sizes = [];
+        for (let i = 0; i < 3; i++) {
+            b.twistIn = 100; b.twistWarned = true;
+            await wait(1400);
+            sizes.push([c.width, c.height]);
+        }
+        const p = B.G.player;
+        const inside = p.x > 0 && p.x < c.width && p.y > 0 && p.y < c.height;
+        const allowed = sizes.every(([w, h]) => b.twister.sizes.some(s => s[0] === w && s[1] === h));
+        const changed = sizes[0].join() !== own.join() && sizes[1].join() !== sizes[0].join();
+        const twisted = !!B.G.roomData.bossTwist;
+        b.hp = 0;
+        await wait(1200);
+        return { allowed, changed, inside, twisted, back: [c.width, c.height].join() === own.join() };
+    });
+    expect(r).toEqual({ allowed: true, changed: true, inside: true, twisted: true, back: true });
+    expect(errors).toEqual([]);
+});
+
+test('a boss says a line when the fight starts and as it dies; it stays up after it has gone', async ({ page }) => {
+    const errors = await fight(page, 12, 'twister');
+    const r = await page.evaluate(async () => {
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        const lines = (await (await fetch('/json/enemies/lore/speech.json')).json()).types;
+        await wait(200);
+        const speech = () => B.G.floatingTexts.filter(f => f.type === 'speech').map(f => f.text);
+        const entry = speech();
+        const b = B.boss();
+        b.hp = 0;
+        await wait(700);
+        const death = speech();
+        return { entry: entry.length === 1 && lines.boss_entry.includes(entry[0]), death: death.length === 1 && lines.boss_death.includes(death[0]) };
+    });
+    expect(r).toEqual({ entry: true, death: true });
+    expect(errors).toEqual([]);
+});
+
+test('"staysAngryWhenHit" keeps an angry enemy angry for good; a big enemy never starts in the wall', async ({ page }) => {
+    const errors = await fight(page, 12, 'twister');
+    const r = await page.evaluate(async () => {
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        const E = await import('/assets/js/modules/Enemies.js'), W = await import('/assets/js/modules/Weapons.js');
+        const { BOUNDARY } = await import('/assets/js/modules/Constants.js');
+        B.boss().hp = 0;
+        await wait(300);
+        B.G.enemies = B.G.enemies.filter(e => !e.isDead);
+        B.G.bossKilled = false; // (a killed boss makes everyone angry for good)
+        const make = (extra) => { const l = E.spawnGroup({ type: 'grunt', count: 1, x: 300, y: 300, ...extra }, 0); l.forEach(e => Object.assign(e, { angryAfterHit: 1, hp: 50, maxHp: 50 })); E.finishSpawn(l); return l[0]; };
+        const keeps = make({}), calms = make({});
+        keeps.staysAngryWhenHit = true; keeps.y = 200; calms.y = 450;
+        await wait(1100); // (past the room's start freeze)
+        [keeps, calms].forEach(e => W.spawnBullet(e.x, e.y, 0, 0, B.G.gun, 'player'));
+        await wait(150);
+        const out = { keeps: keeps.mode === 'angry' && keeps.angryUntil === Infinity, calms: calms.mode === 'angry' && calms.angryUntil !== Infinity };
+        const big = E.spawnGroup({ type: 'grunt', count: 1, variant: 'mega', x: 25, y: 25 }, 0);
+        E.finishSpawn(big);
+        out.bigInside = big[0].x - big[0].size >= BOUNDARY && big[0].y - big[0].size >= BOUNDARY;
+        return out;
+    });
+    expect(r).toEqual({ keeps: true, calms: true, bigInside: true });
+    expect(errors).toEqual([]);
+});
+
+test('between Vertigo\'s twists the old one eases off while the room changes size, then the next one starts', async ({ page }) => {
+    const errors = await fight(page, 12, 'twister');
+    const r = await page.evaluate(async () => {
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        const Rm = await import('/assets/js/modules/RoomModifiers.js');
+        const b = B.boss(), c = B.G.canvas;
+        b.twister.twists = ['rotate']; // a first twist we can watch let go
+        b.twistIn = 100; b.twistWarned = true;
+        while (Rm.roomModifier() !== 'rotate') await wait(50);
+        await wait(1500);
+        const turned = B.G.roomTurn;
+        b.twister.twists = ['rotate', 'wobble'];
+        const size = [c.width, c.height].join();
+        b.twistIn = 0; b.twistWarned = true;
+        await wait(250);
+        const during = { twist: Rm.roomModifier(), turn: B.G.roomTurn, resizing: !!B.G.roomData._resize || [c.width, c.height].join() !== size };
+        await wait(1200);
+        return { turned: Math.abs(turned) > 2, between: during.twist === null && during.resizing && Math.abs(during.turn) < Math.abs(turned), next: Rm.roomModifier(), upright: !B.G.roomTurn };
+    });
+    expect(r).toEqual({ turned: true, between: true, next: 'wobble', upright: true });
+    expect(errors).toEqual([]);
 });
