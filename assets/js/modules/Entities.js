@@ -777,7 +777,8 @@ export function updateMovementAndDoors(doors, roomLocked) {
                 Globals.bombs.forEach(b => {
                     if (b.solid && !b.exploding) {
                         const dist = Math.hypot(nextX - b.x, Globals.player.y - b.y);
-                        if (dist < Globals.player.size + (b.baseR || 15)) {
+                        // (only a step further in: already overlapping one, you can always walk out of it)
+                        if (dist < Globals.player.size + (b.baseR || 15) && dist < Math.hypot(Globals.player.x - b.x, Globals.player.y - b.y)) {
                             collided = true;
                             // Check if moveable
                             if (b.moveable) {
@@ -838,7 +839,7 @@ export function updateMovementAndDoors(doors, roomLocked) {
                 Globals.bombs.forEach(b => {
                     if (b.solid && !b.exploding) {
                         const dist = Math.hypot(Globals.player.x - b.x, nextY - b.y);
-                        if (dist < Globals.player.size + (b.baseR || 15)) {
+                        if (dist < Globals.player.size + (b.baseR || 15) && dist < Math.hypot(Globals.player.x - b.x, Globals.player.y - b.y)) { // (as above)
                             collided = true;
                             // Check if moveable
                             if (b.moveable) {

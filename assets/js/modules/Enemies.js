@@ -399,8 +399,9 @@ export function spawnEnemies() {
             en.x = Math.max(BOUNDARY + en.size, Math.min(w - BOUNDARY - en.size, en.x));
 
             // A boss still shows off its attacks (takeDamage stops them hurting you in here). It never loses
-            // health, so it has no phases and doesn't split.
-            ['phases', 'split', 'flees'].forEach(k => delete en[k]);
+            // health, so it has no phases and doesn't split. It brings nothing else along (Chris): no minions
+            // (spawn pads, shield rings) and none of its effects on the room (twists, resizing, its box, the floor)
+            ['phases', 'split', 'flees', 'spawner', 'ring', 'ring2', 'twister', 'sizes', 'box', 'boxDown', 'hazards'].forEach(k => delete en[k]);
             if (en.moves) en.act = { step: 'rest', t: -Math.random() * 3000 }; // not all at once
             if (en.poop) en.poopIn = 1000 + Math.random() * 2000;
 

@@ -553,21 +553,23 @@ test('deferred, not forgotten: armed, the enemies you let run are back in the bo
     expect(r.said).toContain('deferred');
 });
 
-test('deferred, not forgotten: a pacifist gets them as an audience at the edge, cheering the boss, gone when it is', async ({ page }) => {
+test('deferred, not forgotten: a pacifist gets them as an audience outside the room, chanting for the boss, gone when it is', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 1000 }); // (room round the game for them to stand in)
     const r = await escapeThenBoss(page, 'pacifier');
     expect(r.back).toEqual([]);
     expect(r.watchers).toBe(1);
-    expect(r.said).toContain('deferred');
+    expect(r.said).toContain('they respect the run, foolish.');
     const after = await page.evaluate(async () => {
-        const room = G.roomData, w = room._watchers[0], W = G.canvas.width, H = G.canvas.height;
-        const atEdge = w.x < 30 || w.y < 30 || w.x > W - 30 || w.y > H - 30;
-        G.floatingTexts = [];
-        room._cheerAt = 0;
+        const Esc = await import('/assets/js/modules/Escape.js');
+        const room = G.roomData;
+        room._chantAt = 0;
         await __wait(200);
-        const cheered = G.floatingTexts.some(t => t.type === 'speech');
+        const chant = Esc.crowdChant(room);
+        const crowd = document.getElementById('crowd');
+        const outside = !!crowd && crowd.style.display !== 'none';
         G.enemies.filter(e => e.type === 'boss').forEach(b => { b.isDead = true; });
         await __wait(1800);
-        return { atEdge, cheered, gone: (room._watchers || []).length === 0 };
+        return { chant: !!chant, outside, gone: (room._watchers || []).length === 0, hidden: crowd?.style.display === 'none' };
     });
-    expect(after).toEqual({ atEdge: true, cheered: true, gone: true });
+    expect(after).toEqual({ chant: true, outside: true, gone: true, hidden: true });
 });
