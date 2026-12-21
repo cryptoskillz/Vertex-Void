@@ -803,3 +803,48 @@ test('a block jammed in a corner with no reset plate leaves a heavy pad that can
     });
     expect(r).toEqual({ free: null, jammed: 'blocks', withReset: null });
 });
+
+test('in a mirror room your mirror copy steps on lights-out tiles and Simon pads too (but not as you step, on a board in the middle)', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 5);
+    await enter(page, 'lights_out', { room: { enemies: [], modifier: 'mirror' } });
+    const tiles = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { isMirroring } = await import('/assets/js/modules/ModifierEffects.js');
+        await window.__frame();
+        const cfg = Globals.roomData.puzzle.tiles, st = Globals.roomData._pz.tiles, W = Globals.canvas.width, H = Globals.canvas.height;
+        const cols = cfg.cols, rows = cfg.rows;
+        const flip = (on, i) => { const c = i % cols, r = Math.floor(i / cols); [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dc, dr]) => { const nc = c + dc, nr = r + dr; if (nc >= 0 && nc < cols && nr >= 0 && nr < rows) on[nr * cols + nc] = !on[nr * cols + nc]; }); };
+        const centre = i => ({ x: cfg.x + (i % cols) * (cfg.size + cfg.gap) + cfg.size / 2, y: cfg.y + Math.floor(i / cols) * (cfg.size + cfg.gap) + cfg.size / 2 });
+        // Make sure stepping on tile 0 can't be the last dark one (that one only lights)
+        st.on = st.on.map((v, i) => i % 2 === 0); st.stand = -1; st.standmirror = -1;
+        // Board in the middle: you on tile 0 puts your copy on the last tile; only yours flips
+        let want = [...st.on]; flip(want, 0);
+        await window.__at(centre(0).x, centre(0).y, 2);
+        const middle = JSON.stringify(st.on) === JSON.stringify(want);
+        await window.__at(40, 40, 2);
+        // Board moved off to the left: your copy steps on it while you stand far away
+        cfg.x = 60;
+        want = [...st.on]; flip(want, 0);
+        await window.__at(W - centre(0).x, H - centre(0).y, 2);
+        const copy = JSON.stringify(st.on) === JSON.stringify(want);
+        return { mirroring: isMirroring(), middle, copy };
+    });
+    expect(tiles).toEqual({ mirroring: true, middle: true, copy: true });
+
+    await enter(page, 'simon_says', { room: { enemies: [], modifier: 'mirror' } });
+    const simon = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        await window.__frame();
+        const cfg = Globals.roomData.puzzle.simon, W = Globals.canvas.width, H = Globals.canvas.height;
+        cfg.x = 260; // off to one side
+        const gap = 70 / 2 + 10, spots = [[-gap, -gap], [gap, -gap], [gap, gap], [-gap, gap]];
+        const sm = () => Globals.roomData._pz.simon;
+        await window.__at(W - 40, 40);
+        for (let i = 0; i < 100 && sm().phase !== 'input'; i++) await window.__frame();
+        const pad = sm().tune[0], [dx, dy] = spots[pad];
+        await window.__at(W - (cfg.x + dx), H - (cfg.y + dy), 2); // your copy on the first note's pad
+        return { phase: sm().phase, idx: sm().idx, mistakes: Globals.roomData._pz.mistakes };
+    });
+    expect(simon).toEqual({ phase: 'input', idx: 1, mistakes: 0 });
+});

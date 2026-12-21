@@ -133,10 +133,11 @@ test('a boss room: no lock switch while you can fight (a gun or bombs); a pacifi
         Object.assign(G.player, { x: __lock().x, y: __lock().y });
         await __wait(200);
         const armed = { hidden: __lock().hidden, down: __lock().down, escape: !!G.roomData._escape };
-        // No gun and no bombs: there it is
+        // Nothing that hurts: there it is. The pacifier and the pacifier bomb (with bombs to throw) don't count
         G.player.x = 640; G.player.y = 500;
-        G.gun = { Bullet: { NoBullets: true } };
-        G.player.inventory.bombs = 0;
+        G.gun = await (await fetch('/json/rewards/items/guns/player/pacifier.json')).json();
+        G.bomb = await (await fetch('/json/rewards/items/bombs/pacifier.json')).json();
+        G.player.inventory.bombs = 3;
         await __wait(200);
         const pacifist = { hidden: __lock().hidden, down: __lock().down };
         Object.assign(G.player, { x: __lock().x, y: __lock().y });
@@ -511,4 +512,64 @@ test('kill the enemies while the escape chain is running: the chain goes, the lo
         return { pressed, stage: e.stage, amber: !!e.sw, down: __lock().down, escaped: !!G.roomData._escaped, cleared: !!G.roomData.cleared, locked: G.isRoomLocked(), canEscape: R.canEscape(G.roomData) };
     });
     expect(r).toEqual({ pressed: 1, stage: 'cancelled', amber: false, down: true, escaped: false, cleared: true, locked: false, canEscape: false });
+});
+
+// Deferred, not forgotten (Chris, 21 Dec): the ones you let run turn up in the boss room
+async function escapeThenBoss(page, gun) {
+    await openGame(page);
+    await playLevel(page, 4);
+    await lockedRoom(page);
+    return page.evaluate(async (gun) => {
+        const En = await import('/assets/js/modules/Enemies.js');
+        const N = await import('/assets/js/modules/Narrator.js');
+        G.runaways = [];
+        G.enemies = [En.spawnGroup({ type: 'grunt', count: 1, x: 200, y: 200, variant: 'speedy', shape: 'square' }, 0)[0]];
+        Object.assign(G.player, { x: __lock().x, y: __lock().y });
+        await __wait(200);
+        await __runChain();
+        for (let k = 0; k < 50 && G.roomData._escape?.stage !== 'done'; k++) await __wait(60); // (slow under load)
+        await __wait(300);
+        const ran = G.runaways.map(r => [r.variant, r.shape]);
+        // Into the boss room
+        G.gun = await (await fetch(`/json/rewards/items/guns/player/${gun}.json`)).json();
+        G.player.inventory.bombs = 0;
+        const boss = Object.values(G.levelMap).find(e => e.roomData.isBoss).roomData;
+        G.roomData = boss;
+        boss.cleared = false;
+        N.hush();
+        En.spawnEnemies();
+        await __wait(300);
+        const said = [N.nowSaying().current, ...N.nowSaying().queue].map(l => l?.keeper || '').join(' ');
+        return { ran, said, back: G.enemies.filter(e => e.cameBack).map(e => [e.variant, e.shape, e.mode]), watchers: (boss._watchers || []).length, left: G.runaways.length };
+    }, gun);
+}
+
+test('deferred, not forgotten: armed, the enemies you let run are back in the boss room, angry', async ({ page }) => {
+    const r = await escapeThenBoss(page, 'peashooter');
+    expect(r.ran).toEqual([['speedy', 'square']]);
+    expect(r.back).toEqual([['speedy', 'square', 'angry']]);
+    expect(r.watchers).toBe(0);
+    expect(r.left).toBe(0);
+    expect(r.said).toContain('deferred');
+});
+
+test('deferred, not forgotten: a pacifist gets them as an audience outside the room, chanting for the boss, gone when it is', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 1000 }); // (room round the game for them to stand in)
+    const r = await escapeThenBoss(page, 'pacifier');
+    expect(r.back).toEqual([]);
+    expect(r.watchers).toBe(1);
+    expect(r.said).toContain('they respect the run, foolish.');
+    const after = await page.evaluate(async () => {
+        const Esc = await import('/assets/js/modules/Escape.js');
+        const room = G.roomData;
+        room._chantAt = 0;
+        await __wait(200);
+        const chant = Esc.crowdChant(room);
+        const crowd = document.getElementById('crowd');
+        const outside = !!crowd && crowd.style.display !== 'none';
+        G.enemies.filter(e => e.type === 'boss').forEach(b => { b.isDead = true; });
+        await __wait(1800);
+        return { chant: !!chant, outside, gone: (room._watchers || []).length === 0, hidden: crowd?.style.display === 'none' };
+    });
+    expect(after).toEqual({ chant: true, outside: true, gone: true, hidden: true });
 });

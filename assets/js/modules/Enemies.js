@@ -3,7 +3,7 @@
 import { drawSides, glassesOn } from './Glasses.js';
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
-import { log, showBanner, spawnFloatingText, triggerSpeech } from './Utils.js';
+import { log, showBanner, spawnFloatingText, triggerSpeech, sayLine } from './Utils.js';
 import { SFX } from './Audio.js';
 import { generateLore } from './Utils.js';
 import { STATES, BOUNDARY } from './Constants.js';
@@ -22,6 +22,7 @@ import { toughen } from './Permanence.js';
 import { updateBosses, isHolding, isStunned, familyLeft } from './Bosses.js';
 import { holdsPortal } from './RushFinale.js';
 import { puzzlePending } from './Puzzles.js';
+import { bringRunaways } from './Escape.js';
 
 // Your shots' freeze: the most the chance can be, the longest a freeze lasts, and how long a thawed enemy
 // can't be frozen again
@@ -32,6 +33,16 @@ const FREEZE_REST_MS = 1500;
 // Functions will be appended below
 
 // Debug Spawn Helper
+// A bubble popping: a few droplets and a soft pop. Nobody is hurt or pushed
+export function popBubble(b, en = null) {
+    if (en) en.heartUntil = Math.max(en.heartUntil || 0, Date.now() + 1000); // a little heart, briefly
+    SFX.pop?.();
+    for (let i = 0; i < 6; i++) {
+        const a = Math.random() * Math.PI * 2;
+        Globals.particles.push({ x: b.x, y: b.y, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, life: 0.4, maxLife: 0.4, size: 2, color: 'rgba(220,245,255,0.9)' });
+    }
+}
+
 export function spawnEnemyAt(type, x, y, overrides = {}) {
     if (!Globals.gameData.enemyConfig) return;
 
@@ -388,8 +399,9 @@ export function spawnEnemies() {
             en.x = Math.max(BOUNDARY + en.size, Math.min(w - BOUNDARY - en.size, en.x));
 
             // A boss still shows off its attacks (takeDamage stops them hurting you in here). It never loses
-            // health, so it has no phases and doesn't split.
-            ['phases', 'split', 'flees'].forEach(k => delete en[k]);
+            // health, so it has no phases and doesn't split. It brings nothing else along (Chris): no minions
+            // (spawn pads, shield rings) and none of its effects on the room (twists, resizing, its box, the floor)
+            ['phases', 'split', 'flees', 'spawner', 'ring', 'ring2', 'twister', 'sizes', 'box', 'boxDown', 'hazards'].forEach(k => delete en[k]);
             if (en.moves) en.act = { step: 'rest', t: -Math.random() * 3000 }; // not all at once
             if (en.poop) en.poopIn = 1000 + Math.random() * 2000;
 
@@ -575,6 +587,8 @@ export function spawnEnemies() {
         } else {
             console.error("Boss Template Not Found for key:", bossKey);
         }
+        // Deferred, not forgotten: the enemies you let run off this level are here (Escape.js)
+        Globals.enemies.push(...bringRunaways(Globals.roomData, freezeUntil));
     }
 
     // Use roomData.enemies if defined (array of {type, count}), otherwise fallback
@@ -623,6 +637,24 @@ export function spawnEnemies() {
 }
 
 // Health bar maximum, lore and the boss-killed angry mode for newly spawned enemies
+// How far a point is from an enemy's edge (below 0: inside it). A "wall" is a long thin bar along en.aim
+// (Vertigo's box and blades, Bosses.js), so it is measured to the bar, not to a circle round its middle.
+export function edgeDist(en, x, y) {
+    if (en.shape !== 'wall') return Math.hypot(x - en.x, y - en.y) - en.size;
+    const c = Math.cos(en.aim || 0), s = Math.sin(en.aim || 0), dx = x - en.x, dy = y - en.y;
+    const along = Math.max(-en.w / 2, Math.min(en.w / 2, dx * c + dy * s));
+    return Math.hypot(dx - along * c, dy - along * s) - en.h / 2;
+}
+
+// Whole body inside the walls (not the ghost, a trophy on show, or a limb that hangs off its body)
+function keepInsideRoom(en) {
+    if (!en || en.type === 'ghost' || en.type === 'ghost_trophy' || en.partOf || en.isStatDisplay || en.onShow || inTrophyRoom()) return;
+    const w = Globals.canvas.width, h = Globals.canvas.height, r = en.size || 25;
+    const fit = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v));
+    if (typeof en.x === 'number') en.x = fit(en.x, BOUNDARY + r, w - BOUNDARY - r);
+    if (typeof en.y === 'number') en.y = fit(en.y, BOUNDARY + r, h - BOUNDARY - r);
+}
+
 export function finishSpawn(list) {
     toughen(list);
     const limbs = assemble(list);
@@ -637,6 +669,10 @@ export function finishSpawn(list) {
         if (!en.lore && Globals.loreData) {
             en.lore = generateLore(en);
         }
+
+        // 1b. Keep the whole body inside the room's walls. Spawn spots only stay 30px from the edge, so a big one
+        // (a mega is six times the size) could start half in the wall
+        keepInsideRoom(en);
 
         // 2. Global Angry Mode (Boss Killed)
         if (Globals.bossKilled) {
@@ -775,6 +811,12 @@ export function updateEnemies() {
 
         // GHOST SPEECH - Idle Chatter
         if (en.type === 'ghost' || en.type === 'ghost_trophy') triggerSpeech(en, 'idle');
+
+        // A boss (or anything with "speech": { "entry": [...] } in its JSON) says its line once the boss intro is over
+        if (!en.saidEntry && now >= (Globals.bossIntroEndTime || 0) && !en.isStatDisplay && !en.onShow && !inTrophyRoom()) {
+            en.saidEntry = true;
+            sayLine(en, 'entry');
+        }
 
         // ROOM FREEZE OVERRIDE
         if (isRoomFrozen && !en.isStatDisplay && !en.onShow) {
@@ -1056,14 +1098,13 @@ export function updateEnemies() {
         // 3. Player Collision (Thorns)
         // Skip for trophy display
         if (!en.isStatDisplay && !en.onShow) {
-            const distToPlayer = Math.hypot(Globals.player.x - en.x, Globals.player.y - en.y);
-            if (distToPlayer < en.size + Globals.player.size) {
+            if (edgeDist(en, Globals.player.x, Globals.player.y) < Globals.player.size) {
                 const baseDmg = Globals.gun.Bullet?.damage || 1;
                 const thornsDmg = baseDmg / 2;
                 if (en.moves) {
                     // A boss lands on you and stays there, so count a shove four times a second, not every frame.
                     // Dazed, it hurts it more (and doesn't hurt you)
-                    if (now >= (en.nextShove || 0) && !en.frozen && !en.invulnerable && !en.indestructible) {
+                    if (now >= (en.nextShove || 0) && !en.frozen && !en.invulnerable && !en.indestructible && !en.walledIn) {
                         en.nextShove = now + 250;
                         en.hp -= thornsDmg * (isStunned(en) ? 2 : 1);
                         en.lastHitBy = 'contact';
@@ -1094,11 +1135,17 @@ export function updateEnemies() {
             // (Standard enemies are valid targets, but if invulnerable we usually skip unless solid)
             // Default "solid" to false if undefined? No, standard behavior for invuln is pass-through.
             // If user sets "solid": true, we process collision even if invuln.
+            // The pacifier's bubble pops on anyone, frozen or not, and that's all
+            if (b.bubbles && edgeDist(en, b.x, b.y) < (b.size || 5)) {
+                popBubble(b, en);
+                const at = Globals.bullets.indexOf(b);
+                if (at !== -1) Globals.bullets.splice(at, 1);
+                return;
+            }
             if (en.invulnerable && !en.solid) return;
 
             if (b.ownerType === 'enemy') return;
-            const dist = Math.hypot(b.x - en.x, b.y - en.y);
-            if (dist < en.size + (b.size || 5)) {
+            if (edgeDist(en, b.x, b.y) < (b.size || 5)) {
                 if (Globals.gun.Bullet?.pierce && b.hitEnemies?.includes(ei)) return;
 
                 // Track Accuracy (Perfect Bonus)
@@ -1142,7 +1189,7 @@ export function updateEnemies() {
                     en.lastHitCritical = false;
                 }
 
-                if (!en.indestructible && !en.invulnerable && Date.now() >= Globals.bossIntroEndTime) { // Only damage if not invuln/indestructible AND intro finished
+                if (!en.indestructible && !en.invulnerable && !en.walledIn && Date.now() >= Globals.bossIntroEndTime) { // Only damage if not invuln/indestructible AND intro finished
                     en.hp -= finalDamage;
                     en.lastHitBy = b.ownerType === 'enemy' ? 'enemy' : 'weapon'; // (another enemy's shot isn't your kill)
                     if (en.type === 'ghost') Globals.ghostHP = en.hp; // Sync Persistence
@@ -1215,6 +1262,9 @@ export function updateEnemies() {
                             }
                         }
                     }
+
+                    // Enemy JSON "staysAngryWhenHit": once it's angry, a hit keeps it angry for good
+                    if (en.staysAngryWhenHit && en.mode === 'angry') en.angryUntil = Infinity;
                 }
 
                 // Explode/Remove bullet if it hit something solid or took damage
@@ -1250,6 +1300,7 @@ export function updateEnemies() {
             en.isDead = true;
             en.deathTimer = 30;
             log(`Enemy died: ${en.type}`);
+            if (!familyLeft(en)) sayLine(en, 'death'); // a boss's last words (only when the whole of it is gone)
 
             // DROP GREEN SHARDS (Difficulty Based)
             if (en.type === 'miniboss' && familyLeft(en)) {
@@ -1296,6 +1347,10 @@ export function updateEnemies() {
                 if (moreBosses) return;
 
                 Globals.bossKilled = true;
+                // Its gauntlets (Echo's) and what they made go with it: they were its, and no kill of yours
+                Globals.enemies.forEach(o => {
+                    if (o !== en && !o.isDead && (o.spawner || (o.isMinion && !o.partOf))) { o.isDead = true; o.deathTimer = 30; o.lastHitBy = 'boss'; }
+                });
 
                 // UNLOCK ITEM DROP (New Logic for Enemies & Bosses)
                 const unlockCfg = en.gunConfig?.unlockItem || en.unlockItem || Globals.roomData.unlockItem;
@@ -1672,6 +1727,23 @@ function drawWear(ctx, en, x, y, size) {
     ctx.restore();
 }
 
+// A pink heart over an enemy's head for a while (the pacifier bomb, the pacifier's bubbles): it bobs, then fades
+export function drawHeart(en) {
+    const left = (en.heartUntil || 0) - Date.now();
+    if (left <= 0 || en.isDead) return;
+    const ctx = Globals.ctx, t = Date.now() / 200;
+    const x = en.x, y = en.y - (en.size || 15) - 14 + Math.sin(t) * 3, r = 5;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, left / 600);
+    ctx.fillStyle = '#ff6fa8';
+    ctx.beginPath();
+    ctx.moveTo(x, y + r * 1.4);
+    ctx.bezierCurveTo(x - r * 2.2, y - r * 0.2, x - r * 0.9, y - r * 1.9, x, y - r * 0.6);
+    ctx.bezierCurveTo(x + r * 0.9, y - r * 1.9, x + r * 2.2, y - r * 0.2, x, y + r * 1.4);
+    ctx.fill();
+    ctx.restore();
+}
+
 export function drawEnemies() {
 
     // Helper for 3D/Shape Drawing
@@ -1842,6 +1914,11 @@ export function drawEnemies() {
         } else if (shape === "rectangle") {
             const w = en.w || size, h = en.h || size * 2;
             ctx.rect(x - w / 2, y - h / 2, w, h);
+        } else if (shape === "wall") {
+            // A bar along en.aim: Vertigo's walls and blades (Bosses.js)
+            const l = (en.w || size * 2) / 2, t = (en.h || size) / 2, c = Math.cos(en.aim || 0), s = Math.sin(en.aim || 0);
+            [[-l, -t], [l, -t], [l, t], [-l, t]].forEach(([px, py]) => ctx.lineTo(x + px * c - py * s, y + px * s + py * c));
+            ctx.closePath();
         } else if (shape === "cannon") {
             // A barrel pointing along en.aim, with a fat muzzle
             const l = en.w / 2, t = en.h / 2, c = Math.cos(en.aim || 0), s = Math.sin(en.aim || 0);
@@ -2150,7 +2227,7 @@ export function drawEnemies() {
         // SKIP TEXT EYES ON GHOST (It has its own eyes) and on a gauntlet (it's a portal)
         // (nor on a body that has a head of its own on: the head has the eyes, until it is shot off)
         const hasHead = en.partsId && Globals.enemies.some(e => e.partOf === en.partsId && e.part === 'head' && !e.isDead);
-        if (!en.spawner && !hasHead && en.type !== 'ghost' && en.type !== 'ghost_trophy' && en.shape !== 'rectangle' && en.shape !== 'cannon') {
+        if (!en.spawner && !hasHead && en.type !== 'ghost' && en.type !== 'ghost_trophy' && en.shape !== 'rectangle' && en.shape !== 'cannon' && en.shape !== 'wall') {
 
             // Ensure eye color contrasts with body
             // Simple check: if body is white/very light, use black eyes? 
@@ -2200,6 +2277,7 @@ export function drawEnemies() {
         drawWear(Globals.ctx, en, en.x, en.y + bounceY, en.size);
 
         Globals.ctx.restore();
+        drawHeart(en);
     });
 
     // TROPHY ROOM UI Overlay

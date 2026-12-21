@@ -264,6 +264,30 @@ export function triggerSpeech(enemy, type, forceText = null, bypassCooldown = fa
     }
 }
 
+// A line said once at a moment ("entry" when it shows up, "death" as it dies), always shown: no cooldown, no
+// chance, and it takes over from any other speech bubble. The enemy's own JSON "speech": { "entry": [...],
+// "death": [...] } wins; bosses and mini bosses fall back on speech.json types "boss_entry" / "boss_death".
+export function sayLine(enemy, kind) {
+    if (!enemy || enemy.ownLines || enemy.partOf || enemy.spawner || Globals.roomData?._finale) return; // (the boss rush's ghost talks alone)
+    const own = enemy.speech?.[kind];
+    let pool = Array.isArray(own) ? own : (typeof own === 'string' ? [own] : null);
+    if (!pool && (enemy.type === 'boss' || enemy.type === 'miniboss')) {
+        const types = Globals.speechData?.types || {};
+        pool = types[`boss_${kind}`] || (kind === 'entry' ? types.boss : null);
+    }
+    if (!pool || !pool.length) return;
+    const text = pool[Math.floor(Math.random() * pool.length)];
+
+    Globals.floatingTexts = Globals.floatingTexts.filter(ft => ft.type !== 'speech');
+    const seconds = Math.min(5, 2.5 + String(text).length * 0.05);
+    Globals.floatingTexts.push({
+        x: enemy.x, y: enemy.y - (enemy.size || 25) - 20, text, color: "black", type: 'speech',
+        life: 1, decay: 1 / (seconds * 60), vy: -0.3,
+        target: kind === 'death' ? null : enemy // (a dying speaker's bubble would go with it, so its last words stay where it fell)
+    });
+    enemy.lastSpeechTime = Date.now();
+}
+
 // Big text at the top of the screen for a couple of seconds
 let bannerTimer = null;
 export function showBanner(text, ms = 2000) {

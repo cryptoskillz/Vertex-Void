@@ -623,5 +623,42 @@
         {
             "keeper": "out. don't thank me. it wasn't me."
         }
+    ],
+    "escape:returned": [
+        {
+            "keeper": "deferred. not forgotten."
+        },
+        {
+            "keeper": "the ones you let run? deferred, not forgotten. they found the boss."
+        }
+    ],
+    "escape:watching": [
+        {
+            "keeper": "they respect the run, foolish."
+        }
+    ],
+    "pacifierGiven": [
+        {
+            "keeper": "wow. a nice gun."
+        }
+    ],
+    "pacifierFired": [
+        {
+            "keeper": "THWACK! it does nothing. neither did you."
+        },
+        {
+            "keeper": "THWACK! what did you expect it to do?"
+        },
+        {
+            "keeper": "THWACK! a gun as useful as your mercy."
+        }
+    ],
+    "confetti": [
+        {
+            "keeper": "THWACK! a party. for whom?"
+        },
+        {
+            "keeper": "THWACK! confetti. the room is not impressed."
+        }
     ]
 }

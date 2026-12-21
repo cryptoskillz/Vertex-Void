@@ -78,7 +78,7 @@
         "cross"
     ],
     "layoutChance": 0.6,
-    "modifiers": ["backwards", "rotate", "dizzy", "wobble", "wave", "dark", "ice", "wind", "mirror", "blizzard", "seasick", "lost", "funhouse"],
+    "modifiers": ["backwards", "rotate", "dizzy", "wobble", "wave", "dark", "ice", "wind", "mirror", "copycat", "blizzard", "seasick", "lost", "funhouse"],
     "narration": {
         "intro": [
             "she's awake."

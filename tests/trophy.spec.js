@@ -223,7 +223,7 @@ test('boss trophies show off their attacks, and nothing hurts you in the trophy 
         };
     });
     expect(r).toEqual({
-        lost: 0, grew: 0, resized: false, parts: 8 + 1 + 5 + 1 + 5, out: 0,
+        lost: 0, grew: 0, resized: false, parts: 7, out: 0, // (guns, arms and legs; no shield rings: they looked like minions)
         moves: ['bigGun', 'charge', 'echo', 'leap', 'ring'], poops: true, blasts: true, shots: true, locked: false, pits: 0,
     });
     expect(errors).toEqual([]);

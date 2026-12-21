@@ -789,7 +789,10 @@ export function updateGameStats(statType, data) {
         trackEnemyKill(data);
         // A kill ends a pacifist streak (Rooms.js), but only by your gun or your bombs: an enemy that ran into
         // you and died of it doesn't count
-        if (data?.lastHitBy !== 'contact' && data?.lastHitBy !== 'enemy') Globals.killsInRoom = (Globals.killsInRoom || 0) + 1;
+        if (data?.lastHitBy !== 'contact' && data?.lastHitBy !== 'enemy') {
+            Globals.killsInRoom = (Globals.killsInRoom || 0) + 1;
+            Save.set(KEYS.RUN_KILLED, 'true'); // no longer a pacifist run (Rooms.js pacifistGun)
+        }
         emit(EVENTS.ENEMY_KILLED, { enemy: data });
     }
     if (statType === 'bossKill') {
@@ -797,6 +800,7 @@ export function updateGameStats(statType, data) {
         Globals.killBossSessionCount++;
         trackEnemyKill(data);
         Globals.killsInRoom = (Globals.killsInRoom || 0) + 1;
+        Save.set(KEYS.RUN_KILLED, 'true');
         emit(EVENTS.BOSS_KILLED, { enemy: data });
     }
     if (statType === 'death') {

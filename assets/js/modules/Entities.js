@@ -27,13 +27,17 @@ export * from './Pickups.js';
 
 // Standing at one of the room's doors?
 function nearADoor(doors) {
-    const p = Globals.player, w = Globals.canvas.width, h = Globals.canvas.height, reach = BOUNDARY + (Globals.roomShrinkSize || 0) + 25;
+    const p = Globals.player, w = Globals.canvas.width, h = Globals.canvas.height, reach = BOUNDARY + (Globals.roomShrinkSize || 0) + doorReach();
     const along = (pos, mid) => Math.abs(pos - mid) < DOOR_SIZE;
     return (doors.top?.active && p.y <= reach && along(p.x, doors.top.x ?? w / 2))
         || (doors.bottom?.active && p.y >= h - reach && along(p.x, doors.bottom.x ?? w / 2))
         || (doors.left?.active && p.x <= reach && along(p.y, doors.left.y ?? h / 2))
         || (doors.right?.active && p.x >= w - reach && along(p.y, doors.right.y ?? h / 2));
 }
+
+// How close your middle has to be to the wall to use a door: your own size and a bit (25 at the normal size 20).
+// A fixed 25 left a bigger you (a large room) stopped by the wall before it was close enough to unlock it.
+const doorReach = () => Math.max(20, Globals.player.size || 20) + 5;
 
 export function updateUse() {
     if (!Globals.keys["Space"]) return;
@@ -107,7 +111,7 @@ export function updateUse() {
     // Helper: are we close enough to a door?
     // FIX: Increased tolerance from +5 to +25 because collision logic stops player movement
     // slightly outside the boundary (based on speed/step size).
-    const TOLERANCE = 25;
+    const TOLERANCE = doorReach();
     // Walls move in when the room shrinks (ghost), so the use range must move with them
     const SHRINK = Globals.roomShrinkSize || 0;
 
@@ -773,7 +777,8 @@ export function updateMovementAndDoors(doors, roomLocked) {
                 Globals.bombs.forEach(b => {
                     if (b.solid && !b.exploding) {
                         const dist = Math.hypot(nextX - b.x, Globals.player.y - b.y);
-                        if (dist < Globals.player.size + (b.baseR || 15)) {
+                        // (only a step further in: already overlapping one, you can always walk out of it)
+                        if (dist < Globals.player.size + (b.baseR || 15) && dist < Math.hypot(Globals.player.x - b.x, Globals.player.y - b.y)) {
                             collided = true;
                             // Check if moveable
                             if (b.moveable) {
@@ -798,11 +803,9 @@ export function updateMovementAndDoors(doors, roomLocked) {
                 } else if (collided && !hitMoveable) {
                     Globals.player.x = Math.max(BOUNDARY + Globals.player.size, Math.min(Globals.canvas.width - BOUNDARY - Globals.player.size, Globals.player.x));
                 } else if (crossingLimit && !canPass && inDoorRange) {
-                    if (door.hidden) {
-                        // Ensure we snap back to limit to prevent slight seepage
-                        if (dx < 0) Globals.player.x = limit; // Left Wall
-                        if (dx > 0) Globals.player.x = limit; // Right Wall
-                    }
+                    // A shut door stops you right up against it. (It used to stop you a step short, up to your
+                    // speed away, which could be too far to use it: a locked door wouldn't take your key.)
+                    if (!collided) Globals.player.x = limit;
                 } else if (crossingLimit && !collided && !inDoorRange) {
                     Globals.player.x = limit; // right up against the wall, wherever you came from
                 }
@@ -836,7 +839,7 @@ export function updateMovementAndDoors(doors, roomLocked) {
                 Globals.bombs.forEach(b => {
                     if (b.solid && !b.exploding) {
                         const dist = Math.hypot(Globals.player.x - b.x, nextY - b.y);
-                        if (dist < Globals.player.size + (b.baseR || 15)) {
+                        if (dist < Globals.player.size + (b.baseR || 15) && dist < Math.hypot(Globals.player.x - b.x, Globals.player.y - b.y)) { // (as above)
                             collided = true;
                             // Check if moveable
                             if (b.moveable) {
@@ -863,8 +866,8 @@ export function updateMovementAndDoors(doors, roomLocked) {
 
                 if (!collided && (!crossingLimit || (inDoorRange && canPass))) {
                     Globals.player.y = nextY;
-                } else if (crossingLimit && !collided && !inDoorRange) {
-                    Globals.player.y = limitY; // right up against the wall
+                } else if (crossingLimit && !collided) {
+                    Globals.player.y = limitY; // right up against the wall, or a shut door (see the same above)
                 } else if (collided && !hitMoveable) {
                     Globals.player.y = Math.max(BOUNDARY + Globals.player.size + shrink, Math.min(Globals.canvas.height - BOUNDARY - Globals.player.size - shrink, Globals.player.y));
                 }
@@ -893,7 +896,9 @@ export function drawPlayer() {
     // Gun Rendering (Barrels). Collected first and drawn below: with the 3D glasses on, every side
     // goes under every top, or a gun with many barrels (360, geometry) is a muddle of sides.
     const barrels = [];
-    if (Globals.gun && Globals.gun.Bullet && !Globals.gun.Bullet.NoBullets) {
+    // The pacifier has no bullets but is still a gun you hold: it gets a barrel (its own: pastel, with a flower)
+    const pacifier = Globals.gun?.name === 'pacifier';
+    if (Globals.gun && Globals.gun.Bullet && (!Globals.gun.Bullet.NoBullets || pacifier)) {
         const drawBarrel = (angle) => barrels.push(angle);
 
         // 1. Main Barrel (Based on Last Shooting Direction, then Movement)
@@ -952,7 +957,7 @@ export function drawPlayer() {
         draw();
         Globals.ctx.restore();
     };
-    const BARREL = "#555";
+    const BARREL = pacifier ? "#ffc0d9" : "#555";
     barrels.forEach(a => barrel(a, () => boxSides(Globals.ctx, 0, -4, Globals.player.size + 10, 8, BARREL, 8)));
 
     const isInv = Globals.player.invuln || now < (Globals.player.invulnUntil || 0);
@@ -971,6 +976,16 @@ export function drawPlayer() {
         Globals.ctx.fillStyle = BARREL;
         Globals.ctx.fillRect(0, -4, Globals.player.size + 10, 8); // Extend 10px beyond center
         drawTopEdge(Globals.ctx, c => c.rect(0, -4, Globals.player.size + 10, 8), BARREL);
+        if (pacifier) { // a little flower in the muzzle
+            const tip = Globals.player.size + 12;
+            Globals.ctx.fillStyle = '#ffffff';
+            for (let k = 0; k < 5; k++) {
+                const a = k * Math.PI * 2 / 5;
+                Globals.ctx.beginPath(); Globals.ctx.arc(tip + Math.cos(a) * 4, Math.sin(a) * 4, 3, 0, Math.PI * 2); Globals.ctx.fill();
+            }
+            Globals.ctx.fillStyle = '#f1c40f';
+            Globals.ctx.beginPath(); Globals.ctx.arc(tip, 0, 2.5, 0, Math.PI * 2); Globals.ctx.fill();
+        }
     }));
     Globals.ctx.fillStyle = isInv ? (Globals.player.invulColour || 'rgba(255,255,255,0.7)') : (Globals.player.colour || '#5dade2');
     Globals.ctx.beginPath();
