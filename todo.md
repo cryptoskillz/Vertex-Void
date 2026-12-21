@@ -193,21 +193,21 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
   ```
 
 ## Enemies & NPCs
-- [ ] Very big enemies spawn outside the room.
-- [ ] New mini boss, the Room Master: can use all the room effects (twists, ice, walls closing in and so on).
+- [x] Very big enemies spawn outside the room. (Fixed: every enemy starts with its whole body inside the walls)
+- [ ] New mini boss, the Room Master: can use all the room effects (twists, ice, walls closing in and so on). (Vertigo, the Room Twister boss now does most of this: the room resizes with each twist, phase 2 hides him in a little room of four walls, phase 3 brings up pits and spikes. A mini boss version is still to do)
 - [ ] Linked pairs: two enemies joined by a wire that hurts you if you touch it. Kill one and the wire goes.
-- [ ] Stay angry when hit.
+- [x] Stay angry when hit. (`staysAngryWhenHit` in the enemy JSON)
 - [ ] Shopkeeper NPC.
-- [ ] Speech attribute on enemies (entry, boss, death); show text under the enemy, not at the top of the screen.
-- [ ] Boss speech events (entry and death).
-- [ ] Physics and hit/death sounds in enemy JSON instead of hardcoded.
-- [ ] Turrets/gunners as their own enemy type: fire delay (so turrets stagger), line of sight, range, shoot through enemies, default layouts (tl, c, tr, bl, br, tc, bc).
+- [x] Speech attribute on enemies (entry, boss, death); show text under the enemy, not at the top of the screen. (`"speech": { "entry": [...], "death": [...] }` in the enemy JSON; bubbles sit by the speaker)
+- [x] Boss speech events (entry and death). (`boss_entry` and `boss_death` in speech.json)
+- [ ] Physics and hit/death sounds in enemy JSON instead of hardcoded. (`knockback` and `shake` are in the JSON already; the sounds are still hardcoded)
+- [ ] Turrets/gunners as their own enemy type: fire delay (so turrets stagger), line of sight, range, shoot through enemies, default layouts (tl, c, tr, bl, br, tc, bc). (Turret and gunner variants and a `turret: { x, y }` setting exist; the rest is still to do)
 - [ ] Swarm enemies that run away unless there are more than X of them.
 - [ ] `canPickUp` flag: enemies steal and use your items and guns.
 - [ ] Charisma stat: turns enemies into pets or friends.
 - [ ] Random moods: Happy (jumps for joy, heals you if hit), Dazed (runs away), Confused (attacks other enemies).
 - [ ] "WITNESS ME" enemies: they flee the room, group up in the boss room, and attack shouting "WITNESS ME". The boss replies "MEDIOCRE".
-- [ ] Enemies glance at a secret, then look away.
+- [ ] Enemies glance at a secret, then look away. (The ghost already glances at hidden doors; other enemies don't yet)
 - [ ] Shapes:
   - Regular: pentagon, heptagon, octagon, nonagon, decagon, parallelogram, rhombus, trapezoid, kite.
   - Irregular: triangle, quadrilateral, pentagon, hexagon, heptagon, octagon, nonagon, decagon.
