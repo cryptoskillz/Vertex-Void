@@ -95,8 +95,8 @@ test('buying a perk in the upgrade room levels it up, up to its max', async ({ p
         Globals.player.inventory.maxRedShards = 1e9;
         const levels = [];
         for (let buy = 0; buy < 4; buy++) {
-            Globals.player.inventory.redShards = s.defaultCost;
-            for (let i = 0; i < 1000 && Globals.player.inventory.redShards > 0; i++) {
+            Globals.player.inventory.redShards = S.upgradeCost(s); // (each level costs more)
+            for (let i = 0; i < 10000 && Globals.player.inventory.redShards > 0; i++) {
                 s.cooldown = 0; Globals.spaceHeld = false; S.updateSwitches(); Globals.spaceHeld = true; S.updateSwitches();
             }
             (await import('/assets/js/modules/Storage.js')).claimUpgrades(); // (picked up off the floor)

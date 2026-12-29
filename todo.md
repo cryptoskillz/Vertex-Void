@@ -135,7 +135,8 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [x] Boss rooms (Pip and Bran too): with no gun and no bomb the switch shows; its chain sends the boss off and opens the portal (the boss isn't beaten).
 - [x] Pacifist streak, with a HUD unlock and a bonus. An enemy that runs into you and dies doesn't end it.
 - [x] Beating (or escaping) Pip drops the peashooter and a bomb to take or leave; the Keeper notices what you leave, and mocks gun modifiers picked up with no gun. A portal carries exactly what you had.
-- [ ] Finish the game without killing anyone → Pacifist Gun.
+- [x] Finish the game without killing anyone (no gun or bomb kill since the run began) and escape the last boss: the pacifier (a gun that does nothing) and the pacifier bomb (a surprise: confetti and hearts, hurts no one, still breaks crates) are on the floor, unlocked for good. The Keeper: "wow. a nice gun.", then a THWACK the first time you fire it or set the confetti off.
+- [x] Enemies that run off keep what they carry. In the maze, a room you escaped stays escaped: come back after it fills up and they run off again.
 
 ## Rooms & level generation
 - [x] Room variety (Dec 2026): hardness-weighted picks that ramp with depth and avoid repeats, size variants (`sizes` / level `roomSizes`), obstacles (wall, crate, pit, spike) with layout presets (level `layouts`, `layoutChance`), and the room editor draws obstacles and loads every room folder. Levels 1–3 left plain.
@@ -184,6 +185,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Food items that make you bigger.
 - [ ] Item ideas: `speed+`, `luck+`, `randomstat+`, kick bombs, `fps` item (special item is `game.json`).
 - [ ] Guns: critical, freeze, angry, cosine, shard gun (earned by pushing 50 items into the portal).
+- [ ] Friendship gun: shots make enemies like you for a short time (they stop attacking, maybe follow you or fight other enemies), then it wears off.
 - [ ] Bombs: the blast should travel outwards (wave speed) so you can outrun it instead of being hit instantly.
 - [ ] Remote bombs: chained explosions go off in sequence, not all at once.
   ```json
@@ -191,21 +193,21 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
   ```
 
 ## Enemies & NPCs
-- [ ] Very big enemies spawn outside the room.
-- [ ] New mini boss, the Room Master: can use all the room effects (twists, ice, walls closing in and so on).
+- [x] Very big enemies spawn outside the room. (Fixed: every enemy starts with its whole body inside the walls)
+- [ ] New mini boss, the Room Master: can use all the room effects (twists, ice, walls closing in and so on). (Vertigo, the Room Twister boss now does most of this: the room resizes with each twist, phase 2 hides him in a little room of four walls, phase 3 brings up pits and spikes. A mini boss version is still to do)
 - [ ] Linked pairs: two enemies joined by a wire that hurts you if you touch it. Kill one and the wire goes.
-- [ ] Stay angry when hit.
+- [x] Stay angry when hit. (`staysAngryWhenHit` in the enemy JSON)
 - [ ] Shopkeeper NPC.
-- [ ] Speech attribute on enemies (entry, boss, death); show text under the enemy, not at the top of the screen.
-- [ ] Boss speech events (entry and death).
-- [ ] Physics and hit/death sounds in enemy JSON instead of hardcoded.
-- [ ] Turrets/gunners as their own enemy type: fire delay (so turrets stagger), line of sight, range, shoot through enemies, default layouts (tl, c, tr, bl, br, tc, bc).
+- [x] Speech attribute on enemies (entry, boss, death); show text under the enemy, not at the top of the screen. (`"speech": { "entry": [...], "death": [...] }` in the enemy JSON; bubbles sit by the speaker)
+- [x] Boss speech events (entry and death). (`boss_entry` and `boss_death` in speech.json)
+- [ ] Physics and hit/death sounds in enemy JSON instead of hardcoded. (`knockback` and `shake` are in the JSON already; the sounds are still hardcoded)
+- [ ] Turrets/gunners as their own enemy type: fire delay (so turrets stagger), line of sight, range, shoot through enemies, default layouts (tl, c, tr, bl, br, tc, bc). (Turret and gunner variants and a `turret: { x, y }` setting exist; the rest is still to do)
 - [ ] Swarm enemies that run away unless there are more than X of them.
 - [ ] `canPickUp` flag: enemies steal and use your items and guns.
 - [ ] Charisma stat: turns enemies into pets or friends.
 - [ ] Random moods: Happy (jumps for joy, heals you if hit), Dazed (runs away), Confused (attacks other enemies).
 - [ ] "WITNESS ME" enemies: they flee the room, group up in the boss room, and attack shouting "WITNESS ME". The boss replies "MEDIOCRE".
-- [ ] Enemies glance at a secret, then look away.
+- [ ] Enemies glance at a secret, then look away. (The ghost already glances at hidden doors; other enemies don't yet)
 - [ ] Shapes:
   - Regular: pentagon, heptagon, octagon, nonagon, decagon, parallelogram, rhombus, trapezoid, kite.
   - Irregular: triangle, quadrilateral, pentagon, hexagon, heptagon, octagon, nonagon, decagon.

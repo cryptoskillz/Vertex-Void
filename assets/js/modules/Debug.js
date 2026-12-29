@@ -128,10 +128,14 @@ export function renderDebugForm() {
         // Assume allItemTemplates is global or in Globals. 
         // Logic.js used window.allItemTemplates. We should encourage Globals.itemTemplates.
         // For now, fallback to window if Globals missing.
-        const items = window.allItemTemplates || Globals.itemTemplates;
+        // (Before the items load, this is Globals.itemTemplates, an empty object: a list either way, or the
+        // debug window stopped the game starting)
+        const raw = window.allItemTemplates || Globals.itemTemplates;
+        const items = Array.isArray(raw) ? raw : Object.values(raw || {});
 
-        if (!items) {
+        if (!items.length) {
             debugForm.innerText = "No items loaded.";
+            setTimeout(() => { if (page === 'spawn') renderDebugForm(); }, 500); // (they're on their way)
             return;
         }
 

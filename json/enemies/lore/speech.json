@@ -52,6 +52,22 @@
             "Bow before me!",
             "My domain!"
         ],
+        "boss_entry": [
+            "Not one step further.",
+            "I know what you did.",
+            "You won't take this room.",
+            "Turn back. Please.",
+            "We were ready this time.",
+            "Stay away from them!"
+        ],
+        "boss_death": [
+            "Someone... stop him...",
+            "Run... all of you...",
+            "I held... as long as I could...",
+            "It was never yours...",
+            "Remember us...",
+            "She warned us about you..."
+        ],
         "ghost_trophy": [
             "oh no...hes here",
             "Why does he keep up here?",

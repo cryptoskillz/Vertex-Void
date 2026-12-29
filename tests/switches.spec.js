@@ -187,3 +187,28 @@ test('a bought upgrade spawns for you to pick up and works once you do; left on 
     expect(r.level).toBe(1);
     expect(r.token).toBeNull();
 });
+
+test('each level of an upgrade costs more and goes up a class, common to legendary, then stops rising', async ({ page }) => {
+    await enterUpgradeRoom(page);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const { saveUpgrades } = await import('/assets/js/modules/Persistence.js');
+        const S = await import('/assets/js/modules/Switches.js');
+        const magnet = Globals.switches.find(s => s.modify?.attr === 'magnet');
+        const hp = Globals.switches.find(s => s.modify?.attr === 'maxHp');
+        const out = [];
+        for (let n = 0; n <= 6; n++) {
+            saveUpgrades(Array.from({ length: n }, () => ({ type: 'player', attr: 'maxHp', value: 1 })));
+            out.push([S.upgradeClass(hp).name, S.upgradeCost(hp)]);
+        }
+        saveUpgrades([{ type: 'perk', attr: 'magnet', value: 1 }]);
+        const m = [S.upgradeClass(magnet).name, S.upgradeCost(magnet)];
+        saveUpgrades([]);
+        return { out, m };
+    });
+    expect(r.out).toEqual([
+        ['COMMON', 1000], ['UNCOMMON', 2000], ['RARE', 4000], ['EPIC', 8000],
+        ['LEGENDARY', 16000], ['LEGENDARY', 16000], ['LEGENDARY', 16000]
+    ]);
+    expect(r.m).toEqual(['UNCOMMON', 2000]);
+});

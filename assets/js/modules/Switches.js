@@ -7,6 +7,7 @@ import { SFX } from './Audio.js';
 import { permanenceOn, ownsGunUpgrade, addGunUpgrades } from './Permanence.js';
 import { perkLevel } from './Perks.js';
 import { startEscape, canEscape, escaping, ghostLocked, switchHidden, updateEscape, drawEscape, puzzleBoxes, puzzleInert } from './Escape.js';
+import { isMirroring, mirrorOf } from './ModifierEffects.js';
 
 const UPGRADE_PAYMENT = 5; // shards per Space press, and per tick while Space is held
 
@@ -76,6 +77,7 @@ function spawnConfigSwitches(config) {
             isPressed: false,
             // Upgrade stuff
             defaultCost: cfg.defaultCost || 1000,
+            costGrowth: cfg.costGrowth || 2, // each level bought multiplies the price by this
             amountSpent: amountSpent,
             maxAllowed: cfg.maxAllowed || 99,
             item: cfg.item || null,
@@ -171,8 +173,7 @@ function updateLockSwitch(s) {
     if (s.inert !== undefined && inert !== s.inert && locked && !ghost) { if (inert) SFX.roomLock?.(); else SFX.roomUnlock?.(); }
     s.inert = inert;
     s.down = !(locked || s.pocket) || ghost || inert || s.hidden || escaping() || !!Globals.roomData?._escape;
-    const p = Globals.player;
-    s.isPressed = !!p && Math.hypot(p.x - s.x, p.y - s.y) < s.size;
+    s.isPressed = standingOn(s);
     const settled = !s.brought || Date.now() - s.brought > 600; // (brought to you: under your feet, so a moment first)
     if (s.isPressed && settled && !s.down && !s.hidden && s.cooldown <= 0 && canEscape(Globals.roomData, !!s.pocket)) {
         s.cooldown = 30;
@@ -207,6 +208,16 @@ export function onUpgradeSwitch() {
     return !!p && Globals.switches.some(s => s.action === 'upgrade' && Math.hypot(p.x - s.x, p.y - s.y) < s.size);
 }
 
+// You, or your mirror copy in a mirror room, standing on a switch (Chris: the mirror presses switches too)
+function standingOn(s) {
+    const p = Globals.player;
+    if (!p) return false;
+    if (Math.hypot(p.x - s.x, p.y - s.y) < s.size) return true;
+    if (!isMirroring()) return false;
+    const m = mirrorOf(p);
+    return Math.hypot(m.x - s.x, m.y - s.y) < s.size;
+}
+
 export function updateSwitches() {
     updateEscape();
     Globals.switches.forEach(s => {
@@ -221,6 +232,8 @@ export function updateSwitches() {
 
         // Visual Press State (Down if player is on it)
         s.isPressed = (dist < s.size);
+        // Your mirror copy presses switches too (not the ones you buy from: that takes Space)
+        if (s.action !== 'upgrade' && !s.isPressed && standingOn(s)) s.isPressed = true;
 
         // Upgrades: standing on one only selects it. Space pays, and holding Space keeps paying.
         // Space must go down while on the switch, so walking over with it held spends nothing.
@@ -240,7 +253,7 @@ export function updateSwitches() {
         }
 
         // Reset if stepped off
-        if (dist > s.size + 10 && s.state === 'active') {
+        if (!standingOn(s) && dist > s.size + 10 && s.state === 'active') {
             s.state = 'idle';
         }
     });
@@ -391,6 +404,34 @@ function currentValue(s) {
     return value;
 }
 
+// Each level of an upgrade moves up a class and costs more than the last
+export const UPGRADE_CLASSES = [
+    { name: 'COMMON', colour: '#bdc3c7' },
+    { name: 'UNCOMMON', colour: '#2ecc71' },
+    { name: 'RARE', colour: '#3498db' },
+    { name: 'EPIC', colour: '#9b59b6' },
+    { name: 'LEGENDARY', colour: '#f1c40f' }
+];
+
+// How many of this upgrade have been bought already (the next one is that level + 1)
+export function upgradeLevel(s) {
+    if (!s.modify || !s.modify.attr) return 0;
+    return getUpgrades(true).filter(u => u.type === (s.modify.type || 'player') && u.attr === s.modify.attr).length;
+}
+
+// The class of the next level: common, uncommon, rare, epic, then legendary for the rest
+export function upgradeClass(s) {
+    return UPGRADE_CLASSES[Math.min(upgradeLevel(s), UPGRADE_CLASSES.length - 1)];
+}
+
+// What the next level costs: the base price, times costGrowth (default 2) for each class it has gone up.
+// It stops rising at legendary, so the open-ended ones (max health and so on) stay buyable.
+export function upgradeCost(s) {
+    const growth = s.costGrowth || 2;
+    const steps = Math.min(upgradeLevel(s), UPGRADE_CLASSES.length - 1);
+    return Math.round(s.defaultCost * Math.pow(growth, steps));
+}
+
 // One payment towards an upgrade. Returns false if nothing was paid.
 function handleUpgradeSwitch(s) {
     // 1. Check if maxed
@@ -420,7 +461,8 @@ function handleUpgradeSwitch(s) {
     let currentShards = Globals.player.inventory[inventoryKey] || 0;
 
     // Cap payment by how much they actually HAVE and what's left to pay
-    let remainingToPay = s.defaultCost - s.amountSpent;
+    const cost = upgradeCost(s);
+    let remainingToPay = cost - s.amountSpent;
     payment = Math.min(payment, remainingToPay);
 
     if (currentShards < payment && currentShards > 0) {
@@ -457,7 +499,7 @@ function handleUpgradeSwitch(s) {
     if (SFX && SFX.doorUnlocked) SFX.doorUnlocked();
 
     // 3. Check if condition met to drop item
-    if (s.amountSpent >= s.defaultCost) {
+    if (s.amountSpent >= cost) {
         s.amountSpent = 0;
         if (s.modify && s.modify.attr) {
             Save.set(KEYS.UPGRADE_SPENT_PREFIX + s.modify.attr, 0);
@@ -567,6 +609,12 @@ export function drawSwitches() {
         ctx.lineWidth = 4;
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)'; // Generic darkening for border
         ctx.strokeRect(x - size / 2, y - size / 2 + offset, size, size);
+        // An upgrade's edge shows the class of its next level
+        if (s.action === 'upgrade' && !switchLabel(s).isMaxed && s.modify && s.modify.attr) {
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = upgradeClass(s).colour;
+            ctx.strokeRect(x - size / 2 + 2, y - size / 2 + offset + 2, size - 4, size - 4);
+        }
 
         // Label
         ctx.font = "15px 'Press Start 2P'";
@@ -583,7 +631,9 @@ export function drawSwitches() {
         };
         if (isUpgrade && !isMaxed) {
             drawLabel(label, y + size / 2 + 12);
-            drawLabel(`${s.amountSpent}/${s.defaultCost}`, y + size / 2 + 24);
+            const cls = upgradeClass(s);
+            ctx.fillStyle = cls.colour;
+            drawLabel(`${cls.name} ${s.amountSpent}/${upgradeCost(s)}`, y + size / 2 + 24);
             if (s.isPressed) {
                 ctx.fillStyle = '#f1c40f';
                 drawLabel(keyText('Press SPACE'), y - size / 2 - 8);

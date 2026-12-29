@@ -109,7 +109,7 @@
         "bunker"
     ],
     "layoutChance": 0.7,
-    "modifiers": ["backwards", "shrink", "squeeze", "large", "rotate", "spiral", "dizzy", "wobble", "wave", "dark", "ice", "wind", "mirror", "scroll", "blizzard", "seasick", "lost", "funhouse"],
+    "modifiers": ["backwards", "shrink", "squeeze", "large", "rotate", "spiral", "dizzy", "wobble", "wave", "dark", "ice", "wind", "mirror", "copycat", "scroll", "blizzard", "seasick", "lost", "funhouse"],
     "modifierChance": 0.27,
     "narration": {
         "intro": [

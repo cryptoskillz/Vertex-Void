@@ -2,10 +2,12 @@
 // Moved out of Entities.js unchanged (Dec 2026).
 import { drawSides } from './Glasses.js';
 import { shotVector } from './RoomModifiers.js';
-import { windDrift, wrapBullet, growth, roomBounds } from './ModifierEffects.js';
+import { windDrift, wrapBullet, growth, roomBounds, isMirroring } from './ModifierEffects.js';
+import { modifierDoes } from './RoomModifiers.js';
 import { Globals } from './Globals.js';
 import { log } from './Utils.js';
 import { SFX } from './Audio.js';
+import { emit, EVENTS } from './Events.js';
 import { takeDamage } from './Entities.js';
 import { bulletHitsObstacle } from './Obstacles.js';
 
@@ -31,7 +33,7 @@ export function spawnBullet(x, y, vx, vy, weaponSource, ownerType = "player", ow
         vy: vy,
         // Rooms grew to 1280x720 (Viewport.js), so every shot reaches a little further (game.json "bulletRangeScale")
         life: Math.round((bulletConfig.range || 60) * (Globals.gameData?.bulletRangeScale ?? 1)),
-        damage: bulletConfig.damage || 1,
+        damage: bulletConfig.bubbles ? 0 : (bulletConfig.damage || 1), // (the pacifier's bubbles: nothing)
         size: (bulletConfig.size || 5) * (ownerType === 'player' ? growth() : 1), // a large room: your shots grow with you
         curve: bulletConfig.curve || 0,
         homing: bulletConfig.homing,
@@ -49,8 +51,10 @@ export function spawnBullet(x, y, vx, vy, weaponSource, ownerType = "player", ow
         ownerType: ownerType, // 'player' or 'enemy'
         wallBounce: ownerType === 'enemy' && !!bulletConfig.wallBounce, // an enemy gun's own (yours is read from your gun)
         speed: Math.hypot(vx, vy), // Store initial speed for homing reliability
-        createdAt: Date.now()
+        createdAt: Date.now(),
+        bubbles: ownerType === 'player' && !!bulletConfig.bubbles // the pacifier: they pop on whatever they touch
     };
+    if (b.bubbles) emit(EVENTS.PACIFIER_FIRED, {}); // (the Keeper laughs, once)
 
     // Calculate Color based on Rarity (if not overridden)
     let bColor = bulletConfig.colour;
@@ -81,7 +85,19 @@ export function spawnBullet(x, y, vx, vy, weaponSource, ownerType = "player", ow
     return b;
 }
 
+// A copycat room: your mirror copy fires whatever you just fired, turned round through the middle of the room
+// (a half turn, so a curving shot still curves the same way for it)
 export function fireBullet(direction, speed, vx, vy, angle) {
+    const before = Globals.bullets.length;
+    fireOwn(direction, speed, vx, vy, angle);
+    if (!isMirroring() || !modifierDoes('copycat')) return;
+    const W = Globals.canvas.width, H = Globals.canvas.height;
+    Globals.bullets.slice(before).filter(b => b.ownerType === 'player' && !b.copied).forEach(b => {
+        Globals.bullets.push({ ...b, hitEnemies: [], copied: true, x: W - b.x, y: H - b.y, vx: -b.vx, vy: -b.vy, spinAngle: (b.spinAngle || 0) + Math.PI });
+    });
+}
+
+function fireOwn(direction, speed, vx, vy, angle) {
     // 1. Safety check / No Bullets Mode
     if (Globals.gun.Bullet?.NoBullets) {
         const now = Date.now();
@@ -440,7 +456,7 @@ export function updateBulletsAndShards(aliveEnemies) {
             const collisionRadius = (bomb.baseR || 15) + b.size;
 
             if (distToBomb < collisionRadius && !bomb.exploding) {
-                if (bomb.canShoot) {
+                if (bomb.canShoot && !b.bubbles) { // (a bubble sets nothing off)
                     // Detonate
                     bomb.exploding = true;
                     if (b.ownerType !== 'enemy') bomb.setOff = true;
@@ -654,6 +670,17 @@ export function drawBulletsAndShards() {
         Globals.ctx.lineWidth = 2;
 
         const s = b.size || 5;
+        if (b.bubbles) { // a soap bubble: see-through, a rim, a shine, and a wobble
+            const w = 1 + Math.sin((Date.now() - b.createdAt) / 90) * 0.12;
+            Globals.ctx.scale(w, 2 - w);
+            Globals.ctx.beginPath(); Globals.ctx.arc(0, 0, s, 0, Math.PI * 2);
+            Globals.ctx.fillStyle = 'rgba(190, 235, 255, 0.25)'; Globals.ctx.fill();
+            Globals.ctx.strokeStyle = 'rgba(220, 245, 255, 0.85)'; Globals.ctx.lineWidth = 1.5; Globals.ctx.stroke();
+            Globals.ctx.beginPath(); Globals.ctx.arc(-s * 0.35, -s * 0.35, s * 0.25, 0, Math.PI * 2);
+            Globals.ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'; Globals.ctx.fill();
+            Globals.ctx.restore();
+            return;
+        }
         drawSides(Globals.ctx, () => bulletPath(b, s), b.colour || 'yellow', Math.min(12, s * 1.5), { hollow: !b.filled });
         Globals.ctx.beginPath();
         bulletPath(b, s);

@@ -10,6 +10,7 @@
 // says one of them as he hands over a special reward (speedy, perfect, no damage, shooter, pacifist, key, ghost).
 // "dejaVu": { "you": line, "keeper": [answers] }: your line, then one of his, picked at random.
 // The Keeper types in the middle of the screen, above everything. You talk under your own shape.
+import { hasGun } from './Armed.js';
 import { Globals } from './Globals.js';
 import { on, EVENTS } from './Events.js';
 import { STATES } from './Constants.js';
@@ -32,7 +33,6 @@ const ESCAPE_TALK_CHANCE = 0.25;  // an ordinary escape gets a line now and then
 const ARMING_MOCK_CHANCE = 0.33;  // picking up something for a gun you don't carry: he says so now and then
 const escapeTalk = { heard: false, now: false, last: null, prev: null };
 let armingMocked = false;         // once a level
-const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets;
 const BONUS_LINE_GAP = 20000; // ms between his bonus lines, so a good run isn't all talk
 const said = new Set();   // things said since the page loaded (or the game was last finished)
 
@@ -153,6 +153,8 @@ const ROOM_LINES = ['trophy', 'home', 'matrix', 'shop', 'upgrade'];
 const pickOne = list => list[Math.floor(Math.random() * list.length)];
 
 // Leaving a room with its handouts still on the floor (Pip's peashooter and bomb): 'gun', 'bomb', 'both' or null
+let pacifierFired = false, confettiSaid = false; // the THWACK for firing the pacifier comes once
+
 function leftTools(room = Globals.roomData) {
     const special = Array.isArray(room?.item?.special) ? room.item.special : [];
     const offered = Globals.toolsLeft || []; // what he put down at the start of the run and you haven't taken
@@ -202,6 +204,18 @@ export async function setupNarrator() {
     });
     on(EVENTS.MAP_GIVEN, () => say(lines.mazeMap));
     on(EVENTS.TOOLS_OFFERED, () => { if (lines.toolsOffered?.length) say([pickOne(lines.toolsOffered)]); });
+    // The pacifist run's prize, and the moment you find out what it does
+    on(EVENTS.PACIFIER_GIVEN, () => { pacifierFired = confettiSaid = false; if (lines.pacifierGiven?.length) say([pickOne(lines.pacifierGiven)]); });
+    on(EVENTS.CONFETTI, () => {
+        if (confettiSaid || !lines.confetti?.length) return;
+        confettiSaid = true;
+        say([pickOne(lines.confetti)]);
+    });
+    on(EVENTS.PACIFIER_FIRED, () => {
+        if (pacifierFired || !lines.pacifierFired?.length) return;
+        pacifierFired = true;
+        say([pickOne(lines.pacifierFired)]);
+    });
     // Special rewards are his to give: one line, picked at random, now and then (not over another line)
     on(EVENTS.BONUS, ({ kind }) => {
         const pick = lines[`bonus:${kind}`], now = Date.now();
@@ -271,6 +285,7 @@ export async function setupNarrator() {
             escapeTalk.heard = true;
             if (kind === 'done') escapeTalk.now = false;
         }
+        if (kind === 'returned' || kind === 'watching') { say([pick[Math.floor(Math.random() * pick.length)]]); return; } // (after his boss room lines)
         if (kind !== 'start') hush();
         say([pick[Math.floor(Math.random() * pick.length)]]);
     });

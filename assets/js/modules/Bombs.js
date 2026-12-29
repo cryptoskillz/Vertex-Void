@@ -4,12 +4,30 @@ import { drawSides } from './Glasses.js';
 import { Globals } from './Globals.js';
 import { log, keyText } from './Utils.js';
 import { SFX } from './Audio.js';
+import { emit, EVENTS } from './Events.js';
 import { BOUNDARY } from './Constants.js';
 import { bombId } from './Persistence.js';
 import { takeDamage } from './Entities.js';
 import { blastPuzzle } from './Puzzles.js';
 import { blastObstacles } from './Obstacles.js';
 import { aimVector, moveVector } from './RoomModifiers.js';
+
+// Confetti everywhere, a heart over everyone in the room, and the Keeper has something to say about it
+// (once a run: Narrator.js)
+const CONFETTI = ['#e74c3c', '#f1c40f', '#2ecc71', '#3498db', '#9b59b6', '#ff79c6', '#ffffff'];
+export function confettiPop(b) {
+    for (let i = 0; i < 70; i++) {
+        const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 6;
+        Globals.particles.push({
+            x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2,
+            life: 1.2 + Math.random() * 0.6, maxLife: 1.8, size: 3 + Math.random() * 3,
+            color: CONFETTI[i % CONFETTI.length]
+        });
+    }
+    const until = Date.now() + 3000;
+    Globals.enemies.forEach(en => { if (!en.isDead) en.heartUntil = until; }); // (just a heart: they don't change)
+    emit(EVENTS.CONFETTI, {});
+}
 
 export async function dropBomb() {
     if (!bombId()) return false;
@@ -179,6 +197,9 @@ export async function dropBomb() {
         explosionColour: Globals.bomb.explosion?.explosionColour || Globals.bomb.colour || 'white',
         explosionRadius: Globals.bomb.explosion?.radius || Globals.bomb.radius || 100, // Explicit radius prop
         canDamagePlayer: !!(Globals.bomb.explosion?.canDamagePlayer),
+        // The pacifier bomb (a pacifist run's prize): a confetti party, not a blast. Crates, bomb switches and hidden doors
+        // still go; nobody is hurt or pushed, so nothing is killed
+        confetti: !!Globals.bomb.explosion?.confetti,
 
         // Physics
         moveable: !!Globals.bomb.moveable,
@@ -453,6 +474,7 @@ export function drawBombs(doors) {
             b.exploding = true;
             b.explosionStartAt = now;
             SFX.explode(0.3);
+            if (b.confetti) confettiPop(b);
 
             if (Globals.screenShake) {
                 Globals.screenShake.power = 20;
@@ -499,7 +521,7 @@ export function drawBombs(doors) {
             const distToPlayer = Math.hypot(b.x - Globals.player.x, b.y - Globals.player.y);
             const safetyRadius = r + Globals.player.size + 2; // +2 padding
 
-            if (distToPlayer < safetyRadius) {
+            if (distToPlayer < safetyRadius && !b.confetti) {
                 // Push player out
                 let dx = Globals.player.x - b.x;
                 let dy = Globals.player.y - b.y;
@@ -533,7 +555,7 @@ export function drawBombs(doors) {
                 blastPuzzle(b.x, b.y, b.maxR); // and a puzzle room's bomb switches
 
                 // --- PLAYER DAMAGE ---
-                if (b.canDamagePlayer) {
+                if (b.canDamagePlayer && !b.confetti) {
                     const distPlayer = Math.hypot(b.x - Globals.player.x, b.y - Globals.player.y);
                     if (distPlayer < b.maxR) {
                         // takeDamage handles invulnerability checks
@@ -542,6 +564,7 @@ export function drawBombs(doors) {
                 }
 
                 Globals.enemies.forEach(en => {
+                    if (b.confetti) return; // (a party hurts no one)
                     if (b.fromBoss && !b.setOff) return; // a boss's bomb only hurts them if you set it off
                     const distEn = Math.hypot(b.x - en.x, b.y - en.y);
                     // The blast reaches the edge of an enemy, not just its middle (big ones were often missed)
@@ -594,7 +617,7 @@ export function drawBombs(doors) {
 
                         if (blocked) return;
                         if (en.isStatDisplay || en.onShow) return; // trophies
-                        if (en.limbs && en.indestructible) return; // shoot its limbs off first
+                        if ((en.limbs && en.indestructible) || en.walledIn) return; // shoot its limbs (or walls) off first
 
                         en.hp -= b.enemyDamage ?? b.damage;
                         en.lastHitBy = 'weapon';

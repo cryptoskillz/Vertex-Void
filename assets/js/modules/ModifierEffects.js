@@ -16,6 +16,10 @@ let lastFrame = 0;
 let squeezed = false; // the walls are in because of a shrink or squeeze room, not the ghost
 let pulse = null;     // a squeeze room's squeeze: { phase, start, len, depth }
 let shown = null;      // the modifier last seen in this room (the ghost can bring one in part way through)
+let leaving = false;   // a boss's twist has ended: it eases off as if the room were beaten (see letGo)
+
+// A boss twist is over: everything it did eases back to normal, as it does in a beaten room, until the next one
+export function letGo() { leaving = true; }
 
 const SQUEEZE_MIN = 120; // the player dies when the space left is this narrow
 
@@ -397,6 +401,7 @@ export function updateModifier() {
         endModifier();
         room = Globals.roomData;
         played = 0;
+        leaving = false;
         // Cleared rooms are back to normal
         banner = modifier && !room.cleared ? MODIFIERS[modifier].banner : null;
         if (modifierDoes('backwards', modifier) && perkLevel('unconfused') && !room.cleared) banner = "CAN'T BE CONFUSED"; // the upgrade
@@ -406,6 +411,13 @@ export function updateModifier() {
     // The ghost brought a twist in with her
     if (modifier !== shown) {
         if (modifier && modifier === room.ghostModifier) { banner = MODIFIERS[modifier].banner; played = 0; }
+        if (modifier && modifier === room.bossTwist) {
+            // A boss's next twist: whatever is left of the last one goes, and this one starts from nothing
+            setAngle(0); setSway(0); setWave(0); setSize(0);
+            leaving = false;
+            banner = MODIFIERS[modifier].banner;
+            played = 0;
+        }
         shown = modifier;
     }
     const ghostTwist = !!modifier && (modifier === room.ghostModifier || modifier === room.bossTwist);
@@ -431,17 +443,17 @@ export function updateModifier() {
     else { box = { l: 0, t: 0, r: 0, b: 0 }; warp = 0; }
 
     if (modifierDoes('rotate', modifier) && active) updateRotate();
-    else if (angle && room.cleared) {
+    else if (angle && (room.cleared || leaving)) {
         // Beaten: it swings back upright, whichever way is shorter
         const left = angle > 180 ? angle - 360 : angle;
         setAngle(Math.abs(left) <= 4 ? 0 : left - Math.sign(left) * 4, Math.min(1, Math.abs(left) / 45));
     }
 
     if (modifierDoes('wobble', modifier) && active) setSway(Math.min(1, sway + 0.02));
-    else if (sway && room.cleared) setSway(Math.max(0, sway - 0.02)); // beaten: it settles down
+    else if (sway && (room.cleared || leaving)) setSway(Math.max(0, sway - 0.02)); // beaten: it settles down
 
     if (modifierDoes('wave', modifier) && active) setWave(waveAmount() + 0.02);
-    else if (waveAmount() && room.cleared) setWave(waveAmount() - 0.02); // beaten: flat again
+    else if (waveAmount() && (room.cleared || leaving)) setWave(waveAmount() - 0.02); // beaten: flat again
 
     // Once the room is beaten the lights come up, the wind drops, and the ice and the wrap stop
     if (modifierDoes('dark', modifier) && active) dark = Math.min(1, dark + 0.03);
@@ -461,7 +473,7 @@ export function updateModifier() {
     if (mirroring) updateMirror();
 
     if (modifier === 'large' && active) { updateLarge(); largeWeight(); }
-    else if (Globals.player.normalSize !== undefined && room.cleared) setSize(Globals.player.size - 1); // beaten
+    else if (Globals.player.normalSize !== undefined && (room.cleared || leaving)) setSize(Globals.player.size - 1); // beaten
 }
 
 export const isSqueezing = () => squeezed;

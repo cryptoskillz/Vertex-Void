@@ -1,7 +1,7 @@
 {
     "type": "boss",
     "name": "Vertigo, the Room Twister",
-    "description": "It doesn't fight you. It turns the room against you, and lets the room do it.",
+    "description": "The room is his weapon.",
     "hp": 36,
     "alwaysAngry": false,
     "angryAfterHit": 0.1,
@@ -50,12 +50,38 @@
             "squeeze",
             "ice",
             "wind"
+        ],
+        "sizes": [
+            [
+                960,
+                560
+            ],
+            [
+                960,
+                720
+            ],
+            [
+                1120,
+                600
+            ],
+            [
+                1280,
+                720
+            ],
+            [
+                1440,
+                720
+            ],
+            [
+                1600,
+                800
+            ]
         ]
     },
     "phases": [
         {
-            "below": 0.5,
-            "banner": "THE ROOM WON'T HOLD STILL",
+            "below": 0.66,
+            "banner": "THE ROOM CLOSES IN AROUND HIM",
             "color": "#7d3c98",
             "twister": {
                 "every": 6000,
@@ -71,6 +97,32 @@
                     "wind",
                     "seasick",
                     "blizzard"
+                ],
+                "sizes": [
+                    [
+                        960,
+                        560
+                    ],
+                    [
+                        960,
+                        720
+                    ],
+                    [
+                        1120,
+                        600
+                    ],
+                    [
+                        1280,
+                        720
+                    ],
+                    [
+                        1440,
+                        720
+                    ],
+                    [
+                        1600,
+                        800
+                    ]
                 ]
             },
             "rest": 1600,
@@ -79,12 +131,79 @@
                     "type": "ring",
                     "count": 14,
                     "windup": 800
-                },
+                }
+            ],
+            "box": {
+                "radius": 80,
+                "wallHp": 6,
+                "thickness": 14,
+                "turn": 0.06,
+                "color": "#d2b4de"
+            }
+        },
+        {
+            "boxDown": true,
+            "banner": "THE FLOOR TURNS ON YOU",
+            "color": "#5b2c6f",
+            "speed": 0.5,
+            "hazards": {
+                "every": 2200,
+                "warn": 900,
+                "max": 7,
+                "size": 70,
+                "kinds": [
+                    "pit",
+                    "spike"
+                ]
+            },
+            "twister": {
+                "every": 4500,
+                "warn": 1000,
+                "twists": [
+                    "rotate",
+                    "wobble",
+                    "wave",
+                    "backwards",
+                    "dizzy",
+                    "squeeze",
+                    "ice",
+                    "wind",
+                    "seasick",
+                    "blizzard"
+                ],
+                "sizes": [
+                    [
+                        960,
+                        560
+                    ],
+                    [
+                        960,
+                        720
+                    ],
+                    [
+                        1120,
+                        600
+                    ],
+                    [
+                        1280,
+                        720
+                    ],
+                    [
+                        1440,
+                        720
+                    ],
+                    [
+                        1600,
+                        800
+                    ]
+                ]
+            },
+            "rest": 1400,
+            "moves": [
                 {
-                    "type": "charge",
-                    "windup": 850,
-                    "speed": 9,
-                    "stun": 1300
+                    "type": "ring",
+                    "count": 16,
+                    "windup": 700
                 }
             ]
         }

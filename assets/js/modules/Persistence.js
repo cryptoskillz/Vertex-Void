@@ -84,7 +84,7 @@ export function forgetRun() {
     // A new run: the Starting Gun/Bomb upgrades drop again and Second Chance revives are back
     Globals.startGunPending = Globals.startBombPending = true;
     Globals.revivesUsed = 0;
-    [LOADOUT_KEY, KEYS.LOADOUT_CHECKPOINT, KEYS.LOADOUT_CARRIED, LEGACY.gun, LEGACY.bomb, ...LEGACY.ids, ...OLD_CHECKPOINT].forEach(Save.remove);
+    [LOADOUT_KEY, KEYS.LOADOUT_CHECKPOINT, KEYS.LOADOUT_CARRIED, KEYS.RUN_KILLED, LEGACY.gun, LEGACY.bomb, ...LEGACY.ids, ...OLD_CHECKPOINT].forEach(Save.remove);
 }
 
 // What a fresh player starts with. Boss 2 hands out the first gun and bomb, so a run that starts past it

@@ -1,0 +1,68 @@
+{
+    "name": "pacifier bomb",
+    "purchasable": {
+        "active": false,
+        "purchaseType": "greenshards",
+        "cost": 100
+    },
+    "description": "It goes off. Someone will be disappointed.",
+    "drawType": "arc",
+    "playerDraw": "arc",
+    "size": 30,
+    "colour": "#ff79c6",
+    "range": 70,
+    "damage": 0,
+    "fireRate": 0.1,
+    "canShoot": false,
+    "timer": {
+        "active": true,
+        "show": true,
+        "time": 3000
+    },
+    "maxDrop": 3,
+    "solid": true,
+    "moveable": true,
+    "physics": {
+        "friction": 0.9,
+        "mass": 1.5,
+        "restitution": 0.5
+    },
+    "remoteDetonate": {
+        "active": false,
+        "detonateAll": false,
+        "key": "space"
+    },
+    "explosion": {
+        "enemyDamage": 0,
+        "radius": 100,
+        "explosionDuration": 1000,
+        "explosionColour": "#ff79c6",
+        "canDamagePlayer": false,
+        "confetti": true
+    },
+    "doors": {
+        "openLockedDoors": false,
+        "openRedDoors": false,
+        "openSecretRooms": true
+    },
+    "canInteract": {
+        "active": false,
+        "type": "kick",
+        "distance": 100,
+        "explodeOnImpact": false
+    },
+    "location": "rewards/items/bombs/pacifier.json",
+    "type": "bomb",
+    "starter": false,
+    "consumed": true,
+    "unlocked": {
+        "active": false,
+        "modifyType": "perm"
+    },
+    "modifier": {
+        "active": false,
+        "modify": ""
+    },
+    "rarity": "legendary",
+    "special": true
+}

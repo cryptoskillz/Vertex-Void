@@ -1,3 +1,4 @@
+import { viewRect } from './Viewport.js';
 // Escape.js - The lock switch is the way out of a room you can't (or won't) beat (Chris, 20 Dec).
 // While the doors are shut the lock switch stands up. Step on it and a chain of 3 to 5 switches starts:
 // one at a time, somewhere on the floor you can get to (no counter: you never know which is the last). Step on the last and the room gives up: the doors
@@ -11,8 +12,8 @@
 //   - Shut in by crates with no bomb (Puzzles.js updateBoxedIn), or a fight you can't reach (Gift.js): the
 //     Keeper won't help, but the switch comes to you. The chain then stays in your pocket of floor, and the
 //     last one breaks you out.
+import { hasGun, canBomb, armed } from './Armed.js';
 import { Globals } from './Globals.js';
-import { bombId } from './Persistence.js';
 import { SFX } from './Audio.js';
 import { emit, on, EVENTS } from './Events.js';
 import { reachMap, canReach, getObstacles } from './Obstacles.js';
@@ -26,11 +27,8 @@ const RUN_MS = 1400;             // how long the runners take to get out
 const FIZZLE_MS = 900;           // how long a turret (or something stuck) takes to power down and go
 const READY_MS = 400;            // a switch has to have popped up before it counts (a tiny pocket puts it under you)
 
-const hasGun = () => !!Globals.gun?.Bullet && !Globals.gun.Bullet.NoBullets;
-// Armed: a gun, or a bomb to throw. A boss can only be escaped by someone with neither. (Bomb ammo with no bomb
-// to throw it with doesn't count: Pip's and Bran's rooms come before you have one.)
-export const canBomb = () => !!bombId() && (Globals.player?.inventory?.bombs || 0) > 0;
-export const armed = () => hasGun() || canBomb();
+// Armed: a gun, or a bomb to throw (Armed.js). A boss can only be escaped by someone with neither
+export { canBomb, armed };
 // The ghost has you locked in: only her special bombs get you out
 export const ghostLocked = () => (Globals.enemies || []).some(e => e.type === 'ghost' && e.locksRoom && !e.isDead);
 
@@ -139,6 +137,7 @@ function finish(room, e) {
         if (room._rush) room._rush.wave = rushWaves(room).length; // no more waves
         const going = stillStanding();
         const boss = going.some(en => en.type === 'boss');
+        if (!room.isBoss) remember(going);
         sendOff(e, going);
         emit(EVENTS.ESCAPE, { kind: boss ? 'boss' : 'done', room, ran: going.length });
     }
@@ -175,8 +174,186 @@ function sendOff(e, going) {
     Globals.bullets = (Globals.bullets || []).filter(b => b.ownerType !== 'enemy');
 }
 
+// --- Deferred, not forgotten (Chris, 21 Dec): the ones that ran turn up in the boss room ---
+// Armed (a gun or a bomb), they join the fight, angry. A pacifist gets an audience instead: they stand outside
+// the room (in the window round it, where there's space; else at the room's edge), named once names are unlocked, and chant
+// for the boss (bosses are the good guys). The Keeper: "they respect the run, foolish." They go when the boss does.
+const RUNAWAY_MAX = 12;
+const CHANT_MS = 3200;
+
+function remember(going) {
+    const ran = going.filter(en => !isTurret(en) && en.type !== 'boss' && en.type !== 'miniboss' && !en.partOf && !en.spawner);
+    Globals.runaways = [...(Globals.runaways || []), ...ran.map(en => {
+        const c = JSON.parse(JSON.stringify(en));
+        ['isDead', 'frozen', 'freezeEnd', 'invulnerable', 'hitTimer', 'act', 'lastShot', 'isMinion', 'minionOf'].forEach(k => delete c[k]);
+        c.hp = c.maxHp || c.hp;
+        return c;
+    })].slice(-RUNAWAY_MAX);
+}
+
+// Walking into the boss room (Enemies.js spawnEnemies): the runaways are back. Returns the ones that fight.
+export function bringRunaways(room = Globals.roomData, freezeUntil = 0) {
+    const list = Globals.runaways || [];
+    if (!room?.isBoss || room.cleared || room.finale || !list.length) return [];
+    Globals.runaways = [];
+    const W = Globals.canvas?.width || 800, H = Globals.canvas?.height || 600;
+    if (armed()) {
+        emit(EVENTS.ESCAPE, { kind: 'returned', room, n: list.length });
+        return list.map((c, i) => {
+            // Round the walls, spread out, clear of the doors in the middle of each side
+            const r = c.size || 20, side = i % 4, n = list.length;
+            const k = (Math.floor(i / 4) + 1) / (Math.ceil(n / 4) + 1), off = k < 0.5 ? k * 0.8 : 0.2 + k * 0.8;
+            const at = [{ x: W * off, y: 0 }, { x: W * (1 - off), y: H }, { x: 0, y: H * (1 - off) }, { x: W, y: H * off }][side];
+            const x = Math.max(BOUNDARY_IN + r, Math.min(W - BOUNDARY_IN - r, at.x)), y = Math.max(BOUNDARY_IN + r, Math.min(H - BOUNDARY_IN - r, at.y));
+            return { ...c, x, y, frozen: true, freezeEnd: freezeUntil, invulnerable: true, cameBack: true, alwaysAngry: true, mode: 'angry', angryUntil: Infinity };
+        });
+    }
+    emit(EVENTS.ESCAPE, { kind: 'watching', room, n: list.length });
+    room._watchers = list.map((c, i) => ({
+        i, n: list.length, size: c.size || 20, color: c.color || '#c0392b', shape: c.shape || 'circle', alpha: 1,
+        name: (c.lore?.displayName || c.displayName || c.name || c.type || '').toString(),
+    }));
+    room._chantAt = Date.now() + 1500;
+    return [];
+}
+const BOUNDARY_IN = 22;
+
+// What the crowd chants: the boss's name, and the run they respect
+function chantsFor() {
+    const boss = (Globals.enemies || []).find(en => en.type === 'boss' && !en.isDead);
+    const name = (boss?.lore?.displayName || boss?.name || 'BOSS').split(/[\s,]+/).find(w => w.length > 2 && !/^the$/i.test(w)) || 'BOSS';
+    const n = name.toUpperCase();
+    return [`${n}! ${n}! ${n}!`, 'RESPECT THE RUN!', `${n}! ${n}!`, 'NO GUN! NO GUN!'];
+}
+
+// The audience: chanting together now and then, and off when the boss is gone
+function updateWatchers(room) {
+    const w = room?._watchers;
+    if (!w?.length) return;
+    const t = Date.now();
+    const bossUp = (Globals.enemies || []).some(en => en.type === 'boss' && !en.isDead);
+    if (!bossUp) {
+        if (!room._watchersSad) { room._watchersSad = t; room._chant = { text: 'NOOO...', at: t }; }
+        w.forEach(o => { o.alpha = Math.max(0, 1 - (t - room._watchersSad) / 1500); });
+        if (w.every(o => o.alpha <= 0)) { room._watchers = []; room._chant = null; }
+        return;
+    }
+    if (t >= (room._chantAt || 0)) {
+        const list = chantsFor();
+        room._chantN = ((room._chantN ?? -1) + 1) % list.length;
+        room._chant = { text: list[room._chantN], at: t };
+        room._chantAt = t + CHANT_MS + 1200;
+    }
+}
+export const crowdChant = (room = Globals.roomData) => (room?._chant && Date.now() - room._chant.at < CHANT_MS) ? room._chant.text : null;
+
+// Where each watcher stands, in window pixels if there's room outside the game (else null: inside the edge)
+let crowdCvs = null;
+function outsideSpots(w) {
+    const c = Globals.canvas;
+    if (!c?.getBoundingClientRect || typeof innerWidth !== 'number') return null;
+    const vr = viewRect(c), scale = vr.width / (c.width || 1), room = 70;
+    const sides = [
+        { name: 'top', space: vr.top, place: k => ({ x: vr.left + vr.width * k, y: vr.top / 2 + 8 }) },
+        { name: 'bottom', space: innerHeight - vr.bottom, place: k => ({ x: vr.left + vr.width * k, y: vr.bottom + (innerHeight - vr.bottom) / 2 - 4 }) },
+        { name: 'left', space: vr.left, place: k => ({ x: vr.left / 2, y: vr.top + vr.height * k }) },
+        { name: 'right', space: innerWidth - vr.right, place: k => ({ x: vr.right + (innerWidth - vr.right) / 2, y: vr.top + vr.height * k }) },
+    ].filter(s => s.space >= room);
+    if (!sides.length) return null;
+    return w.map((o, i) => {
+        const side = sides[i % sides.length], per = Math.ceil(w.length / sides.length), k = (Math.floor(i / sides.length) + 1) / (per + 1);
+        return { ...side.place(k), r: Math.max(8, Math.min(side.space / 4, o.size * scale)), side: side.name };
+    });
+}
+
+function crowdCanvas(show) {
+    if (!crowdCvs && show) {
+        crowdCvs = document.createElement('canvas');
+        crowdCvs.id = 'crowd';
+        crowdCvs.setAttribute('aria-hidden', 'true');
+        Object.assign(crowdCvs.style, { position: 'fixed', inset: '0', width: '100vw', height: '100vh', zIndex: '-1', pointerEvents: 'none', border: 'none', boxShadow: 'none', background: 'none' });
+        document.body.appendChild(crowdCvs);
+    }
+    if (crowdCvs) crowdCvs.style.display = show ? '' : 'none';
+    return crowdCvs;
+}
+
+function drawOne(ctx, o, x, y, r, alpha, hop) {
+    ctx.save();
+    ctx.globalAlpha = 0.9 * alpha;
+    ctx.fillStyle = o.color;
+    ctx.beginPath();
+    y -= hop;
+    if (o.shape === 'square') ctx.rect(x - r, y - r, r * 2, r * 2);
+    else if (o.shape === 'triangle') { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r); ctx.lineTo(x - r, y + r); ctx.closePath(); }
+    else ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    // Eyes, looking in at the fight
+    ctx.fillStyle = '#000';
+    [-0.35, 0.35].forEach(d => { ctx.beginPath(); ctx.arc(x + d * r, y - r * 0.1, Math.max(1.5, r * 0.15), 0, Math.PI * 2); ctx.fill(); });
+    // Its name (once names are unlocked, as for every enemy)
+    if (o.name && Globals.gameData?.showEnemyName) {
+        ctx.font = `${Math.max(7, Math.round(r * 0.45))}px 'Press Start 2P'`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f1c40f';
+        ctx.fillText(o.name.toUpperCase(), x, y + r + Math.max(9, r * 0.6));
+    }
+    ctx.restore();
+}
+
+export function drawWatchers(ctx, room = Globals.roomData) {
+    const w = room?._watchers;
+    const spots = w?.length ? outsideSpots(w) : null;
+    const cc = crowdCanvas(!!spots);
+    if (cc) { const c2 = cc.getContext('2d'); c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, cc.width, cc.height); }
+    if (!w?.length) return;
+    const t = Date.now(), chant = crowdChant(room), beat = chant ? Math.abs(Math.sin((t - room._chant.at) / 1000 * Math.PI * 2.5)) : 0;
+    if (spots) {
+        // Outside the room, on the full-window layer behind the game
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        if (cc.width !== Math.round(innerWidth * dpr) || cc.height !== Math.round(innerHeight * dpr)) { cc.width = Math.round(innerWidth * dpr); cc.height = Math.round(innerHeight * dpr); }
+        const c2 = cc.getContext('2d');
+        c2.setTransform(dpr, 0, 0, dpr, 0, 0);
+        w.forEach((o, i) => drawOne(c2, o, spots[i].x, spots[i].y, spots[i].r, o.alpha, beat * spots[i].r * 0.5));
+        if (chant) {
+            // The chant, once over each side's crowd
+            const seen = new Set();
+            c2.save();
+            c2.textAlign = 'center';
+            c2.fillStyle = '#fff';
+            spots.forEach(s => {
+                if (seen.has(s.side)) return; seen.add(s.side);
+                const mine = spots.filter(p => p.side === s.side);
+                const x = mine.reduce((a, p) => a + p.x, 0) / mine.length, y = Math.min(...mine.map(p => p.y - p.r)) - 10;
+                c2.font = `${Math.max(9, Math.round(s.r * 0.6))}px 'Press Start 2P'`;
+                c2.globalAlpha = w[0].alpha;
+                c2.fillText(chant, Math.max(80, Math.min(innerWidth - 80, x)), Math.max(14, y));
+            });
+            c2.restore();
+        }
+        return;
+    }
+    // No room outside: at the edge of the room, half in the wall
+    const W = Globals.canvas.width, H = Globals.canvas.height;
+    w.forEach((o, i) => {
+        const r = o.size, side = i % 4, k = (Math.floor(i / 4) + 1) / (Math.ceil(w.length / 4) + 1), off = k < 0.5 ? k * 0.8 : 0.2 + k * 0.8;
+        const at = [{ x: W * off, y: r * 0.4 }, { x: W * (1 - off), y: H - r * 0.4 }, { x: r * 0.4, y: H * (1 - off) }, { x: W - r * 0.4, y: H * off }][side];
+        drawOne(ctx, o, at.x, at.y, r, o.alpha, beat * 5);
+    });
+    if (chant) {
+        ctx.save();
+        ctx.font = "16px 'Press Start 2P'";
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fff';
+        ctx.globalAlpha = w[0].alpha;
+        ctx.fillText(chant, W / 2, 60);
+        ctx.restore();
+    }
+}
+
 // Each frame (from updateSwitches)
 export function updateEscape(room = Globals.roomData) {
+    updateWatchers(room);
     const e = stateOf(room);
     if (!e) return;
     // Beaten the normal way while the chain was running (the enemies killed, the puzzle solved): the chain goes,
@@ -203,6 +380,7 @@ export function updateEscape(room = Globals.roomData) {
 
 // A switch in the chain: up and amber (no counter: you don't know how many are left)
 export function drawEscape(ctx, room = Globals.roomData) {
+    drawWatchers(ctx, room);
     const e = stateOf(room);
     if (!e) return;
     if (e.stage === 'chain' && e.sw && !ghostLocked()) {

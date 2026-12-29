@@ -29,6 +29,7 @@ export const MODIFIERS = {
     seasick: { label: 'Seasick (the room ripples and sways)', banner: 'FEELING QUEASY?', does: ['wave', 'wobble'] },
     lost: { label: 'Lost (dark, and a wind pushes you about)', banner: 'LOST IN THE DARK', does: ['dark', 'wind'] },
     funhouse: { label: 'Funhouse (controls reversed, and a copy of you the other way)', banner: 'WHICH ONE IS YOU?', does: ['backwards', 'mirror'] },
+    copycat: { label: 'Copycat (a mirror copy of you that fires your gun when you do, the other way)', banner: 'MONKEY SEE, MONKEY DO', does: ['mirror'] },
 };
 
 const canHaveOwn = r => !r.isBoss && !r.isSecret && (r._type || r.type || 'normal') === 'normal';

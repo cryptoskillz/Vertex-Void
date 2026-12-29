@@ -71,3 +71,30 @@ test('the controls tutorial only shows in the first room', async ({ page }) => {
     });
     expect(r).toEqual(['0,0']);
 });
+
+test('a key-locked door is locked on both sides and leads to (or out of) the shop, never into an ordinary room', async ({ page }) => {
+    await openGame(page);
+    const bad = [];
+    for (const level of [4, 7]) {
+        await loadLevel(page, level);
+        bad.push(...await page.evaluate(async () => {
+            const { Globals: G } = await import('/assets/js/modules/Globals.js');
+            const { generateLevel } = await import('/assets/js/modules/Level.js');
+            const D = { top: [0, -1, 'bottom'], bottom: [0, 1, 'top'], left: [-1, 0, 'right'], right: [1, 0, 'left'] };
+            const isShop = e => e?.roomData.type === 'shop' || e?.roomData._type === 'shop';
+            const out = [];
+            for (let i = 0; i < 30; i++) {
+                G.setSeed(824213 + i); // (Chris's seed, and the next few)
+                generateLevel(G.gameData.NoRooms);
+                Object.entries(G.levelMap).forEach(([c, e]) => Object.entries(e.roomData.doors || {}).forEach(([dir, d]) => {
+                    if (!d.active || d.locked !== 1 || d.hidden) return;
+                    const [x, y] = c.split(',').map(Number), [dx, dy, opp] = D[dir], other = G.levelMap[`${x + dx},${y + dy}`];
+                    const back = other?.roomData.doors?.[opp];
+                    if (!(isShop(e) || isShop(other)) || back?.locked !== 1) out.push(`${c} ${dir}`);
+                }));
+            }
+            return out;
+        }));
+    }
+    expect(bad).toEqual([]);
+});

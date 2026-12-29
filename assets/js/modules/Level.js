@@ -223,6 +223,7 @@ export function generateLevel(length, attempt = 0) {
 
     // 3. Initialize levelMap with room data
     Globals.levelMap = {};
+    Globals.runaways = []; // enemies that ran off through an escape this level (they wait in the boss room, Escape.js)
 
     // Helper to find specific types
     const findStartTemplate = () => {
@@ -749,8 +750,11 @@ export function generateLevel(length, attempt = 0) {
                     data.doors[d.name].active = 1;
                 }
 
-                // Keep locked status if template specifically had it, otherwise 0
-                if (data.doors[d.name].locked === undefined) data.doors[d.name].locked = 0;
+                // Open to start with. A room template's own lock is not kept: it only ever locked one side (the
+                // room behind it was open from its other doors, even the start room), so a key door led to an
+                // ordinary room you could walk into another way (Chris, 21 Dec). The locks that mean something
+                // (the shop, secret rooms, the home and matrix doors) are set below, on both sides.
+                data.doors[d.name].locked = 0;
 
                 // FORCE UNLOCK AND ACTIVE on Golden Path (unless it's the shop?)
                 // Actually Shop can be on Golden Path?

@@ -59,3 +59,33 @@ test('a bomb hits enemies much harder than it hits you: a normal bomb takes 10 o
     expect(r.tank).toBe(15);
     expect(r.you).toBe(8);
 });
+
+test('you can always walk out of a solid bomb you ended up inside, but not walk into one', async ({ page }) => {
+    await openGame(page);
+    await playLevel(page, 2);
+    const r = await page.evaluate(async () => {
+        const { Globals } = await import('/assets/js/modules/Globals.js');
+        const wait = ms => new Promise(res => setTimeout(res, ms));
+        Globals.enemies = [];
+        Globals.roomFreezeUntil = 0;
+        const W = Globals.canvas.width, H = Globals.canvas.height;
+        const bomb = (x, y) => ({ x, y, vx: 0, vy: 0, baseR: 50, solid: true, moveable: false, exploding: false, explodeAt: Infinity, timer: Infinity, timerStart: Date.now(), physics: { friction: 0.9 }, canInteract: {}, doors: {} });
+        // Half inside a big bomb (on your right): walk left, out of it
+        Object.assign(Globals.player, { x: W / 2, y: H / 2 });
+        Globals.bombs = [bomb(W / 2 + 30, H / 2)];
+        Globals.keys = { KeyA: true };
+        await wait(300);
+        Globals.keys = {};
+        const out = Globals.player.x < W / 2 - 5;
+        // Next to it (on your left), walking right into it: stopped at its edge
+        Object.assign(Globals.player, { x: W / 2 - 120, y: H / 2 });
+        Globals.bombs = [bomb(W / 2, H / 2)];
+        Globals.keys = { KeyD: true };
+        await wait(600);
+        Globals.keys = {};
+        const gap = Math.round(W / 2 - Globals.player.x - Globals.player.size - 50);
+        Globals.bombs = [];
+        return { out, blocked: gap >= -1 };
+    });
+    expect(r).toEqual({ out: true, blocked: true });
+});
