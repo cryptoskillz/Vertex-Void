@@ -67,7 +67,8 @@ export function deepMerge(target, source) {
 
 // The name of a pad button, as printed on the pad in use: A/B/X/Y on Xbox and Nintendo pads
 // (Gamepad.js swaps a Nintendo pad's buttons so A is always the one marked A), shapes on PlayStation
-const PAD_NAMES = { playstation: { A: '✕', B: '◯', X: '□', Y: '△' } };
+// (and the touch controls' own names: Touch.js)
+const PAD_NAMES = { playstation: { A: '✕', B: '◯', X: '□', Y: '△' }, touch: { A: 'USE', B: 'BOMB' } };
 export const padButton = name => PAD_NAMES[Globals.padStyle]?.[name] || name;
 
 // A prompt that names a key, said for the pad when the pad is what you last used ("Press SPACE" → "Press A")

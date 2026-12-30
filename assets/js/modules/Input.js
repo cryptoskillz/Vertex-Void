@@ -167,7 +167,7 @@ export function setupInput(callbacks) {
 
 const KEEP_SHORTCUTS = new Set(['KeyR', 'KeyW', 'KeyT', 'KeyN', 'KeyQ', 'Tab', 'Digit0', 'Equal', 'Minus']);
 
-function pauseIfPlaying() {
+export function pauseIfPlaying() {
     if (Globals.gameState !== STATES.PLAY || Globals.portal?.transitioning) return;
     Globals.gameMenu?.();
 }
@@ -240,14 +240,14 @@ export function handleGlobalInputs(callbacks) {
     const now = Date.now();
     if (Globals.gameState === STATES.START || Globals.gameState === STATES.GAMEMENU) {
         if (Globals.keys['ArrowRight']) {
-            if (now - Globals.lastInputTime > 200) {
+            if (now - (Globals.lastInputTime || 0) > 200) {
                 Globals.selectedPlayerIndex = (Globals.selectedPlayerIndex + 1) % Globals.availablePlayers.length;
                 updateWelcomeScreen();
                 Globals.lastInputTime = now;
             }
         }
         if (Globals.keys['ArrowLeft']) {
-            if (now - Globals.lastInputTime > 200) {
+            if (now - (Globals.lastInputTime || 0) > 200) {
                 Globals.selectedPlayerIndex = (Globals.selectedPlayerIndex - 1 + Globals.availablePlayers.length) % Globals.availablePlayers.length;
                 updateWelcomeScreen();
                 Globals.lastInputTime = now;

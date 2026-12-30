@@ -148,9 +148,9 @@ export function updateWelcomeScreen() {
             <p>${p.Description || "No description"}</p>
             <p style="font-size: 0.9em; color: #888;">Speed: ${p.speed} | HP: ${p.hp}</p>
             <div class="char-nav">
-                <span class="char-arrow">&lt;</span> 
+                <span class="char-arrow" data-tap="LEFT">&lt;</span> 
                 <span>${Globals.selectedPlayerIndex + 1} / ${Globals.availablePlayers.length}</span> 
-                <span class="char-arrow">&gt;</span>
+                <span class="char-arrow" data-tap="RIGHT">&gt;</span>
             </div>
         </div>`;
     }
@@ -158,7 +158,11 @@ export function updateWelcomeScreen() {
 
     const unlockedIds = getUnlockedIds();
     const hasSave = Save.str(KEYS.UNLOCKS) || unlockedIds.length > 0;
-    const startText = hasSave
+    const touch = !!Globals.usingPad && Globals.padStyle === 'touch'; // (Touch.js: a tap on data-tap presses that pad button)
+    const line = (key, tap, rest, short, id = '') => `<div${id && ` id="${id}"`} data-tap="${tap}">${touch ? short : `Press <span class="key-badge">${key}</span> ${rest}`}</div>`;
+    const startText = touch
+        ? `Tap to ${hasSave ? 'continue' : 'start'}${hasSave ? '<br><span data-tap="SELECT" class="tap-line">Delete save</span>' : ''}`
+        : hasSave
         ? 'Press any key to continue<br><div style="margin-top:8px; font-size:0.8em; color:#e74c3c;">Press <span class="key-badge">N</span> to Delete Save</div>'
         : 'Press any key to start';
 
@@ -167,12 +171,13 @@ export function updateWelcomeScreen() {
 
     // Conditional Instructions
     let instructions = "";
-    if (Globals.gameData.music || hasUnlock('music')) instructions += `<div>Press <span class="key-badge">7</span> to toggle music</div>`;
-    if (Globals.gameData.soundEffects || hasUnlock('soundeffects')) instructions += `<div>Press <span class="key-badge">8</span> to toggle SFX</div>`;
+    if (Globals.gameData.music || hasUnlock('music')) instructions += line(7, 'LB', 'to toggle music', 'Music on / off');
+    if (Globals.gameData.soundEffects || hasUnlock('soundeffects')) instructions += line(8, 'RB', 'to toggle SFX', 'Sound effects on / off');
 
     if (permanenceUnlocked()) {
         const on = permanenceOn();
-        instructions += `<div id="permanence-toggle">Press <span class="key-badge">5</span> for Permanence Mode: <b style="color: ${on ? '#e74c3c' : '#888'}">${on ? 'ON' : 'OFF'}</b></div>`;
+        const mode = `Permanence Mode: <b style="color: ${on ? '#e74c3c' : '#888'}">${on ? 'ON' : 'OFF'}</b>`;
+        instructions += line(5, 'Y', `for ${mode}`, mode, 'permanence-toggle');
     }
 
     if (Globals.padConnected) {
@@ -351,6 +356,12 @@ export function drawTutorial() {
         };
 
         const ly = Globals.canvas.height / 2;
+
+        // On a phone the sticks and buttons say what they are (Touch.js)
+        if (Globals.usingPad && Globals.padStyle === 'touch') {
+            Globals.ctx.restore();
+            return;
+        }
 
         // MOVE (WASD)
         const lx = 200;
@@ -726,7 +737,7 @@ export function showCredits() {
                 <br><br><br>
                 <p style="font-size: 1.2em; color: #f1c40f;">Goodbye, you psychopath</p>
                 <br><br><br><br>
-                <p style="font-size: 0.8em; color: #555;">Press any key to return to menu</p>
+                <p style="font-size: 0.8em; color: #555;">${Globals.padStyle === 'touch' && Globals.usingPad ? 'Tap' : 'Press any key'} to return to menu</p>
             </div>
         </div>
         

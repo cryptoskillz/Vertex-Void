@@ -6,7 +6,7 @@ import { drawRoomFade } from './Curtain.js';
 import { drawDark, drawIce, drawWind, drawMirror, drawSqueezeEdge, squeezeBox, squeezeWarp } from './ModifierEffects.js';
 import { wantedPosterShown } from './Trophies.js';
 import { Globals } from './Globals.js';
-import { DOOR_SIZE, DOOR_THICKNESS, DEBUG_FLAGS } from './Constants.js';
+import { DOOR_SIZE, DOOR_REACH, DOOR_THICKNESS, DEBUG_FLAGS } from './Constants.js';
 import { triggerSpeech, keyText } from './Utils.js';
 import { updateUI, drawMinimap, drawTutorial, drawBossIntro, drawRoomIntro, drawDebugLogs, drawFloatingTexts } from './UI.js';
 import { isStartRoom } from './Level.js';
@@ -630,7 +630,7 @@ export function drawDoors() {
                 Globals.ctx.setLineDash([5, 5]); // Dashed line to further indicate hidden status in debug mode
             }
             Globals.ctx.lineWidth = 2;
-            const doorRangeW = DOOR_SIZE; // +/- DOOR_SIZE from center = 2*DOOR_SIZE width
+            const doorRangeW = DOOR_REACH; // to either side of the door's middle
             const doorRangeH = 45; // BOUNDARY (20) + TOLERANCE (25)
 
             if (dir === 'top') Globals.ctx.strokeRect(dx - doorRangeW, 0, doorRangeW * 2, doorRangeH);

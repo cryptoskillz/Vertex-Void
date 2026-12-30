@@ -892,3 +892,168 @@ input, textarea { -webkit-user-select: text; user-select: text; }
     outline-offset: 3px;
     box-shadow: 0 0 14px #f1c40f !important;
 }
+
+/* ---------- On a phone (Touch.js): <body class="touch"> while the touch controls are in use ---------- */
+:root {
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+body.touch {
+    height: 100vh;
+    height: 100dvh; /* (what shows: an iPhone's 100vh runs on under Safari's bar) */
+    box-sizing: border-box;
+    padding: 24px 0 4px; /* the timers above the room: TOUCH_TOP and TOUCH_BOTTOM in Viewport.js */
+    position: fixed;
+    inset: 0;
+    overscroll-behavior: none;
+    background: #000; /* (runs on into the bar a phone leaves beside its camera) */
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+body.touch button { touch-action: manipulation; }
+
+#touch-ui, #turn-phone { display: none; }
+body.touch #touch-ui.on {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40; /* over the room and HUD, under the curtain and the menus */
+    touch-action: none;
+}
+.touch-stick {
+    position: absolute;
+    bottom: calc(16px + var(--safe-bottom));
+    width: 104px;
+    height: 104px;
+    margin: 0;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.05);
+    pointer-events: none;
+    opacity: 0.6;
+}
+.touch-stick.move { left: calc(14px + var(--safe-left)); }
+.touch-stick.aim { right: calc(14px + var(--safe-right)); border-color: rgba(231, 76, 60, 0.45); }
+.touch-stick.held { transform: translate(-50%, -50%); opacity: 1; }
+.touch-stick b {
+    position: absolute;
+    inset: 28px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.35);
+}
+.touch-stick.aim b { background: rgba(231, 76, 60, 0.55); }
+.touch-stick span { /* what it does, until your thumb is on it */
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: 900 11px var(--hud-font);
+    letter-spacing: 1px;
+    color: #fff;
+}
+.touch-stick.held span { display: none; }
+.touch-btn {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    width: 46px; /* (two side by side fit beside the room, clear of its right door) */
+    height: 46px;
+    border-radius: 50%;
+    border: 2px solid var(--hud-edge);
+    background: rgba(12, 14, 22, 0.6);
+    color: var(--hud-text);
+    font: 900 9px var(--hud-font);
+    touch-action: none !important;
+}
+.touch-btn[hidden] { display: none; }
+.touch-btn > * { pointer-events: none; }
+.touch-btn i { font-style: normal; font-size: 11px; color: #f39c12; }
+.touch-btn.empty { opacity: 0.45; }
+.touch-btn.held { background: rgba(93, 173, 226, 0.6); }
+.touch-use { right: calc(2px + var(--safe-right)); bottom: calc(130px + var(--safe-bottom)); }
+.touch-bomb { right: calc(52px + var(--safe-right)); bottom: calc(130px + var(--safe-bottom)); border-color: rgba(243, 156, 18, 0.6); }
+.touch-pause, .touch-full { top: 6px; width: 38px; height: 38px; border-radius: 8px; }
+.touch-pause { right: max(6px, var(--safe-right)); }
+.touch-full { right: calc(max(6px, var(--safe-right)) + 44px); }
+
+/* The HUD: the same cards, smaller. The logo, the debug button and the long modifiers list have no room. */
+body.touch #hud-logo, body.touch #debug-toggle, body.touch #mods-card { display: none !important; }
+body.touch #hud-side { gap: 4px; }
+body.touch .hud-card { padding: 5px 6px; gap: 3px; background: rgba(12, 14, 22, 0.65); }
+body.touch .hud-line { gap: 4px; min-height: 13px; }
+body.touch .hud-room { font-size: 8px; letter-spacing: 0.5px; }
+body.touch .hud-name { font-size: 9px; letter-spacing: 0; }
+body.touch .hud-icon, body.touch .hud-icon svg { width: 11px; height: 11px; }
+body.touch .hud-slot svg { width: 11px; height: 11px; }
+body.touch .hud-icons { gap: 1px; }
+body.touch .hud-bar { height: 13px; }
+body.touch .hud-bar-thin { height: 11px; }
+body.touch .hud-bar-text { font-size: 9px; letter-spacing: 0; }
+body.touch .hud-count, body.touch .hud-shard { font-size: 10px; }
+body.touch [data-line="shards"] { flex-wrap: wrap; row-gap: 0; }
+body.touch .hud-shard + .hud-shard { margin-left: 0; }
+body.touch #minimap-card { padding: 3px; }
+body.touch #narrator { font-size: 14px; bottom: 5%; max-width: 60vw; }
+body.touch #perfect { font-size: 2rem; }
+
+/* Menus: everything on a short, wide screen, and it scrolls if it still doesn't fit */
+body.touch #overlay, body.touch #welcome, body.touch #newGameModal, body.touch #bankModal,
+body.touch #portalWarningModal, body.touch #unlock-overlay {
+    box-sizing: border-box;
+    padding: 8px calc(10px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(10px + var(--safe-left));
+    overflow-y: auto;
+    touch-action: pan-y;
+    justify-content: safe center !important;
+}
+body.touch #overlay { backdrop-filter: none; background: rgba(0, 0, 0, 0.85); }
+body.touch #overlay h1 { font-size: 1.6rem; }
+body.touch #overlay p { font-size: 0.8rem; margin: 5px 0; }
+body.touch .btn-container { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 10px !important; }
+body.touch .btn-container button { min-height: 44px; margin: 0; }
+body.touch #overlay .btn-container #continueBtn { order: -1; }
+body.touch #overlay .btn-container button { margin: 0; width: 160px; padding: 8px 12px; font-size: 1rem; }
+body.touch #newGameModal h1, body.touch #bankModal h1, body.touch #portalWarningModal h1 { font-size: 1.4rem; margin: 0 0 8px !important; }
+body.touch #newGameModal p, body.touch #bankModal p, body.touch #portalWarningModal p { margin: 0 0 12px !important; font-size: 14px !important; line-height: 1.35 !important; }
+body.touch #unlock-overlay h1, body.touch #unlock-overlay h2 { margin: 4px !important; font-size: 1.4rem !important; }
+body.touch #unlock-overlay p { margin: 4px 0 !important; font-size: 0.9rem !important; }
+body.touch #unlock-ok-btn { margin-top: 10px !important; }
+
+/* The title screen */
+body.touch .vv-logo.big { gap: 12px; margin: 0; }
+body.touch .vv-logo.big svg { width: 48px; height: 43px; }
+body.touch .vv-logo.big b { font-size: 28px; letter-spacing: 6px; }
+body.touch .vv-logo.big i { font-size: 17px; letter-spacing: 16px; margin-top: 4px; }
+body.touch .character-select { padding: 8px 14px; margin: 8px 0; }
+body.touch .character-select h2 { font-size: 1.1rem; margin: 0 0 4px; }
+body.touch #welcome .character-select p { font-size: 0.8rem; margin: 2px 0; }
+body.touch .char-nav { margin-top: 4px; }
+body.touch .char-arrow { min-width: 44px; padding: 10px 14px; box-sizing: border-box; }
+body.touch .welcome-instructions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; font-size: 0.75rem; }
+body.touch .welcome-instructions [data-tap], body.touch .tap-line { padding: 8px 12px; border: 1px solid #444; border-radius: 6px; }
+body.touch .tap-line { display: inline-block; margin-top: 12px; font-size: 0.7em; color: #e74c3c; }
+body.touch #welcome > p { text-align: center; margin: 16px 0 0 !important; font-size: 1.1rem !important; }
+body.touch #welcome > p:last-child { font-size: 0.6rem !important; }
+
+/* Held upright: turn it */
+@media (orientation: portrait) {
+    body.touch #turn-phone {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        position: fixed;
+        inset: 0;
+        z-index: 10002;
+        background: #0c0e16;
+        color: var(--hud-text);
+        font: 900 16px var(--hud-font);
+        text-align: center;
+    }
+}

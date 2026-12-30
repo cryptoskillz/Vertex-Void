@@ -17,6 +17,8 @@
 // when the ghost appears (and when the Keeper's KWATZ warns you she's coming), and when a boss or you die. With Secret Sense (an upgrade) it knocks twice in a room
 // that hides a secret wall (SecretSense.js).
 //
+// The touch controls (Touch.js) are read here as one more pad, with no highlight in menus: you tap the buttons.
+//
 // The debug tools stay keyboard only.
 
 import { Globals } from './Globals.js';
@@ -25,6 +27,7 @@ import { permanenceUnlocked } from './Permanence.js';
 import { updateWelcomeScreen } from './UI.js';
 import { on, EVENTS } from './Events.js';
 import { padButton } from './Utils.js';
+import { setupTouch, touchPad, touching } from './Touch.js';
 
 // The "standard" layout every browser maps pads to, by position (Xbox names: A at the bottom). A Nintendo
 // pad has A on the right and B at the bottom, so its buttons are swapped (see padStyle) and A always means
@@ -99,8 +102,9 @@ const NINTENDO_SWAP = { 0: 1, 1: 0, 2: 3, 3: 2 }; // A<->B, X<->Y
 // Read every pad into one: any pad can play
 function readPads() {
     const pads = [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected);
-    if (!pads.length) return null;
-    const buttons = [], axes = [0, 0, 0, 0];
+    const thumbs = touchPad();
+    if (!pads.length && !thumbs) return null;
+    const buttons = thumbs?.buttons || [], axes = thumbs?.axes || [0, 0, 0, 0];
     for (const p of pads) {
         const swap = padStyle(p.id) === 'nintendo' ? NINTENDO_SWAP : {};
         p.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.5) buttons[swap[i] ?? i] = true; });
@@ -118,7 +122,16 @@ function usePad(style) {
     if (Globals.usingPad && Globals.padStyle === style) return;
     Globals.usingPad = true;
     Globals.padStyle = style;
+    touchLayout();
     if (Globals.gameState === STATES.START && Globals.availablePlayers?.length) updateWelcomeScreen();
+}
+
+// The phone layout, while the touch controls are in use
+function touchLayout() {
+    const on = touching();
+    if (document.body.classList.contains('touch') === on) return;
+    document.body.classList.toggle('touch', on);
+    window.dispatchEvent(new Event('resize')); // fit the room and the HUD again
 }
 
 // Left stick and d-pad together, as up/down/left/right
@@ -178,9 +191,15 @@ function otherKeys(pad) {
 // doesn't cut a stronger one short. Only while you're playing with a pad.
 let rumbleUntil = 0, rumbleStrength = 0;
 export function rumble(strong, weak, ms) {
-    if (!Globals.usingPad || activePad === null) return;
+    if (!Globals.usingPad || (activePad === null && !touching())) return;
     const now = performance.now(), strength = Math.max(strong, weak);
     if (now < rumbleUntil && strength < rumbleStrength) return;
+    if (touching()) { // a phone's one motor is on or off (iPhones don't let a page use it)
+        if (!navigator.vibrate || !navigator.userActivation?.hasBeenActive) return;
+        rumbleUntil = now + ms; rumbleStrength = strength;
+        navigator.vibrate(Math.round(Math.min(300, ms) * Math.min(1, 0.3 + strength * 0.7)));
+        return;
+    }
     const pad = navigator.getGamepads?.()[activePad];
     const actuator = pad?.vibrationActuator;
     if (!actuator?.playEffect) return;
@@ -278,7 +297,8 @@ function frame() {
 
     if (menu) {
         holdOnly(new Set()); // let go of everything held in play
-        driveMenu(menu, pad, pressed, now);
+        if (!touching()) driveMenu(menu, pad, pressed, now);
+        else if (menuState.el) clearHighlight();
     } else {
         if (menuState.el) clearHighlight();
         menuState.dir = null;
@@ -297,7 +317,7 @@ function setConnected() {
 
 let started = false;
 export function setupGamepad() {
-    if (started || !navigator.getGamepads) return;
+    if (started) return;
     started = true;
     window.addEventListener('gamepadconnected', setConnected);
     window.addEventListener('gamepaddisconnected', setConnected);
@@ -306,10 +326,13 @@ export function setupGamepad() {
         if (!e.isTrusted || !Globals.usingPad) return;
         // Not Shift, Cmd and the like on their own, or a shortcut (Cmd+Shift+4 to take a screenshot of the pad's menu)
         if (/^(Shift|Control|Alt|Meta|OS|CapsLock|Fn)/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (touching() && e.target.tagName === 'INPUT') return; // the phone's own keyboard
         Globals.usingPad = false;
+        touchLayout();
         if (Globals.gameState === STATES.START && Globals.availablePlayers?.length) updateWelcomeScreen();
     });
     setConnected();
+    setupTouch(usePad);
     // Moments that rumble (see also watchShakes: everything that shakes the screen)
     on(EVENTS.PLAYER_HURT, () => rumble(0.7, 0.5, 180));
     on(EVENTS.PLAYER_DIED, () => rumble(1, 1, 700));

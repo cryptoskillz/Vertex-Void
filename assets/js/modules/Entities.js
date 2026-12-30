@@ -4,7 +4,8 @@ import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
 import { log, spawnFloatingText, triggerSpeech } from './Utils.js';
 import { SFX } from './Audio.js';
-import { STATES, BOUNDARY, DOOR_SIZE } from './Constants.js';
+import { drawBigger } from './Viewport.js';
+import { STATES, BOUNDARY, DOOR_SIZE, DOOR_REACH } from './Constants.js';
 import { SHIELD_COLOUR } from './HUD.js';
 import { saveLoadout, forgetRun, Save, KEYS } from './Persistence.js';
 import { updateUI, showCredits, saveGameStats } from './UI.js';
@@ -28,7 +29,7 @@ export * from './Pickups.js';
 // Standing at one of the room's doors?
 function nearADoor(doors) {
     const p = Globals.player, w = Globals.canvas.width, h = Globals.canvas.height, reach = BOUNDARY + (Globals.roomShrinkSize || 0) + doorReach();
-    const along = (pos, mid) => Math.abs(pos - mid) < DOOR_SIZE;
+    const along = (pos, mid) => Math.abs(pos - mid) < DOOR_REACH;
     return (doors.top?.active && p.y <= reach && along(p.x, doors.top.x ?? w / 2))
         || (doors.bottom?.active && p.y >= h - reach && along(p.x, doors.bottom.x ?? w / 2))
         || (doors.left?.active && p.x <= reach && along(p.y, doors.left.y ?? h / 2))
@@ -117,19 +118,19 @@ export function updateUse() {
 
     const inRangeTop = (door) => {
         const doorX = door.x !== undefined ? door.x : Globals.canvas.width / 2;
-        return Globals.player.y <= BOUNDARY + SHRINK + TOLERANCE && Globals.player.x > doorX - DOOR_SIZE && Globals.player.x < doorX + DOOR_SIZE;
+        return Globals.player.y <= BOUNDARY + SHRINK + TOLERANCE && Globals.player.x > doorX - DOOR_REACH && Globals.player.x < doorX + DOOR_REACH;
     };
     const inRangeBottom = (door) => {
         const doorX = door.x !== undefined ? door.x : Globals.canvas.width / 2;
-        return Globals.player.y >= Globals.canvas.height - BOUNDARY - SHRINK - TOLERANCE && Globals.player.x > doorX - DOOR_SIZE && Globals.player.x < doorX + DOOR_SIZE;
+        return Globals.player.y >= Globals.canvas.height - BOUNDARY - SHRINK - TOLERANCE && Globals.player.x > doorX - DOOR_REACH && Globals.player.x < doorX + DOOR_REACH;
     };
     const inRangeLeft = (door) => {
         const doorY = door.y !== undefined ? door.y : Globals.canvas.height / 2;
-        return Globals.player.x <= BOUNDARY + SHRINK + TOLERANCE && Globals.player.y > doorY - DOOR_SIZE && Globals.player.y < doorY + DOOR_SIZE;
+        return Globals.player.x <= BOUNDARY + SHRINK + TOLERANCE && Globals.player.y > doorY - DOOR_REACH && Globals.player.y < doorY + DOOR_REACH;
     };
     const inRangeRight = (door) => {
         const doorY = door.y !== undefined ? door.y : Globals.canvas.height / 2;
-        return Globals.player.x >= Globals.canvas.width - BOUNDARY - SHRINK - TOLERANCE && Globals.player.y > doorY - DOOR_SIZE && Globals.player.y < doorY + DOOR_SIZE;
+        return Globals.player.x >= Globals.canvas.width - BOUNDARY - SHRINK - TOLERANCE && Globals.player.y > doorY - DOOR_REACH && Globals.player.y < doorY + DOOR_REACH;
     };
 
     // Prefer the door the player is "facing" (lastMoveX/lastMoveY), fall back to any nearby door.
@@ -890,6 +891,13 @@ export function updateMovementAndDoors(doors, roomLocked) {
 
 export function drawPlayer() {
     if (Globals.portal?.transitioning || Globals.portal?.warningActive) return;
+    Globals.ctx.save();
+    drawBigger(Globals.ctx, Globals.player);
+    drawPlayerBody();
+    Globals.ctx.restore();
+}
+
+function drawPlayerBody() {
     const now = Date.now();
     // 4. --- PLAYER ---
     log(Globals.player.gun)

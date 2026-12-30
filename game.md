@@ -193,7 +193,7 @@ Planned: respawns fully healed if you get far away; won't enter rooms with an in
 | New game (factory reset) | N, then D |
 | **Planned:** inventory / full map / stats | I / M / S |
 
-Planned: gamepad (twin-stick), touch controls for mobile.
+Gamepad (twin-stick) **[built]**. Touch controls for phones and tablets, held sideways: a stick under each thumb, USE, BOMB and pause buttons (`Touch.js`) **[built]**.
 
 ---
 

@@ -3,8 +3,17 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <title>Vertex Void Cracked by Crytposkillz</title>
+    <!-- On a phone: Add to Home Screen opens the game full screen, sideways -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="assets/images/icon-180.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Vertex Void">
+    <meta name="theme-color" content="#000000">
+    <meta name="color-scheme" content="dark"> <!-- already dark: a phone's dark mode must not recolour it -->
     <link rel="stylesheet" href="assets/css/style.css">
     <style>
         body {
@@ -22,6 +31,12 @@
 
         #gameCanvas {
             box-shadow: 0 0 20px rgba(0, 255, 0, 0.2);
+            box-sizing: border-box;
+            max-width: 100vw;
+            max-height: 100vh;
+            max-height: 100dvh; /* the whole intro on a small screen */
+            cursor: pointer; /* (iPhones only send taps to things that look clickable) */
+            touch-action: manipulation;
         }
 
         #overlay {
@@ -73,6 +88,10 @@
         }
     </style>
     <div id="pre-overlay">[ PRESS ANY KEY TO INITIALIZE ]</div>
+    <script>
+        // On a phone there is no key to press
+        if (matchMedia('(pointer: coarse)').matches) document.getElementById('pre-overlay').textContent = '[ TAP TO INITIALIZE ]';
+    </script>
 
     <!-- Cracktro Loader Harness -->
     <script>
