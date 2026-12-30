@@ -159,9 +159,9 @@ export function updateWelcomeScreen() {
     const unlockedIds = getUnlockedIds();
     const hasSave = Save.str(KEYS.UNLOCKS) || unlockedIds.length > 0;
     const touch = !!Globals.usingPad && Globals.padStyle === 'touch'; // (Touch.js: a tap on data-tap presses that pad button)
-    const line = (key, tap, rest, id = '') => `<div${id && ` id="${id}"`} data-tap="${tap}">${touch ? `Tap here ${rest}` : `Press <span class="key-badge">${key}</span> ${rest}`}</div>`;
+    const line = (key, tap, rest, short, id = '') => `<div${id && ` id="${id}"`} data-tap="${tap}">${touch ? short : `Press <span class="key-badge">${key}</span> ${rest}`}</div>`;
     const startText = touch
-        ? `Tap to ${hasSave ? 'continue' : 'start'}${hasSave ? '<br><span data-tap="SELECT" class="tap-line" style="color:#e74c3c;">Delete save</span>' : ''}`
+        ? `Tap to ${hasSave ? 'continue' : 'start'}${hasSave ? '<br><span data-tap="SELECT" class="tap-line">Delete save</span>' : ''}`
         : hasSave
         ? 'Press any key to continue<br><div style="margin-top:8px; font-size:0.8em; color:#e74c3c;">Press <span class="key-badge">N</span> to Delete Save</div>'
         : 'Press any key to start';
@@ -171,12 +171,13 @@ export function updateWelcomeScreen() {
 
     // Conditional Instructions
     let instructions = "";
-    if (Globals.gameData.music || hasUnlock('music')) instructions += line(7, 'LB', 'to toggle music');
-    if (Globals.gameData.soundEffects || hasUnlock('soundeffects')) instructions += line(8, 'RB', 'to toggle SFX');
+    if (Globals.gameData.music || hasUnlock('music')) instructions += line(7, 'LB', 'to toggle music', 'Music on / off');
+    if (Globals.gameData.soundEffects || hasUnlock('soundeffects')) instructions += line(8, 'RB', 'to toggle SFX', 'Sound effects on / off');
 
     if (permanenceUnlocked()) {
         const on = permanenceOn();
-        instructions += line(5, 'Y', `for Permanence Mode: <b style="color: ${on ? '#e74c3c' : '#888'}">${on ? 'ON' : 'OFF'}</b>`, 'permanence-toggle');
+        const mode = `Permanence Mode: <b style="color: ${on ? '#e74c3c' : '#888'}">${on ? 'ON' : 'OFF'}</b>`;
+        instructions += line(5, 'Y', `for ${mode}`, mode, 'permanence-toggle');
     }
 
     if (Globals.padConnected) {
@@ -356,13 +357,8 @@ export function drawTutorial() {
 
         const ly = Globals.canvas.height / 2;
 
-        // On a phone: which thumb does what (the buttons say what they are)
+        // On a phone the sticks and buttons say what they are (Touch.js)
         if (Globals.usingPad && Globals.padStyle === 'touch') {
-            Globals.ctx.font = "bold 26px 'Courier New'";
-            Globals.ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
-            Globals.ctx.textAlign = "center";
-            Globals.ctx.fillText("LEFT THUMB: MOVE", Globals.canvas.width * 0.25, ly - 60);
-            if (gunId()) Globals.ctx.fillText("RIGHT THUMB: SHOOT", Globals.canvas.width * 0.75, ly - 60);
             Globals.ctx.restore();
             return;
         }

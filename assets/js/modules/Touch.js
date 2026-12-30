@@ -84,8 +84,8 @@ function buildControls() {
     ui = document.createElement('div');
     ui.id = 'touch-ui';
     ui.innerHTML = `
-        <div class="touch-stick move"><b></b></div>
-        <div class="touch-stick aim"><b></b></div>
+        <div class="touch-stick move"><b></b><span>MOVE</span></div>
+        <div class="touch-stick aim"><b></b><span>SHOOT</span></div>
         <button type="button" class="touch-btn touch-bomb" data-pad="${BUTTON.B}" aria-label="Bomb" hidden>BOMB<i></i></button>
         <button type="button" class="touch-btn touch-use" data-pad="${BUTTON.A}" aria-label="Use">USE</button>
         <button type="button" class="touch-btn touch-pause" data-pad="${BUTTON.START}" aria-label="Pause"><svg viewBox="0 0 16 16" width="16" height="16"><path fill="currentColor" d="M3 2h4v12H3zM9 2h4v12H9z"/></svg></button>

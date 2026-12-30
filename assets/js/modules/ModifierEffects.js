@@ -8,6 +8,7 @@ import { setWave, waveAmount } from './Wave.js';
 import { MODIFIERS, modifierDoes, roomModifier, windAngle, moveVector } from './RoomModifiers.js';
 import { BOUNDARY } from './Constants.js';
 import { perkLevel } from './Perks.js';
+import { drawBigger } from './Viewport.js';
 
 let room = null;      // the room the state below belongs to
 let banner = null;    // waiting to be shown
@@ -507,6 +508,7 @@ export function drawMirror() {
     if (!mirroring) return;
     const { ctx, player: p } = Globals, m = mirrorOf(p);
     ctx.save();
+    drawBigger(ctx, m);
     ctx.globalAlpha = 0.45;
     ctx.fillStyle = p.colour || '#5dade2';
     const r = m.size;

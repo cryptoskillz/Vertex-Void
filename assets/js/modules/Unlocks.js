@@ -97,15 +97,7 @@ export async function showNextUnlock() {
                 unlockEl.innerHTML = `
                     <h1 style="color: gold; text-shadow: 0 0 10px gold;">UNLOCKED!</h1>
                     <h2 style="font-size: 2em; margin: 20px;">${data.name || key}</h2>
-                    
-                    <p style="font-size: 1.5em; margin: 20px 0; color: #3498db;">Game Info</p>
-                    <div style="color: #ccc; font-family: monospace; text-align: left; display: inline-block; margin: 0 auto;">
-                         <p>Seed: <span style="color: #95a5a6">${Globals.seed || 'Unknown'}</span></p>
-                    </div>
-
                     <p style="font-size: 1.2em; color: #aaa;">${data.description || "You have unlocked a new feature!"}</p>
-                    <p style="font-size: 1.5em; margin: 20px 0; color: #3498db;">Design & Code</p>
-                    <p style="color: #ccc;">Cryptoskillz</p>
                     <div style="margin-top: 40px; padding: 10px 20px; border: 2px solid white; cursor: pointer; display: inline-block;" id="unlock-ok-btn">
                         CONTINUE (Enter)
                     </div>
@@ -115,10 +107,16 @@ export async function showNextUnlock() {
                 // SFX??
                 if (window.SFX && SFX.coin) SFX.coin(); // Reuse coin sound for now
 
-                // Handler for click/key
+                // Handler for click/key: a click (or tap) anywhere goes on, not only on the button.
+                // (not in the first moment: a thumb still busy playing would close it unread)
+                const shownAt = Date.now();
+                const onClick = (e) => {
+                    if (e.target.id !== 'unlock-ok-btn' && Date.now() - shownAt < 400) return;
+                    proceed();
+                };
                 const proceed = () => {
                     window.removeEventListener('keydown', keyHandler);
-                    document.getElementById('unlock-ok-btn').removeEventListener('click', proceed);
+                    unlockEl.removeEventListener('click', onClick);
                     showNextUnlock().then(resolve); // Recursion for next item
                 };
 
@@ -128,7 +126,7 @@ export async function showNextUnlock() {
                     }
                 };
 
-                document.getElementById('unlock-ok-btn').addEventListener('click', proceed);
+                unlockEl.addEventListener('click', onClick);
                 window.addEventListener('keydown', keyHandler);
 
             } else {

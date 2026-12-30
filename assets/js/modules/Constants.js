@@ -1,7 +1,8 @@
 export const STATES = { START: 0, PLAY: 1, GAMEOVER: 2, GAMEMENU: 3, WIN: 4, CREDITS: 5, BANK: 6 };
 
 export const BOUNDARY = 20;
-export const DOOR_SIZE = 50;
+export const DOOR_SIZE = 100;
+export const DOOR_REACH = DOOR_SIZE / 2 + 25; // how far to either side of a door's middle you can still use it
 export const DOOR_THICKNESS = 15;
 export const TILE_SIZE = 40;
 

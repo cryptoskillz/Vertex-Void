@@ -2,7 +2,7 @@
 // Moved out of Game.js unchanged (Dec 2026).
 import { Globals } from './Globals.js';
 import { emit, EVENTS } from './Events.js';
-import { BOUNDARY } from './Constants.js';
+import { BOUNDARY, DOOR_REACH } from './Constants.js';
 import { claimUpgrades, Save, KEYS } from './Storage.js';
 import { addGunUpgrades } from './Permanence.js';
 import { log, generateLore, showBanner, spawnFloatingText } from './Utils.js';
@@ -544,7 +544,7 @@ export function updateRoomTransitions(doors, roomLocked) {
     if (!isSecretExit && Date.now() - openedAt < 500) return;
 
     // Constraint for center alignment
-    const doorW = 50;
+    const doorW = DOOR_REACH;
     const shrink = Globals.roomShrinkSize || 0;
 
     // Unified Door Handler

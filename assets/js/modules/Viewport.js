@@ -46,6 +46,22 @@ export function fitCanvas(canvas, follow = null) {
     canvas.dataset.scale = s.toFixed(3);
 }
 
+// On a phone the whole room is a few centimetres tall, so you and the enemies are drawn bigger than you are.
+// Only the picture: what hits what is the same on every screen. The smaller something is, the more it needs it;
+// a boss is big enough already.
+export function phoneSize(size) {
+    return onTouch() ? 1 + 0.45 * Math.max(0, Math.min(1, (60 - size) / 30)) : 1;
+}
+
+// Draw what comes next bigger, around the middle of `who` (between a save and a restore)
+export function drawBigger(ctx, who) {
+    const k = phoneSize(who.size || 20);
+    if (k === 1) return;
+    ctx.translate(who.x, who.y);
+    ctx.scale(k, k);
+    ctx.translate(-who.x, -who.y);
+}
+
 // A scroll room (bigger than the window on purpose): drawn at the standard room's scale, with only a
 // standard room's worth of it showing, centred where the standard room would be. That window follows
 // `follow` (the player) about, stopping at the room's edges. The game draws the whole room as usual;

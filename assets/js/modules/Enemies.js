@@ -7,6 +7,7 @@ import { log, showBanner, spawnFloatingText, triggerSpeech, sayLine } from './Ut
 import { SFX } from './Audio.js';
 import { generateLore } from './Utils.js';
 import { STATES, BOUNDARY } from './Constants.js';
+import { drawBigger } from './Viewport.js';
 import { updateGameStats } from './UI.js';
 import { playerHit } from './Entities.js';
 import { spawnUnlockItem, spawnRoomRewards, spawnCurrencyShard, calculateShardDrop } from './Pickups.js';
@@ -1953,6 +1954,9 @@ export function drawEnemies() {
     const packed = drawOrder.filter(en => en.isStatDisplay).length > 30;
     drawOrder.forEach(en => {
         Globals.ctx.save();
+        // (not a pad on the floor, a trophy, a wall, or a boss put together out of parts)
+        const bigger = !en.spawner && !en.isStatDisplay && !en.needsKill && !en.partsId && !en.partOf && !['wall', 'rectangle', 'cannon'].includes(en.shape);
+        if (bigger) drawBigger(Globals.ctx, en);
 
         // --- GLANCE LOGIC (Enhanced for Obviousness) ---
         // Frequent glances: every 0.5s - 2.5s
@@ -2096,6 +2100,8 @@ export function drawEnemies() {
         }
 
         Globals.ctx.restore(); // the body is done: names, bars and speech start clean
+        Globals.ctx.save();
+        if (bigger) drawBigger(Globals.ctx, en);
 
         // Draw Name, once that is unlocked
         if (Globals.gameData.showEnemyName && !en.isStatDisplay && en.lore && en.lore.displayName && !en.isDead) {
@@ -2276,8 +2282,8 @@ export function drawEnemies() {
         }
         drawWear(Globals.ctx, en, en.x, en.y + bounceY, en.size);
 
-        Globals.ctx.restore();
         drawHeart(en);
+        Globals.ctx.restore();
     });
 
     // TROPHY ROOM UI Overlay

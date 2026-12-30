@@ -38,7 +38,7 @@ The pad rumbles when you're hit, at anything that shakes the screen (bombs going
 
 ### Phone and tablet
 
-Open the game in the phone's browser and hold it sideways (held upright, it pauses and asks you to turn it). The touch controls show on a touch screen, and go away when you press a key or a pad button.
+Open the game in the phone's browser and hold it sideways (held upright, it pauses and asks you to turn it). The touch controls show on a touch screen, and go away when you press a key or a pad button. You and the enemies are drawn bigger there (the picture only: what hits what is the same everywhere).
 
 | Action | Touch |
 | :--- | :--- |
