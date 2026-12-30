@@ -36,6 +36,21 @@ Any pad the browser knows (Xbox, PlayStation, Switch Pro and most others) works.
 
 The pad rumbles when you're hit, at anything that shakes the screen (bombs going off, boss stomps and charges), with each shot of a gun with recoil (the shotgun kicks), when the Keeper warns you the ghost is coming and when she appears, and when a boss or you die. The **Secret Sense** upgrade (upgrade room, 2500 red shards) plays a sonar ping (and the pad knocks twice) when you walk into a room that hides a secret wall you can bomb. The debug tools are keyboard only. Browsers don't count a pad button as a click, so if the music is still blocked it waits for a key or a click.
 
+### Phone and tablet
+
+Open the game in the phone's browser and hold it sideways (held upright, it pauses and asks you to turn it). The touch controls show on a touch screen, and go away when you press a key or a pad button.
+
+| Action | Touch |
+| :--- | :--- |
+| **Move** | Left thumb, anywhere on the left half: a stick appears under it |
+| **Aim and shoot** | Right thumb, anywhere on the right half (8 directions) |
+| **Interact / Item** | `USE` |
+| **Place Bomb** | `BOMB`, once you have had one (it shows how many are left) |
+| **Pause** | The pause button, top right |
+| **Menus and title screen** | Tap |
+
+For the whole screen, use the full screen button (Android), or Share, then Add to Home Screen (iPhone). The modifiers panel and the debug tools don't show on a phone. An Android phone buzzes where a pad would rumble; iPhones don't let a web page do that.
+
 ### Game Mechanics
 
 - **Objective**: Clear rooms, find the Boss Room, and defeat the Guardian to unlock the next level.

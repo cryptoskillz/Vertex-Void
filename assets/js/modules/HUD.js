@@ -286,8 +286,21 @@ export function layoutHud() {
     lastRect = key;
     const side = document.getElementById('hud-side');
     const top = document.getElementById('hud-top');
-    const GAP = 14;
-    if (side) {
+    const touch = document.body.classList.contains('touch');
+    const GAP = touch ? 3 : 14;
+    const map = document.getElementById('minimap-card');
+    if (map) map.style.cssText = '';
+    if (side) side.style.width = '';
+    if (touch && side) {
+        // On a phone: small cards in the gaps either side of the room, clear of the notch. The minimap goes on
+        // the right, under the pause button (Touch.js); the thumbs have the bottom corners.
+        const inset = name => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
+        const l = Math.max(4, inset('--safe-left')), rt = Math.max(4, inset('--safe-right'));
+        side.style.left = `${l}px`;
+        side.style.top = '6px';
+        side.style.width = `${Math.max(84, Math.min(150, r.left - l - 6))}px`;
+        if (map) map.style.cssText = `position:fixed; top:48px; right:${rt}px; width:${Math.max(64, Math.min(90, window.innerWidth - r.right - rt - 6))}px; box-sizing:border-box;`;
+    } else if (side) {
         const w = side.offsetWidth || 220;
         // Left of the room; if there is no room for it there, tuck it into the corner
         const left = Math.max(8, r.left - GAP - w);
@@ -301,7 +314,7 @@ export function layoutHud() {
         top.style.bottom = `${window.innerHeight - r.top + GAP}px`;
         // One row; if the window is too small for it, shrink it to fit the space above the room
         const w = top.scrollWidth || 1, h = top.scrollHeight || 1;
-        const scale = Math.min(1, (window.innerWidth - 16) / w, Math.max(0.5, (r.top - GAP - 2) / h));
+        const scale = Math.min(1, (window.innerWidth - 16) / w, Math.max(touch ? 0.4 : 0.5, (r.top - GAP - 2) / h));
         top.style.transform = `translateX(-50%) scale(${scale.toFixed(3)})`;
     }
     const logo = document.getElementById('hud-logo');

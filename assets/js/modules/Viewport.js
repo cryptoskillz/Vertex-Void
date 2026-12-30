@@ -6,6 +6,10 @@ export const STANDARD_ROOM = { width: 1280, height: 720 };
 const HUD_SIDE = 230;  // the HUD card column left of the room (see layoutHud), kept on both sides so the room stays centred
 const HUD_TOP = 70;    // the HUD chips above the room
 const MARGIN = 16;
+// On a phone (Touch.js) the sides only need room for a thumb and the small HUD, and the timers above are small
+const TOUCH_SIDE = W => Math.min(110, W * 0.12);
+const TOUCH_TOP = 24, TOUCH_BOTTOM = 4;
+const onTouch = () => typeof document !== 'undefined' && !!document.body?.classList.contains('touch');
 const BORDER = 8;      // the canvas's 4px border, both sides
 
 let last = '';
@@ -14,6 +18,10 @@ let last = '';
 export function roomScale(w, h, W = window.innerWidth, H = window.innerHeight) {
     // Small windows (a laptop) give the side columns up and let the HUD tuck into the corner
     const side = W > 1100 ? HUD_SIDE : MARGIN;
+    if (onTouch()) {
+        const aw = Math.max(200, W - 2 * TOUCH_SIDE(W) - BORDER), ah = Math.max(120, H - TOUCH_TOP - TOUCH_BOTTOM - BORDER);
+        return Math.min(aw / STANDARD_ROOM.width, ah / STANDARD_ROOM.height, aw / w, ah / h);
+    }
     const availW = Math.max(200, W - 2 * side - BORDER), availH = Math.max(150, H - HUD_TOP - MARGIN - BORDER);
     const standard = Math.min(availW / STANDARD_ROOM.width, availH / STANDARD_ROOM.height);
     return Math.min(standard, availW / w, availH / h);
@@ -29,7 +37,7 @@ export function fitCanvas(canvas, follow = null) {
         canvas.style.clipPath = '';
         last = '';
     }
-    const key = `${canvas.width}x${canvas.height}@${window.innerWidth}x${window.innerHeight}`;
+    const key = `${canvas.width}x${canvas.height}@${window.innerWidth}x${window.innerHeight}${onTouch() ? 't' : ''}`;
     if (key === last) return;
     last = key;
     const s = roomScale(canvas.width, canvas.height);

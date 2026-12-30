@@ -791,14 +791,18 @@ export async function initGame(isRestart = false, nextLevel = null, keepStats = 
             }
 
             // Fallback: Start music on the very first key press or click if autoplay failed
-            const startAudio = () => {
+            // (a pad's or the touch controls' pretend key press doesn't count: the browser would block the music again)
+            const startAudio = (e) => {
+                if (e.type === 'keydown' && !e.isTrusted) return;
                 if (introMusic.paused && !Globals.musicMuted) fadeIn(introMusic, 5000);
                 if (Globals.audioCtx.state === 'suspended') Globals.audioCtx.resume();
                 window.removeEventListener('keydown', startAudio);
                 window.removeEventListener('mousedown', startAudio);
+                window.removeEventListener('touchend', startAudio);
             };
             window.addEventListener('keydown', startAudio);
             window.addEventListener('mousedown', startAudio);
+            window.addEventListener('touchend', startAudio);
         }
 
         // Init Menu UI
@@ -1339,8 +1343,9 @@ export function update() {
     // 0. Global Inputs (Restart/Menu from non-play states)
     if (handleGlobalInputs({ restartGame, goToWelcome, newRun })) return;
 
-    // Music Toggle (Global) - Allow toggling in Start, Play, etc.
+    // Music and SFX toggles (Global) - Allow toggling in Start, Play, etc.
     updateMusicToggle();
+    updateSFXToggle();
 
     // 1. If already dead or in credits, stop all logic
     if (Globals.gameState === STATES.GAMEOVER || Globals.gameState === STATES.WIN || Globals.gameState === STATES.CREDITS) return;
@@ -1395,9 +1400,6 @@ export function update() {
 
     // 1. Inputs & Music
     // updateRestart(); // HANDLED BY INPUT.JS & GHOST TRAP BELOW
-    // updateMusicToggle(); // Moved up (called below now)
-    updateMusicToggle();
-    updateSFXToggle();
     updateRemoteDetonation(); // Remote Bombs - Check BEFORE Use consumes space
     updateBombInteraction(); // Kick/Interact with Bombs
     if (Globals.keys["Space"] && !onUpgradeSwitch() && !puzzleWantsSpace()) updateUse(); // on an upgrade switch, Space buys instead (and at the claw machine it drops the claw)

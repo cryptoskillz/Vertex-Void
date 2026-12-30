@@ -249,7 +249,7 @@ Comes before the ghost and the secret ending. The ideas below are a starting lis
 - [ ] Permanent unlocks can be bought with red shards once Permanence Mode is unlocked.
 
 ## Engine
-- [ ] Mobile and touch screen support. (Gamepad is built: rumble, and with a pad in use no screen names a keyboard key.)
+- [x] Mobile and touch screen support: `Touch.js`, played sideways. (Gamepad is built: rumble, and with a pad in use no screen names a keyboard key.)
 - [ ] `matter.js` physics.
 
 ---

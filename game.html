@@ -2,11 +2,22 @@
 <html>
 
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <title>Vertex Void</title>
+    <!-- On a phone: Add to Home Screen opens the game full screen, sideways -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="assets/images/icon-180.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Vertex Void">
+    <meta name="theme-color" content="#000000">
     <link rel="stylesheet" href="assets/css/style.css">
     <!-- Fetch every module and the first JSON at once, instead of one import after another
          (tests/load.spec.js checks this list has every module in it) -->
     <link rel="modulepreload" href="assets/js/main.js">
+    <link rel="modulepreload" href="assets/js/modules/Armed.js">
     <link rel="modulepreload" href="assets/js/modules/Audio.js">
     <link rel="modulepreload" href="assets/js/modules/Bank.js">
     <link rel="modulepreload" href="assets/js/modules/Bombs.js">
@@ -50,6 +61,7 @@
     <link rel="modulepreload" href="assets/js/modules/Storage.js">
     <link rel="modulepreload" href="assets/js/modules/Switches.js">
     <link rel="modulepreload" href="assets/js/modules/Escape.js">
+    <link rel="modulepreload" href="assets/js/modules/Touch.js">
     <link rel="modulepreload" href="assets/js/modules/Transformer.js">
     <link rel="modulepreload" href="assets/js/modules/Trophies.js">
     <link rel="modulepreload" href="assets/js/modules/UI.js">
